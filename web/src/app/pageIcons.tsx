@@ -82,4 +82,11 @@ export const PAGE_ICON: Record<Page, ReactNode> = {
       <path d="m10 14.5 1.5 1.5 3-3" />
     </Icon>
   ),
+  // Giao diện: hình tròn nửa sáng nửa tối
+  appearance: (
+    <Icon>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" />
+    </Icon>
+  ),
 };

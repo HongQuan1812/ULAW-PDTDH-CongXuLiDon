@@ -61,9 +61,11 @@ Giao diện ẩn / hiện nút theo quyền; **máy chủ kiểm tra lại mọi
 | Ngày nghỉ: thêm, sửa, xóa ngày nghỉ (lễ, Tết, nghỉ bù) để tính hạn xử lí | `manageHolidays` | ✗ | ✗ | ✓ |
 
 Ghi chú:
-- Cấu hình email, Nguồn dữ liệu, Sao lưu, Ngày nghỉ không có mục riêng trên menu: menu có một mục **Cấu hình** (`#/cau-hinh`), trong đó mỗi trang một thẻ,
-  bấm thẻ thì mở trang đó (`#/cau-hinh/email`, `#/cau-hinh/nguon-du-lieu`, `#/cau-hinh/sao-luu`, `#/cau-hinh/ngay-nghi`), đầu mỗi trang có nút "‹ Quay lại Cấu hình". Mỗi vai trò chỉ thấy thẻ của trang mình được vào;
+- Giao diện, Cấu hình email, Nguồn dữ liệu, Sao lưu, Ngày nghỉ không có mục riêng trên menu: menu có một mục **Cấu hình** (`#/cau-hinh`), trong đó mỗi trang một thẻ,
+  bấm thẻ thì mở trang đó (`#/cau-hinh/giao-dien`, `#/cau-hinh/email`, `#/cau-hinh/nguon-du-lieu`, `#/cau-hinh/sao-luu`, `#/cau-hinh/ngay-nghi`), đầu mỗi trang có nút "‹ Quay lại Cấu hình". Mỗi vai trò chỉ thấy thẻ của trang mình được vào;
   không được vào trang nào thì không có mục Cấu hình.
+- **Giao diện** (`#/cau-hinh/giao-dien`): mọi vai trò đều vào được (kể cả Người nộp đơn), không cần quyền. Chọn **Theo máy** (mặc định, đổi theo cài đặt sáng / tối của máy), **Nền sáng** hoặc **Nền tối**.
+  Áp dụng ngay, lưu trên trình duyệt đang dùng (`localStorage`), không lưu ở máy chủ: đổi máy / trình duyệt thì chọn lại.
 - **Admin không tự đổi được vai trò của chính mình**, để không tự khóa mình khỏi trang Quản lí tài khoản (`canChangeAccountRole`).
 - Tài khoản có quyền xử lí đơn tự có trong danh sách **Chuyển giao**. Đổi một cán bộ sang Người nộp đơn thì họ không còn trong danh sách đó,
   nhưng các đơn họ đang phụ trách vẫn giữ nguyên.

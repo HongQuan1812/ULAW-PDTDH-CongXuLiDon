@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './app/App';
+import { applyThemeChoice, readThemeChoice } from './lib/theme';
 import './styles/tokens.css';
 import './styles/global.css';
 
@@ -17,6 +18,9 @@ async function enableMocking(): Promise<void> {
   const { worker } = await import('./mocks/browser');
   await worker.start({ onUnhandledFrame: 'bypass' });
 }
+
+// Áp giao diện sáng / tối đã chọn trên trình duyệt này ngay, trước khi vẽ trang
+applyThemeChoice(readThemeChoice());
 
 // Bật API giả xong mới vẽ ứng dụng vào <div id="root">
 enableMocking().then(() => {

@@ -15,6 +15,7 @@ export const PAGE_PATH: Record<Page, string> = {
   dataSources: '/cau-hinh/nguon-du-lieu',
   backups: '/cau-hinh/sao-luu',
   holidays: '/cau-hinh/ngay-nghi',
+  appearance: '/cau-hinh/giao-dien',
 };
 
 /** Trang nộp đơn mới, khai báo trong router: /nop-don/<mã loại đơn>. */
@@ -127,6 +128,7 @@ export const PAGE_LABEL: Record<Page, string> = {
   dataSources: 'Nguồn dữ liệu',
   backups: 'Sao lưu',
   holidays: 'Ngày nghỉ',
+  appearance: 'Giao diện',
 };
 
 /**
