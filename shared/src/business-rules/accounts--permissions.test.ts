@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ROLE_IDS, SETTINGS_PAGES } from '../aux-schema/accounts--roles';
-import { ROLES, can, canChangeAccountRole, canEditForm, canEditFormNote, canReceiveForm, canTransferForm } from './accounts--permissions';
+import { ROLES, can, canChangeAccountRole, canSeePage, canEditForm, canEditFormNote, canReceiveForm, canTransferForm } from './accounts--permissions';
 
 describe('trang Cấu hình', () => {
   it('vai trò thấy một trang trong Cấu hình thì thấy cả trang Cấu hình', () => {
@@ -8,6 +8,10 @@ describe('trang Cấu hình', () => {
       const pages: readonly string[] = ROLES[role].pages;
       if (SETTINGS_PAGES.some((page) => pages.includes(page))) expect(pages, role).toContain('settings');
     }
+  });
+
+  it('mọi vai trò đều vào được trang Giao diện', () => {
+    for (const role of ROLE_IDS) expect(canSeePage(role, 'appearance'), role).toBe(true);
   });
 });
 

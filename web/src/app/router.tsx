@@ -1,6 +1,7 @@
 import { RichTextDemoPage } from '../pages/dev/RichTextDemoPage';
 import { createHashRouter } from 'react-router';
 import { AccountsPage } from '../pages/accounts/AccountsPage';
+import { AppearancePage } from '../pages/appearance/AppearancePage';
 import { BackupsPage } from '../pages/backups/BackupsPage';
 import { DataSourcesPage } from '../pages/data-sources/DataSourcesPage';
 import { HolidaysPage } from '../pages/holidays/HolidaysPage';
@@ -78,6 +79,8 @@ export const router = createHashRouter([
         path: PAGE_PATH.holidays,
         element: <PageGuard page="holidays" permission="manageHolidays"><HolidaysPage /></PageGuard>,
       },
+      // Giao diện: mọi vai trò, lưu trên trình duyệt
+      { path: PAGE_PATH.appearance, element: <PageGuard page="appearance"><AppearancePage /></PageGuard> },
       // Trang thử tạm của trình soạn văn bản (xóa khi đã gắn vào câu hỏi / mô tả phần)
       { path: '/thu-soan-van-ban', element: <RichTextDemoPage /> },
       { path: '*', element: <HomeRedirect /> },

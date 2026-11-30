@@ -34,12 +34,13 @@ export const PAGES = [
   'dataSources', //  Nguồn dữ liệu
   'backups', //      Sao lưu
   'holidays', //     Ngày nghỉ
+  'appearance', //   Giao diện: nền sáng / tối / theo máy, lưu trên trình duyệt, mọi vai trò
 ] as const;
 export type Page = (typeof PAGES)[number];
 
 /* Các trang nằm trong trang Cấu hình: không hiện riêng trên menu, mở từ thẻ trong trang Cấu hình.
    Vai trò thấy trang nào trong này thì phải thấy cả 'settings'. */
-export const SETTINGS_PAGES = ['emailSettings', 'dataSources', 'backups', 'holidays'] as const satisfies readonly Page[];
+export const SETTINGS_PAGES = ['appearance', 'emailSettings', 'dataSources', 'backups', 'holidays'] as const satisfies readonly Page[];
 
 export const ROLE_IDS = ['nguoiNopDon', 'nguoiXuLiDon', 'admin'] as const;
 export type RoleId = (typeof ROLE_IDS)[number];

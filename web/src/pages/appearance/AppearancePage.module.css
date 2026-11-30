@@ -1,0 +1,21 @@
+/* Trang Giao diện. Khung trang, thẻ dùng chung ProfilePage.module.css. */
+.titleBlock{display:grid;gap:4px;min-width:0;margin-bottom:20px}
+.title{font-size:20px;line-height:1.3;font-weight:600;letter-spacing:-.02em}
+.subtitle{font-size:13px;color:var(--muted)}
+
+/* ba thẻ chọn: tự xuống hàng khi hẹp */
+.choices{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:16px}
+.choice{display:grid;gap:8px;padding:12px;border:1px solid var(--line-2);border-radius:var(--r-lg);background:var(--surface);cursor:pointer;transition:border-color .15s,box-shadow .15s,background .15s}
+.choice:hover{border-color:var(--accent)}
+.choice:has(input:checked){border:2px solid var(--accent);padding:11px;background:var(--accent-soft)}
+.choice:has(input:focus-visible){outline:2px solid var(--focus);outline-offset:2px}
+.choiceLabel{display:flex;align-items:center;gap:10px;margin-top:4px}
+.choiceDescription{font-size:13px;color:var(--muted)}
+
+/* hình thu nhỏ: màu cố định của từng giao diện (lấy theo tokens.css), không đổi theo giao diện đang dùng */
+.preview{display:flex;height:96px;border-radius:var(--r);overflow:hidden;border:1px solid var(--line)}
+.previewHalf{flex:1;display:grid;align-content:start;gap:10px;padding:14px 12px}
+.previewLight{background:#F6F7FA;--preview-accent:#0A7CC6;--preview-line:#E1E6EE}
+.previewDark{background:#0F131A;--preview-accent:#5CBDF3;--preview-line:#262F3E}
+.previewAccent{width:40%;max-width:88px;height:8px;border-radius:4px;background:var(--preview-accent)}
+.previewLine{height:8px;border-radius:4px;background:var(--preview-line)}

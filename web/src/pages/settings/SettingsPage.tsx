@@ -10,6 +10,7 @@ import styles from './SettingsPage.module.css';
 
 /** Dòng mô tả dưới tên mỗi thẻ */
 const SETTINGS_PAGE_DESCRIPTION: Record<(typeof SETTINGS_PAGES)[number], string> = {
+  appearance: 'Nền sáng, nền tối hoặc theo máy',
   emailSettings: 'Người gửi, chữ kí, thư tự động khi đơn đổi trạng thái',
   dataSources: 'Kết nối tới database trường',
   backups: 'Nơi lưu, sao lưu ngay, lịch định kì, lịch sử',
