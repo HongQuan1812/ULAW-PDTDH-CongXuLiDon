@@ -184,7 +184,6 @@ function FormDetailView({ form }: { form: FormDetail }) {
           <FormInfoSection
             title="Thông tin chung"
             storageKey={INFO_SECTION_STORAGE_KEY.general}
-            scrollable
             rows={[
               ['Trạng thái', <StatusPill status={form.status} />],
               ['Loại đơn', form.formTypeName],

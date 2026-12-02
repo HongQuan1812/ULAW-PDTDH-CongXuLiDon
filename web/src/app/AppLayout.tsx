@@ -10,6 +10,7 @@ import { Avatar } from '../components/Avatar';
 import { CloseIcon } from '../components/CloseIcon';
 import { LoadError } from '../components/LoadError';
 import { RefreshButton } from '../components/RefreshButton';
+import { ScrollToTopButton } from '../components/ScrollToTopButton';
 import { AccountMenu } from './AccountMenu';
 import { DemoRoleSwitch } from '../features/auth/DemoRoleSwitch';
 import { useLogoutAction } from '../features/auth/useLogoutAction';
@@ -185,6 +186,9 @@ export function AppLayout() {
       <div className={styles.main}>
         <Outlet />
       </div>
+      {/* cuộn xuống sâu thì hiện nút lên đầu trang, mọi trang */}
+      <ScrollToTopButton />
+
     </div>
   );
 }

@@ -4,7 +4,7 @@
      - màn hình rộng: nằm bên phải nội dung đơn; bấm › để ẩn, nút "Thông tin đơn" ở đầu trang để hiện lại
        (nhớ lựa chọn trong trình duyệt này)
      - màn hình hẹp (≤ 1100px): ẩn sẵn, bấm "Thông tin đơn" để trượt ra từ bên phải; bấm ra ngoài, × hoặc Esc để đóng */
-import { useCallback, useId, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from '../../components/Button';
 import { Sheet } from '../../components/Sheet';
 import { useMediaQuery } from '../../lib/useMediaQuery';
@@ -112,6 +112,7 @@ export function FormInfoPanelToggle({ panel, label = DEFAULT_PANEL_TITLE }: { pa
 
 /**
  * Khung "Thông tin đơn": màn hình rộng là thẻ bên phải (có nút › để ẩn); màn hình hẹp là khung trượt (Sheet).
+ * Thẻ cao bằng tiêu đề cộng các mục: vừa màn hình thì dính ở trên khi cuộn trang; dài hơn thì không dính, cuộn theo trang.
  * @param panel     trạng thái khung (useFormInfoPanel)
  * @param title     tiêu đề khung, mặc định "Thông tin đơn"
  * @param children  các mục thông tin (FormInfoSection)
@@ -120,8 +121,59 @@ export function FormInfoPanelToggle({ panel, label = DEFAULT_PANEL_TITLE }: { pa
 export function FormInfoPanel({ panel, title = DEFAULT_PANEL_TITLE, children }: { panel: FormInfoPanelState; title?: string; children: ReactNode }) {
   const titleId = useId();
   const sideRef = useRef<HTMLElement>(null);
-  // Màn hình rộng: các mục cuộn tới đáy / đỉnh thì lăn tiếp cuộn luôn trang, không phải rê chuột
+  // Màn hình rộng: mục cuộn riêng (vd Lịch sử) cuộn tới đáy / đỉnh thì lăn tiếp cuộn luôn trang, không phải rê chuột
   useWheelPassThrough(sideRef, !panel.isNarrow && panel.isOpen);
+
+  // Màn hình rộng: thẻ dài hơn phần màn hình dưới chỗ dính thì đặt data-tall (CSS bỏ dính, thẻ cuộn theo trang)
+  useLayoutEffect(() => {
+    const side = sideRef.current;
+    if (panel.isNarrow || !panel.isOpen || !side) return;
+    // khoảng đẩy thẻ xuống khi dài (margin-top), để thẻ đứng yên chỗ đang thấy thay vì bay lên đầu trang
+    let tallOffset = 0;
+    const setTallOffset = (offset: number) => {
+      tallOffset = offset;
+      side.style.setProperty('--tall-offset', `${offset}px`);
+    };
+
+    // Đo khi thẻ đổi cỡ (mở / thu gọn mục) hoặc cửa sổ đổi cỡ:
+    // vừa chuyển sang dài thì giữ thẻ đúng chỗ đang thấy; vừa màn hình lại thì dính như cũ
+    const measure = () => {
+      const stickyTop = parseFloat(getComputedStyle(side).top) || 0;
+      const isTall = side.offsetHeight > window.innerHeight - stickyTop - 24;
+      const wasTall = side.dataset.tall === 'true';
+      if (isTall && !wasTall) {
+        const shownTop = side.getBoundingClientRect().top;
+        side.dataset.tall = 'true';
+        setTallOffset(0);
+        setTallOffset(Math.max(0, shownTop - side.getBoundingClientRect().top));
+      } else if (!isTall && wasTall) {
+        side.dataset.tall = 'false';
+        setTallOffset(0);
+      } else {
+        side.dataset.tall = String(isTall);
+      }
+    };
+
+    // Thẻ dài, cuộn ngược lên mà phía trên thẻ hở ra: kéo thẻ lên theo (bớt khoảng đẩy), không bao giờ đẩy xuống lại
+    const followScrollUp = () => {
+      if (side.dataset.tall !== 'true' || tallOffset === 0) return;
+      const stickyTop = parseFloat(getComputedStyle(side).top) || 0;
+      const gap = side.getBoundingClientRect().top - stickyTop;
+      if (gap > 0) setTallOffset(Math.max(0, tallOffset - gap));
+    };
+
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(side);
+    window.addEventListener('resize', measure);
+    window.addEventListener('scroll', followScrollUp, { passive: true });
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', measure);
+      window.removeEventListener('scroll', followScrollUp);
+    };
+  }, [panel.isNarrow, panel.isOpen]);
+
   if (panel.isNarrow) {
     return (
       <Sheet open={panel.isOpen} onClose={panel.closePanel} title={title}>
@@ -186,10 +238,8 @@ interface PanelSectionProps {
   storageKey: string;
   /** true: lề nội dung hẹp hơn, cho danh sách có viền từng mục (vd lịch, nơi lưu) */
   tightBody?: boolean;
-  /** true: mục không co, không cuộn riêng, luôn hiện đủ dòng (vd Người nộp đơn); khung không đủ cao thì các mục khác co lại */
-  fixed?: boolean;
-  /** true: co hết phần khung thiếu nhưng không thấp hơn hàng tiêu đề (vd Thông tin chung, Lịch sử: các mục cuộn riêng khi các mục khác không co) */
-  keepMinHeight?: boolean;
+  /** true: nội dung cao tối đa một khoảng cố định, dài hơn thì chỉ cuộn trong mục này (vd Lịch sử, có thể rất dài); mặc định hiện đủ nội dung */
+  limitHeight?: boolean;
   children: ReactNode;
 }
 
@@ -199,7 +249,7 @@ interface PanelSectionProps {
  * @param props  xem PanelSectionProps
  * @returns      khối mục: hàng tiêu đề, nội dung (ẩn khi thu gọn)
  */
-export function PanelSection({ title, count, action, add, storageKey, tightBody = false, fixed = false, keepMinHeight = false, children }: PanelSectionProps) {
+export function PanelSection({ title, count, action, add, storageKey, tightBody = false, limitHeight = false, children }: PanelSectionProps) {
   const bodyId = useId();
   const [collapsed, setCollapsed] = useState(() => readCollapsed(storageKey));
 
@@ -211,7 +261,7 @@ export function PanelSection({ title, count, action, add, storageKey, tightBody 
 
   return (
     <section
-      className={`${styles.panelSection} ${fixed ? styles.panelSectionFixed : ''} ${keepMinHeight ? styles.panelSectionMinHeight : ''}`}
+      className={`${styles.panelSection} ${limitHeight ? styles.panelSectionLimited : ''}`}
       data-collapsed={collapsed}
     >
       <div className={styles.panelSectionHead}>
@@ -274,13 +324,11 @@ function InfoRowList({ rows }: { rows: InfoRows }) {
  * @param action      nút hoặc liên kết bên phải tiêu đề, vd "Xem hồ sơ ›"
  * @param storageKey  khóa localStorage nhớ việc thu gọn
  * @param rows        các dòng [nhãn, giá trị]
- * @param scrollable  true: mục co lại, cuộn riêng khi khung không đủ cao (vd Thông tin chung, nhiều dòng);
- *                    mặc định giữ đủ dòng, không cuộn riêng (vd Người nộp đơn)
- * @returns           khối mục
+ * @returns           khối mục, luôn hiện đủ dòng, không cuộn riêng
  */
-export function FormInfoSection({ title, action, storageKey, rows, scrollable = false }: { title: string; action?: ReactNode; storageKey: string; rows: InfoRows; scrollable?: boolean }) {
+export function FormInfoSection({ title, action, storageKey, rows }: { title: string; action?: ReactNode; storageKey: string; rows: InfoRows }) {
   return (
-    <PanelSection title={title} action={action} storageKey={storageKey} fixed={!scrollable} keepMinHeight={scrollable}>
+    <PanelSection title={title} action={action} storageKey={storageKey}>
       <InfoRowList rows={rows} />
     </PanelSection>
   );

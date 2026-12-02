@@ -204,6 +204,7 @@ export function FormNotes({ code, initialOpen = false }: { code: string; initial
 
       <button
         ref={buttonRef}
+        data-floating-button // nút Lên đầu trang đứng bên trái nút này
         type="button"
         className={`${styles.fab} ${open ? styles.fabOpen : ''}`}
         style={fabBottomStyle}
