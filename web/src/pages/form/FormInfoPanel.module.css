@@ -1,12 +1,11 @@
 /* Khung "Thông tin đơn". */
 
-/* màn hình rộng: thẻ dính khi cuộn, nằm cột bên phải */
-.side{position:sticky;top:calc(var(--nav-h) + 24px + env(safe-area-inset-top,0px));min-width:0}
+/* màn hình rộng: thẻ nằm cột bên phải, cao bằng tiêu đề cộng các mục (không giới hạn theo màn hình):
+   - thẻ vừa màn hình: dính ở trên khi cuộn trang, ngay dưới thanh menu
+   - thẻ dài hơn màn hình (data-tall, FormInfoPanel đo và đặt): không dính, cuộn theo trang để xem hết */
+.side{min-width:0;position:sticky;top:calc(var(--nav-h) + 24px + env(safe-area-inset-top,0px))}
+.side[data-tall="true"]{position:static}
 .card{display:grid;overflow:hidden;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg)}
-/* không cao quá màn hình: tiêu đề đứng yên, các mục bên dưới cuộn riêng (vd khung Phiên bản có nhiều phiên bản).
-   Không chặn cuộn lan: cuộn tới đáy / đỉnh khung thì con lăn chuột cuộn tiếp trang. */
-.side .card{grid-template-rows:auto minmax(0,1fr);max-height:calc(100vh - var(--nav-h) - 48px - env(safe-area-inset-top,0px))}
-.side .sections{overflow-y:auto}
 .head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 10px 10px 20px;border-bottom:1px solid var(--line)}
 .head h2{font-size:14px;font-weight:600}
 .hide{display:inline-grid;place-items:center;width:36px;height:36px;border-radius:50%;border:0;background:transparent;color:var(--muted);cursor:pointer;flex:none}
@@ -22,15 +21,11 @@
 .sheetSections{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
 
 /* mục thu gọn được (PanelSection), kiểu OUTLINE / TIMELINE của VS Code */
-/* khung không đủ cao thì mỗi mục đang mở tự co lại: hàng tiêu đề đứng yên, nội dung bên dưới cuộn riêng */
-.panelSection{border-bottom:1px solid var(--line);display:flex;flex-direction:column;flex:0 1 auto;min-height:0}
+/* mỗi mục luôn hiện đủ nội dung, không cuộn riêng */
+.panelSection{border-bottom:1px solid var(--line);display:flex;flex-direction:column;flex:none}
 .panelSection:last-child{border-bottom:0}
-/* mục không cuộn riêng (Người nộp đơn, Người tiếp nhận, Người xử lí): giữ đủ dòng, phần thiếu để các mục khác co */
-.panelSectionFixed{flex:none}
-.panelSectionFixed .panelSectionBody{overflow:visible}
-/* mục cuộn riêng trong khung (Thông tin chung, Lịch sử): co hết phần thiếu nhưng không thấp hơn hàng tiêu đề (36px + lề 8px + đường kẻ 1px),
-   để khung không phải cuộn chung; chỉ khi các mục không co đã cao hơn cả khung thì danh sách mục mới cuộn */
-.panelSectionMinHeight{min-height:45px}
+/* mục có thể rất dài (vd Lịch sử): cao tối đa một khoảng cố định, dài hơn thì chỉ cuộn trong mục này */
+.panelSectionLimited .panelSectionBody{max-height:360px;overflow-y:auto}
 /* hàng tiêu đề nền xám, tách khỏi nội dung bên dưới (thu gọn thì chỉ còn đường kẻ của mục) */
 .panelSectionHead{flex:none;display:flex;align-items:center;gap:4px;padding:4px 8px 4px 6px;background:var(--surface-2);border-bottom:1px solid var(--line)}
 .panelSection[data-collapsed="true"] .panelSectionHead{border-bottom:0}
@@ -47,7 +42,7 @@
 .panelSectionAction :is(a,button):hover{background:var(--hover)}
 .panelSectionAdd{display:inline-grid;place-items:center;width:32px;height:32px;border:0;border-radius:8px;background:none;color:var(--muted);cursor:pointer;flex:none}
 .panelSectionAdd:hover{background:var(--hover);color:var(--accent)}
-.panelSectionBody{padding:14px 20px;min-height:0;overflow-y:auto}
+.panelSectionBody{padding:14px 20px}
 /* khung trượt (màn hình hẹp) che cả trang: giữ cuộn trong khung, không cuộn trang phía sau */
 .sheetSections .panelSectionBody{overscroll-behavior:contain}
 .panelSectionBodyTight{padding:12px 14px}
