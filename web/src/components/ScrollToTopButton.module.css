@@ -1,0 +1,11 @@
+/* Nút "Lên đầu trang" (ScrollToTopButton.tsx): nút tròn màu chữ chính (đậm trên nền sáng, sáng trên nền tối) ở góc phải dưới;
+   nằm dưới khung nổi (Ghi chú, Mẫu xuất file) khi chồng nhau */
+.button{position:fixed;right:var(--scroll-top-right,28px);bottom:calc(var(--scroll-top-bottom,24px) + env(safe-area-inset-bottom,0px));z-index:39;width:44px;height:44px;border:0;border-radius:50%;
+  display:grid;place-items:center;background:var(--fg);color:var(--surface);box-shadow:var(--shadow-lg),var(--shadow);cursor:pointer;
+  transition:opacity .18s,transform .15s,right .18s ease-out,bottom .18s ease-out,background .15s}
+.button:hover{background:color-mix(in srgb,var(--fg) 82%,var(--surface));transform:translateY(-1px)}
+.button:focus-visible{outline:3px solid color-mix(in srgb,var(--focus) 40%,transparent);outline-offset:3px}
+/* còn ở gần đầu trang: ẩn (mờ dần, không bấm được) */
+.button[data-shown="false"]{opacity:0;transform:translateY(8px);pointer-events:none}
+@media (prefers-reduced-motion:reduce){.button{transition:none}}
+@media (max-width:560px){.button{right:var(--scroll-top-right,20px)}}
