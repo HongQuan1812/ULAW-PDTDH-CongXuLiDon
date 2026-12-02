@@ -124,22 +124,53 @@ export function FormInfoPanel({ panel, title = DEFAULT_PANEL_TITLE, children }: 
   // Màn hình rộng: mục cuộn riêng (vd Lịch sử) cuộn tới đáy / đỉnh thì lăn tiếp cuộn luôn trang, không phải rê chuột
   useWheelPassThrough(sideRef, !panel.isNarrow && panel.isOpen);
 
-  // Màn hình rộng: thẻ dài hơn phần màn hình dưới chỗ dính thì đặt data-tall (CSS bỏ dính, thẻ cuộn theo trang);
-  // đo lại khi thẻ đổi cỡ (mở / thu gọn mục) hoặc cửa sổ đổi cỡ
+  // Màn hình rộng: thẻ dài hơn phần màn hình dưới chỗ dính thì đặt data-tall (CSS bỏ dính, thẻ cuộn theo trang)
   useLayoutEffect(() => {
     const side = sideRef.current;
     if (panel.isNarrow || !panel.isOpen || !side) return;
+    // khoảng đẩy thẻ xuống khi dài (margin-top), để thẻ đứng yên chỗ đang thấy thay vì bay lên đầu trang
+    let tallOffset = 0;
+    const setTallOffset = (offset: number) => {
+      tallOffset = offset;
+      side.style.setProperty('--tall-offset', `${offset}px`);
+    };
+
+    // Đo khi thẻ đổi cỡ (mở / thu gọn mục) hoặc cửa sổ đổi cỡ:
+    // vừa chuyển sang dài thì giữ thẻ đúng chỗ đang thấy; vừa màn hình lại thì dính như cũ
     const measure = () => {
       const stickyTop = parseFloat(getComputedStyle(side).top) || 0;
-      side.dataset.tall = String(side.offsetHeight > window.innerHeight - stickyTop - 24);
+      const isTall = side.offsetHeight > window.innerHeight - stickyTop - 24;
+      const wasTall = side.dataset.tall === 'true';
+      if (isTall && !wasTall) {
+        const shownTop = side.getBoundingClientRect().top;
+        side.dataset.tall = 'true';
+        setTallOffset(0);
+        setTallOffset(Math.max(0, shownTop - side.getBoundingClientRect().top));
+      } else if (!isTall && wasTall) {
+        side.dataset.tall = 'false';
+        setTallOffset(0);
+      } else {
+        side.dataset.tall = String(isTall);
+      }
     };
+
+    // Thẻ dài, cuộn ngược lên mà phía trên thẻ hở ra: kéo thẻ lên theo (bớt khoảng đẩy), không bao giờ đẩy xuống lại
+    const followScrollUp = () => {
+      if (side.dataset.tall !== 'true' || tallOffset === 0) return;
+      const stickyTop = parseFloat(getComputedStyle(side).top) || 0;
+      const gap = side.getBoundingClientRect().top - stickyTop;
+      if (gap > 0) setTallOffset(Math.max(0, tallOffset - gap));
+    };
+
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(side);
     window.addEventListener('resize', measure);
+    window.addEventListener('scroll', followScrollUp, { passive: true });
     return () => {
       observer.disconnect();
       window.removeEventListener('resize', measure);
+      window.removeEventListener('scroll', followScrollUp);
     };
   }, [panel.isNarrow, panel.isOpen]);
 

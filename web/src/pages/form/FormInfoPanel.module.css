@@ -2,9 +2,10 @@
 
 /* màn hình rộng: thẻ nằm cột bên phải, cao bằng tiêu đề cộng các mục (không giới hạn theo màn hình):
    - thẻ vừa màn hình: dính ở trên khi cuộn trang, ngay dưới thanh menu
-   - thẻ dài hơn màn hình (data-tall, FormInfoPanel đo và đặt): không dính, cuộn theo trang để xem hết */
+   - thẻ dài hơn màn hình (data-tall, FormInfoPanel đo và đặt): không dính, cuộn theo trang để xem hết;
+     vừa chuyển sang dài thì đứng yên chỗ đang thấy (--tall-offset đẩy xuống), cuộn ngược lên thì thẻ trượt lên theo */
 .side{min-width:0;position:sticky;top:calc(var(--nav-h) + 24px + env(safe-area-inset-top,0px))}
-.side[data-tall="true"]{position:static}
+.side[data-tall="true"]{position:static;margin-top:var(--tall-offset,0px)}
 .card{display:grid;overflow:hidden;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg)}
 .head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 10px 10px 20px;border-bottom:1px solid var(--line)}
 .head h2{font-size:14px;font-weight:600}
