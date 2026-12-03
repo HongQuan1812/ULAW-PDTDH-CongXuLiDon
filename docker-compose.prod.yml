@@ -39,7 +39,10 @@ services:
     # Không mở cổng ra ngoài: chỉ api gọi tới, qua mạng nội bộ của compose
     volumes:
       - postgres-data:/var/lib/postgresql
-      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+      # script tạo user, database của dự án (chạy một lần, lúc volume còn trống): lấy từ mã nguồn.
+      # CI/CD (docker/deploy.sh) đặt SOURCE_DIR = mã nguồn runner vừa tải về, vì "./" tính từ DEPLOY_DIR, nơi không có thư mục này;
+      # chạy tay ở thư mục repo thì không đặt, "./" chính là repo
+      - ${SOURCE_DIR:-.}/docker/postgres/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U ${APP_DB_USER} -d ${APP_DB_NAME}']
       interval: 5s
