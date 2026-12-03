@@ -2,7 +2,8 @@
    (vd Hiện CCCD) nằm ngay sau nút Lọc. Mỗi lúc chỉ mở một bảng nổi. */
 import { useCallback, useState, type ReactNode } from 'react';
 import { FilterPanel } from './FilterPanel';
-import { FilterIcon, SearchIcon, SortIcon } from './icons';
+import { FilterIcon, SortIcon } from './icons';
+import { SearchField } from './SearchField';
 import { SortPanel } from './SortPanel';
 import { createFilterRule, isFilterActive, type FieldOption, type FilterRule, type SortRules, type TableField } from './tableTools';
 import { ToolPopover } from './ToolPopover';
@@ -56,16 +57,7 @@ export function TableToolbar<Row>(props: TableToolbarProps<Row>) {
 
   return (
     <div className={styles.toolbar}>
-      <label className={styles.search}>
-        <SearchIcon />
-        <input
-          type="search"
-          placeholder={searchPlaceholder}
-          aria-label={searchLabel}
-          value={query}
-          onChange={(event) => onQueryChange(event.target.value)}
-        />
-      </label>
+      <SearchField placeholder={searchPlaceholder} aria-label={searchLabel} value={query} onValueChange={onQueryChange} />
       <div className={styles.toolButtons}>
         <ToolPopover
           label="Sắp xếp"
