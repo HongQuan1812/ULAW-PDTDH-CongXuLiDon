@@ -1,13 +1,13 @@
 /* Nhớ cách xem của từng bảng (chữ tìm kiếm, sắp xếp, lọc, trang đang xem) khi đi qua trang khác rồi quay lại,
    Chỉ giữ trong bộ nhớ: tải lại trang thì về ban đầu,
    đăng nhập hoặc đăng xuất thì xóa hết (gọi clearTableStates). */
-import type { FilterRule, SortRules } from './tableTools';
+import type { FilterGroup, SortRules } from './tableTools';
 
 /** Cách xem của một bảng. */
 export interface TableViewState {
   query: string;
   sorting: SortRules;
-  filterRules: FilterRule[];
+  filters: FilterGroup;
   /** Trang đang xem, đếm từ 0 */
   pageIndex: number;
 }

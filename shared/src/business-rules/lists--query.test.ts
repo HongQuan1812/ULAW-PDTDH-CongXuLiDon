@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { ListQuery } from '../aux-schema/lists';
-import { applyListQuery, filterOptionsOf, filterRows, sortRows, type TableField } from './lists--query';
+import type { FilterJoin, ListFilter, ListFilterGroup, ListFilterNode, ListQuery } from '../aux-schema/lists';
+import { activeFilterRules, applyListQuery, filterOptionsOf, filterRows, sortRows, type TableField } from './lists--query';
 
 /* Dữ liệu thử: một bảng đơn nhỏ, có ô trống ở cột số tín chỉ và cột người xử lí. */
 interface TestRow {
@@ -45,7 +45,26 @@ const codesOf = (rows: readonly TestRow[]) => rows.map((row) => row.code);
  * @param changes  phần khác mặc định
  * @returns        lần hỏi trang
  */
-const listQueryOf = (changes: Partial<ListQuery>): ListQuery => ({ page: 1, pageSize: 2, search: '', sort: [], filters: [], ...changes });
+const listQueryOf = (changes: Partial<ListQuery>): ListQuery => ({ page: 1, pageSize: 2, search: '', sort: [], filters: NO_FILTERS, ...changes });
+
+/** Nhóm lọc không có mục nào (không lọc). */
+const NO_FILTERS: ListFilterGroup = { join: 'and', children: [] };
+
+/**
+ * Một nhóm lọc cho gọn.
+ * @param join      cách nối
+ * @param children  các mục
+ * @returns         nhóm lọc
+ */
+const groupOf = (join: FilterJoin, ...children: ListFilterNode[]): ListFilterGroup => ({ join, children });
+
+/**
+ * Điều kiện "=" cho gọn.
+ * @param fieldKey  cột
+ * @param value     giá trị
+ * @returns         điều kiện lọc
+ */
+const equals = (fieldKey: string, value: string): ListFilter => ({ fieldKey, operator: 'equals', value, from: '', to: '' });
 
 describe('sortRows', () => {
   it('xếp nhiều cột: cột đầu trước, bằng nhau thì xét cột sau; số trong chữ so theo giá trị', () => {
@@ -61,8 +80,30 @@ describe('sortRows', () => {
 
 describe('filterRows', () => {
   it('tìm được theo chữ thêm (không hiện trong ô), vd CCCD đầy đủ', () => {
-    expect(filterRows(ROWS, FIELDS, '079100000004', [])).toEqual([]);
-    expect(codesOf(filterRows(ROWS, FIELDS, '079100000004', [], (row) => [row.fullCccd]))).toEqual(['A-3']);
+    expect(filterRows(ROWS, FIELDS, '079100000004', NO_FILTERS)).toEqual([]);
+    expect(codesOf(filterRows(ROWS, FIELDS, '079100000004', NO_FILTERS, (row) => [row.fullCccd]))).toEqual(['A-3']);
+  });
+
+  it('Và: thỏa tất cả; Hoặc: thỏa ít nhất một', () => {
+    expect(codesOf(filterRows(ROWS, FIELDS, '', groupOf('and', equals('status', 'xet'), equals('handler', 'cb-1'))))).toEqual(['A-2']);
+    expect(codesOf(filterRows(ROWS, FIELDS, '', groupOf('or', equals('status', 'nop'), equals('status', 'duyet'))))).toEqual(['A-10', 'A-1']);
+  });
+
+  it('nhóm lồng nhau: Người xử lí = cb-1 Và (Đang xét Hoặc Đã duyệt)', () => {
+    const filters = groupOf('and', equals('handler', 'cb-1'), groupOf('or', equals('status', 'xet'), equals('status', 'duyet')));
+    expect(codesOf(filterRows(ROWS, FIELDS, '', filters))).toEqual(['A-2', 'A-1']);
+  });
+
+  it('bỏ qua mục chưa có tác dụng: điều kiện chưa chọn giá trị, nhóm trống; Hoặc với một điều kiện trống không làm mất dòng nào', () => {
+    expect(filterRows(ROWS, FIELDS, '', groupOf('or', equals('status', 'nop'), equals('status', '')))).toHaveLength(1);
+    expect(filterRows(ROWS, FIELDS, '', groupOf('and', groupOf('or'), equals('status', '')))).toHaveLength(4);
+  });
+});
+
+describe('activeFilterRules', () => {
+  it('lấy mọi điều kiện có tác dụng, kể cả trong nhóm con', () => {
+    const filters = groupOf('and', equals('handler', 'cb-1'), groupOf('or', equals('status', 'xet'), equals('status', '')));
+    expect(activeFilterRules(filters).map((rule) => rule.value)).toEqual(['cb-1', 'xet']);
   });
 });
 
@@ -91,7 +132,7 @@ describe('applyListQuery', () => {
     const filtered = applyListQuery(
       ROWS,
       FIELDS,
-      listQueryOf({ search: 'dang xet', filters: [{ fieldKey: 'handler', operator: 'equals', value: 'cb-2', from: '', to: '' }] }),
+      listQueryOf({ search: 'dang xet', filters: groupOf('and', equals('handler', 'cb-2')) }),
       defaultSorting,
     );
     expect(codesOf(filtered.rows)).toEqual(['A-3']);

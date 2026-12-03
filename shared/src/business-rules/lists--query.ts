@@ -1,7 +1,16 @@
 /* Tìm kiếm, lọc, sắp xếp, chia trang một bảng danh sách.
    Máy chủ (API giả và backend) dùng applyListQuery() để trả một trang; trình duyệt dùng các hàm nhỏ để hiện ô,
    lấy lựa chọn lọc (bảng còn tải hết một lượt, vd Quản lí loại đơn). Chỉ có hàm thuần, không có giao diện. */
-import type { FieldOption, FieldType, ListFilter, ListQuery, ListSortRule } from '../aux-schema/lists';
+import {
+  isFilterGroup,
+  type FieldOption,
+  type FieldType,
+  type ListFilter,
+  type ListFilterGroup,
+  type ListFilterNode,
+  type ListQuery,
+  type ListSortRule,
+} from '../aux-schema/lists';
 import { formatDate, formatDateTime, normalizeText } from './lists--display-text';
 
 /* ---------- Khai báo cột ---------- */
@@ -119,12 +128,22 @@ export function sortRows<Row>(rows: readonly Row[], fields: readonly TableField<
 /* ---------- Lọc ---------- */
 
 /**
- * Điều kiện lọc đã có giá trị chưa. Điều kiện chưa có giá trị thì không lọc gì và không được đếm.
- * @param filter  điều kiện lọc
- * @returns       true nếu đang có tác dụng
+ * Mục lọc có tác dụng chưa. Điều kiện chưa có giá trị, nhóm chưa có điều kiện nào có giá trị thì không lọc gì và không được đếm.
+ * @param node  điều kiện hoặc nhóm lọc
+ * @returns     true nếu đang có tác dụng
  */
-export function isFilterActive(filter: ListFilter): boolean {
-  return filter.operator === 'range' ? Boolean(filter.from || filter.to) : filter.value !== '';
+export function isFilterActive(node: ListFilterNode): boolean {
+  if (isFilterGroup(node)) return node.children.some(isFilterActive);
+  return node.operator === 'range' ? Boolean(node.from || node.to) : node.value !== '';
+}
+
+/**
+ * Mọi điều kiện đang có tác dụng trong một nhóm lọc, kể cả trong nhóm con (để đếm, để biết cột nào đang bị lọc).
+ * @param group  nhóm lọc
+ * @returns      các điều kiện, theo thứ tự trên bảng Lọc
+ */
+export function activeFilterRules(group: ListFilterGroup): ListFilter[] {
+  return group.children.flatMap((node) => (isFilterGroup(node) ? activeFilterRules(node) : isFilterActive(node) ? [node] : []));
 }
 
 /**
@@ -161,7 +180,7 @@ function matchesFilter<Row>(field: TableField<Row>, filter: ListFilter, row: Row
  * @param rows             toàn bộ dữ liệu
  * @param fields           các cột của bảng
  * @param search           chữ trong ô tìm kiếm: dòng có ít nhất một ô chứa chữ này (không phân biệt dấu)
- * @param filters          các điều kiện lọc: dòng phải thỏa tất cả điều kiện đang có tác dụng
+ * @param filters          nhóm lọc gốc: dòng phải thỏa nhóm (mục chưa có tác dụng, cột không có trong bảng thì bỏ qua)
  * @param extraSearchText  tùy chọn: chữ không hiện trong ô nhưng vẫn tìm được, vd số CCCD đầy đủ khi người xem có quyền
  * @returns                các dòng còn lại, giữ thứ tự cũ
  */
@@ -169,14 +188,22 @@ export function filterRows<Row>(
   rows: readonly Row[],
   fields: readonly TableField<Row>[],
   search: string,
-  filters: readonly ListFilter[],
+  filters: ListFilterGroup,
   extraSearchText?: (row: Row) => readonly string[],
 ): Row[] {
   const keyword = normalizeText(search.trim());
-  const activeFilters = filters.filter(isFilterActive).flatMap((filter) => {
-    const field = fields.find((candidate) => candidate.key === filter.fieldKey);
-    return field ? [{ field, filter }] : [];
-  });
+
+  // Dòng thỏa một mục lọc: điều kiện thì so ô của cột; nhóm thì các mục có tác dụng nối bằng Và / Hoặc (không còn mục nào: thỏa)
+  const isApplicable = (node: ListFilterNode): boolean =>
+    isFilterGroup(node) ? node.children.some(isApplicable) : isFilterActive(node) && fields.some((field) => field.key === node.fieldKey);
+  const matchesNode = (node: ListFilterNode, row: Row): boolean => {
+    if (!isFilterGroup(node)) return matchesFilter(fields.find((field) => field.key === node.fieldKey)!, node, row);
+    const applicableChildren = node.children.filter(isApplicable);
+    if (!applicableChildren.length) return true;
+    return node.join === 'and'
+      ? applicableChildren.every((child) => matchesNode(child, row))
+      : applicableChildren.some((child) => matchesNode(child, row));
+  };
 
   // Dòng khớp ô tìm kiếm: một ô đang hiện, hoặc một chữ thêm, chứa từ khóa
   const matchesSearch = (row: Row) =>
@@ -184,7 +211,7 @@ export function filterRows<Row>(
     (extraSearchText?.(row) ?? []).some((text) => normalizeText(text).includes(keyword));
 
   return rows.filter(
-    (row) => (!keyword || matchesSearch(row)) && activeFilters.every(({ field, filter }) => matchesFilter(field, filter, row)),
+    (row) => (!keyword || matchesSearch(row)) && matchesNode(filters, row),
   );
 }
 

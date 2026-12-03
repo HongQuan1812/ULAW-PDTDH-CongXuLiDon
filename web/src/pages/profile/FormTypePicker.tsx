@@ -8,7 +8,7 @@ import { newFormForApplicantPath, newFormPath, type ReturnState } from '../../ap
 import { LoadError } from '../../components/LoadError';
 import { Modal } from '../../components/Modal';
 import { Highlight } from '../../components/table/Highlight';
-import { SearchIcon } from '../../components/table/icons';
+import { SearchField } from '../../components/table/SearchField';
 import { normalizeText } from '../../lib/search';
 import tableStyles from '../../components/table/table.module.css';
 import styles from './FormTypePicker.module.css';
@@ -113,25 +113,21 @@ function FormTypeList({
 
   return (
     <>
-      <label className={tableStyles.search}>
-        <SearchIcon />
-        <input
-          type="search"
-          placeholder="Tìm theo tên, mã đơn, mô tả"
-          aria-label="Tìm loại đơn"
-          autoComplete="off"
-          role="combobox"
-          aria-expanded="true"
-          aria-controls={listId}
-          aria-activedescendant={matches.length ? optionId(shownIndex) : undefined}
-          value={query}
-          onChange={(event) => {
-            setQuery(event.target.value);
-            setSelectedIndex(0);
-          }}
-          onKeyDown={handleKeyDown}
-        />
-      </label>
+      <SearchField
+        placeholder="Tìm theo tên, mã đơn, mô tả"
+        aria-label="Tìm loại đơn"
+        autoComplete="off"
+        role="combobox"
+        aria-expanded="true"
+        aria-controls={listId}
+        aria-activedescendant={matches.length ? optionId(shownIndex) : undefined}
+        value={query}
+        onValueChange={(nextQuery) => {
+          setQuery(nextQuery);
+          setSelectedIndex(0);
+        }}
+        onKeyDown={handleKeyDown}
+      />
 
       <div className={styles.list} id={listId} ref={listRef} role="listbox" aria-label="Các loại đơn đang nhận đơn">
         {matches.length ? (

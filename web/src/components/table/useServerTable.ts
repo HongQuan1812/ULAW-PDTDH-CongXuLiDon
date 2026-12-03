@@ -10,7 +10,7 @@ import { listQueryParams, type FieldOption, type ListQuery } from '@ulaw/shared'
 import type { ListPage, ListSource } from '../../api/lists';
 import { loadErrorMessage } from '../LoadError';
 import { readTableState, saveTableState } from './tableStateStore';
-import { isFilterActive, toListFilters, type FilterRule, type SortRules } from './tableTools';
+import { createFilterGroup, isFilterActive, toListFilters, type FilterGroup, type SortRules } from './tableTools';
 
 /** Thời gian chờ sau lần gõ cuối rồi mới tìm trên máy chủ. */
 const SEARCH_DEBOUNCE_MS = 300;
@@ -29,9 +29,9 @@ interface ServerTableOptions<Row> {
   /** Số dòng mỗi trang (cũng là số dòng mỗi lần tải) */
   pageSize: number;
   /** Tùy chọn: điều kiện lọc do nơi khác giữ (vd ô thống kê bấm để lọc). Bỏ trống thì hook tự giữ */
-  filterRules?: FilterRule[];
-  /** Đi kèm filterRules: gọi khi người dùng đổi điều kiện lọc */
-  onFilterRulesChange?: (nextFilterRules: FilterRule[]) => void;
+  filters?: FilterGroup;
+  /** Đi kèm filters: gọi khi người dùng đổi điều kiện lọc */
+  onFiltersChange?: (nextFilters: FilterGroup) => void;
 }
 
 /** Trạng thái và dữ liệu của một bảng phân trang ở máy chủ. */
@@ -43,8 +43,8 @@ export interface ServerTable<Row> {
   searchText: string;
   sorting: SortRules;
   setSorting: (nextSorting: SortRules) => void;
-  filterRules: FilterRule[];
-  setFilterRules: (nextFilterRules: FilterRule[]) => void;
+  filters: FilterGroup;
+  setFilters: (nextFilters: FilterGroup) => void;
   /** Trang đang xem (hoặc vừa bấm, đang tải), đếm từ 0 */
   pageIndex: number;
   setPageIndex: (nextPageIndex: number) => void;
@@ -83,11 +83,11 @@ function pageQueryKey<Row>(source: ListSource<Row>, listQuery: ListQuery): reado
  * Chuỗi đại diện cho điều kiện tìm, sắp xếp, lọc; đổi chuỗi này là đổi kết quả, phải về trang 1.
  * @param searchText   chữ tìm đã gửi
  * @param sorting      các dòng sắp xếp
- * @param filterRules  các điều kiện lọc (chỉ tính điều kiện đang có tác dụng)
+ * @param filters  các điều kiện lọc (chỉ tính điều kiện đang có tác dụng)
  * @returns            chuỗi JSON
  */
-function criteriaKeyOf(searchText: string, sorting: SortRules, filterRules: readonly FilterRule[]): string {
-  return JSON.stringify([searchText.trim(), sorting, toListFilters(filterRules)]);
+function criteriaKeyOf(searchText: string, sorting: SortRules, filters: FilterGroup): string {
+  return JSON.stringify([searchText.trim(), sorting, toListFilters(filters)]);
 }
 
 /**
@@ -100,8 +100,8 @@ export function useServerTable<Row>({
   tableId,
   source,
   pageSize,
-  filterRules: controlledFilterRules,
-  onFilterRulesChange,
+  filters: controlledFilters,
+  onFiltersChange,
 }: ServerTableOptions<Row>): ServerTable<Row> {
   const queryClient = useQueryClient();
 
@@ -110,12 +110,12 @@ export function useServerTable<Row>({
   const [query, setQuery] = useState(saved?.query ?? '');
   const [searchText, setSearchText] = useState(saved?.query ?? '');
   const [sorting, setSorting] = useState<SortRules>(saved?.sorting ?? []);
-  const [ownFilterRules, setOwnFilterRules] = useState<FilterRule[]>(saved?.filterRules ?? []);
-  const filterRules = controlledFilterRules ?? ownFilterRules;
+  const [ownFilters, setOwnFilters] = useState<FilterGroup>(() => saved?.filters ?? createFilterGroup());
+  const filters = controlledFilters ?? ownFilters;
 
   // Trang người dùng chọn, kèm điều kiện lúc chọn: điều kiện đã đổi thì xem trang 1
   // (tính ngay khi vẽ, để không gửi nhầm "trang 5 của bộ lọc mới" lên máy chủ)
-  const criteriaKey = criteriaKeyOf(searchText, sorting, filterRules);
+  const criteriaKey = criteriaKeyOf(searchText, sorting, filters);
   const [pageChoice, setPageChoice] = useState(() => ({ pageIndex: saved?.pageIndex ?? 0, criteriaKey }));
   const isBrowsingPages = pageChoice.criteriaKey === criteriaKey;
   const pageIndex = isBrowsingPages ? pageChoice.pageIndex : 0;
@@ -123,8 +123,8 @@ export function useServerTable<Row>({
 
   // Nhớ lại mỗi khi cách xem thay đổi
   useEffect(() => {
-    saveTableState(tableId, { query, sorting, filterRules, pageIndex });
-  }, [tableId, query, sorting, filterRules, pageIndex]);
+    saveTableState(tableId, { query, sorting, filters, pageIndex });
+  }, [tableId, query, sorting, filters, pageIndex]);
 
   // Ngừng gõ một lúc thì mới tìm trên máy chủ
   useEffect(() => {
@@ -139,7 +139,7 @@ export function useServerTable<Row>({
     pageSize,
     search: searchText.trim(),
     sort: sorting,
-    filters: toListFilters(filterRules),
+    filters: toListFilters(filters),
   };
   const listQueryKey = JSON.stringify(listQueryParams(listQuery));
   const pageQuery = useQuery({
@@ -174,9 +174,9 @@ export function useServerTable<Row>({
   }, [canPrefetch, pageData, pageSize, listQueryKey, queryClient, source]);
 
   // Đổi lọc: báo nơi giữ điều kiện lọc (nếu có), không thì tự giữ
-  const setFilterRules = (nextFilterRules: FilterRule[]) => {
-    setOwnFilterRules(nextFilterRules);
-    onFilterRulesChange?.(nextFilterRules);
+  const setFilters = (nextFilters: FilterGroup) => {
+    setOwnFilters(nextFilters);
+    onFiltersChange?.(nextFilters);
   };
 
   const total = pageData?.total ?? 0;
@@ -186,8 +186,8 @@ export function useServerTable<Row>({
     searchText,
     sorting,
     setSorting,
-    filterRules,
-    setFilterRules,
+    filters,
+    setFilters,
     pageIndex,
     setPageIndex,
     pageSize,
@@ -196,7 +196,7 @@ export function useServerTable<Row>({
     rows: pageData?.rows ?? [],
     total,
     filterOptions: pageData?.filterOptions ?? NO_FILTER_OPTIONS,
-    hasCriteria: searchText.trim() !== '' || filterRules.some(isFilterActive),
+    hasCriteria: searchText.trim() !== '' || isFilterActive(filters),
     isFirstLoad: pageQuery.isPending,
     isPageLoading,
     errorMessage: loadErrorMessage(pageQuery),

@@ -2,9 +2,10 @@
    (vd Hiện CCCD) nằm ngay sau nút Lọc. Mỗi lúc chỉ mở một bảng nổi. */
 import { useCallback, useState, type ReactNode } from 'react';
 import { FilterPanel } from './FilterPanel';
-import { FilterIcon, SearchIcon, SortIcon } from './icons';
+import { FilterIcon, SortIcon } from './icons';
+import { SearchField } from './SearchField';
 import { SortPanel } from './SortPanel';
-import { createFilterRule, isFilterActive, type FieldOption, type FilterRule, type SortRules, type TableField } from './tableTools';
+import { activeFilterRules, createFilterRule, type FieldOption, type FilterGroup, type SortRules, type TableField } from './tableTools';
 import { ToolPopover } from './ToolPopover';
 import styles from './table.module.css';
 
@@ -22,8 +23,8 @@ interface TableToolbarProps<Row> {
   onSortingChange: (sorting: SortRules) => void;
   /** Câu giải thích thứ tự mặc định trong bảng Sắp xếp */
   defaultSortNote: string;
-  filterRules: FilterRule[];
-  onFilterRulesChange: (filterRules: FilterRule[]) => void;
+  filters: FilterGroup;
+  onFiltersChange: (filters: FilterGroup) => void;
   /** Cột của điều kiện lọc mới thêm, vd 'status' */
   defaultFilterKey: string;
   /** Tùy chọn: các nút thêm, nằm ngay sau nút Lọc, vd <CccdToggleButton> */
@@ -39,7 +40,7 @@ type OpenTool = 'sort' | 'filter' | null;
  */
 export function TableToolbar<Row>(props: TableToolbarProps<Row>) {
   const { fields, filterOptions, query, onQueryChange, searchPlaceholder, searchLabel } = props;
-  const { sorting, onSortingChange, defaultSortNote, filterRules, onFilterRulesChange, defaultFilterKey, extraButtons } = props;
+  const { sorting, onSortingChange, defaultSortNote, filters, onFiltersChange, defaultFilterKey, extraButtons } = props;
   const [openTool, setOpenTool] = useState<OpenTool>(null);
 
   // Bấm nút: mở bảng của nút (đóng bảng kia), bấm lại thì đóng.
@@ -49,23 +50,14 @@ export function TableToolbar<Row>(props: TableToolbarProps<Row>) {
       setOpenTool(null);
       return;
     }
-    if (tool === 'filter' && !filterRules.length) onFilterRulesChange([createFilterRule(defaultFilterKey)]);
+    if (tool === 'filter' && !filters.children.length) onFiltersChange({ ...filters, children: [createFilterRule(defaultFilterKey)] });
     setOpenTool(tool);
   };
   const close = useCallback(() => setOpenTool(null), []);
 
   return (
     <div className={styles.toolbar}>
-      <label className={styles.search}>
-        <SearchIcon />
-        <input
-          type="search"
-          placeholder={searchPlaceholder}
-          aria-label={searchLabel}
-          value={query}
-          onChange={(event) => onQueryChange(event.target.value)}
-        />
-      </label>
+      <SearchField placeholder={searchPlaceholder} aria-label={searchLabel} value={query} onValueChange={onQueryChange} />
       <div className={styles.toolButtons}>
         <ToolPopover
           label="Sắp xếp"
@@ -80,16 +72,17 @@ export function TableToolbar<Row>(props: TableToolbarProps<Row>) {
         <ToolPopover
           label="Lọc"
           icon={<FilterIcon />}
-          count={filterRules.filter(isFilterActive).length}
+          count={activeFilterRules(filters).length}
           open={openTool === 'filter'}
           onToggle={() => toggle('filter')}
           onClose={close}
+          wide
         >
           <FilterPanel
             fields={fields}
             filterOptions={filterOptions}
-            filterRules={filterRules}
-            onChange={onFilterRulesChange}
+            filters={filters}
+            onChange={onFiltersChange}
             defaultFieldKey={defaultFilterKey}
           />
         </ToolPopover>
