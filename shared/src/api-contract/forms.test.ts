@@ -34,9 +34,9 @@ describe('danh sách mọi đơn (Quản lí đơn)', () => {
 
   test('cột Ghi chú là cột số: sắp xếp theo số ghi chú, lọc theo khoảng', () => {
     const forms = [3, 0, 12].map((noteCount, index) => ({ ...managedForm, code: `XMM-2026-001-0000${index + 1}`, noteCount }) as ManagedFormSummary);
-    const sorted = applyListQuery(forms, MANAGED_FORM_LIST_FIELDS, { page: 1, pageSize: 10, search: '', sort: [{ id: 'noteCount', desc: true }], filters: [] }, FORM_LIST_DEFAULT_SORTING);
+    const sorted = applyListQuery(forms, MANAGED_FORM_LIST_FIELDS, { page: 1, pageSize: 10, search: '', sort: [{ id: 'noteCount', desc: true }], filters: { join: 'and', children: [] } }, FORM_LIST_DEFAULT_SORTING);
     expect(sorted.rows.map((form) => form.noteCount)).toEqual([12, 3, 0]);
-    const filtered = applyListQuery(forms, MANAGED_FORM_LIST_FIELDS, { page: 1, pageSize: 10, search: '', sort: [], filters: [{ fieldKey: 'noteCount', operator: 'range', value: '', from: '1', to: '' }] }, FORM_LIST_DEFAULT_SORTING);
+    const filtered = applyListQuery(forms, MANAGED_FORM_LIST_FIELDS, { page: 1, pageSize: 10, search: '', sort: [], filters: { join: 'and', children: [{ fieldKey: 'noteCount', operator: 'range', value: '', from: '1', to: '' }] } }, FORM_LIST_DEFAULT_SORTING);
     expect(filtered.rows.map((form) => form.noteCount).sort((a, b) => a - b)).toEqual([3, 12]);
   });
 
@@ -44,7 +44,7 @@ describe('danh sách mọi đơn (Quản lí đơn)', () => {
     const states = ['doneOnTime', 'none', 'onTrack', 'overdue', 'dueSoon', 'doneLate'] as const;
     const forms = states.map((deadlineState, index) => ({ ...managedForm, code: `XMM-2026-001-0000${index + 1}`, deadlineState }) as ManagedFormSummary);
     const listQuery = (sort: { id: string; desc: boolean }[], filters: { fieldKey: string; operator: 'equals'; value: string; from: string; to: string }[]) =>
-      applyListQuery(forms, MANAGED_FORM_LIST_FIELDS, { page: 1, pageSize: 10, search: '', sort, filters }, FORM_LIST_DEFAULT_SORTING).rows.map((form) => form.deadlineState);
+      applyListQuery(forms, MANAGED_FORM_LIST_FIELDS, { page: 1, pageSize: 10, search: '', sort, filters: { join: 'and', children: filters } }, FORM_LIST_DEFAULT_SORTING).rows.map((form) => form.deadlineState);
 
     expect(listQuery([{ id: 'deadlineState', desc: false }], [])).toEqual(['overdue', 'dueSoon', 'onTrack', 'none', 'doneLate', 'doneOnTime']);
     expect(listQuery([{ id: 'deadlineState', desc: true }], [])).toEqual(['doneOnTime', 'doneLate', 'none', 'onTrack', 'dueSoon', 'overdue']);
