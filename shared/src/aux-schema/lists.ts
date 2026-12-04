@@ -19,8 +19,8 @@ export const ListSortRuleSchema = z.object({
 });
 export type ListSortRule = z.infer<typeof ListSortRuleSchema>;
 
-/** Điều kiện lọc: "=" hoặc "Trong khoảng" (chỉ cột ngày và số). */
-export const FILTER_OPERATORS = ['equals', 'range'] as const;
+/** Điều kiện lọc: "=", "Trong khoảng" (chỉ cột ngày và số), "Chứa" / "Bắt đầu bằng" / "Kết thúc bằng" (chỉ cột chữ). */
+export const FILTER_OPERATORS = ['equals', 'range', 'contains', 'startsWith', 'endsWith'] as const;
 export type FilterOperator = (typeof FILTER_OPERATORS)[number];
 
 /** Một điều kiện lọc, nằm trong một nhóm lọc (ListFilterGroup). */
@@ -28,7 +28,7 @@ export const ListFilterSchema = z.object({
   /** Cột được lọc, trùng TableField.key */
   fieldKey: z.string().min(1),
   operator: z.enum(FILTER_OPERATORS),
-  /** Giá trị khi operator = 'equals' */
+  /** Giá trị khi operator khác 'range' */
   value: z.string().default(''),
   /** Hai đầu khoảng khi operator = 'range'; bỏ trống một đầu = không giới hạn đầu đó */
   from: z.string().default(''),

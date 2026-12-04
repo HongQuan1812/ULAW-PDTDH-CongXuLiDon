@@ -5,7 +5,7 @@ import { FilterPanel } from './FilterPanel';
 import { FilterIcon, SortIcon } from './icons';
 import { SearchField } from './SearchField';
 import { SortPanel } from './SortPanel';
-import { activeFilterRules, createFilterRule, type FieldOption, type FilterGroup, type SortRules, type TableField } from './tableTools';
+import { activeFilterRules, createFilterRule, defaultFilterOperator, type FieldOption, type FilterGroup, type SortRules, type TableField } from './tableTools';
 import { ToolPopover } from './ToolPopover';
 import styles from './table.module.css';
 
@@ -50,7 +50,9 @@ export function TableToolbar<Row>(props: TableToolbarProps<Row>) {
       setOpenTool(null);
       return;
     }
-    if (tool === 'filter' && !filters.children.length) onFiltersChange({ ...filters, children: [createFilterRule(defaultFilterKey)] });
+    if (tool === 'filter' && !filters.children.length) {
+      onFiltersChange({ ...filters, children: [createFilterRule(defaultFilterKey, defaultFilterOperator(fields, defaultFilterKey))] });
+    }
     setOpenTool(tool);
   };
   const close = useCallback(() => setOpenTool(null), []);

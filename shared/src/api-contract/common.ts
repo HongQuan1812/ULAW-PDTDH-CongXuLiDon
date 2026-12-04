@@ -103,7 +103,8 @@ function readSort(text: string | undefined, fieldKeys: ReadonlySet<string>): Lis
  * @param text        chữ trên đường dẫn; undefined = không gửi
  * @param fieldTypes  kiểu của từng cột trong bảng
  * @returns           nhóm lọc gốc (không gửi thì nhóm trống); sai dạng, lồng quá sâu, cột không có
- *                    hoặc lọc khoảng ở cột không phải số / ngày thì null
+ *                    lọc khoảng ở cột không phải số / ngày,
+ *                    hoặc lọc chứa / bắt đầu / kết thúc ở cột không phải chữ thì null
  */
 function readFilters(text: string | undefined, fieldTypes: ReadonlyMap<string, FieldType>): ListFilterGroup | null {
   if (!text) return { join: 'and', children: [] };
@@ -118,13 +119,15 @@ function readFilters(text: string | undefined, fieldTypes: ReadonlyMap<string, F
   const parsed = ListFilterGroupSchema.safeParse(json);
   if (!parsed.success) return null;
 
-  // Từng mục: nhóm con không lồng quá sâu; cột phải có trong bảng; "Trong khoảng" chỉ cho cột số, ngày
+  // Từng mục: nhóm con không lồng quá sâu; cột phải có trong bảng; "Trong khoảng" chỉ cho cột số, ngày; "Chứa"… chỉ cho cột chữ
   const isValidGroup = (group: ListFilterGroup, depth: number): boolean =>
     group.children.every((node) => {
       if (isFilterGroup(node)) return depth < MAX_FILTER_GROUP_DEPTH && isValidGroup(node, depth + 1);
       const type = fieldTypes.get(node.fieldKey);
       if (!type) return false;
-      return node.operator === 'equals' || type === 'number' || type === 'date' || type === 'datetime';
+      if (node.operator === 'equals') return true;
+      if (node.operator === 'range') return type === 'number' || type === 'date' || type === 'datetime';
+      return type === 'text';
     });
   return isValidGroup(parsed.data, 0) ? parsed.data : null;
 }
