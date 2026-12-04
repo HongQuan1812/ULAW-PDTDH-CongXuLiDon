@@ -66,6 +66,15 @@ const groupOf = (join: FilterJoin, ...children: ListFilterNode[]): ListFilterGro
  */
 const equals = (fieldKey: string, value: string): ListFilter => ({ fieldKey, operator: 'equals', value, from: '', to: '' });
 
+/**
+ * Điều kiện một ô bất kỳ cho gọn (=, Chứa, Bắt đầu bằng, Kết thúc bằng).
+ * @param fieldKey  cột
+ * @param operator  điều kiện
+ * @param value     giá trị
+ * @returns         điều kiện lọc
+ */
+const ruleOf = (fieldKey: string, operator: ListFilter['operator'], value: string): ListFilter => ({ fieldKey, operator, value, from: '', to: '' });
+
 describe('sortRows', () => {
   it('xếp nhiều cột: cột đầu trước, bằng nhau thì xét cột sau; số trong chữ so theo giá trị', () => {
     expect(codesOf(sortRows(ROWS, FIELDS, [{ id: 'code', desc: false }]))).toEqual(['A-1', 'A-2', 'A-3', 'A-10']);
@@ -82,6 +91,15 @@ describe('filterRows', () => {
   it('tìm được theo chữ thêm (không hiện trong ô), vd CCCD đầy đủ', () => {
     expect(filterRows(ROWS, FIELDS, '079100000004', NO_FILTERS)).toEqual([]);
     expect(codesOf(filterRows(ROWS, FIELDS, '079100000004', NO_FILTERS, (row) => [row.fullCccd]))).toEqual(['A-3']);
+  });
+
+  it('cột chữ: =, chứa, bắt đầu bằng, kết thúc bằng; không phân biệt hoa thường', () => {
+    const codesWhere = (operator: ListFilter['operator'], value: string) => codesOf(filterRows(ROWS, FIELDS, '', groupOf('and', ruleOf('code', operator, value))));
+    expect(codesWhere('equals', 'a-1')).toEqual(['A-1']);
+    expect(codesWhere('contains', '1')).toEqual(['A-10', 'A-1']);
+    expect(codesWhere('startsWith', 'a-1')).toEqual(['A-10', 'A-1']);
+    expect(codesWhere('endsWith', '0')).toEqual(['A-10']);
+    expect(codesWhere('endsWith', 'A')).toEqual([]);
   });
 
   it('Và: thỏa tất cả; Hoặc: thỏa ít nhất một', () => {

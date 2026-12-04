@@ -148,7 +148,7 @@ export function activeFilterRules(group: ListFilterGroup): ListFilter[] {
 
 /**
  * Một dòng có thỏa một điều kiện lọc không. Ô trống không thỏa điều kiện nào.
- * Chữ so khớp nguyên ô, không phân biệt hoa thường và dấu; ngày so theo ngày (bỏ giờ).
+ * Chữ so khớp nguyên ô, chứa, bắt đầu hoặc kết thúc bằng chữ đã gõ, không phân biệt hoa thường và dấu; ngày so theo ngày (bỏ giờ).
  * @param field   cột của điều kiện
  * @param filter  điều kiện lọc (đã có tác dụng)
  * @param row     dòng dữ liệu
@@ -158,9 +158,18 @@ function matchesFilter<Row>(field: TableField<Row>, filter: ListFilter, row: Row
   const rawValue = field.getValue(row);
   if (rawValue === null || rawValue === '') return false;
 
-  // Lựa chọn và chữ: phải bằng
+  // Lựa chọn: phải bằng
   if (field.type === 'select') return String(rawValue) === filter.value;
-  if (field.type === 'text') return normalizeText(String(rawValue)) === normalizeText(filter.value.trim());
+
+  // Chữ: bằng, chứa, bắt đầu bằng hoặc kết thúc bằng
+  if (field.type === 'text') {
+    const cellText = normalizeText(String(rawValue));
+    const typedText = normalizeText(filter.value.trim());
+    if (filter.operator === 'contains') return cellText.includes(typedText);
+    if (filter.operator === 'startsWith') return cellText.startsWith(typedText);
+    if (filter.operator === 'endsWith') return cellText.endsWith(typedText);
+    return cellText === typedText;
+  }
 
   // Số: bằng, hoặc trong khoảng
   if (field.type === 'number') {

@@ -68,9 +68,20 @@ export type FilterNode = FilterRule | FilterGroup;
  * @returns     danh sách [điều kiện, tên hiện]
  */
 export function filterOperators(type: FieldType): [FilterOperator, string][] {
-  return type === 'date' || type === 'datetime' || type === 'number'
-    ? [['equals', '='], ['range', 'Trong khoảng']]
-    : [['equals', '=']];
+  if (type === 'date' || type === 'datetime' || type === 'number') return [['equals', '='], ['range', 'Trong khoảng']];
+  if (type === 'text') return [['contains', 'Chứa'], ['startsWith', 'Bắt đầu bằng'], ['endsWith', 'Kết thúc bằng'], ['equals', '=']];
+  return [['equals', '=']];
+}
+
+/**
+ * Điều kiện lọc chọn sẵn khi thêm điều kiện hoặc đổi cột: cột chữ thì "Chứa", còn lại "=".
+ * @param fields    các cột của bảng
+ * @param fieldKey  cột được lọc
+ * @returns         điều kiện đầu tiên của filterOperators; không tìm thấy cột thì "="
+ */
+export function defaultFilterOperator(fields: readonly { key: string; type: FieldType }[], fieldKey: string): FilterOperator {
+  const field = fields.find((candidate) => candidate.key === fieldKey);
+  return (field && filterOperators(field.type)[0]?.[0]) ?? 'equals';
 }
 
 let nextFilterNodeId = 1;
@@ -78,10 +89,11 @@ let nextFilterNodeId = 1;
 /**
  * Tạo một điều kiện lọc trống trên một cột.
  * @param fieldKey  cột được lọc
+ * @param operator  điều kiện, mặc định "=" (thêm từ bảng Lọc thì truyền defaultFilterOperator của cột)
  * @returns         điều kiện lọc chưa có giá trị (chưa có tác dụng)
  */
-export function createFilterRule(fieldKey: string): FilterRule {
-  return { id: nextFilterNodeId++, fieldKey, operator: 'equals', value: '', from: '', to: '' };
+export function createFilterRule(fieldKey: string, operator: FilterOperator = 'equals'): FilterRule {
+  return { id: nextFilterNodeId++, fieldKey, operator, value: '', from: '', to: '' };
 }
 
 /**

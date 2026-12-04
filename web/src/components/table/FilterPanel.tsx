@@ -1,12 +1,13 @@
 /* Nội dung bảng nổi "Lọc": cây điều kiện lọc.
    Nhóm gốc gồm các điều kiện và nhóm con (lồng tối đa MAX_FILTER_GROUP_DEPTH tầng); mỗi nhóm nối các mục bằng Và hoặc Hoặc.
    Mỗi nhóm một đường dọc bên trái, nhánh ngang vào từng mục; Và màu xanh, Hoặc màu cam. Giữa hai mục là nút ghi cách nối, bấm để đổi cả nhóm.
-   Mỗi điều kiện: cột · "=" hoặc "Trong khoảng" · giá trị. */
+   Mỗi điều kiện: cột · điều kiện ("=", "Trong khoảng" ở cột số / ngày, "Chứa" / "Bắt đầu bằng" / "Kết thúc bằng" ở cột chữ) · giá trị. */
 import { Fragment } from 'react';
 import {
   MAX_FILTER_GROUP_DEPTH,
   createFilterGroup,
   createFilterRule,
+  defaultFilterOperator,
   filterOperators,
   isFilterGroup,
   removeFilterNode,
@@ -51,12 +52,12 @@ export function FilterPanel<Row>({ fields, filterOptions, filters, onChange, def
   const removeNode = (nodeId: number) => onChange(removeFilterNode(filters, nodeId));
 
   // Thêm vào một nhóm: một điều kiện trống, hoặc một nhóm con nối ngược với nhóm cha, có sẵn hai điều kiện trống
-  const addRule = (groupId: number) =>
-    changeGroup(groupId, (group) => ({ ...group, children: [...group.children, createFilterRule(defaultFieldKey)] }));
+  const newRule = () => createFilterRule(defaultFieldKey, defaultFilterOperator(fields, defaultFieldKey));
+  const addRule = (groupId: number) => changeGroup(groupId, (group) => ({ ...group, children: [...group.children, newRule()] }));
   const addGroup = (groupId: number) =>
     changeGroup(groupId, (group) => {
       const childJoin = group.join === 'and' ? 'or' : 'and';
-      const childGroup = createFilterGroup(childJoin, [createFilterRule(defaultFieldKey), createFilterRule(defaultFieldKey)]);
+      const childGroup = createFilterGroup(childJoin, [newRule(), newRule()]);
       return { ...group, children: [...group.children, childGroup] };
     });
   const toggleJoin = (groupId: number) =>
@@ -147,7 +148,9 @@ export function FilterPanel<Row>({ fields, filterOptions, filters, onChange, def
     return (
       <>
         <div className={`${styles.filterRule} ${rule.operator === 'range' ? styles.filterRuleRange : ''}`}>
-          <select aria-label="Cột" value={rule.fieldKey} onChange={(event) => changeRule(rule.id, { fieldKey: event.target.value, operator: 'equals', ...clearedValues })}>
+          <select aria-label="Cột" value={rule.fieldKey} onChange={(event) =>
+              changeRule(rule.id, { fieldKey: event.target.value, operator: defaultFilterOperator(fields, event.target.value), ...clearedValues })
+            }>
             {fields.map((candidate) => (
               <option key={candidate.key} value={candidate.key}>
                 {candidate.label}
@@ -157,7 +160,12 @@ export function FilterPanel<Row>({ fields, filterOptions, filters, onChange, def
           <select
             aria-label="Điều kiện"
             value={rule.operator}
-            onChange={(event) => changeRule(rule.id, { operator: event.target.value as FilterOperator, ...clearedValues })}
+            onChange={(event) => {
+              // Đổi giữa các điều kiện một ô (=, Chứa…) thì giữ chữ đã gõ; sang / bỏ "Trong khoảng" thì xóa
+              const operator = event.target.value as FilterOperator;
+              const keepValue = operator !== 'range' && rule.operator !== 'range';
+              changeRule(rule.id, keepValue ? { operator } : { operator, ...clearedValues });
+            }}
           >
             {filterOperators(field.type).map(([operator, label]) => (
               <option key={operator} value={operator}>
