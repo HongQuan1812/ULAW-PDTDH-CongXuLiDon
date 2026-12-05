@@ -8,9 +8,9 @@ export const PAGE_PATH: Record<Page, string> = {
   profile: '/thong-tin-ca-nhan',
   forms: '/quan-li-don',
   formTypes: '/quan-li-loai-don',
-  accounts: '/quan-li-tai-khoan',
   // Các trang trong Cấu hình nằm dưới /cau-hinh, nên mục Cấu hình trên menu sáng khi đang ở các trang này
   settings: '/cau-hinh',
+  accounts: '/cau-hinh/tai-khoan',
   emailSettings: '/cau-hinh/email',
   dataSources: '/cau-hinh/nguon-du-lieu',
   backups: '/cau-hinh/sao-luu',
