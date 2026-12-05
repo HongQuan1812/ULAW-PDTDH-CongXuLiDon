@@ -1,4 +1,4 @@
-/* Trang Quản lí tài khoản (#/quan-li-tai-khoan, chỉ Admin).
+/* Trang Quản lí tài khoản (#/cau-hinh/tai-khoan, trong Cấu hình, chỉ Admin).
    Bảng mọi tài khoản (người nộp đơn và cán bộ): họ tên (tài khoản của mình có nhãn "Bạn"), email, vai trò, SĐT, CCCD;
    tìm kiếm / Sắp xếp / Lọc / phân trang dùng chung với các bảng khác, mặc định xếp theo họ tên A → Z.
    Bấm một dòng: mở trang thông tin của tài khoản đó (dòng của mình → Thông tin cá nhân). Nút Sửa cuối dòng, nút "+ Tạo tài khoản" ở đầu thẻ,
@@ -18,6 +18,7 @@ import { TableToolbar } from '../../components/table/TableToolbar';
 import { displayText, type TableField } from '../../components/table/tableTools';
 import { useCccdToggle } from '../../components/table/CccdToggleButton';
 import { useServerTable } from '../../components/table/useServerTable';
+import { BackToSettings } from '../settings/BackToSettings';
 import { AccountDialog } from '../../features/accounts/AccountDialog';
 import { useAuth } from '../../features/auth/useAuth';
 import { EMPTY_TEXT } from '../../lib/format';
@@ -82,6 +83,7 @@ export function AccountsPage() {
 
   return (
     <div className={profileStyles.page}>
+      <BackToSettings />
       <section className={`${profileStyles.card} ${profileStyles.tableCard}`} aria-labelledby="accounts-title">
         <div className={profileStyles.sectionHead}>
           <div className={profileStyles.titleGroup}>
