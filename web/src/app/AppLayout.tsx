@@ -1,8 +1,10 @@
 /* Khung ứng dụng sau khi đăng nhập: thanh menu + vùng nội dung của từng trang.
    Đủ chỗ: menu nằm ngang trên cùng; thiếu chỗ thì ẩn tên tài khoản và nhãn ô vai trò trước;
    vẫn không đủ: thanh trên cùng + menu trượt ra từ bên trái; thanh trên cùng thiếu chỗ thì ẩn dải icon, rồi ẩn tên ứng dụng.
-   Chỉ xét theo chỗ trống, không theo bề rộng màn hình cố định, nên vai trò nào (nhiều hay ít mục) cũng thu gọn theo cùng một luật. */
+   Chỉ xét theo chỗ trống, không theo bề rộng màn hình cố định, nên vai trò nào (nhiều hay ít mục) cũng thu gọn theo cùng một luật.
+   Mục Cấu hình chỉ nằm trong menu trượt: menu ngang và dải icon không có; menu ngang có nút ☰ ở đầu để mở menu trượt. */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Navigate, NavLink, Outlet, useLocation } from 'react-router';
 import { PAGES, SETTINGS_PAGES, canSeePage, type Page } from '@ulaw/shared';
 import { useSession } from '../api/auth';
@@ -10,6 +12,7 @@ import { Avatar } from '../components/Avatar';
 import { CloseIcon } from '../components/CloseIcon';
 import { LoadError } from '../components/LoadError';
 import { RefreshButton } from '../components/RefreshButton';
+import { ScrollToTopButton } from '../components/ScrollToTopButton';
 import { AccountMenu } from './AccountMenu';
 import { DemoRoleSwitch } from '../features/auth/DemoRoleSwitch';
 import { useLogoutAction } from '../features/auth/useLogoutAction';
@@ -28,8 +31,12 @@ export function AppLayout() {
   const logout = useLogoutAction();
   const location = useLocation();
 
+  // Menu ngang đang mở menu trượt bằng nút ☰ ở đầu: tạm dùng kiểu menu trượt, đóng thì trả lại menu ngang
+  const [drawerForced, setDrawerForced] = useState(false);
+
   // Không đủ chỗ thì thu gọn dần: ẩn tên tài khoản và nhãn ô vai trò → menu trượt → ẩn dải icon → ẩn tên ứng dụng
-  const { navRef, iconNavRef, appNameRef, stage } = useMenuStage(session.data?.role);
+  const { navRef, iconNavRef, appNameRef, stage: measuredStage } = useMenuStage(session.data?.role, drawerForced);
+  const stage = drawerForced && !DRAWER_STAGES.includes(measuredStage) ? 'drawer' : measuredStage;
   const narrow = DRAWER_STAGES.includes(stage);
   const menuMode = narrow ? 'drawer' : stage === 'compact' ? 'compact' : 'bar';
   const topbarMode = stage === 'drawerNoIcons' ? 'noIcons' : stage === 'drawerMinimal' ? 'minimal' : 'full';
@@ -38,6 +45,10 @@ export function AppLayout() {
   // Menu tài khoản: giữ mở / đóng ở đây để đổi kiểu menu (ngang ↔ trượt) thì menu đang mở vẫn mở
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const barMenuButtonRef = useRef<HTMLButtonElement>(null);
+  const drawerRef = useRef<HTMLElement>(null);
+  const unforceTimerRef = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(unforceTimerRef.current), []);
 
   // Mở menu: đưa con trỏ bàn phím vào mục đầu tiên; bấm Esc thì đóng
   useEffect(() => {
@@ -65,14 +76,35 @@ export function AppLayout() {
   // Lần đầu đăng nhập, chưa xác nhận họ tên: sang màn Bổ sung thông tin
   if (!session.data.profileCompleted) return <Navigate to={ONBOARDING_PATH} replace />;
   const { user, role } = session.data;
-  // Các trang trong Cấu hình không có mục riêng, mở từ trang Cấu hình
+  // Các trang trong Cấu hình không có mục riêng, mở từ trang Cấu hình; chính mục Cấu hình chỉ có trong menu trượt
   const settingsPages: readonly Page[] = SETTINGS_PAGES;
   const visiblePages = PAGES.filter((page) => canSeePage(role, page) && !settingsPages.includes(page));
+  const barPages = visiblePages.filter((page) => page !== 'settings');
+  const menuPages = narrow ? visiblePages : barPages;
 
-  /** Đóng menu trượt và trả con trỏ bàn phím về nút mở menu. */
-  function closeDrawer() {
+  /**
+   * Đóng menu trượt; mở bằng nút ☰ của menu ngang thì trả lại menu ngang.
+   * @param returnFocus  true thì trả con trỏ bàn phím về nút đã mở menu (bấm chọn trang thì không)
+   */
+  function closeDrawer(returnFocus = true) {
     setOpen(false);
-    menuButtonRef.current?.focus();
+    if (!drawerForced) {
+      if (returnFocus) menuButtonRef.current?.focus();
+      return;
+    }
+    // Chờ menu trượt vào hết rồi mới trả lại menu ngang
+    unforceTimerRef.current = window.setTimeout(() => {
+      setDrawerForced(false);
+      if (returnFocus) requestAnimationFrame(() => barMenuButtonRef.current?.focus());
+    }, DRAWER_SLIDE_MS);
+  }
+
+  /** Nút ☰ ở đầu menu ngang: chuyển sang kiểu menu trượt (đang đóng) rồi mới mở, để menu trượt ra như ở màn hình hẹp. */
+  function openDrawerFromBar() {
+    window.clearTimeout(unforceTimerRef.current);
+    flushSync(() => setDrawerForced(true));
+    drawerRef.current?.getBoundingClientRect();
+    setOpen(true);
   }
 
   return (
@@ -95,7 +127,7 @@ export function AppLayout() {
 
         {/* Các trang dạng icon (rê chuột hiện tên trang), để chuyển trang nhanh mà không cần mở menu trượt */}
         <nav ref={iconNavRef} className={styles.iconNav} aria-label="Chuyển trang nhanh">
-          {visiblePages.map((page) => (
+          {barPages.map((page) => (
             <NavLink key={page} to={PAGE_PATH[page]} aria-label={PAGE_LABEL[page]} title={PAGE_LABEL[page]}>
               {PAGE_ICON[page]}
             </NavLink>
@@ -113,24 +145,42 @@ export function AppLayout() {
           />
         )}
       </header>
-      {drawerOpen && <div className={styles.backdrop} onClick={closeDrawer} />}
+      {drawerOpen && <div className={styles.backdrop} onClick={() => closeDrawer()} />}
 
       {/* Menu: các trang theo vai trò + tài khoản và nút đăng xuất */}
-      <aside id="drawer" className={`${styles.drawer} ${drawerOpen ? styles.open : ''}`} aria-label="Menu" inert={narrow && !open}>
+      <aside
+        ref={drawerRef}
+        id="drawer"
+        className={`${styles.drawer} ${drawerOpen ? styles.open : ''}`}
+        aria-label="Menu"
+        inert={narrow && !open}
+      >
+        {/* Chỉ hiện ở menu ngang: mở menu trượt (có thêm mục Cấu hình) */}
+        <button
+          ref={barMenuButtonRef}
+          type="button"
+          className={styles.barMenuButton}
+          aria-label="Mở menu"
+          aria-controls="drawer"
+          aria-expanded={false}
+          onClick={openDrawerFromBar}
+        >
+          <MenuIcon />
+        </button>
         <div className={styles.brand}>
           <img src="/assets/logo.png" alt="Logo Trường Đại học Luật TP. Hồ Chí Minh" />
           <div>
             <p className={styles.school}>Trường ĐH Luật TP.HCM</p>
             <p className={styles.appName}>Cổng xử lí đơn</p>
           </div>
-          <button type="button" className={`${styles.iconButton} ${styles.close}`} aria-label="Đóng menu" onClick={closeDrawer}>
+          <button type="button" className={`${styles.iconButton} ${styles.close}`} aria-label="Đóng menu" onClick={() => closeDrawer()}>
             <CloseIcon />
           </button>
         </div>
 
         <nav ref={navRef} className={styles.nav} aria-label="Điều hướng">
-          {visiblePages.map((page) => (
-            <NavLink key={page} to={PAGE_PATH[page]} onClick={() => setOpen(false)}>
+          {menuPages.map((page) => (
+            <NavLink key={page} to={PAGE_PATH[page]} onClick={() => closeDrawer(false)}>
               {PAGE_ICON[page]}
               <span>{PAGE_LABEL[page]}</span>
             </NavLink>
@@ -185,6 +235,9 @@ export function AppLayout() {
       <div className={styles.main}>
         <Outlet />
       </div>
+      {/* cuộn xuống sâu thì hiện nút lên đầu trang, mọi trang */}
+      <ScrollToTopButton />
+
     </div>
   );
 }
@@ -193,6 +246,8 @@ export function AppLayout() {
    menu trượt (thanh trên cùng đủ cả) · menu trượt, thanh trên cùng ẩn dải icon · menu trượt, thanh trên cùng ẩn cả tên ứng dụng */
 const MENU_STAGES = ['full', 'compact', 'drawer', 'drawerNoIcons', 'drawerMinimal'] as const;
 type MenuStage = (typeof MENU_STAGES)[number];
+/** Thời gian menu trượt vào / ra (ms), như transition của .drawer trong AppLayout.module.css */
+const DRAWER_SLIDE_MS = 220;
 /** Các mức dùng menu trượt */
 const DRAWER_STAGES: readonly MenuStage[] = ['drawer', 'drawerNoIcons', 'drawerMinimal'];
 
@@ -203,11 +258,12 @@ const DRAWER_STAGES: readonly MenuStage[] = ['drawer', 'drawerNoIcons', 'drawerM
  * Đây là luật duy nhất, không có mốc bề rộng màn hình cố định: màn hình điện thoại cũng ra menu trượt vì đo thấy hết chỗ.
  * Đổi bề ngang cửa sổ hoặc đổi vai trò (số mục đổi) thì thử lại từ mức "đủ cả" rồi đo;
  * việc thử chạy trước khi vẽ nên không nháy.
- * @param role  vai trò hiện tại; đổi thì đo lại
- * @returns     navRef gắn vào nav các trang; iconNavRef, appNameRef gắn vào dải icon và tên ứng dụng trên thanh trên cùng;
- *              stage = mức thu gọn hiện tại
+ * @param role          vai trò hiện tại; đổi thì đo lại
+ * @param drawerForced  menu ngang đang tạm dùng kiểu menu trượt (mở bằng nút ☰): không đo, đóng lại thì đo tiếp
+ * @returns             navRef gắn vào nav các trang; iconNavRef, appNameRef gắn vào dải icon và tên ứng dụng trên thanh trên cùng;
+ *                      stage = mức thu gọn hiện tại
  */
-function useMenuStage(role: string | undefined) {
+function useMenuStage(role: string | undefined, drawerForced: boolean) {
   const navRef = useRef<HTMLElement>(null);
   const iconNavRef = useRef<HTMLElement>(null);
   const appNameRef = useRef<HTMLElement>(null);
@@ -221,6 +277,7 @@ function useMenuStage(role: string | undefined) {
   useLayoutEffect(() => {
     // Phần đang đo bị tràn: xuống mức tiếp theo (mức cuối thì thôi, không còn gì để ẩn)
     const check = () => {
+      if (drawerForced) return;
       const measuredElement = { full: navRef, compact: navRef, drawer: iconNavRef, drawerNoIcons: appNameRef, drawerMinimal: null }[stage]?.current;
       const nextStage = MENU_STAGES[MENU_STAGES.indexOf(stage) + 1];
       if (nextStage && measuredElement && measuredElement.scrollWidth > measuredElement.clientWidth) setStage(nextStage);
@@ -239,7 +296,7 @@ function useMenuStage(role: string | undefined) {
     window.addEventListener('resize', retry);
     document.fonts?.ready.then(check);
     return () => window.removeEventListener('resize', retry);
-  }, [stage, role]);
+  }, [stage, role, drawerForced]);
 
   return { navRef, iconNavRef, appNameRef, stage };
 }

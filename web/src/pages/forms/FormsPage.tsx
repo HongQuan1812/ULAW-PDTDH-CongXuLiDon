@@ -10,7 +10,7 @@ import { RefreshButton } from '../../components/RefreshButton';
 import { useCccdToggle } from '../../components/table/CccdToggleButton';
 import { Highlight } from '../../components/table/Highlight';
 import { readTableState } from '../../components/table/tableStateStore';
-import { equalsFilterValue, toggleEqualsFilter, type FilterRule, type TableField } from '../../components/table/tableTools';
+import { createFilterGroup, equalsFilterValue, toggleEqualsFilter, type FilterGroup, type TableField } from '../../components/table/tableTools';
 import { useServerTable } from '../../components/table/useServerTable';
 import { useAuth } from '../../features/auth/useAuth';
 import { ReceiveFormButton } from '../../features/receive/ReceiveFormButton';
@@ -33,13 +33,13 @@ export function FormsPage() {
   const statsQuery = useFormStats();
 
   // Điều kiện lọc của bảng do trang giữ, để ô thống kê bấm được là lọc bảng (bắt đầu từ cách xem đã nhớ)
-  const [filterRules, setFilterRules] = useState<FilterRule[]>(() => readTableState(TABLE_ID)?.filterRules ?? []);
+  const [filters, setFilters] = useState<FilterGroup>(() => readTableState(TABLE_ID)?.filters ?? createFilterGroup());
   const formsTable = useServerTable({
     tableId: TABLE_ID,
     source: ALL_FORMS_SOURCE,
     pageSize: FORM_PAGE_SIZE,
-    filterRules,
-    onFilterRulesChange: setFilterRules,
+    filters,
+    onFiltersChange: setFilters,
   });
 
   // Hiện CCCD: chỉ tải CCCD của những người nộp đang có trên trang bảng
@@ -94,12 +94,12 @@ export function FormsPage() {
     <div className={profileStyles.page}>
       <FormStatsPanel
         statsQuery={statsQuery}
-        activeStatus={equalsFilterValue(filterRules, 'status')}
-        activeFormTypeId={equalsFilterValue(filterRules, 'formType')}
-        onToggleStatus={(status) => setFilterRules((rules) => toggleEqualsFilter(rules, 'status', status))}
-        onToggleFormType={(formTypeId) => setFilterRules((rules) => toggleEqualsFilter(rules, 'formType', formTypeId))}
-        activeDeadlineState={equalsFilterValue(filterRules, DEADLINE_STATE_FIELD_KEY)}
-        onToggleDeadlineState={(state) => setFilterRules((rules) => toggleEqualsFilter(rules, DEADLINE_STATE_FIELD_KEY, state))}
+        activeStatus={equalsFilterValue(filters, 'status')}
+        activeFormTypeId={equalsFilterValue(filters, 'formType')}
+        onToggleStatus={(status) => setFilters((rules) => toggleEqualsFilter(rules, 'status', status))}
+        onToggleFormType={(formTypeId) => setFilters((rules) => toggleEqualsFilter(rules, 'formType', formTypeId))}
+        activeDeadlineState={equalsFilterValue(filters, DEADLINE_STATE_FIELD_KEY)}
+        onToggleDeadlineState={(state) => setFilters((rules) => toggleEqualsFilter(rules, DEADLINE_STATE_FIELD_KEY, state))}
       />
       <section className={`${profileStyles.card} ${profileStyles.tableCard}`} aria-labelledby="all-forms-title">
         <div className={profileStyles.sectionHead}>

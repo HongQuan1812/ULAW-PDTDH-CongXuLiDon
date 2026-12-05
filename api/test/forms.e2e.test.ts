@@ -140,7 +140,7 @@ describe('forms (danh sách đơn)', () => {
 
     // Lọc theo một tình trạng đang có: chỉ còn dòng đúng tình trạng đó
     const someState = all.forms.find((form) => form.deadlineState !== 'none')!.deadlineState;
-    const filters = JSON.stringify([{ fieldKey: 'deadlineState', operator: 'equals', value: someState, from: '', to: '' }]);
+    const filters = JSON.stringify({ join: 'and', children: [{ fieldKey: 'deadlineState', operator: 'equals', value: someState, from: '', to: '' }] });
     const filtered = ManagedFormsResponseSchema.parse((await request(server()).get('/api/forms').query({ pageSize: 100, filters }).set('Cookie', cookie).expect(200)).body);
     expect(filtered.total).toBeGreaterThanOrEqual(all.forms.filter((form) => form.deadlineState === someState).length);
     expect(filtered.forms.every((form) => form.deadlineState === someState)).toBe(true);

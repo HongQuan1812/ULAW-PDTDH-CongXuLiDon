@@ -2,12 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { createTable, getCoreRowModel, getSortedRowModel, type SortingState } from '@tanstack/react-table';
 import { buildColumns } from './useTableTools';
 import {
+  createFilterGroup,
   createFilterRule,
   displayText,
   equalsFilterValue,
   filterRows,
   isFilterActive,
+  removeFilterNode,
   selectOptions,
+  toListFilters,
   toggleEqualsFilter,
   type FilterRule,
   type TableField,
@@ -95,33 +98,33 @@ describe('selectOptions', () => {
 
 describe('filterRows', () => {
   it('tìm không phân biệt dấu, hoa thường, trong chữ đang hiện', () => {
-    expect(codesOf(filterRows(ROWS, FIELDS, 'DA NOP', []))).toEqual(['XMM-2026-001-00010']);
-    expect(codesOf(filterRows(ROWS, FIELDS, '01/09', []))).toEqual(['XMM-2026-001-00001']);
-    expect(filterRows(ROWS, FIELDS, '   ', [])).toHaveLength(3);
+    expect(codesOf(filterRows(ROWS, FIELDS, 'DA NOP', createFilterGroup()))).toEqual(['XMM-2026-001-00010']);
+    expect(codesOf(filterRows(ROWS, FIELDS, '01/09', createFilterGroup()))).toEqual(['XMM-2026-001-00001']);
+    expect(filterRows(ROWS, FIELDS, '   ', createFilterGroup())).toHaveLength(3);
   });
 
   it('lọc theo lựa chọn, chữ nguyên ô, ngày, khoảng ngày', () => {
-    expect(codesOf(filterRows(ROWS, FIELDS, '', [ruleOf('status', { value: 'xet' })]))).toEqual(['XMM-2026-001-00002']);
-    expect(codesOf(filterRows(ROWS, FIELDS, '', [ruleOf('code', { value: ' xmm-2026-001-00001 ' })]))).toEqual([
+    expect(codesOf(filterRows(ROWS, FIELDS, '', createFilterGroup('and', [ruleOf('status', { value: 'xet' })])))).toEqual(['XMM-2026-001-00002']);
+    expect(codesOf(filterRows(ROWS, FIELDS, '', createFilterGroup('and', [ruleOf('code', { value: ' xmm-2026-001-00001 ' })])))).toEqual([
       'XMM-2026-001-00001',
     ]);
-    expect(codesOf(filterRows(ROWS, FIELDS, '', [ruleOf('submittedAt', { value: '2026-10-12' })]))).toEqual([
+    expect(codesOf(filterRows(ROWS, FIELDS, '', createFilterGroup('and', [ruleOf('submittedAt', { value: '2026-10-12' })])))).toEqual([
       'XMM-2026-001-00010',
     ]);
     const fromOctober = ruleOf('submittedAt', { operator: 'range', from: '2026-10-01' });
-    expect(codesOf(filterRows(ROWS, FIELDS, '', [fromOctober]))).toEqual(['XMM-2026-001-00002', 'XMM-2026-001-00010']);
+    expect(codesOf(filterRows(ROWS, FIELDS, '', createFilterGroup('and', [fromOctober])))).toEqual(['XMM-2026-001-00002', 'XMM-2026-001-00010']);
   });
 
   it('ô trống không thỏa điều kiện nào', () => {
     const anyCredits = ruleOf('credits', { operator: 'range', from: '0' });
-    expect(codesOf(filterRows(ROWS, FIELDS, '', [anyCredits]))).toEqual(['XMM-2026-001-00002', 'XMM-2026-001-00001']);
+    expect(codesOf(filterRows(ROWS, FIELDS, '', createFilterGroup('and', [anyCredits])))).toEqual(['XMM-2026-001-00002', 'XMM-2026-001-00001']);
   });
 
   it('nhiều điều kiện phải thỏa tất cả; điều kiện chưa có giá trị thì bỏ qua', () => {
     const rules = [ruleOf('submittedAt', { operator: 'range', from: '2026-10-01' }), ruleOf('status', { value: 'nop' })];
-    expect(codesOf(filterRows(ROWS, FIELDS, '', rules))).toEqual(['XMM-2026-001-00010']);
+    expect(codesOf(filterRows(ROWS, FIELDS, '', createFilterGroup('and', rules)))).toEqual(['XMM-2026-001-00010']);
     expect(isFilterActive(createFilterRule('status'))).toBe(false);
-    expect(filterRows(ROWS, FIELDS, '', [createFilterRule('status')])).toHaveLength(3);
+    expect(filterRows(ROWS, FIELDS, '', createFilterGroup('and', [createFilterRule('status')]))).toHaveLength(3);
   });
 });
 
@@ -168,20 +171,58 @@ describe('sắp xếp bằng TanStack Table', () => {
 
 describe('toggleEqualsFilter / equalsFilterValue (bấm ô thống kê để lọc)', () => {
   it('chưa lọc cột đó thì thêm điều kiện "=" giá trị đã bấm', () => {
-    const rules = toggleEqualsFilter([], 'status', 'nop');
-    expect(equalsFilterValue(rules, 'status')).toBe('nop');
+    const filters = toggleEqualsFilter(createFilterGroup(), 'status', 'nop');
+    expect(equalsFilterValue(filters, 'status')).toBe('nop');
   });
 
-  it('bấm giá trị khác thì thay điều kiện cùng cột, giữ điều kiện cột khác', () => {
-    const other = createFilterRule('formType');
-    const rules = toggleEqualsFilter([{ ...createFilterRule('status'), value: 'nop' }, { ...other, value: 'xmm' }], 'status', 'xet');
-    expect(equalsFilterValue(rules, 'status')).toBe('xet');
-    expect(equalsFilterValue(rules, 'formType')).toBe('xmm');
-    expect(rules).toHaveLength(2);
+  it('bấm giá trị khác thì thay điều kiện cùng cột ở tầng ngoài cùng, giữ điều kiện cột khác và nhóm con', () => {
+    const subGroup = createFilterGroup('or', [ruleOf('status', { value: 'bs' })]);
+    const filters = toggleEqualsFilter(
+      createFilterGroup('and', [ruleOf('status', { value: 'nop' }), ruleOf('formType', { value: 'xmm' }), subGroup]),
+      'status',
+      'xet',
+    );
+    expect(equalsFilterValue(filters, 'status')).toBe('xet');
+    expect(equalsFilterValue(filters, 'formType')).toBe('xmm');
+    expect(filters.children).toHaveLength(3);
+    expect(filters.children).toContain(subGroup);
   });
 
   it('bấm lại đúng giá trị đang lọc thì bỏ lọc cột đó', () => {
-    const rules = toggleEqualsFilter(toggleEqualsFilter([], 'status', 'nop'), 'status', 'nop');
-    expect(equalsFilterValue(rules, 'status')).toBeNull();
+    const filters = toggleEqualsFilter(toggleEqualsFilter(createFilterGroup(), 'status', 'nop'), 'status', 'nop');
+    expect(equalsFilterValue(filters, 'status')).toBeNull();
+  });
+});
+
+describe('cây lọc: Và / Hoặc, bỏ mục, gửi lên máy chủ', () => {
+  it('Hoặc: thỏa ít nhất một; nhóm lồng: Từ tháng 10 Và (Đã nộp Hoặc Đang xét)', () => {
+    const either = createFilterGroup('or', [ruleOf('status', { value: 'nop' }), ruleOf('status', { value: 'duyet' })]);
+    expect(codesOf(filterRows(ROWS, FIELDS, '', either))).toEqual(['XMM-2026-001-00010', 'XMM-2026-001-00001']);
+    const nested = createFilterGroup('and', [
+      ruleOf('submittedAt', { operator: 'range', from: '2026-10-01' }),
+      createFilterGroup('or', [ruleOf('status', { value: 'nop' }), ruleOf('status', { value: 'xet' })]),
+    ]);
+    expect(codesOf(filterRows(ROWS, FIELDS, '', nested))).toEqual(['XMM-2026-001-00002', 'XMM-2026-001-00010']);
+  });
+
+  it('bỏ điều kiện cuối của nhóm con thì bỏ luôn nhóm; nhóm gốc thì giữ', () => {
+    const onlyRule = ruleOf('status', { value: 'nop' });
+    const subGroup = createFilterGroup('or', [onlyRule]);
+    const filters = createFilterGroup('and', [subGroup]);
+    const afterRemove = removeFilterNode(filters, onlyRule.id);
+    expect(afterRemove.children).toEqual([]);
+    expect(afterRemove.id).toBe(filters.id);
+  });
+
+  it('gửi lên máy chủ: bỏ số định danh, điều kiện chưa có giá trị, nhóm không còn gì', () => {
+    const filters = createFilterGroup('and', [
+      ruleOf('status', { value: 'nop' }),
+      createFilterRule('code'),
+      createFilterGroup('or', [createFilterRule('status')]),
+    ]);
+    expect(toListFilters(filters)).toEqual({
+      join: 'and',
+      children: [{ fieldKey: 'status', operator: 'equals', value: 'nop', from: '', to: '' }],
+    });
   });
 });

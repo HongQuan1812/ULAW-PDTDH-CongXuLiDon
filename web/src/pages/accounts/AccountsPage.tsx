@@ -15,7 +15,7 @@ import { HeaderCell } from '../../components/table/HeaderCell';
 import { Highlight } from '../../components/table/Highlight';
 import { Pager } from '../../components/table/Pager';
 import { TableToolbar } from '../../components/table/TableToolbar';
-import { displayText, type TableField } from '../../components/table/tableTools';
+import { createFilterGroup, displayText, type TableField } from '../../components/table/tableTools';
 import { useCccdToggle } from '../../components/table/CccdToggleButton';
 import { useServerTable } from '../../components/table/useServerTable';
 import { BackToSettings } from '../settings/BackToSettings';
@@ -43,7 +43,7 @@ export function AccountsPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const accountsTable = useServerTable({ tableId: TABLE_ID, source: ACCOUNTS_SOURCE, pageSize: PAGE_SIZE });
-  const { searchText: query, sorting, filterRules, hasCriteria, isPageLoading, errorMessage } = accountsTable;
+  const { searchText: query, sorting, filters, hasCriteria, isPageLoading, errorMessage } = accountsTable;
   // Hộp tạo / sửa: null = đóng; account null = tạo mới
   const [dialog, setDialog] = useState<{ account: Account | null } | null>(null);
 
@@ -77,7 +77,7 @@ export function AccountsPage() {
    * @param account  tài khoản vừa tạo
    */
   const showCreated = (account: Account) => {
-    accountsTable.setFilterRules([]);
+    accountsTable.setFilters(createFilterGroup());
     accountsTable.setQuery(account.email);
   };
 
@@ -107,8 +107,8 @@ export function AccountsPage() {
           sorting={sorting}
           onSortingChange={accountsTable.setSorting}
           defaultSortNote="Bảng đang xếp theo họ tên A → Z."
-          filterRules={filterRules}
-          onFilterRulesChange={accountsTable.setFilterRules}
+          filters={filters}
+          onFiltersChange={accountsTable.setFilters}
           defaultFilterKey="role"
           extraButtons={cccdToggleButton}
         />
@@ -119,7 +119,7 @@ export function AccountsPage() {
             <thead>
               <tr>
                 {ACCOUNT_LIST_FIELDS.map((field) => (
-                  <HeaderCell key={field.key} field={field} sorting={sorting} filterRules={filterRules} />
+                  <HeaderCell key={field.key} field={field} sorting={sorting} filters={filters} />
                 ))}
                 <th>
                   <span className="sr-only">Sửa tài khoản</span>

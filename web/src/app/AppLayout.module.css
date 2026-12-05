@@ -12,6 +12,10 @@
 .topbar{display:none}
 .drawer{position:sticky;top:0;z-index:40;height:var(--nav-h);display:flex;align-items:center;gap:6px;padding:0 20px 0 24px;
   background:color-mix(in srgb,var(--surface) 92%,transparent);backdrop-filter:saturate(1.4) blur(10px);border-bottom:1px solid var(--line);color:var(--side-fg)}
+/* nút ☰ ở đầu menu ngang: mở menu trượt (mục Cấu hình chỉ có ở đó); menu trượt thì ẩn, thanh trên cùng đã có nút riêng */
+.barMenuButton{flex:none;display:grid;place-items:center;width:40px;height:40px;margin:0 6px 0 -12px;border:0;border-radius:50%;background:transparent;color:var(--side-fg);cursor:pointer}
+.barMenuButton:hover{background:var(--side-2);color:var(--side-strong)}
+[data-menu="drawer"] .barMenuButton{display:none}
 .brand{display:flex;align-items:center;gap:10px;margin-right:18px;flex:none}
 .brand img{width:34px;height:34px;flex:none}
 .close{display:none;margin-left:auto}

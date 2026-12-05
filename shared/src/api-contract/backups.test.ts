@@ -50,7 +50,7 @@ const RUNS: BackupRun[] = [
  * @returns        id các dòng
  */
 function idsOf(search: string, filters: { fieldKey: string; operator: 'equals'; value: string }[] = []): string[] {
-  const listQuery = { page: 1, pageSize: 20, search, sort: [], filters: filters.map((filter) => ({ ...filter, from: '', to: '' })) };
+  const listQuery = { page: 1, pageSize: 20, search, sort: [], filters: { join: 'and' as const, children: filters.map((filter) => ({ ...filter, from: '', to: '' })) } };
   return applyListQuery(RUNS, BACKUP_RUN_LIST_FIELDS, listQuery, BACKUP_RUN_LIST_DEFAULT_SORTING, backupRunExtraSearchText).rows.map((run) => run.id);
 }
 

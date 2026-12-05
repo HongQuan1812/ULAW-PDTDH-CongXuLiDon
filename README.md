@@ -119,6 +119,7 @@ Cài một lần trên máy đích:
    Lúc `config` hỏi *additional labels* thì nhập nhãn theo bảng trên, cách nhau dấu phẩy, vd `dev-machine,dev-machine-2` (đã cài rồi thì thêm nhãn ở trang runner trên GitHub).
    Windows nên chạy `run.cmd` bằng tài khoản đang mở Docker Desktop, không cài thành service.
 3. Trong thư mục cài runner, tạo tệp `.env` có một dòng `DEPLOY_DIR=<thư mục chứa .env.prod trên máy đó>` (máy cá nhân: thư mục repo này), rồi chạy lại runner.
+   `DEPLOY_DIR` chỉ cần `.env.prod` và chứng chỉ, không cần mã nguồn: compose, `deploy.sh`, `docker/postgres/init` lấy từ mã nguồn runner tải về mỗi lần deploy.
    Để ở máy chứ không ở GitHub, vì khi chọn `dev-machine` GitHub mới quyết máy nào chạy, mỗi máy phải tự biết thư mục của mình.
    Muốn bấm duyệt trước mỗi lần deploy (nên bật cho `prod-machine`): **Settings → Environments → prod-machine → Required reviewers**.
 4. Repo public: **Settings → Actions → General → Fork pull request workflows** chọn **Require approval for all external contributors**, để PR từ người lạ không chạy được trên máy đích.

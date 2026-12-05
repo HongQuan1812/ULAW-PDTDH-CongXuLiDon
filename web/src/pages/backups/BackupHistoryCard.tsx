@@ -48,7 +48,7 @@ const COLUMN_COUNT = COLUMNS.length + 1;
 export function BackupHistoryCard() {
   const toast = useToast();
   const runsTable = useServerTable({ tableId: TABLE_ID, source: BACKUP_RUNS_SOURCE, pageSize: PAGE_SIZE });
-  const { searchText: query, sorting, filterRules, hasCriteria, isPageLoading, errorMessage } = runsTable;
+  const { searchText: query, sorting, filters, hasCriteria, isPageLoading, errorMessage } = runsTable;
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
 
   /**
@@ -86,8 +86,8 @@ export function BackupHistoryCard() {
         sorting={sorting}
         onSortingChange={runsTable.setSorting}
         defaultSortNote="Bảng đang xếp mới nhất trước."
-        filterRules={filterRules}
-        onFilterRulesChange={runsTable.setFilterRules}
+        filters={filters}
+        onFiltersChange={runsTable.setFilters}
         defaultFilterKey="status"
       />
 
@@ -97,7 +97,7 @@ export function BackupHistoryCard() {
           <thead>
             <tr>
               {COLUMNS.map((field) => (
-                <HeaderCell key={field.key} field={field} sorting={sorting} filterRules={filterRules} />
+                <HeaderCell key={field.key} field={field} sorting={sorting} filters={filters} />
               ))}
               <th>
                 <span className="sr-only">Tải về</span>

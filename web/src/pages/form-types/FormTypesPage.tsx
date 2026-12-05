@@ -68,7 +68,7 @@ const COLUMN_COUNT = FORM_TYPE_FIELDS.length + 2;
 export function FormTypesPage() {
   const navigate = useNavigate();
   const formTypesQuery = useFormTypes();
-  const { table, query, setQuery, sorting, setSorting, filterRules, setFilterRules, matchedCount, hasCriteria } =
+  const { table, query, setQuery, sorting, setSorting, filters, setFilters, matchedCount, hasCriteria } =
     useTableTools({
       tableId: 'formTypes.all',
       rows: formTypesQuery.data ?? NO_FORM_TYPES,
@@ -148,8 +148,8 @@ export function FormTypesPage() {
           sorting={sorting}
           onSortingChange={setSorting}
           defaultSortNote="Bảng đang xếp theo trạng thái (Đang mở → Nháp → Đã đóng), rồi theo tên loại đơn."
-          filterRules={filterRules}
-          onFilterRulesChange={setFilterRules}
+          filters={filters}
+          onFiltersChange={setFilters}
           defaultFilterKey="status"
         />
 
@@ -171,7 +171,7 @@ export function FormTypesPage() {
                   </button>
                 </th>
                 {FORM_TYPE_FIELDS.map((field) => (
-                  <HeaderCell key={field.key} field={field} sorting={sorting} filterRules={filterRules} />
+                  <HeaderCell key={field.key} field={field} sorting={sorting} filters={filters} />
                 ))}
                 <th>
                   <span className="sr-only">Soạn loại đơn</span>

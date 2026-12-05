@@ -84,7 +84,7 @@ describe('backups', () => {
    * @returns        trang đã kiểm theo schema
    */
   async function runsPage(changes: Partial<ListQuery> = {}) {
-    const listQuery: ListQuery = { page: 1, pageSize: 20, search: '', sort: [], filters: [], ...changes };
+    const listQuery: ListQuery = { page: 1, pageSize: 20, search: '', sort: [], filters: { join: 'and', children: [] }, ...changes };
     const response = await request(server()).get(api(BACKUP_ENDPOINTS.runs)).query(listQueryParams(listQuery)).set('Cookie', adminCookie).expect(200);
     return BackupRunsResponseSchema.parse(response.body);
   }
@@ -523,7 +523,7 @@ describe('backups', () => {
 
     // Tìm theo câu lỗi; lọc bản đã xóa; sắp xếp cũ nhất trước
     expect((await runsPage({ search: 'tu choi' })).runs.map((run) => run.id)).toEqual(['backup-run-thu-5']);
-    expect((await runsPage({ filters: [{ fieldKey: 'status', operator: 'equals', value: 'pruned', from: '', to: '' }] })).total).toBe(2);
+    expect((await runsPage({ filters: { join: 'and', children: [{ fieldKey: 'status', operator: 'equals', value: 'pruned', from: '', to: '' }] } })).total).toBe(2);
     expect((await runsPage({ sort: [{ id: 'startedAt', desc: false }], pageSize: 1 })).runs[0]!.id).toBe('backup-run-thu-1');
 
     // Cột không có thì 422
@@ -609,7 +609,7 @@ describe('backups', () => {
     expect(await prisma.backupRun.count({ where: { targetId: 'backup-target-drive-thu' } })).toBe(0);
 
     // Lịch sử: lọc theo cách chạy được
-    const page = await runsPage({ filters: [{ fieldKey: 'trigger', operator: 'equals', value: 'beforeUpdate', from: '', to: '' }] });
+    const page = await runsPage({ filters: { join: 'and', children: [{ fieldKey: 'trigger', operator: 'equals', value: 'beforeUpdate', from: '', to: '' }] } });
     expect(page.total).toBe(2);
 
     // Chạy thêm 2 lần: nơi giữ 2 bản xóa bản cũ nhất

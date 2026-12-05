@@ -2,9 +2,11 @@
 import { z } from 'zod';
 import {
   FieldOptionSchema,
-  ListFilterSchema,
+  ListFilterGroupSchema,
+  MAX_FILTER_GROUP_DEPTH,
+  isFilterGroup,
   type FieldType,
-  type ListFilter,
+  type ListFilterGroup,
   type ListQuery,
   type ListSortRule,
 } from '../aux-schema/lists';
@@ -26,11 +28,11 @@ export const COMMON_MESSAGES = {
 } as const;
 
 /* ---------- Bảng danh sách: hỏi một trang ----------
-   GET <danh sách>?page=2&pageSize=8&search=nguyen&sort=submittedAt:desc,code:asc&filters=[{"fieldKey":"status","operator":"equals","value":"xet"}]
+   GET <danh sách>?page=2&pageSize=8&search=nguyen&sort=submittedAt:desc,code:asc&filters={"join":"and","children":[{"fieldKey":"status","operator":"equals","value":"xet"}]}
    - page: đếm từ 1, mặc định 1 · pageSize: 1 đến LIST_PAGE_SIZE_MAX, mặc định 20
    - search: chữ trong ô tìm kiếm, tìm trên chữ hiện trong ô (không phân biệt hoa thường, dấu)
    - sort: các dòng "cột:asc|desc" cách nhau bởi dấu phẩy; bỏ trống = thứ tự mặc định của bảng
-   - filters: mảng điều kiện lọc dạng JSON (ListFilter); các điều kiện cộng dồn
+   - filters: nhóm lọc gốc dạng JSON (ListFilterGroup): các điều kiện, nhóm con nối bằng and / or; nhóm lồng tối đa MAX_FILTER_GROUP_DEPTH tầng
    Cột không có trong bảng, hoặc lọc "Trong khoảng" ở cột không phải số / ngày thì 422 (COMMON_MESSAGES.listQuery). */
 
 /** Số dòng mỗi trang lớn nhất máy chủ chịu trả. */
@@ -61,7 +63,7 @@ export function listQueryParams(listQuery: ListQuery): Record<string, string> {
   const search = listQuery.search.trim();
   if (search) params.search = search;
   if (listQuery.sort.length) params.sort = listQuery.sort.map((rule) => `${rule.id}:${rule.desc ? 'desc' : 'asc'}`).join(',');
-  if (listQuery.filters.length) params.filters = JSON.stringify(listQuery.filters);
+  if (listQuery.filters.children.length) params.filters = JSON.stringify(listQuery.filters);
   return params;
 }
 
@@ -97,31 +99,37 @@ function readSort(text: string | undefined, fieldKeys: ReadonlySet<string>): Lis
 }
 
 /**
- * Đọc tham số filters (mảng JSON).
+ * Đọc tham số filters (nhóm lọc gốc, JSON).
  * @param text        chữ trên đường dẫn; undefined = không gửi
  * @param fieldTypes  kiểu của từng cột trong bảng
- * @returns           các điều kiện lọc; sai dạng, cột không có hoặc lọc khoảng ở cột không phải số / ngày thì null
+ * @returns           nhóm lọc gốc (không gửi thì nhóm trống); sai dạng, lồng quá sâu, cột không có
+ *                    lọc khoảng ở cột không phải số / ngày,
+ *                    hoặc lọc chứa / bắt đầu / kết thúc ở cột không phải chữ thì null
  */
-function readFilters(text: string | undefined, fieldTypes: ReadonlyMap<string, FieldType>): ListFilter[] | null {
-  if (!text) return [];
+function readFilters(text: string | undefined, fieldTypes: ReadonlyMap<string, FieldType>): ListFilterGroup | null {
+  if (!text) return { join: 'and', children: [] };
 
-  // Phải là JSON mảng các điều kiện đúng dạng
+  // Phải là JSON một nhóm lọc đúng dạng
   let json: unknown;
   try {
     json = JSON.parse(text);
   } catch {
     return null;
   }
-  const parsed = z.array(ListFilterSchema).safeParse(json);
+  const parsed = ListFilterGroupSchema.safeParse(json);
   if (!parsed.success) return null;
 
-  // Cột phải có trong bảng; "Trong khoảng" chỉ cho cột số, ngày
-  const isValid = parsed.data.every((filter) => {
-    const type = fieldTypes.get(filter.fieldKey);
-    if (!type) return false;
-    return filter.operator === 'equals' || type === 'number' || type === 'date' || type === 'datetime';
-  });
-  return isValid ? parsed.data : null;
+  // Từng mục: nhóm con không lồng quá sâu; cột phải có trong bảng; "Trong khoảng" chỉ cho cột số, ngày; "Chứa"… chỉ cho cột chữ
+  const isValidGroup = (group: ListFilterGroup, depth: number): boolean =>
+    group.children.every((node) => {
+      if (isFilterGroup(node)) return depth < MAX_FILTER_GROUP_DEPTH && isValidGroup(node, depth + 1);
+      const type = fieldTypes.get(node.fieldKey);
+      if (!type) return false;
+      if (node.operator === 'equals') return true;
+      if (node.operator === 'range') return type === 'number' || type === 'date' || type === 'datetime';
+      return type === 'text';
+    });
+  return isValidGroup(parsed.data, 0) ? parsed.data : null;
 }
 
 /**

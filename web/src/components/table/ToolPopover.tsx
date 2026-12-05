@@ -15,6 +15,8 @@ interface ToolPopoverProps {
   onToggle: () => void;
   /** Bấm ra ngoài hoặc Esc */
   onClose: () => void;
+  /** Tùy chọn: bảng nổi rộng hơn (bảng Lọc: cây điều kiện cần chỗ cho đường nối) */
+  wide?: boolean;
   /** Nội dung bảng nổi */
   children: ReactNode;
 }
@@ -24,7 +26,7 @@ interface ToolPopoverProps {
  * @param props  xem ToolPopoverProps
  * @returns      nút và (khi mở) bảng nổi
  */
-export function ToolPopover({ label, icon, count, open, onToggle, onClose, children }: ToolPopoverProps) {
+export function ToolPopover({ label, icon, count, open, onToggle, onClose, wide = false, children }: ToolPopoverProps) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
 
@@ -58,7 +60,7 @@ export function ToolPopover({ label, icon, count, open, onToggle, onClose, child
         {count > 0 && <span className={styles.count}>{count}</span>}
       </button>
       {open && (
-        <div className={styles.popover} role="dialog" aria-label={label}>
+        <div className={`${styles.popover} ${wide ? styles.popoverWide : ''}`} role="dialog" aria-label={label}>
           {children}
         </div>
       )}

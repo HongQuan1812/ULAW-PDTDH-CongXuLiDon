@@ -97,7 +97,8 @@ export function EditorDock({ templates, timeSettings, openPanel, onOpenPanelChan
 
   return (
     <div className={styles.dockScope} style={dockBottomStyle}>
-      <div className={styles.dock} ref={dockRef}>
+      {/* data-floating-button: nút Lên đầu trang đứng bên trái cột nút này */}
+      <div className={styles.dock} ref={dockRef} data-floating-button>
         <button
           type="button"
           className={`${styles.fab} ${styles.fabTime} ${isTimeOpen ? styles.fabOpen : ''}`}

@@ -69,7 +69,7 @@ export function FormTable<Row extends FormSummary>({
   const navigate = useNavigate();
   const { role } = useAuth();
   // Tô sáng theo chữ đã gửi lên máy chủ (ứng với các dòng đang hiện), không theo chữ đang gõ dở
-  const { searchText: query, sorting, filterRules, hasCriteria, isPageLoading } = table;
+  const { searchText: query, sorting, filters, hasCriteria, isPageLoading } = table;
   const pageRows = rows ?? table.rows;
 
   // Cột Ghi chú (số ghi chú nội bộ) chỉ dành cho người có quyền internalNotes: không có quyền thì bỏ khỏi bảng, Sắp xếp, Lọc
@@ -106,7 +106,7 @@ export function FormTable<Row extends FormSummary>({
       key={field.key}
       field={field}
       sorting={sorting}
-      filterRules={filterRules}
+      filters={filters}
       className={`${groupClass(field.key)} ${field.key === NOTE_COUNT_FIELD_KEY ? tableStyles.noteHead : ''}`}
     />
   );
@@ -190,8 +190,8 @@ export function FormTable<Row extends FormSummary>({
         sorting={sorting}
         onSortingChange={table.setSorting}
         defaultSortNote="Bảng đang xếp đơn mới nộp lên trên."
-        filterRules={filterRules}
-        onFilterRulesChange={table.setFilterRules}
+        filters={filters}
+        onFiltersChange={table.setFilters}
         defaultFilterKey="status"
         extraButtons={extraButtons}
       />

@@ -1,18 +1,31 @@
 /* Bộ công cụ bảng dùng chung: khai báo cột, tìm kiếm, lọc, so sánh để sắp xếp.
    Phần tìm, lọc, sắp xếp nằm ở @ulaw/shared (máy chủ dùng để trả từng trang); ở đây thêm phần chỉ giao diện cần:
-   điều kiện lọc có số định danh, tên chiều sắp xếp, bấm ô thống kê để lọc. Chỉ có hàm thuần, không có giao diện. */
+   cây điều kiện lọc có số định danh, tên chiều sắp xếp, bấm ô thống kê để lọc. Chỉ có hàm thuần, không có giao diện. */
 import type { SortingState } from '@tanstack/react-table';
-import { isFilterActive, type FieldType, type FilterOperator, type ListFilter } from '@ulaw/shared';
+import {
+  isFilterActive,
+  isFilterGroup,
+  type FieldType,
+  type FilterJoin,
+  type FilterOperator,
+  type ListFilter,
+  type ListFilterGroup,
+  type ListFilterNode,
+} from '@ulaw/shared';
 
 export {
+  MAX_FILTER_GROUP_DEPTH,
+  activeFilterRules,
   compareRows,
   displayText,
   filterOptionsOf,
   filterRows,
   isFilterActive,
+  isFilterGroup,
   selectOptions,
   type FieldOption,
   type FieldType,
+  type FilterJoin,
   type FilterOperator,
   type TableField,
 } from '@ulaw/shared';
@@ -35,9 +48,19 @@ export const SORT_DIRECTION_LABELS: Record<FieldType, [string, string]> = {
 
 /** Một điều kiện lọc trên giao diện: như ListFilter gửi lên máy chủ, thêm số định danh. */
 export interface FilterRule extends ListFilter {
-  /** Số định danh để React giữ đúng dòng khi thêm / bỏ điều kiện */
+  /** Số định danh để React giữ đúng dòng khi thêm / bỏ điều kiện, và để sửa đúng mục trong cây */
   id: number;
 }
+
+/** Một nhóm lọc trên giao diện: như ListFilterGroup, thêm số định danh. Bộ lọc của một bảng là một nhóm gốc. */
+export interface FilterGroup {
+  id: number;
+  join: FilterJoin;
+  children: FilterNode[];
+}
+
+/** Một mục trong nhóm lọc: điều kiện, hoặc nhóm con. */
+export type FilterNode = FilterRule | FilterGroup;
 
 /**
  * Các điều kiện lọc dùng được cho một kiểu cột.
@@ -45,51 +68,115 @@ export interface FilterRule extends ListFilter {
  * @returns     danh sách [điều kiện, tên hiện]
  */
 export function filterOperators(type: FieldType): [FilterOperator, string][] {
-  return type === 'date' || type === 'datetime' || type === 'number'
-    ? [['equals', '='], ['range', 'Trong khoảng']]
-    : [['equals', '=']];
+  if (type === 'date' || type === 'datetime' || type === 'number') return [['equals', '='], ['range', 'Trong khoảng']];
+  if (type === 'text') return [['contains', 'Chứa'], ['startsWith', 'Bắt đầu bằng'], ['endsWith', 'Kết thúc bằng'], ['equals', '=']];
+  return [['equals', '=']];
 }
 
-let nextFilterRuleId = 1;
+/**
+ * Điều kiện lọc chọn sẵn khi thêm điều kiện hoặc đổi cột: cột chữ thì "Chứa", còn lại "=".
+ * @param fields    các cột của bảng
+ * @param fieldKey  cột được lọc
+ * @returns         điều kiện đầu tiên của filterOperators; không tìm thấy cột thì "="
+ */
+export function defaultFilterOperator(fields: readonly { key: string; type: FieldType }[], fieldKey: string): FilterOperator {
+  const field = fields.find((candidate) => candidate.key === fieldKey);
+  return (field && filterOperators(field.type)[0]?.[0]) ?? 'equals';
+}
+
+let nextFilterNodeId = 1;
 
 /**
  * Tạo một điều kiện lọc trống trên một cột.
  * @param fieldKey  cột được lọc
+ * @param operator  điều kiện, mặc định "=" (thêm từ bảng Lọc thì truyền defaultFilterOperator của cột)
  * @returns         điều kiện lọc chưa có giá trị (chưa có tác dụng)
  */
-export function createFilterRule(fieldKey: string): FilterRule {
-  return { id: nextFilterRuleId++, fieldKey, operator: 'equals', value: '', from: '', to: '' };
+export function createFilterRule(fieldKey: string, operator: FilterOperator = 'equals'): FilterRule {
+  return { id: nextFilterNodeId++, fieldKey, operator, value: '', from: '', to: '' };
 }
 
 /**
- * Các điều kiện lọc gửi lên máy chủ: chỉ điều kiện đang có tác dụng, bỏ số định danh.
- * @param rules  các điều kiện lọc trên giao diện
- * @returns      các điều kiện lọc theo ListFilter
+ * Tạo một nhóm lọc.
+ * @param join      cách nối các mục, mặc định Và
+ * @param children  các mục ban đầu, mặc định không có (bộ lọc trống)
+ * @returns         nhóm lọc mới
  */
-export function toListFilters(rules: readonly FilterRule[]): ListFilter[] {
-  return rules.filter(isFilterActive).map(({ fieldKey, operator, value, from, to }) => ({ fieldKey, operator, value, from, to }));
+export function createFilterGroup(join: FilterJoin = 'and', children: FilterNode[] = []): FilterGroup {
+  return { id: nextFilterNodeId++, join, children };
 }
 
 /**
- * Giá trị đang lọc "=" của một cột (để tô viền ô thống kê đang chọn).
- * @param rules     các điều kiện lọc hiện có
+ * Bộ lọc gửi lên máy chủ: chỉ giữ mục đang có tác dụng (bỏ điều kiện chưa có giá trị, nhóm trống), bỏ số định danh.
+ * @param group  nhóm lọc trên giao diện
+ * @returns      nhóm lọc theo ListFilterGroup
+ */
+export function toListFilters(group: FilterGroup): ListFilterGroup {
+  const children = group.children.filter(isFilterActive).map((node): ListFilterNode => {
+    if (isFilterGroup(node)) return toListFilters(node);
+    const { fieldKey, operator, value, from, to } = node;
+    return { fieldKey, operator, value, from, to };
+  });
+  return { join: group.join, children };
+}
+
+/**
+ * Sửa một mục trong cây lọc (không đổi cây cũ).
+ * @param group   nhóm gốc
+ * @param nodeId  mục cần sửa
+ * @param change  nhận mục cũ, trả mục mới; trả null thì bỏ mục đó
+ * @returns       nhóm gốc mới
+ */
+export function updateFilterNode(group: FilterGroup, nodeId: number, change: (node: FilterNode) => FilterNode | null): FilterGroup {
+  const children = group.children.flatMap((node): FilterNode[] => {
+    if (node.id === nodeId) {
+      const changedNode = change(node);
+      return changedNode ? [changedNode] : [];
+    }
+    return isFilterGroup(node) ? [updateFilterNode(node, nodeId, change)] : [node];
+  });
+  return { ...group, children };
+}
+
+/**
+ * Bỏ một mục khỏi cây lọc; nhóm con không còn mục nào thì bỏ luôn (nhóm gốc thì giữ, thành bộ lọc trống).
+ * @param group   nhóm gốc
+ * @param nodeId  mục cần bỏ
+ * @returns       nhóm gốc mới
+ */
+export function removeFilterNode(group: FilterGroup, nodeId: number): FilterGroup {
+  const children = group.children.flatMap((node): FilterNode[] => {
+    if (node.id === nodeId) return [];
+    if (!isFilterGroup(node)) return [node];
+    const childGroup = removeFilterNode(node, nodeId);
+    return childGroup.children.length ? [childGroup] : [];
+  });
+  return { ...group, children };
+}
+
+/**
+ * Giá trị đang lọc "=" của một cột ở tầng ngoài cùng của bộ lọc (để tô viền ô thống kê đang chọn).
+ * @param group     nhóm lọc gốc
  * @param fieldKey  cột
- * @returns         giá trị đang lọc; không lọc cột đó thì null
+ * @returns         giá trị đang lọc; không lọc cột đó ở tầng ngoài cùng thì null
  */
-export function equalsFilterValue(rules: readonly FilterRule[], fieldKey: string): string | null {
-  const rule = rules.find((candidate) => candidate.fieldKey === fieldKey && candidate.operator === 'equals' && candidate.value !== '');
+export function equalsFilterValue(group: FilterGroup, fieldKey: string): string | null {
+  const rule = group.children.find(
+    (node): node is FilterRule => !isFilterGroup(node) && node.fieldKey === fieldKey && node.operator === 'equals' && node.value !== '',
+  );
   return rule ? rule.value : null;
 }
 
 /**
- * Bấm một ô thống kê: lọc cột đó "=" giá trị đã bấm (thay điều kiện cùng cột); bấm lại đúng giá trị đó thì bỏ lọc.
- * @param rules     các điều kiện lọc hiện có
+ * Bấm một ô thống kê: lọc cột đó "=" giá trị đã bấm, ở tầng ngoài cùng (thay điều kiện cùng cột ở tầng đó);
+ * bấm lại đúng giá trị đó thì bỏ lọc. Nhóm con và điều kiện cột khác giữ nguyên.
+ * @param group     nhóm lọc gốc
  * @param fieldKey  cột
  * @param value     giá trị vừa bấm
- * @returns         danh sách điều kiện mới (điều kiện cột khác giữ nguyên)
+ * @returns         nhóm lọc gốc mới
  */
-export function toggleEqualsFilter(rules: readonly FilterRule[], fieldKey: string, value: string): FilterRule[] {
-  const wasOn = equalsFilterValue(rules, fieldKey) === value;
-  const others = rules.filter((rule) => rule.fieldKey !== fieldKey);
-  return wasOn ? others : [...others, { ...createFilterRule(fieldKey), value }];
+export function toggleEqualsFilter(group: FilterGroup, fieldKey: string, value: string): FilterGroup {
+  const wasOn = equalsFilterValue(group, fieldKey) === value;
+  const others = group.children.filter((node) => isFilterGroup(node) || node.fieldKey !== fieldKey);
+  return { ...group, children: wasOn ? others : [...others, { ...createFilterRule(fieldKey), value }] };
 }
