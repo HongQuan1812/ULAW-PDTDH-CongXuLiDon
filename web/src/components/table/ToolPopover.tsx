@@ -1,8 +1,12 @@
 /* Nút công cụ của bảng (Sắp xếp, Lọc) kèm bảng nổi bên dưới.
+   Bảng nổi canh mép phải theo nút; nút nằm gần mép trái mà bảng rộng hơn chỗ trống thì đẩy bảng sang phải cho nằm gọn trong màn hình.
    Bấm ra ngoài hoặc Esc thì đóng. */
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { useCloseOnEscape } from '../../lib/useCloseOnEscape';
 import styles from './table.module.css';
+
+/** Khoảng cách tối thiểu từ bảng nổi tới mép màn hình (px), như calc(100vw - 32px) của CSS. */
+const VIEWPORT_MARGIN_PX = 16;
 
 interface ToolPopoverProps {
   /** Chữ trên nút, vd "Sắp xếp"; cũng là tên của bảng nổi cho trình đọc màn hình */
@@ -29,6 +33,26 @@ interface ToolPopoverProps {
 export function ToolPopover({ label, icon, count, open, onToggle, onClose, wide = false, children }: ToolPopoverProps) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
+
+  // Đang mở: bảng tràn ra ngoài mép màn hình thì dời vào trong; đổi cỡ cửa sổ thì đo lại.
+  // Màn hình hẹp bảng đã nằm cố định sát đáy (CSS position: fixed) thì không dời
+  useLayoutEffect(() => {
+    const popover = popoverRef.current;
+    if (!open || !popover) return;
+    const keepInsideViewport = () => {
+      popover.style.translate = '';
+      if (getComputedStyle(popover).position === 'fixed') return;
+      const { left, right } = popover.getBoundingClientRect();
+      const overflowLeft = VIEWPORT_MARGIN_PX - left;
+      const overflowRight = right - (document.documentElement.clientWidth - VIEWPORT_MARGIN_PX);
+      const shift = overflowLeft > 0 ? overflowLeft : overflowRight > 0 ? -overflowRight : 0;
+      if (shift) popover.style.translate = `${shift}px 0`;
+    };
+    keepInsideViewport();
+    window.addEventListener('resize', keepInsideViewport);
+    return () => window.removeEventListener('resize', keepInsideViewport);
+  }, [open]);
 
   // Đang mở: nhấn chuột ra ngoài thì đóng; Esc thì đóng và trả con trỏ về nút
   // (nghe lúc nhấn chuột xuống, khi phần tử được bấm còn nằm trong trang, chưa bị vẽ lại)
@@ -60,7 +84,7 @@ export function ToolPopover({ label, icon, count, open, onToggle, onClose, wide 
         {count > 0 && <span className={styles.count}>{count}</span>}
       </button>
       {open && (
-        <div className={`${styles.popover} ${wide ? styles.popoverWide : ''}`} role="dialog" aria-label={label}>
+        <div ref={popoverRef} className={`${styles.popover} ${wide ? styles.popoverWide : ''}`} role="dialog" aria-label={label}>
           {children}
         </div>
       )}
