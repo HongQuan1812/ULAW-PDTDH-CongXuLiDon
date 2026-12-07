@@ -1,5 +1,5 @@
 /* Bản đang soạn của một loại đơn và các phép sửa trên đó. Mọi hàm đều thuần: nhận bản cũ, trả bản mới, không sửa bản cũ. */
-import { EMPTY_RICH_TEXT_DOC, PLACEHOLDER_QUESTION_TYPES, type FormSection, type OptionLimits, FormTypeStatus, FormTypeVersion, Question, QuestionType } from '@ulaw/shared';
+import { EMPTY_RICH_TEXT_DOC, PLACEHOLDER_QUESTION_TYPES, type FormSection, type OptionLimits, type TableColumn, FormTypeStatus, FormTypeVersion, Question, QuestionType } from '@ulaw/shared';
 
 /** Phần thông tin chung và nội dung của loại đơn mà trình soạn sửa được. */
 export interface FormTypeDraft {
@@ -176,6 +176,20 @@ export function replaceAt<Item>(items: readonly Item[], index: number, nextItem:
  */
 export function removeAt<Item>(items: readonly Item[], index: number): Item[] {
   return items.filter((_, i) => i !== index);
+}
+
+/**
+ * Xóa một cột của bảng; các cột khác đang "tính riêng theo" cột đó thì bỏ cột đó ra, cột phía sau lùi số thứ tự.
+ * @param columns  các cột
+ * @param index    cột cần xóa
+ * @returns        các cột mới
+ */
+export function removeTableColumn(columns: readonly TableColumn[], index: number): TableColumn[] {
+  return removeAt(columns, index).map((column) => {
+    if (!column.limitGroupColumns) return column;
+    const limitGroupColumns = column.limitGroupColumns.filter((group) => group !== index).map((group) => (group > index ? group - 1 : group));
+    return { ...column, limitGroupColumns: limitGroupColumns.length ? limitGroupColumns : undefined };
+  });
 }
 
 /**

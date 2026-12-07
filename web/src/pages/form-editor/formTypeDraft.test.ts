@@ -12,6 +12,7 @@ import {
   optionLimitsOf,
   parseOptionLimit,
   pasteOptions,
+  removeTableColumn,
 } from './formTypeDraft';
 
 describe('bản soạn loại đơn', () => {
@@ -108,5 +109,17 @@ describe('số lượng tối đa của lựa chọn', () => {
   it('đổi Chọn một sang Chọn nhiều giữ số lượng tối đa', () => {
     const radio: Question = { id: 'q', type: 'radio', label: 'Lớp', required: false, options: ['Lớp A'], optionLimits: { 'Lớp A': 2 } };
     expect(changeQuestionType(radio, 'check')).toMatchObject({ type: 'check', options: ['Lớp A'], optionLimits: { 'Lớp A': 2 } });
+  });
+});
+
+describe('xóa cột của bảng', () => {
+  it('cột đang tính riêng theo cột bị xóa thì bỏ cột đó, cột phía sau lùi số thứ tự', () => {
+    const columns = [
+      { label: 'Lớp', type: 'select' as const, options: ['A'], optionLimits: { A: 50 }, limitGroupColumns: [1, 2] },
+      { label: 'Môn', type: 'text' as const },
+      { label: 'Loại', type: 'select' as const, options: ['C'] },
+    ];
+    expect(removeTableColumn(columns, 1)[0]!.limitGroupColumns).toEqual([1]);
+    expect(removeTableColumn(removeTableColumn(columns, 1), 1)[0]!.limitGroupColumns).toBeUndefined();
   });
 });

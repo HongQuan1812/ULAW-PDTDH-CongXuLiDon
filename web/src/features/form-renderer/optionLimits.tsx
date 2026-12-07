@@ -10,16 +10,23 @@ const OptionUsageContext = createContext<OptionUsage | undefined>(undefined);
 export const OptionUsageProvider = OptionUsageContext.Provider;
 
 /**
- * Cách biết một lựa chọn của câu hỏi (hoặc cột Chọn) đã đủ chưa.
- * @param questionId   id câu hỏi
- * @param columnIndex  thứ tự cột Chọn của bảng; câu hỏi lựa chọn thì null
- * @param limits       số lượng tối đa của từng lựa chọn (bỏ trống = không giới hạn)
- * @returns            hàm (lựa chọn, số chỗ chính lá đơn đã dùng ở dòng khác) → true nếu đã đủ
+ * Số chỗ các đơn khác đã dùng, máy chủ gửi.
+ * @returns  số chỗ; xem trước ở trình soạn, chỉ xem thì undefined
  */
-export function useOptionFull(questionId: string, columnIndex: number | null, limits: OptionLimits | undefined) {
-  const usage = useContext(OptionUsageContext);
-  const key = optionSlotKey(questionId, columnIndex);
-  return (option: string, usedHere = 0): boolean => isOptionFull(limits?.[option], usedOptionSlots(usage, key, option), usedHere);
+export function useOptionUsage(): OptionUsage | undefined {
+  return useContext(OptionUsageContext);
+}
+
+/**
+ * Cách biết một lựa chọn của câu hỏi lựa chọn đã đủ chưa (cột Chọn của bảng xét theo dòng: isTableCellValueFull).
+ * @param questionId  id câu hỏi
+ * @param limits      số lượng tối đa của từng lựa chọn (bỏ trống = không giới hạn)
+ * @returns           hàm (lựa chọn) → true nếu đã đủ
+ */
+export function useOptionFull(questionId: string, limits: OptionLimits | undefined) {
+  const usage = useOptionUsage();
+  const key = optionSlotKey(questionId, null);
+  return (option: string): boolean => isOptionFull(limits?.[option], usedOptionSlots(usage, key, option));
 }
 
 /**
@@ -33,15 +40,11 @@ export function optionText(option: string, full: boolean): string {
 }
 
 interface SelectOptionsProps {
-  questionId: string;
-  /** Cột Chọn của bảng; câu Danh sách thả xuống thì null */
-  columnIndex: number | null;
   options: readonly string[];
-  limits: OptionLimits | undefined;
   /** Giá trị đang chọn ("" = chưa chọn) */
   selected: string;
-  /** Số chỗ chính lá đơn đã dùng của một lựa chọn ở dòng khác (cột Chọn của bảng); câu hỏi thì bỏ trống */
-  usedHereOf?: (option: string) => number;
+  /** Chọn lựa chọn này thì có vượt số lượng tối đa không */
+  isFull: (option: string) => boolean;
 }
 
 /**
@@ -50,14 +53,13 @@ interface SelectOptionsProps {
  * Giá trị cũ không còn trong danh sách (người soạn đã sửa lựa chọn) vẫn hiện để người nộp thấy mà chọn lại.
  * @returns  các thẻ option
  */
-export function SelectOptions({ questionId, columnIndex, options, limits, selected, usedHereOf }: SelectOptionsProps) {
-  const isFull = useOptionFull(questionId, columnIndex, limits);
+export function SelectOptions({ options, selected, isFull }: SelectOptionsProps) {
   return (
     <>
       <SelectPlaceholder />
       {selected && !options.includes(selected) && <option value={selected}>{selected}</option>}
       {options.map((option) => {
-        const full = option !== selected && isFull(option, usedHereOf?.(option));
+        const full = option !== selected && isFull(option);
         return (
           <option key={option} value={option} disabled={full}>
             {optionText(option, full)}

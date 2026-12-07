@@ -102,6 +102,9 @@ export const TableColumnSchema = z.object({
   options: z.array(z.string().min(1)).min(1, 'Cột chọn cần ít nhất một lựa chọn.').optional(),
   /** Cột Chọn: số lượng tối đa của từng lựa chọn, mỗi dòng chọn giá trị đó tính một chỗ; bỏ trống = không giới hạn */
   optionLimits: OptionLimitsSchema.optional(),
+  /** Cột Chọn có giới hạn: số tối đa tính riêng theo từng bộ giá trị của các cột này (thứ tự cột, kiểu nào cũng được),
+      vd cột Lớp tính riêng theo cột Loại thì mỗi cặp Lớp – Loại tối đa N; bỏ trống = tính chung */
+  limitGroupColumns: z.array(z.number().int().nonnegative()).optional(),
   /** Chữ mờ gợi ý trong ô */
   placeholder: z.string().optional(),
   /** Cột số: tính tổng ở chân bảng */

@@ -1,13 +1,13 @@
 /* Ô trả lời bảng nhiều dòng. */
 import { useEffect, useRef, type CSSProperties } from 'react';
-import { isEmptyCell, isValidTableCell, type TableCell, type TableColumn } from '@ulaw/shared';
+import { isEmptyCell, isTableCellValueFull, isValidTableCell, type TableCell, type TableColumn } from '@ulaw/shared';
 import { Button } from '../../components/Button';
 import { DateInput } from '../../components/DateInput';
 import { formatDate } from '../../lib/format';
 import type { AnswerProps } from './answerProps';
 import { emptyTableRow, tableTotalText } from './formAnswers';
 import { GrowingTextarea } from './GrowingTextarea';
-import { SelectOptions } from './optionLimits';
+import { SelectOptions, useOptionUsage } from './optionLimits';
 import styles from './FormRenderer.module.css';
 
 /* Độ rộng cột co giãn theo độ dài tên cột (và mô tả nhỏ, lựa chọn dài nhất của cột chọn): tối thiểu 7, tối đa 24 ký tự, cộng 2 ký tự đệm.
@@ -71,6 +71,7 @@ export function TableAnswer({
 }: AnswerProps<'table'>) {
   const { columns, rowName } = question;
   const rows = readRows(answerValue, columns);
+  const optionUsage = useOptionUsage();
   const bodyRef = useRef<HTMLTableSectionElement>(null);
   const focusRowIndexRef = useRef<number | null>(null);
 
@@ -188,8 +189,8 @@ export function TableAnswer({
                   return (
                     <td key={columnIndex}>
                       {column.type === 'select' ? (
-                        // Ô chưa chọn ghi "— Chọn —" (không lấy chữ mờ của cột); lựa chọn đã đủ số lượng thì khóa,
-                        // tính cả các dòng khác của chính bảng này (mỗi dòng chọn giá trị đó chiếm một chỗ)
+                        // Ô chưa chọn ghi "— Chọn —" (không lấy chữ mờ của cột); lựa chọn làm vượt số lượng tối đa thì khóa:
+                        // xét cột có giới hạn và các cột kết hợp của nó, tính cả các dòng khác của chính bảng này
                         <select
                           className={`${styles.cellSelect} ${isEmptyCell(cell) ? styles.cellSelectEmpty : ''} ${cellInvalid ? styles.invalid : ''}`}
                           value={typeof cell === 'string' ? cell : ''}
@@ -198,12 +199,9 @@ export function TableAnswer({
                           aria-invalid={cellProps['aria-invalid']}
                         >
                           <SelectOptions
-                            questionId={question.id}
-                            columnIndex={columnIndex}
                             options={column.options ?? []}
-                            limits={column.optionLimits}
                             selected={typeof cell === 'string' ? cell : ''}
-                            usedHereOf={(option) => rows.filter((row, index) => index !== rowIndex && row[columnIndex] === option).length}
+                            isFull={(option) => isTableCellValueFull(question, rows, rowIndex, columnIndex, option, optionUsage)}
                           />
                         </select>
                       ) : column.type === 'number' ? (

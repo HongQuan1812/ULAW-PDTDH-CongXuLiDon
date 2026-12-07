@@ -138,6 +138,10 @@
 .columnSum{display:flex;align-items:center;justify-content:center;height:43px;align-self:start}
 /* lựa chọn của cột Chọn: hàng thứ ba của cột, thụt vào một chút, trải hết chiều ngang */
 .column>.columnOptions{grid-row:3;grid-column:1/-1;margin:4px 0 8px 14px;padding-left:12px;border-left:2px solid var(--line);min-width:0}
+/* chọn cột để tính số Tối đa riêng, dưới các lựa chọn của cột Chọn */
+.limitGroup{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;margin-top:10px}
+/* các ô cột là phần tử trực tiếp của hàng (display:contents), nên ô nào hết chỗ mới xuống dòng, không xuống cả khối */
+.limitGroup .formats{display:contents}
 
 /* tải tệp: định dạng cho phép | tối đa mỗi tệp */
 .fileSettings{display:grid;grid-template-columns:minmax(0,1fr) 160px;gap:12px 24px;align-items:start}

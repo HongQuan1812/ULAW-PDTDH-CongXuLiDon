@@ -6,7 +6,7 @@ import { RichTextView } from '../../components/rich-text/RichTextView';
 import { formatDate } from '../../lib/format';
 import type { AnswerProps } from './answerProps';
 import { GrowingTextarea } from './GrowingTextarea';
-import { SelectOptions } from './optionLimits';
+import { SelectOptions, useOptionFull } from './optionLimits';
 import styles from './FormRenderer.module.css';
 
 type SimpleType = 'text' | 'para' | 'number' | 'date' | 'select';
@@ -48,6 +48,9 @@ export function SimpleAnswer({
   labelId,
   describedBy,
 }: AnswerProps<SimpleType>) {
+  // Danh sách thả xuống: lựa chọn đã đủ số lượng tối đa thì khóa (hook gọi trước mọi nhánh return)
+  const isOptionFull = useOptionFull(question.id, 'optionLimits' in question ? question.optionLimits : undefined);
+
   // Đoạn văn: soạn như Notion; chỉ xem thì hiện văn bản đã định dạng
   if (question.type === 'para') {
     const doc = paragraphDoc(answerValue);
@@ -105,7 +108,7 @@ export function SimpleAnswer({
     case 'select':
       return (
         <select value={textValue} onChange={(event) => onAnswerChange(event.target.value)} {...inputProps}>
-          <SelectOptions questionId={question.id} columnIndex={null} options={question.options} limits={question.optionLimits} selected={textValue} />
+          <SelectOptions options={question.options} selected={textValue} isFull={isOptionFull} />
         </select>
       );
     default:

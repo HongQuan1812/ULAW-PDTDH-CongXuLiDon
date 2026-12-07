@@ -16,7 +16,7 @@ import { GrowingTextarea } from '../../features/form-renderer/GrowingTextarea';
 import { useDraftIssues } from './draftIssues';
 import { EditorIconButton } from './EditorIconButton';
 import { OptionsEditor } from './OptionsEditor';
-import { DEFAULT_MAX_MB, FILE_FORMAT_GROUPS, MAX_MB_LIMIT, removeAt, replaceAt } from './formTypeDraft';
+import { DEFAULT_MAX_MB, FILE_FORMAT_GROUPS, MAX_MB_LIMIT, removeTableColumn, replaceAt } from './formTypeDraft';
 import styles from './FormTypeEditor.module.css';
 
 /** Tiêu đề khối cài đặt theo loại câu hỏi. */
@@ -93,13 +93,13 @@ function ChoiceSettings({
  * Đổi kiểu một cột: giữ lại thuộc tính hợp với kiểu mới, bỏ thuộc tính của kiểu cũ.
  * @param column  cột đang soạn
  * @param type    kiểu mới
- * @returns       phần cần sửa của cột: chỉ cột Số có tính tổng; chỉ cột Chọn có lựa chọn và số lượng tối đa (mới đổi sang thì có sẵn một lựa chọn), cột Chọn, cột Ngày không có chữ gợi ý
+ * @returns       phần cần sửa của cột: chỉ cột Số có tính tổng; chỉ cột Chọn có lựa chọn, số lượng tối đa và cột tính riêng (mới đổi sang thì có sẵn một lựa chọn), cột Chọn, cột Ngày không có chữ gợi ý
  */
 function columnTypeChanges(column: TableColumn, type: TableColumnType): Partial<TableColumn> {
-  if (type === 'number') return { type, options: undefined, optionLimits: undefined };
+  if (type === 'number') return { type, options: undefined, optionLimits: undefined, limitGroupColumns: undefined };
   if (type === 'select') return { type, options: column.options ?? ['Lựa chọn 1'], sum: undefined, sumLabel: undefined, placeholder: undefined };
-  if (type === 'date') return { type, options: undefined, optionLimits: undefined, sum: undefined, sumLabel: undefined, placeholder: undefined };
-  return { type, options: undefined, optionLimits: undefined, sum: undefined, sumLabel: undefined };
+  if (type === 'date') return { type, options: undefined, optionLimits: undefined, limitGroupColumns: undefined, sum: undefined, sumLabel: undefined, placeholder: undefined };
+  return { type, options: undefined, optionLimits: undefined, limitGroupColumns: undefined, sum: undefined, sumLabel: undefined };
 }
 
 /**
@@ -179,7 +179,7 @@ function TableSettings({ question, onChange }: { question: QuestionOf<'table'>; 
               onChange={(event) => changeColumn(i, { sum: event.target.checked })}
             />
           </label>
-          <EditorIconButton icon="remove" label="Xóa cột" disabled={question.columns.length < 2} onClick={() => setColumns(removeAt(question.columns, i))} />
+          <EditorIconButton icon="remove" label="Xóa cột" disabled={question.columns.length < 2} onClick={() => setColumns(removeTableColumn(question.columns, i))} />
           {column.type === 'select' && (
             <div className={styles.columnOptions}>
               <OptionsEditor
@@ -196,6 +196,7 @@ function TableSettings({ question, onChange }: { question: QuestionOf<'table'>; 
                 optionLabel={(optionNumber) => `Lựa chọn ${optionNumber} của cột ${i + 1}`}
                 onChange={(options, optionLimits) => changeColumn(i, { options, optionLimits })}
               />
+              <LimitGroupPicker columns={question.columns} columnIndex={i} onChange={(limitGroupColumns) => changeColumn(i, { limitGroupColumns })} />
             </div>
           )}
         </div>
@@ -207,6 +208,51 @@ function TableSettings({ question, onChange }: { question: QuestionOf<'table'>; 
       >
         + Thêm cột
       </button>
+    </div>
+  );
+}
+
+/**
+ * Chọn các cột để tính số Tối đa theo tổ hợp cột: không đánh dấu thì chỉ cột này, đánh dấu thì cột này + các cột được đánh dấu
+ * (vd cột Lớp + cột Loại: mỗi cặp Lớp – Loại tối đa N).
+ * Chỉ có tác dụng khi cột có lựa chọn đặt số Tối đa. Kiểu cột nào cũng được; chữ so sau khi bỏ khoảng trắng, bỏ dấu, không phân biệt hoa thường.
+ * @param columns      các cột của bảng
+ * @param columnIndex  cột Chọn đang soạn
+ * @param onChange     gọi với thứ tự các cột kết hợp, tăng dần (không còn cột nào thì undefined)
+ * @returns            hàng ô đánh dấu, mỗi cột khác một ô
+ */
+function LimitGroupPicker({
+  columns,
+  columnIndex,
+  onChange,
+}: {
+  columns: readonly TableColumn[];
+  columnIndex: number;
+  onChange: (limitGroupColumns: number[] | undefined) => void;
+}) {
+  const chosen = new Set(columns[columnIndex]?.limitGroupColumns ?? []);
+  const otherIndexes = columns.flatMap((_, index) => (index === columnIndex ? [] : [index]));
+  if (!otherIndexes.length) return null;
+
+  /** Đánh dấu / bỏ một cột kết hợp. */
+  const toggle = (index: number, checked: boolean) => {
+    const next = new Set(chosen);
+    if (checked) next.add(index);
+    else next.delete(index);
+    onChange(next.size ? [...next].sort((a, b) => a - b) : undefined);
+  };
+
+  return (
+    <div className={styles.limitGroup}>
+      <span className={styles.subLabel}>Tính số Tối đa theo tổ hợp cột</span>
+      <div className={styles.formats}>
+        {otherIndexes.map((index) => (
+          <label key={index} className={styles.check}>
+            <input type="checkbox" checked={chosen.has(index)} onChange={(event) => toggle(index, event.target.checked)} />
+            {columns[index]!.label.trim() || `Cột ${index + 1}`}
+          </label>
+        ))}
+      </div>
     </div>
   );
 }
