@@ -3,7 +3,9 @@
    Trình soạn loại đơn dùng lại khung này với tiêu đề khác (khung "Phiên bản").
      - màn hình rộng: nằm bên phải nội dung đơn; bấm › để ẩn, nút "Thông tin đơn" ở đầu trang để hiện lại
        (nhớ lựa chọn trong trình duyệt này)
-     - màn hình hẹp (≤ 1100px): ẩn sẵn, bấm "Thông tin đơn" để trượt ra từ bên phải; bấm ra ngoài, × hoặc Esc để đóng */
+     - màn hình hẹp (≤ 1100px): bấm "Thông tin đơn" để trượt ra từ bên phải; bấm ra ngoài, × hoặc Esc để đóng
+     - một trạng thái mở / đóng cho cả hai cỡ: đang mở mà thu hẹp cửa sổ thì khung trượt ra, đang đóng thì vẫn đóng (và ngược lại);
+       riêng lúc mở trang trên màn hình hẹp thì khung đóng sẵn, không tự trượt ra che nội dung */
 import { useCallback, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from '../../components/Button';
 import { Sheet } from '../../components/Sheet';
@@ -14,8 +16,8 @@ import styles from './FormInfoPanel.module.css';
 /** Điều kiện màn hình hẹp: khung chuyển sang dạng trượt ra. */
 const NARROW_SCREEN_QUERY = '(max-width: 1100px)';
 
-/** Khóa localStorage mặc định, nhớ việc người dùng đã ẩn khung "Thông tin đơn" ở màn hình rộng. */
-const WIDE_HIDDEN_STORAGE_KEY = 'formInfoPanel.hiddenOnWideScreen';
+/** Khóa localStorage mặc định, nhớ việc người dùng đã ẩn khung "Thông tin đơn". */
+const HIDDEN_STORAGE_KEY = 'formInfoPanel.hidden';
 
 /** Tiêu đề mặc định của khung và nút hiện khung. */
 const DEFAULT_PANEL_TITLE = 'Thông tin đơn';
@@ -35,9 +37,9 @@ export interface FormInfoPanelState {
 /**
  * Đọc lựa chọn "đã ẩn khung" đã nhớ; trình duyệt chặn localStorage thì coi như chưa ẩn.
  * @param storageKey  khóa localStorage của khung
- * @returns           true nếu lần trước người dùng đã ẩn khung ở màn hình rộng
+ * @returns           true nếu lần trước người dùng đã ẩn khung
  */
-function readWideHidden(storageKey: string): boolean {
+function readHidden(storageKey: string): boolean {
   try {
     return localStorage.getItem(storageKey) === '1';
   } catch {
@@ -46,11 +48,11 @@ function readWideHidden(storageKey: string): boolean {
 }
 
 /**
- * Nhớ lựa chọn ẩn / hiện khung ở màn hình rộng; trình duyệt chặn localStorage thì bỏ qua.
+ * Nhớ lựa chọn ẩn / hiện khung; trình duyệt chặn localStorage thì bỏ qua.
  * @param storageKey  khóa localStorage của khung
  * @param hidden      true: đã ẩn khung
  */
-function saveWideHidden(storageKey: string, hidden: boolean): void {
+function saveHidden(storageKey: string, hidden: boolean): void {
   try {
     localStorage.setItem(storageKey, hidden ? '1' : '0');
   } catch {
@@ -59,36 +61,27 @@ function saveWideHidden(storageKey: string, hidden: boolean): void {
 }
 
 /**
- * Quản lí ẩn / hiện khung "Thông tin đơn" (hoặc khung khác cùng kiểu) theo cỡ màn hình.
+ * Quản lí ẩn / hiện khung "Thông tin đơn" (hoặc khung khác cùng kiểu): một trạng thái dùng chung cho màn hình rộng và hẹp, đổi cỡ cửa sổ thì giữ nguyên.
  * @param storageKey  khóa localStorage nhớ lựa chọn ẩn khung; mỗi loại khung một khóa
  * @returns           trạng thái và lệnh ẩn / hiện khung
  */
-export function useFormInfoPanel(storageKey: string = WIDE_HIDDEN_STORAGE_KEY): FormInfoPanelState {
+export function useFormInfoPanel(storageKey: string = HIDDEN_STORAGE_KEY): FormInfoPanelState {
   const isNarrow = useMediaQuery(NARROW_SCREEN_QUERY);
-  const [hiddenOnWideScreen, setHiddenOnWideScreen] = useState(() => readWideHidden(storageKey));
-  const [openOnNarrowScreen, setOpenOnNarrowScreen] = useState(false);
+  // Mở trang: màn hình rộng theo lựa chọn đã nhớ; màn hình hẹp đóng sẵn
+  const [isOpen, setIsOpen] = useState(() => !matchMedia(NARROW_SCREEN_QUERY).matches && !readHidden(storageKey));
 
-  // Màn hình rộng: nhớ lựa chọn; màn hình hẹp: chỉ mở / đóng khung trượt
+  // Bấm mở / đóng: đổi trạng thái và nhớ lại
   const setPanelOpen = useCallback(
     (open: boolean) => {
-      if (isNarrow) {
-        setOpenOnNarrowScreen(open);
-        return;
-      }
-      setHiddenOnWideScreen(!open);
-      saveWideHidden(storageKey, !open);
+      setIsOpen(open);
+      saveHidden(storageKey, !open);
     },
-    [isNarrow, storageKey],
+    [storageKey],
   );
   const openPanel = useCallback(() => setPanelOpen(true), [setPanelOpen]);
   const closePanel = useCallback(() => setPanelOpen(false), [setPanelOpen]);
 
-  return {
-    isNarrow,
-    isOpen: isNarrow ? openOnNarrowScreen : !hiddenOnWideScreen,
-    openPanel,
-    closePanel,
-  };
+  return { isNarrow, isOpen, openPanel, closePanel };
 }
 
 /**

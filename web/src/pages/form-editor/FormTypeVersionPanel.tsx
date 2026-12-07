@@ -13,7 +13,7 @@ import styles from './FormTypeVersionPanel.module.css';
 export const VERSION_PANEL_TITLE = 'Phiên bản';
 
 /** Khóa localStorage nhớ việc đã ẩn khung Phiên bản ở màn hình rộng. */
-export const VERSION_PANEL_STORAGE_KEY = 'formTypeVersionPanel.hiddenOnWideScreen';
+export const VERSION_PANEL_STORAGE_KEY = 'formTypeVersionPanel.hidden';
 
 /** Một phiên bản để chọn trong khung. */
 export interface VersionChoice {

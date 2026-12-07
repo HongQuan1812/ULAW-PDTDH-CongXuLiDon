@@ -27,7 +27,7 @@ import styles from './BackupsPage.module.css';
 const SIDE_PANEL_TITLE = 'Lịch và nơi lưu';
 
 /** Khóa localStorage nhớ việc đã ẩn khung bên phải ở màn hình rộng. */
-const SIDE_PANEL_STORAGE_KEY = 'backupsPanel.hiddenOnWideScreen';
+const SIDE_PANEL_STORAGE_KEY = 'backupsPanel.hidden';
 
 /**
  * Trang Sao lưu.
