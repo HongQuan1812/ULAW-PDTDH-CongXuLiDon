@@ -1,12 +1,12 @@
 /* Ô trả lời một giá trị: trả lời ngắn, đoạn văn (soạn như Notion), số, ngày, danh sách thả xuống. */
 import { isRichTextEmpty, plainTextToRichText, type RichTextDoc } from '@ulaw/shared';
 import { DateInput } from '../../components/DateInput';
-import { SelectPlaceholder } from '../../components/SelectPlaceholder';
 import { RichTextEditor } from '../../components/rich-text/RichTextEditor';
 import { RichTextView } from '../../components/rich-text/RichTextView';
 import { formatDate } from '../../lib/format';
 import type { AnswerProps } from './answerProps';
 import { GrowingTextarea } from './GrowingTextarea';
+import { SelectOptions } from './optionLimits';
 import styles from './FormRenderer.module.css';
 
 type SimpleType = 'text' | 'para' | 'number' | 'date' | 'select';
@@ -105,12 +105,7 @@ export function SimpleAnswer({
     case 'select':
       return (
         <select value={textValue} onChange={(event) => onAnswerChange(event.target.value)} {...inputProps}>
-          <SelectPlaceholder />
-          {question.options.map((option) => (
-            <option key={option} value={option}>
-              {option}
-            </option>
-          ))}
+          <SelectOptions questionId={question.id} columnIndex={null} options={question.options} limits={question.optionLimits} selected={textValue} />
         </select>
       );
     default:

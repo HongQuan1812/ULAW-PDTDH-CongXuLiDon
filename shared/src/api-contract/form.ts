@@ -7,6 +7,7 @@ import { FormSectionSchema } from '../aux-schema/form-types--sections';
 import { FormAnswersSchema } from '../aux-schema/forms--answers';
 import { FormDeadlineSchema } from '../aux-schema/forms--deadlines';
 import { FORM_EVENT_ACTIONS, type FormEventAction } from '../aux-schema/forms--events';
+import { OptionUsageSchema } from '../aux-schema/forms--option-usage';
 import { FORM_STATUSES, type FormStatus } from '../aux-schema/forms--statuses';
 
 /* ---------- Đường dẫn (phần sau /api) ---------- */
@@ -14,6 +15,7 @@ import { FORM_STATUSES, type FormStatus } from '../aux-schema/forms--statuses';
 export const FORM_ENDPOINTS = {
   /** POST (multipart/form-data, xem SUBMIT_FORM_FIELDS) → FormSummary (201): nộp đơn mới, gửi câu trả lời và mọi tệp trong MỘT lần.
       Cần quyền submit; nộp thay (có applicantId) cần quyền submitForApplicant. Máy chủ kiểm tra hết (câu trả lời, ô cam đoan, từng tệp); sai một chỗ thì trả lỗi và KHÔNG lưu gì.
+      Lựa chọn đã đủ số lượng tối đa (business-rules/forms--option-limits.ts) thì 409 với ANSWER_MESSAGES.optionFull.
       Đúng hết thì sinh mã đơn, lưu đơn kèm bản chụp cấu trúc loại đơn lúc nộp và lưu các tệp */
   submit: '/forms',
   /** GET: một lá đơn, đủ nội dung → FormDetail (trang chi tiết đơn, xem nhanh).
@@ -22,7 +24,7 @@ export const FORM_ENDPOINTS = {
   /** PUT (multipart/form-data, cùng cách gửi như POST /forms, phần chữ theo UpdateFormRequestSchema) → FormDetail: sửa nội dung đơn.
       Được sửa khi canEditForm. Tệp giữ lại mang id ở máy chủ, tệp mới mang id tạm và gửi kèm nội dung.
       Tệp đã lưu mà không còn trong câu trả lời là tệp bị gỡ: máy chủ XÓA HẲN (cả nội dung trên ổ đĩa), sau khi đơn lưu xong.
-      Sai một chỗ thì không lưu gì. Đơn Cần bổ sung sau khi lưu chuyển sang Đã bổ sung */
+      Sai một chỗ thì không lưu gì; lựa chọn đã đủ số lượng tối đa thì 409 như khi nộp. Đơn Cần bổ sung sau khi lưu chuyển sang Đã bổ sung */
   update: '/forms/:code',
   /** POST (không có body) → FormDetail: Tiếp nhận đơn. Được tiếp nhận khi canReceiveForm (quyền receive, đơn Đã nộp / Đã bổ sung).
       Đơn chuyển sang Đang xét; người bấm thành người tiếp nhận và người xử lí (từ lúc tiếp nhận);
@@ -155,6 +157,8 @@ export const FormDetailSchema = FormSummarySchema.extend({
   sections: z.array(FormSectionSchema),
   /** Câu trả lời theo id câu hỏi */
   answers: FormAnswersSchema,
+  /** Số chỗ các đơn KHÁC cùng phiên bản loại đơn đã dùng của các lựa chọn có giới hạn số lượng (không tính chính đơn này), để khóa lựa chọn đã đủ khi sửa đơn */
+  optionUsage: OptionUsageSchema,
   /** Lịch sử của đơn, cũ nhất trước */
   history: z.array(FormEventSchema),
 });

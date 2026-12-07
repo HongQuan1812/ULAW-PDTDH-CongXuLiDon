@@ -7,6 +7,7 @@ export * from './form-types--statuses';
 export * from './forms--answers';
 export * from './forms--deadlines';
 export * from './forms--events';
+export * from './forms--option-usage';
 export * from './forms--statuses';
 export * from './lists';
 export * from './rich-text';

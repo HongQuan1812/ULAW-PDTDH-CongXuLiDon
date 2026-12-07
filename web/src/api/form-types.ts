@@ -11,7 +11,7 @@ import {
   formTypeVersionPath,
   formTypeVersionStatusPath,
   formTypeVersionsPath,
-  type FormType,
+  type FormTypeForSubmit,
   type FormTypeAnswerStats,
   type FormTypeStatsQuery,
   type FormTypeTimeSettings,
@@ -67,12 +67,12 @@ export const formTypeDetailKey = (formTypeId: string) => ['formTypes', 'detail',
 /**
  * Phiên bản đang mở của một loại đơn, đủ cấu trúc các phần, câu hỏi (để vẽ trang nộp đơn).
  * @param formTypeId  mã loại đơn, vd 'xmr'
- * @returns           kết quả useQuery; data = loại đơn (FormType); không có phiên bản nào đang mở thì lỗi 404
+ * @returns           kết quả useQuery; data = loại đơn kèm số chỗ đã dùng của lựa chọn có giới hạn (FormTypeForSubmit); không có phiên bản nào đang mở thì lỗi 404
  */
 export function useFormType(formTypeId: string) {
   return useQuery({
     queryKey: formTypeDetailKey(formTypeId),
-    queryFn: () => apiFetch<FormType>(formTypeDetailPath(formTypeId)),
+    queryFn: () => apiFetch<FormTypeForSubmit>(formTypeDetailPath(formTypeId)),
   });
 }
 

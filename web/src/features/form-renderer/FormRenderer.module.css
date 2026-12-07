@@ -43,6 +43,10 @@
 .choicesReadOnly .choice:hover{background:transparent}
 .choicesReadOnly .choice:has(input:checked):hover{background:var(--accent-soft)}
 .choicesReadOnly input{cursor:default}
+/* lựa chọn đã đủ số lượng tối đa: mờ, không bấm được */
+.choiceFull{opacity:.55;cursor:not-allowed}
+.choiceFull:hover{background:transparent}
+.choiceFull input{cursor:not-allowed}
 
 /* ---------- bảng nhiều dòng ---------- */
 /* position:relative để chữ ẩn cho trình đọc màn hình (.sr-only, vd "Xóa") nằm trong vùng cuộn, không đẩy cả trang rộng ra */

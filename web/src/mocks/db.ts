@@ -30,6 +30,7 @@ import type {
   ManagedFormType,
   ManagedFormSummary,
   OpenFormTypeChoice,
+  OptionUsage,
   RichTextDoc,
   RoleId,
   SaveFormTypeTimeSettingsRequest,
@@ -62,6 +63,10 @@ import {
   validateFormTypeDraft,
   validateFormTypeTimeSettings,
   can,
+  countLimitedChoices,
+  hasOptionLimits,
+  sumOptionUsage,
+  takesOptionSlots,
   editEventAction,
   formDetailPath,
   formTypeStatusOf,
@@ -815,6 +820,22 @@ export function getFormDetail(code: string, viewer: { id: string; role: RoleId }
 }
 
 /**
+ * Số chỗ các đơn cùng phiên bản loại đơn đã dùng của lựa chọn có giới hạn (trừ đơn Từ chối), như backend.
+ * @param formTypeId   mã loại đơn
+ * @param version      số phiên bản
+ * @param sections     các phần của phiên bản đó
+ * @param excludeCode  mã đơn không tính (đơn đang xem / sửa); nộp mới thì null
+ * @returns            số chỗ đã dùng; loại đơn không có lựa chọn giới hạn thì {}
+ */
+export function getOptionUsage(formTypeId: string, version: number, sections: readonly FormSection[], excludeCode: string | null): OptionUsage {
+  if (!hasOptionLimits(sections)) return {};
+  const counted = FORMS.filter(
+    (form) => form.formTypeId === formTypeId && form.formTypeSnapshot.version === version && takesOptionSlots(form.status) && form.code !== excludeCode,
+  );
+  return sumOptionUsage(counted.map((form) => countLimitedChoices(sections, form.answers)));
+}
+
+/**
  * Ghép thông tin người nộp, cán bộ và nội dung của một lá đơn (bản sao, sửa không ảnh hưởng dữ liệu giả).
  * @param form  lá đơn trong API giả
  * @returns     lá đơn theo FormDetailSchema
@@ -833,6 +854,7 @@ function toDetail(form: MockForm): FormDetail {
     deadline: formDeadline(form.formTypeSnapshot.maxProcessingDays, form.history, vietnamNow(), holidayDatesOf(holidays)),
     sections: structuredClone(form.formTypeSnapshot.sections),
     answers: structuredClone(form.answers),
+    optionUsage: getOptionUsage(form.formTypeId, form.formTypeSnapshot.version, form.formTypeSnapshot.sections, form.code),
     history: form.history.map(({ action, at, actorId, status, note, toStaffId }) => ({
       action,
       at,

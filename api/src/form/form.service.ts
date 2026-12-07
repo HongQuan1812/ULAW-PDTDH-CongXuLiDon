@@ -20,6 +20,7 @@ import {
   type FormSummary,
   type FormType,
   type HolidayDates,
+  type OptionUsage,
   type SentFileInfo,
   type SubmitFormRequest,
   type UpdateFormRequest,
@@ -32,6 +33,7 @@ import { FileStorageService } from '../files/file-storage.service';
 import { FormTypesService } from '../form-types/form-types.service';
 import { HolidaysService } from '../holidays/holidays.service';
 import type { Prisma, Form, FormEvent as FormEventRow, User } from '../generated/prisma/client';
+import { assertOptionSlotsFree, countOptionUsage, type FormTypeVersionRef } from '../form-types/option-usage';
 import { fileRefsIn, mergeAnswers } from './form-answers';
 
 /** Một tệp nhận được trong body multipart. */
@@ -88,9 +90,10 @@ export class FormService {
    * @param form          đơn kèm người nộp, người tiếp nhận, người xử lí
    * @param holidayDates  các ngày nghỉ, để tính hạn xử lí
    * @param now           bây giờ, giờ Việt Nam 'YYYY-MM-DDTHH:mm'
+   * @param optionUsage   số chỗ các đơn khác cùng phiên bản đã dùng của lựa chọn có giới hạn
    * @returns             theo FormDetailSchema
    */
-  toDetail(form: FormWithPeople, holidayDates: HolidayDates, now: string): FormDetail {
+  toDetail(form: FormWithPeople, holidayDates: HolidayDates, now: string, optionUsage: OptionUsage): FormDetail {
     const snapshot = form.formTypeSnapshot as unknown as FormType;
     const toStaff = (staff: User | null) => (staff ? { id: staff.id, name: staff.name, email: staff.email } : null);
     const history = form.events.map((event): FormEvent => ({
@@ -119,6 +122,7 @@ export class FormService {
       deadline: formDeadline(snapshot.maxProcessingDays ?? null, history, now, holidayDates),
       sections: snapshot.sections,
       answers: form.answers as unknown as FormAnswers,
+      optionUsage,
       history,
     };
   }
@@ -145,7 +149,18 @@ export class FormService {
    */
   async findDetail(code: string, viewer: User): Promise<FormDetail> {
     const [form, holidayDates] = await Promise.all([this.loadViewable(code, viewer), this.holidays.holidayDates()]);
-    return this.toDetail(form, holidayDates, toVietnamTime(new Date()));
+    const optionUsage = await countOptionUsage(this.prisma, this.versionOf(form), form.code);
+    return this.toDetail(form, holidayDates, toVietnamTime(new Date()), optionUsage);
+  }
+
+  /**
+   * Phiên bản loại đơn của một lá đơn, theo bản chụp lúc nộp (để đếm chỗ của lựa chọn có giới hạn).
+   * @param form  lá đơn trong database
+   * @returns     mã loại đơn, số phiên bản, các phần
+   */
+  private versionOf(form: Form): FormTypeVersionRef {
+    const snapshot = form.formTypeSnapshot as unknown as FormType;
+    return { formTypeId: form.formTypeId, version: form.formTypeVersion, sections: snapshot.sections };
   }
 
   /**
@@ -234,6 +249,8 @@ export class FormService {
     let summary: FormSummary;
     try {
       summary = await this.prisma.$transaction(async (transaction) => {
+        // Lựa chọn có giới hạn còn chỗ (khóa theo phiên bản, đếm lại trong transaction); rồi mới cấp mã đơn
+        await assertOptionSlotsFree(transaction, { formTypeId: formType.id, version: formType.version, sections: formType.sections }, request.answers, null);
         const submittedAt = new Date();
         const code = await this.nextFormCode(transaction, formType.prefix, yearOf(submittedAt), formType.version);
         const form = await transaction.form.create({
@@ -316,6 +333,8 @@ export class FormService {
     const removedPaths: string[] = [];
     try {
       await this.prisma.$transaction(async (transaction) => {
+        // Lựa chọn có giới hạn còn chỗ (không tính câu trả lời cũ của chính đơn này)
+        await assertOptionSlotsFree(transaction, this.versionOf(form), newAnswers, code);
         const updatedAt = new Date();
         const removedRows = await transaction.fileObject.findMany({ where: { id: { in: removedIds }, formCode: code } });
         removedPaths.push(...removedRows.flatMap((row) => (row.storagePath ? [row.storagePath] : [])));

@@ -13,12 +13,16 @@ import {
   canDecideOn,
   canEditForm,
   canTransferForm,
+  findOverLimitChoice,
   isDecidable,
   isEditable,
   isReceivable,
   validateAnswers,
   validateSentFiles,
+  type FormAnswers,
   type FormDetail,
+  type FormSection,
+  type OptionUsage,
   type FormSummary,
   type TransferTargetsResponse,
 } from '@ulaw/shared';
@@ -28,6 +32,7 @@ import {
   findPerson,
   getFormDetail,
   getFormType,
+  getOptionUsage,
   getSavedFileIds,
   getTransferTargets,
   readSession,
@@ -75,6 +80,18 @@ function readJson(jsonText: string): unknown {
   }
 }
 
+/**
+ * Lỗi 409 khi câu trả lời chọn lựa chọn đã đủ số lượng tối đa (như backend).
+ * @param sections      các phần của loại đơn
+ * @param answers       câu trả lời sẽ lưu
+ * @param usedByOthers  số chỗ các đơn khác cùng phiên bản đã dùng
+ * @returns             response lỗi; còn chỗ thì null
+ */
+function optionFullError(sections: readonly FormSection[], answers: FormAnswers, usedByOthers: OptionUsage) {
+  const overLimit = findOverLimitChoice(sections, answers, usedByOthers);
+  return overLimit ? apiError(409, ANSWER_MESSAGES.optionFull(overLimit.questionLabel, overLimit.option)) : null;
+}
+
 export const formHandlers = [
   // Nộp đơn mới: câu trả lời và mọi tệp đến trong một lần. Kiểm tra hết rồi mới lưu; sai một chỗ thì không lưu gì
   http.post(api(ENDPOINTS.form.submit), async ({ request }) => {
@@ -109,6 +126,10 @@ export const formHandlers = [
     if (!committed) return apiError(422, ANSWER_MESSAGES.commitmentRequired);
     const fileError = validateSentFiles(formType.sections, answers, sentFileInfos(filesByTempId));
     if (fileError) return apiError(422, fileError);
+
+    // Lựa chọn đã đủ số lượng tối đa thì 409
+    const fullError = optionFullError(formType.sections, answers, getOptionUsage(formType.id, formType.version, formType.sections, null));
+    if (fullError) return fullError;
 
     // Đúng hết: lưu đơn và tệp cùng lúc
     return HttpResponse.json<FormSummary>(addForm(session.user.id, ownerId, formType, answers, filesByTempId), { status: 201 });
@@ -152,6 +173,10 @@ export const formHandlers = [
     if (!committed) return apiError(422, ANSWER_MESSAGES.commitmentRequired);
     const fileError = validateSentFiles(form.sections, answers, sentFileInfos(multipart.filesByTempId), getSavedFileIds(code));
     if (fileError) return apiError(422, fileError);
+
+    // Lựa chọn đã đủ số lượng tối đa thì 409 (số chỗ của lá đơn không tính câu trả lời cũ của chính nó)
+    const fullError = optionFullError(form.sections, answers, form.optionUsage);
+    if (fullError) return fullError;
 
     // Đúng hết: lưu nội dung và tệp mới cùng lúc
     return HttpResponse.json<FormDetail>(updateForm(session.user.id, code, answers, multipart.filesByTempId)!);

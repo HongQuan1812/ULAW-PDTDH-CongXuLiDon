@@ -3,11 +3,14 @@
    để danh sách dài không chiếm chỗ.
    Soạn bằng bàn phím như danh sách gạch đầu dòng: Enter ở cuối ô thêm lựa chọn ngay dưới (Enter khi đang sửa giữa chữ thì không làm gì),
    Enter / Backspace ở ô trống thì bỏ ô đó,
-   ↑ ↓ chuyển ô, dán nhiều dòng thì mỗi dòng một lựa chọn. */
+   ↑ ↓ chuyển ô, dán nhiều dòng thì mỗi dòng một lựa chọn.
+   Cạnh mỗi lựa chọn có ô "Tối đa": số lượng tối đa người nộp đơn được chọn lựa chọn đó, để trống = không giới hạn.
+   Số lượng đi theo lựa chọn khi thêm, bỏ, dán, sửa chữ của lựa chọn. */
 import { useLayoutEffect, useRef, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react';
+import type { OptionLimits } from '@ulaw/shared';
 import { GrowingTextarea } from '../../features/form-renderer/GrowingTextarea';
 import { EditorIconButton } from './EditorIconButton';
-import { insertEmptyOption, pasteOptions, removeAt, replaceAt } from './formTypeDraft';
+import { insertEmptyOption, optionLimitList, optionLimitsOf, parseOptionLimit, pasteOptions, removeAt, replaceAt } from './formTypeDraft';
 import styles from './FormTypeEditor.module.css';
 
 interface OptionsEditorProps {
@@ -17,12 +20,14 @@ interface OptionsEditorProps {
   mark: 'radio' | 'check' | 'select';
   /** các lựa chọn */
   options: string[];
+  /** số lượng tối đa của từng lựa chọn (bỏ trống = không giới hạn) */
+  limits: OptionLimits | undefined;
   /** thứ tự các lựa chọn đang báo lỗi (để tô đỏ) */
   invalidOptionIndexes: number[];
   /** tên ô cho trình đọc màn hình, vd (1) → "Lựa chọn 1 của cột 4" */
   optionLabel: (optionNumber: number) => string;
-  /** gọi với danh sách lựa chọn đã sửa */
-  onChange: (nextOptions: string[]) => void;
+  /** gọi với danh sách lựa chọn và số lượng tối đa đã sửa (không còn lựa chọn nào giới hạn thì nextLimits là undefined) */
+  onChange: (nextOptions: string[], nextLimits: OptionLimits | undefined) => void;
 }
 
 /** Ô cần đưa con trỏ vào sau khi danh sách đổi: thứ tự ô, con trỏ ở đầu hay cuối chữ. */
@@ -36,9 +41,20 @@ interface PendingFocus {
  * @param props  xem OptionsEditorProps
  * @returns      tiêu đề có mũi tên, mở ra thì có danh sách ô và nút "+ Thêm lựa chọn"
  */
-export function OptionsEditor({ heading, mark, options, invalidOptionIndexes, optionLabel, onChange }: OptionsEditorProps) {
+export function OptionsEditor({ heading, mark, options, limits, invalidOptionIndexes, optionLabel, onChange }: OptionsEditorProps) {
   const inputRefs = useRef<(HTMLTextAreaElement | null)[]>([]);
   const pendingFocusRef = useRef<PendingFocus | null>(null);
+  // số lượng tối đa theo thứ tự lựa chọn, để thêm / bỏ / dán làm cùng lúc với danh sách lựa chọn
+  const limitList = optionLimitList(options, limits);
+
+  /**
+   * Báo danh sách mới ra ngoài: ghép lại số lượng tối đa theo chữ của lựa chọn.
+   * @param nextOptions    các lựa chọn mới
+   * @param nextLimitList  số lượng tối đa mới, cùng thứ tự
+   */
+  function emit(nextOptions: string[], nextLimitList: (number | null)[]): void {
+    onChange(nextOptions, optionLimitsOf(nextOptions, nextLimitList));
+  }
 
   // Danh sách vừa đổi do bàn phím / nút thêm: đưa con trỏ vào ô đã hẹn
   useLayoutEffect(() => {
@@ -62,12 +78,23 @@ export function OptionsEditor({ heading, mark, options, invalidOptionIndexes, op
 
   /**
    * Đổi danh sách rồi đưa con trỏ vào một ô (sau khi vẽ lại).
-   * @param nextOptions  danh sách mới
-   * @param focus        ô cần đưa con trỏ vào
+   * @param nextOptions    danh sách mới
+   * @param nextLimitList  số lượng tối đa mới, cùng thứ tự
+   * @param focus          ô cần đưa con trỏ vào
    */
-  function changeAndFocus(nextOptions: string[], focus: PendingFocus): void {
+  function changeAndFocus(nextOptions: string[], nextLimitList: (number | null)[], focus: PendingFocus): void {
     pendingFocusRef.current = focus;
-    onChange(nextOptions);
+    emit(nextOptions, nextLimitList);
+  }
+
+  /**
+   * Bỏ một lựa chọn (cùng số lượng tối đa của nó).
+   * @param index  thứ tự lựa chọn
+   * @param focus  ô cần đưa con trỏ vào sau đó; không có thì thôi
+   */
+  function removeOption(index: number, focus?: PendingFocus): void {
+    if (focus) changeAndFocus(removeAt(options, index), removeAt(limitList, index), focus);
+    else emit(removeAt(options, index), removeAt(limitList, index));
   }
 
   /**
@@ -88,17 +115,17 @@ export function OptionsEditor({ heading, mark, options, invalidOptionIndexes, op
     if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault();
       if (isEmpty) {
-        if (options.length > 1) changeAndFocus(removeAt(options, index), { index: Math.max(0, index - 1), caret: 'end' });
+        if (options.length > 1) removeOption(index, { index: Math.max(0, index - 1), caret: 'end' });
         return;
       }
-      if (caretAtEnd) changeAndFocus(insertEmptyOption(options, index), { index: index + 1, caret: 'start' });
+      if (caretAtEnd) changeAndFocus(insertEmptyOption(options, index), insertEmptyOption(limitList, index, null), { index: index + 1, caret: 'start' });
       return;
     }
 
     // Backspace ở ô trống: bỏ ô, con trỏ về cuối ô trên
     if (event.key === 'Backspace' && input.value === '' && options.length > 1) {
       event.preventDefault();
-      changeAndFocus(removeAt(options, index), { index: Math.max(0, index - 1), caret: 'end' });
+      removeOption(index, { index: Math.max(0, index - 1), caret: 'end' });
       return;
     }
 
@@ -114,6 +141,7 @@ export function OptionsEditor({ heading, mark, options, invalidOptionIndexes, op
 
   /**
    * Dán chữ nhiều dòng: mỗi dòng một lựa chọn; một dòng thì dán như thường.
+   * Dòng đầu giữ số lượng tối đa của ô đang dán, các dòng sau không giới hạn.
    * @param event  sự kiện dán
    * @param index  thứ tự ô
    */
@@ -122,7 +150,9 @@ export function OptionsEditor({ heading, mark, options, invalidOptionIndexes, op
     const pasted = pasteOptions(options, index, input.selectionStart, input.selectionEnd, event.clipboardData.getData('text'));
     if (!pasted) return;
     event.preventDefault();
-    changeAndFocus(pasted.options, { index: pasted.lastIndex, caret: 'end' });
+    const addedCount = pasted.lastIndex - index;
+    const nextLimitList = [...limitList.slice(0, index + 1), ...Array<null>(addedCount).fill(null), ...limitList.slice(index + 1)];
+    changeAndFocus(pasted.options, nextLimitList, { index: pasted.lastIndex, caret: 'end' });
   }
 
   return (
@@ -145,19 +175,33 @@ export function OptionsEditor({ heading, mark, options, invalidOptionIndexes, op
               placeholder="Lựa chọn"
               aria-label={optionLabel(i + 1)}
               aria-invalid={invalidOptionIndexes.includes(i) || undefined}
-              onValueChange={(nextOption) => onChange(replaceAt(options, i, nextOption))}
+              onValueChange={(nextOption) => emit(replaceAt(options, i, nextOption), limitList)}
               onKeyDown={(event) => handleKeyDown(event, i)}
               onPaste={(event) => handlePaste(event, i)}
             />
-            <EditorIconButton icon="remove" label="Xóa lựa chọn" disabled={options.length < 2} onClick={() => onChange(removeAt(options, i))} />
+            {/* Số lượng tối đa: chỉ nhận số nguyên dương, xóa trống = không giới hạn */}
+            <input
+              className={styles.optionLimit}
+              inputMode="numeric"
+              value={limitList[i] ?? ''}
+              placeholder="Tối đa"
+              title="Số lượng tối đa người nộp đơn được chọn lựa chọn này (để trống = không giới hạn)"
+              aria-label={`Số lượng tối đa của ${optionLabel(i + 1).toLowerCase()}`}
+              onChange={(event) => emit(options, replaceAt(limitList, i, parseOptionLimit(event.target.value)))}
+            />
+            <EditorIconButton icon="remove" label="Xóa lựa chọn" disabled={options.length < 2} onClick={() => removeOption(i)} />
           </div>
         ))}
         {/* Nút thêm: thêm ô trống ở cuối và đưa con trỏ vào luôn */}
         <div className={styles.optionsFoot}>
-          <button type="button" className={styles.linkButton} onClick={() => changeAndFocus([...options, ''], { index: options.length, caret: 'end' })}>
+          <button
+            type="button"
+            className={styles.linkButton}
+            onClick={() => changeAndFocus([...options, ''], [...limitList, null], { index: options.length, caret: 'end' })}
+          >
             + Thêm lựa chọn
           </button>
-          <small className={styles.optionsKeys}>Enter ở cuối ô: thêm lựa chọn · Enter ở ô trống: bỏ ô</small>
+          <small className={styles.optionsKeys}>Enter ở cuối ô: thêm lựa chọn · Enter ở ô trống: bỏ ô · Tối đa: số đơn được chọn, để trống = không giới hạn</small>
         </div>
       </div>
     </details>

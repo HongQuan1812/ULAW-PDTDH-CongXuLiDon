@@ -17,6 +17,7 @@ import {
   type FormAnswers,
   type FormSection,
   type FormType,
+  type FormTypeForSubmit,
   type FormTypeAnswerStats,
   type FormTypeStatsQuery,
   type FormTypeStatus,
@@ -34,6 +35,7 @@ import { ApiException } from '../common/api-exception';
 import { isUniqueViolation } from '../common/prisma-errors';
 import { PrismaService } from '../common/prisma.service';
 import { fromVietnamTime, toVietnamTime } from '../common/vietnam-time';
+import { countOptionUsage } from './option-usage';
 import type { FormType as FormTypeRow, FormTypeVersion as VersionRow, Prisma, User } from '../generated/prisma/client';
 
 /** Một phiên bản đọc từ database, kèm cán bộ lưu. */
@@ -270,6 +272,18 @@ export class FormTypesService {
       maxProcessingDays: row.maxProcessingDays,
       sections: opened.sections as unknown as FormSection[],
     };
+  }
+
+  /**
+   * Phiên bản đang mở của một loại đơn kèm số chỗ các đơn đã nộp đã dùng của lựa chọn có giới hạn (trang nộp đơn mới).
+   * @param formTypeId  mã loại đơn
+   * @returns           theo FormTypeForSubmitSchema
+   * @throws            404 không có loại đơn, hoặc không có phiên bản nào đang mở
+   */
+  async findOpenDetailForSubmit(formTypeId: string): Promise<FormTypeForSubmit> {
+    const formType = await this.findOpenDetail(formTypeId);
+    const optionUsage = await countOptionUsage(this.prisma, { formTypeId: formType.id, version: formType.version, sections: formType.sections }, null);
+    return { ...formType, optionUsage };
   }
 
   /**

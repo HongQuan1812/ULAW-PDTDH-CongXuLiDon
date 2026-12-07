@@ -3,11 +3,11 @@ import { useEffect, useRef, type CSSProperties } from 'react';
 import { isEmptyCell, isValidTableCell, type TableCell, type TableColumn } from '@ulaw/shared';
 import { Button } from '../../components/Button';
 import { DateInput } from '../../components/DateInput';
-import { SelectPlaceholder } from '../../components/SelectPlaceholder';
 import { formatDate } from '../../lib/format';
 import type { AnswerProps } from './answerProps';
 import { emptyTableRow, tableTotalText } from './formAnswers';
 import { GrowingTextarea } from './GrowingTextarea';
+import { SelectOptions } from './optionLimits';
 import styles from './FormRenderer.module.css';
 
 /* Độ rộng cột co giãn theo độ dài tên cột (và mô tả nhỏ, lựa chọn dài nhất của cột chọn): tối thiểu 7, tối đa 24 ký tự, cộng 2 ký tự đệm.
@@ -188,8 +188,8 @@ export function TableAnswer({
                   return (
                     <td key={columnIndex}>
                       {column.type === 'select' ? (
-                        // Ô chưa chọn ghi "— Chọn —" (không lấy chữ mờ của cột)
-                        // Giá trị cũ không còn trong danh sách (người soạn đã sửa lựa chọn) vẫn hiện để người nộp thấy mà chọn lại
+                        // Ô chưa chọn ghi "— Chọn —" (không lấy chữ mờ của cột); lựa chọn đã đủ số lượng thì khóa,
+                        // tính cả các dòng khác của chính bảng này (mỗi dòng chọn giá trị đó chiếm một chỗ)
                         <select
                           className={`${styles.cellSelect} ${isEmptyCell(cell) ? styles.cellSelectEmpty : ''} ${cellInvalid ? styles.invalid : ''}`}
                           value={typeof cell === 'string' ? cell : ''}
@@ -197,13 +197,14 @@ export function TableAnswer({
                           aria-label={cellProps['aria-label']}
                           aria-invalid={cellProps['aria-invalid']}
                         >
-                          <SelectPlaceholder />
-                          {typeof cell === 'string' && cell && !(column.options ?? []).includes(cell) && <option value={cell}>{cell}</option>}
-                          {(column.options ?? []).map((option) => (
-                            <option key={option} value={option}>
-                              {option}
-                            </option>
-                          ))}
+                          <SelectOptions
+                            questionId={question.id}
+                            columnIndex={columnIndex}
+                            options={column.options ?? []}
+                            limits={column.optionLimits}
+                            selected={typeof cell === 'string' ? cell : ''}
+                            usedHereOf={(option) => rows.filter((row, index) => index !== rowIndex && row[columnIndex] === option).length}
+                          />
                         </select>
                       ) : column.type === 'number' ? (
                         // Khung bọc cao bằng cả dòng, ô nhập số nằm ở đầu khung để số thẳng hàng với dòng chữ đầu của ô bên cạnh

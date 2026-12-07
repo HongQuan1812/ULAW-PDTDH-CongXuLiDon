@@ -25,6 +25,11 @@ export const QUESTION_TYPE_LABEL: Record<QuestionType, string> = {
 /** Mã dùng trong file Word, vd {mon}: chữ thường không dấu, số, gạch dưới. */
 const TagSchema = z.string().regex(/^[a-z0-9_]+$/, 'Mã chỉ gồm chữ thường không dấu, số và dấu gạch dưới.');
 
+/** Số lượng tối đa của từng lựa chọn, theo chữ của lựa chọn, vd { 'Lớp A': 50 }.
+    Lựa chọn không có trong bảng này thì không giới hạn. Đếm theo phiên bản loại đơn (luật ở business-rules/forms--option-limits.ts). */
+export const OptionLimitsSchema = z.record(z.string(), z.number().int().positive());
+export type OptionLimits = z.infer<typeof OptionLimitsSchema>;
+
 /* ---------- Phần chung của mọi câu hỏi ---------- */
 
 const questionBase = {
@@ -59,6 +64,8 @@ const ChoiceQuestionSchema = z.object({
   type: z.enum(['radio', 'check', 'select']),
   /** Các lựa chọn, theo thứ tự hiện */
   options: z.array(z.string().min(1)).min(1, 'Cần ít nhất một lựa chọn.'),
+  /** Số lượng tối đa của từng lựa chọn; bỏ trống = mọi lựa chọn không giới hạn */
+  optionLimits: OptionLimitsSchema.optional(),
 });
 
 /** Tải tệp. */
@@ -93,6 +100,8 @@ export const TableColumnSchema = z.object({
   type: z.enum(TABLE_COLUMN_TYPES),
   /** Cột Chọn: các giá trị cho người nộp đơn chọn, theo thứ tự hiện (cột khác không có) */
   options: z.array(z.string().min(1)).min(1, 'Cột chọn cần ít nhất một lựa chọn.').optional(),
+  /** Cột Chọn: số lượng tối đa của từng lựa chọn, mỗi dòng chọn giá trị đó tính một chỗ; bỏ trống = không giới hạn */
+  optionLimits: OptionLimitsSchema.optional(),
   /** Chữ mờ gợi ý trong ô */
   placeholder: z.string().optional(),
   /** Cột số: tính tổng ở chân bảng */

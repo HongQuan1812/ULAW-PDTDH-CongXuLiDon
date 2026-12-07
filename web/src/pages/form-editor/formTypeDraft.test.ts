@@ -1,6 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { EMPTY_RICH_TEXT_DOC, QuestionSchema, type Question } from '@ulaw/shared';
-import { changeQuestionType, cleanPrefix, duplicateQuestion, moveItem, newFormTypeDraft, newQuestion, insertEmptyOption, pasteOptions } from './formTypeDraft';
+import {
+  changeQuestionType,
+  cleanPrefix,
+  duplicateQuestion,
+  insertEmptyOption,
+  moveItem,
+  newFormTypeDraft,
+  newQuestion,
+  optionLimitList,
+  optionLimitsOf,
+  parseOptionLimit,
+  pasteOptions,
+} from './formTypeDraft';
 
 describe('bản soạn loại đơn', () => {
   it('loại đơn mới: Nháp, một phần, một câu hỏi trống', () => {
@@ -66,5 +78,35 @@ describe('soạn lựa chọn bằng bàn phím', () => {
 
   it('dán một dòng: để ô tự dán như thường', () => {
     expect(pasteOptions(['A'], 0, 0, 0, 'B')).toBeNull();
+  });
+});
+
+describe('số lượng tối đa của lựa chọn', () => {
+  it('theo thứ tự lựa chọn, rồi ghép lại theo chữ; không giới hạn nào thì undefined', () => {
+    const options = ['Lớp A', 'Lớp B'];
+    expect(optionLimitList(options, { 'Lớp B': 30 })).toEqual([null, 30]);
+    expect(optionLimitsOf(options, [50, null])).toEqual({ 'Lớp A': 50 });
+    expect(optionLimitsOf(options, [null, null])).toBeUndefined();
+  });
+
+  it('sửa chữ lựa chọn thì số lượng đi theo; lựa chọn trống chữ thì chưa có số lượng', () => {
+    expect(optionLimitsOf(['Lớp A1', 'Lớp B'], [50, null])).toEqual({ 'Lớp A1': 50 });
+    expect(optionLimitsOf(['', 'Lớp B'], [50, 30])).toEqual({ 'Lớp B': 30 });
+  });
+
+  it('thêm ô ngay dưới: ô mới không giới hạn', () => {
+    expect(insertEmptyOption<number | null>([50, 30], 0, null)).toEqual([50, null, 30]);
+  });
+
+  it('ô Tối đa chỉ nhận số nguyên dương; trống hoặc 0 là không giới hạn', () => {
+    expect(parseOptionLimit('50')).toBe(50);
+    expect(parseOptionLimit('5a0')).toBe(50);
+    expect(parseOptionLimit('')).toBeNull();
+    expect(parseOptionLimit('0')).toBeNull();
+  });
+
+  it('đổi Chọn một sang Chọn nhiều giữ số lượng tối đa', () => {
+    const radio: Question = { id: 'q', type: 'radio', label: 'Lớp', required: false, options: ['Lớp A'], optionLimits: { 'Lớp A': 2 } };
+    expect(changeQuestionType(radio, 'check')).toMatchObject({ type: 'check', options: ['Lớp A'], optionLimits: { 'Lớp A': 2 } });
   });
 });
