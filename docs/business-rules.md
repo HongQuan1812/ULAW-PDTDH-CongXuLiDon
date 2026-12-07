@@ -167,6 +167,13 @@ Luật tính hạn: `shared/src/business-rules/forms--deadlines.ts` (hàm thuầ
   danh sách thả xuống, tải tệp (đuôi tệp và dung lượng tối đa), bảng nhiều dòng (các cột kiểu chữ / số / ngày / chọn, cột số có thể tính tổng, cột ngày xuất file dạng dd/mm/yyyy), khối thông báo.
   Câu trả lời ngắn, đoạn văn, số và cột chữ, cột số của bảng có **chữ gợi ý** (chữ mờ trong ô, vd "VD: 2026 - 2027"): ví dụ để ở đây, không để ở mô tả, nên đơn đã nộp không còn dòng ví dụ thừa.
   Câu trả lời lưu theo **id câu hỏi**; kiểm tra câu trả lời ở `shared/src/validators/forms--answers.ts`.
+- **Số lượng tối đa của lựa chọn** (`shared/src/business-rules/forms--option-limits.ts`): câu chọn một, chọn nhiều, danh sách thả xuống và cột chọn của bảng
+  có ô **Tối đa** cạnh từng lựa chọn (để trống = không giới hạn). Lưu theo chữ của lựa chọn, trong phiên bản loại đơn.
+  - Đếm **theo phiên bản**: mỗi phiên bản đếm riêng, phiên bản mới đếm lại từ 0.
+  - Đơn chiếm chỗ: mọi đơn của phiên bản đó **trừ đơn Từ chối** (Từ chối thì trả chỗ lại).
+  - Câu hỏi: lá đơn chọn lựa chọn đó tính một chỗ. Cột chọn của bảng: **mỗi dòng** chọn giá trị đó tính một chỗ (người soạn tự đặt giới hạn ở cột phù hợp).
+  - Trang nộp đơn, sửa đơn: lựa chọn đã đủ hiện mờ, ghi "(đã đủ)", không chọn được (lựa chọn chính lá đơn đang giữ thì vẫn giữ được).
+    Máy chủ đếm lại khi nộp / sửa đơn, trong transaction có khóa theo phiên bản: vượt số lượng thì **409** "Câu “…”: lựa chọn “…” đã đủ số lượng tối đa…", không lưu gì; trang nộp đơn tải lại để khóa lựa chọn đó.
 - Bảng học phần trong các mẫu đơn là câu hỏi bảng nhiều dòng.
 - Nộp đơn: nút **+ Nộp đơn mới** luôn mở hộp chọn loại đơn (kể cả khi chỉ có một loại), liệt kê các loại đang mở.
   Loại đơn có giờ tự đóng chưa chạy thì ghi hạn nhận đơn, vd "Nhận đơn đến 17:00 05/12/2026".

@@ -12,6 +12,7 @@ import { QUESTION_TYPES, TABLE_COLUMN_TYPES, type QuestionType } from '../aux-sc
 import { FormSectionSchema } from '../aux-schema/form-types--sections';
 import { FORM_TYPE_STATUSES } from '../aux-schema/form-types--statuses';
 import { MaxProcessingDaysSchema } from '../aux-schema/forms--deadlines';
+import { OptionUsageSchema } from '../aux-schema/forms--option-usage';
 import { FORM_STATUSES, type FormStatus } from '../aux-schema/forms--statuses';
 import { StaffRefSchema } from './form';
 
@@ -25,7 +26,7 @@ export const FORM_TYPE_ENDPOINTS = {
   create: '/form-types',
   /** GET: các loại đơn đang nhận đơn (có phiên bản Đang mở) → OpenFormTypesResponse. Dùng cho hộp "Chọn loại đơn" khi nộp đơn mới */
   open: '/form-types/open',
-  /** GET: phiên bản Đang mở của một loại đơn, đủ cấu trúc các phần, câu hỏi → FormType. Dùng cho trang nộp đơn mới.
+  /** GET: phiên bản Đang mở của một loại đơn, đủ cấu trúc các phần, câu hỏi, kèm số chỗ đã dùng của lựa chọn có giới hạn → FormTypeForSubmit. Dùng cho trang nộp đơn mới.
       Loại đơn không có, hoặc không có phiên bản nào đang mở, thì 404 */
   detail: '/form-types/:formTypeId',
   /** GET: loại đơn kèm mọi phiên bản → ManagedFormType (trình soạn).
@@ -142,6 +143,13 @@ export const FormTypeSchema = OpenFormTypeSchema.extend({
   sections: z.array(FormSectionSchema),
 });
 export type FormType = z.infer<typeof FormTypeSchema>;
+
+/** Trả về từ GET /form-types/:formTypeId (trang nộp đơn mới): phiên bản đang mở, kèm số chỗ các đơn đã nộp của phiên bản này
+    đã dùng của các lựa chọn có giới hạn số lượng (để khóa lựa chọn đã đủ). Số chỗ không nằm trong bản chụp lưu kèm đơn. */
+export const FormTypeForSubmitSchema = FormTypeSchema.extend({
+  optionUsage: OptionUsageSchema,
+});
+export type FormTypeForSubmit = z.infer<typeof FormTypeForSubmitSchema>;
 
 /** Một phiên bản trong trình soạn: nội dung và lần lưu gần nhất. */
 export const FormTypeVersionSchema = z.object({

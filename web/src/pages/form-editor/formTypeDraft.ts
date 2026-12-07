@@ -1,5 +1,5 @@
 /* Bản đang soạn của một loại đơn và các phép sửa trên đó. Mọi hàm đều thuần: nhận bản cũ, trả bản mới, không sửa bản cũ. */
-import { EMPTY_RICH_TEXT_DOC, PLACEHOLDER_QUESTION_TYPES, type FormSection, FormTypeStatus, FormTypeVersion, Question, QuestionType } from '@ulaw/shared';
+import { EMPTY_RICH_TEXT_DOC, PLACEHOLDER_QUESTION_TYPES, type FormSection, type OptionLimits, FormTypeStatus, FormTypeVersion, Question, QuestionType } from '@ulaw/shared';
 
 /** Phần thông tin chung và nội dung của loại đơn mà trình soạn sửa được. */
 export interface FormTypeDraft {
@@ -113,8 +113,10 @@ export function changeQuestionType(question: Question, type: QuestionType): Ques
 
   // Loại có cài đặt riêng: lấy cài đặt đang có, không có thì dùng mặc định
   if (type === 'radio' || type === 'check' || type === 'select') {
-    const options = 'options' in question && question.options.length ? question.options : ['Lựa chọn 1'];
-    return { ...base, required, type, options: [...options] };
+    const hasOptions = 'options' in question && question.options.length > 0;
+    const options = hasOptions ? question.options : ['Lựa chọn 1'];
+    const optionLimits = hasOptions && 'optionLimits' in question ? question.optionLimits : undefined;
+    return { ...base, required, type, options: [...options], ...(optionLimits ? { optionLimits: { ...optionLimits } } : {}) };
   }
   if (type === 'table') {
     return question.type === 'table'
@@ -177,13 +179,46 @@ export function removeAt<Item>(items: readonly Item[], index: number): Item[] {
 }
 
 /**
- * Thêm một lựa chọn trống ngay dưới một lựa chọn (Enter ở cuối ô lựa chọn).
- * @param options  các lựa chọn
- * @param index    lựa chọn đang gõ
- * @returns        các lựa chọn mới; lựa chọn trống nằm ở index + 1
+ * Thêm một lựa chọn trống ngay dưới một lựa chọn (Enter ở cuối ô lựa chọn). Dùng cả cho danh sách số lượng tối đa đi kèm.
+ * @param options     các lựa chọn (hoặc số lượng tối đa cùng thứ tự)
+ * @param index       lựa chọn đang gõ
+ * @param emptyValue  giá trị của ô mới; mặc định chuỗi rỗng
+ * @returns           danh sách mới; ô mới nằm ở index + 1
  */
-export function insertEmptyOption(options: readonly string[], index: number): string[] {
-  return [...options.slice(0, index + 1), '', ...options.slice(index + 1)];
+export function insertEmptyOption<Item = string>(options: readonly Item[], index: number, emptyValue: Item = '' as Item): Item[] {
+  return [...options.slice(0, index + 1), emptyValue, ...options.slice(index + 1)];
+}
+
+/**
+ * Số lượng tối đa theo thứ tự lựa chọn (trình soạn sửa theo thứ tự, lưu theo chữ của lựa chọn).
+ * @param options  các lựa chọn
+ * @param limits   số lượng tối đa theo chữ lựa chọn
+ * @returns        mỗi lựa chọn một số; không giới hạn thì null
+ */
+export function optionLimitList(options: readonly string[], limits: OptionLimits | undefined): (number | null)[] {
+  return options.map((option) => limits?.[option] ?? null);
+}
+
+/**
+ * Ghép số lượng tối đa theo chữ lựa chọn để lưu. Lựa chọn còn trống chữ thì không có số lượng tối đa.
+ * @param options    các lựa chọn
+ * @param limitList  số lượng tối đa cùng thứ tự; null = không giới hạn
+ * @returns          số lượng tối đa theo chữ lựa chọn; không lựa chọn nào giới hạn thì undefined
+ */
+export function optionLimitsOf(options: readonly string[], limitList: readonly (number | null)[]): OptionLimits | undefined {
+  const entries = options.flatMap((option, i) => (option && limitList[i] ? [[option, limitList[i]] as const] : []));
+  return entries.length ? Object.fromEntries(entries) : undefined;
+}
+
+/**
+ * Đọc số lượng tối đa người soạn gõ: chỉ giữ chữ số.
+ * @param typed  chữ trong ô
+ * @returns      số nguyên dương; trống hoặc 0 thì null (không giới hạn)
+ */
+export function parseOptionLimit(typed: string): number | null {
+  const digits = typed.replace(/\D/g, '').slice(0, 6);
+  const limit = Number(digits);
+  return digits && limit > 0 ? limit : null;
 }
 
 /**

@@ -4,7 +4,8 @@
      - xem nhanh (nút ›) trong các bảng đơn (chỉ xem, chỉ các phần nội dung chính)
      - tab "Xem trước" của trình soạn loại đơn
    Thêm loại câu hỏi mới: khai báo ở shared/src/aux-schema/form-types--question-types.ts, rồi thêm ô trả lời trong QuestionBlock. */
-import type { AnswerValue, FormAnswers, FormSection } from '@ulaw/shared';
+import type { AnswerValue, FormAnswers, FormSection, OptionUsage } from '@ulaw/shared';
+import { OptionUsageProvider } from './optionLimits';
 import { QuestionBlock } from './QuestionBlock';
 import styles from './FormRenderer.module.css';
 
@@ -21,6 +22,8 @@ interface FormSectionsProps {
   readOnly?: boolean;
   /** true: chỉ vẽ các phần nội dung chính (main), cho xem nhanh */
   onlyMain?: boolean;
+  /** Số chỗ các đơn khác đã dùng của lựa chọn có giới hạn (máy chủ gửi), để khóa lựa chọn đã đủ; không truyền thì không khóa */
+  optionUsage?: OptionUsage;
 }
 
 /** Không làm gì: dùng khi chỉ xem. */
@@ -37,35 +40,38 @@ export function FormSections({
   questionErrors = {},
   readOnly = false,
   onlyMain = false,
+  optionUsage,
 }: FormSectionsProps) {
   const shownSections = sections
     .map((section, index) => ({ section, number: index + 1 }))
     .filter(({ section }) => !onlyMain || section.main);
 
   return (
-    <div className={styles.sections}>
-      {shownSections.map(({ section, number }) => (
-        <section key={section.id} className={styles.section} aria-labelledby={`section-${section.id}`}>
-          <div className={styles.sectionHead}>
-            <span className={styles.sectionNumber} aria-hidden="true">
-              {number}
-            </span>
-            <h2 id={`section-${section.id}`}>{section.title || 'Phần chưa có tên'}</h2>
-          </div>
-          {section.hint && <p className={`${styles.hint} ${styles.sectionHint}`}>{section.hint}</p>}
-          {section.questions.map((question) => (
-            <QuestionBlock
-              key={question.id}
-              question={question}
-              answerValue={answers[question.id]}
-              onAnswerChange={onAnswerChange}
-              readOnly={readOnly}
-              error={readOnly ? undefined : questionErrors[question.id]}
-            />
-          ))}
-        </section>
-      ))}
-    </div>
+    <OptionUsageProvider value={readOnly ? undefined : optionUsage}>
+      <div className={styles.sections}>
+        {shownSections.map(({ section, number }) => (
+          <section key={section.id} className={styles.section} aria-labelledby={`section-${section.id}`}>
+            <div className={styles.sectionHead}>
+              <span className={styles.sectionNumber} aria-hidden="true">
+                {number}
+              </span>
+              <h2 id={`section-${section.id}`}>{section.title || 'Phần chưa có tên'}</h2>
+            </div>
+            {section.hint && <p className={`${styles.hint} ${styles.sectionHint}`}>{section.hint}</p>}
+            {section.questions.map((question) => (
+              <QuestionBlock
+                key={question.id}
+                question={question}
+                answerValue={answers[question.id]}
+                onAnswerChange={onAnswerChange}
+                readOnly={readOnly}
+                error={readOnly ? undefined : questionErrors[question.id]}
+              />
+            ))}
+          </section>
+        ))}
+      </div>
+    </OptionUsageProvider>
   );
 }
 

@@ -7,7 +7,7 @@ import {
   FORM_TYPE_ENDPOINTS,
   FORM_TYPE_MESSAGES,
   FormTypeAnswerStatsSchema,
-  FormTypeSchema,
+  FormTypeForSubmitSchema,
   FormTypeTimeSettingsSchema,
   FormTypesResponseSchema,
   ManagedFormTypeSchema,
@@ -16,7 +16,7 @@ import {
   SaveFormTypeVersionRequestSchema,
   SetFormTypeVersionStatusRequestSchema,
   parseFormTypeStatsQueryParams,
-  type FormType,
+  type FormTypeForSubmit,
   type FormTypeAnswerStats,
   type FormTypeTimeSettings,
   type FormTypesResponse,
@@ -89,14 +89,14 @@ export class FormTypesController {
   }
 
   /**
-   * @returns  phiên bản đang mở của loại đơn, đủ cấu trúc các phần, câu hỏi
+   * @returns  phiên bản đang mở của loại đơn, đủ cấu trúc các phần, câu hỏi, kèm số chỗ đã dùng của lựa chọn có giới hạn
    * @throws   404 không có loại đơn, hoặc không có phiên bản nào đang mở
    */
   @Get(FORM_TYPE_ENDPOINTS.detail)
   @RequireLogin()
-  @ApiOkResponse({ schema: openApiSchemaOf(FormTypeSchema) })
-  detail(@Param('formTypeId') formTypeId: string): Promise<FormType> {
-    return this.formTypesService.findOpenDetail(formTypeId);
+  @ApiOkResponse({ schema: openApiSchemaOf(FormTypeForSubmitSchema) })
+  detail(@Param('formTypeId') formTypeId: string): Promise<FormTypeForSubmit> {
+    return this.formTypesService.findOpenDetailForSubmit(formTypeId);
   }
 
   /**

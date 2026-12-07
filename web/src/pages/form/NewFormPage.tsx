@@ -5,7 +5,7 @@
    Gửi đơn: gửi câu trả lời và mọi tệp trong một lần; xong thì về trang thông tin của người nộp đơn, đơn mới nằm trong "Đơn đã nộp". */
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useNavigationType, useParams } from 'react-router';
-import { FORM_MESSAGES, type FormType } from '@ulaw/shared';
+import { FORM_MESSAGES, type FormTypeForSubmit } from '@ulaw/shared';
 import { useFormType } from '../../api/form-types';
 import { useMyProfile, usePersonProfile } from '../../api/profile';
 import { PAGE_LABEL, PAGE_PATH, PERSON_PROFILE_LABEL, personProfilePath, type ReturnState } from '../../app/paths';
@@ -90,7 +90,7 @@ function NewForm({
   onCancel,
   onSubmitted,
 }: {
-  formType: FormType;
+  formType: FormTypeForSubmit;
   applicantId?: string;
   onCancel: () => void;
   onSubmitted: () => void;
@@ -161,6 +161,7 @@ function NewForm({
             onAnswerChange={setAnswer}
             questionErrors={questionErrors}
             readOnly={previewReadOnly}
+            optionUsage={formType.optionUsage}
           />
 
           {!previewReadOnly && (

@@ -277,7 +277,7 @@ function FormEditor({ form, onReset }: { form: FormDetail; onReset: () => void }
 
   return (
     <form className={styles.main} onSubmit={save} noValidate>
-      <FormSections sections={form.sections} answers={answers} onAnswerChange={setAnswer} questionErrors={questionErrors} />
+      <FormSections sections={form.sections} answers={answers} onAnswerChange={setAnswer} questionErrors={questionErrors} optionUsage={form.optionUsage} />
 
       {/* Cam đoan · Bỏ thay đổi · Lưu thay đổi: chỉ hiện khi đã sửa câu trả lời */}
       {changed && (

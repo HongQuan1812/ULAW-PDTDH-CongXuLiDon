@@ -14,7 +14,7 @@ import {
   issueMessages,
   parseFormTypeStatsQueryParams,
   validateFormTypeDraft,
-  type FormType,
+  type FormTypeForSubmit,
   type FormTypeAnswerStats,
   type FormTypeTimeSettings,
   type FormTypesResponse,
@@ -28,6 +28,7 @@ import {
   createFormType,
   deleteFormTypeVersion,
   getFormType,
+  getOptionUsage,
   getFormTypeStatsSources,
   getFormTypeSummaries,
   getFormTypeTimeSettings,
@@ -110,13 +111,14 @@ export const formTypeHandlers = [
     return HttpResponse.json<OpenFormTypesResponse>({ formTypes: getOpenFormTypes() });
   }),
 
-  // Phiên bản đang mở của một loại đơn, để nộp đơn
+  // Phiên bản đang mở của một loại đơn, để nộp đơn; kèm số chỗ đã dùng của lựa chọn có giới hạn
   http.get(api(ENDPOINTS.formTypes.detail), async ({ params }) => {
     await delay(MOCK_DELAY_MS);
     if (!(await readSession())) return apiError(401, FORM_TYPE_MESSAGES[401]);
     const formType = getFormType(String(params.formTypeId));
     if (!formType) return apiError(404, FORM_TYPE_MESSAGES[404]);
-    return HttpResponse.json<FormType>(formType);
+    const optionUsage = getOptionUsage(formType.id, formType.version, formType.sections, null);
+    return HttpResponse.json<FormTypeForSubmit>({ ...formType, optionUsage });
   }),
 
   // Loại đơn kèm mọi phiên bản, cho trình soạn

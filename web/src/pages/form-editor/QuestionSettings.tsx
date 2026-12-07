@@ -81,9 +81,10 @@ function ChoiceSettings({
       }
       mark={question.type}
       options={question.options}
+      limits={question.optionLimits}
       invalidOptionIndexes={question.options.flatMap((_, i) => (invalidTargets.has(FORM_TYPE_ISSUE_TARGET.option(question.id, i)) ? [i] : []))}
       optionLabel={(optionNumber) => `Lựa chọn ${optionNumber}`}
-      onChange={(options) => onChange({ ...question, options })}
+      onChange={(options, optionLimits) => onChange({ ...question, options, optionLimits })}
     />
   );
 }
@@ -92,13 +93,13 @@ function ChoiceSettings({
  * Đổi kiểu một cột: giữ lại thuộc tính hợp với kiểu mới, bỏ thuộc tính của kiểu cũ.
  * @param column  cột đang soạn
  * @param type    kiểu mới
- * @returns       phần cần sửa của cột: chỉ cột Số có tính tổng; chỉ cột Chọn có lựa chọn (mới đổi sang thì có sẵn một lựa chọn), cột Chọn, cột Ngày không có chữ gợi ý
+ * @returns       phần cần sửa của cột: chỉ cột Số có tính tổng; chỉ cột Chọn có lựa chọn và số lượng tối đa (mới đổi sang thì có sẵn một lựa chọn), cột Chọn, cột Ngày không có chữ gợi ý
  */
 function columnTypeChanges(column: TableColumn, type: TableColumnType): Partial<TableColumn> {
-  if (type === 'number') return { type, options: undefined };
+  if (type === 'number') return { type, options: undefined, optionLimits: undefined };
   if (type === 'select') return { type, options: column.options ?? ['Lựa chọn 1'], sum: undefined, sumLabel: undefined, placeholder: undefined };
-  if (type === 'date') return { type, options: undefined, sum: undefined, sumLabel: undefined, placeholder: undefined };
-  return { type, options: undefined, sum: undefined, sumLabel: undefined };
+  if (type === 'date') return { type, options: undefined, optionLimits: undefined, sum: undefined, sumLabel: undefined, placeholder: undefined };
+  return { type, options: undefined, optionLimits: undefined, sum: undefined, sumLabel: undefined };
 }
 
 /**
@@ -190,9 +191,10 @@ function TableSettings({ question, onChange }: { question: QuestionOf<'table'>; 
                 }
                 mark="select"
                 options={column.options ?? []}
+                limits={column.optionLimits}
                 invalidOptionIndexes={(column.options ?? []).flatMap((_, k) => (invalidTargets.has(FORM_TYPE_ISSUE_TARGET.columnOption(question.id, i, k)) ? [k] : []))}
                 optionLabel={(optionNumber) => `Lựa chọn ${optionNumber} của cột ${i + 1}`}
-                onChange={(options) => changeColumn(i, { options })}
+                onChange={(options, optionLimits) => changeColumn(i, { options, optionLimits })}
               />
             </div>
           )}

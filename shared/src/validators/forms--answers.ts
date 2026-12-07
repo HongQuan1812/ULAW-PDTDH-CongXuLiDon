@@ -11,6 +11,11 @@ export const ANSWER_MESSAGES = {
   pickOne: 'Chọn một mục.',
   pickAtLeastOne: 'Chọn ít nhất một mục.',
   invalidChoice: 'Lựa chọn không hợp lệ.',
+  /** Ghi sau lựa chọn đã đủ số lượng tối đa (không chọn được), vd "Lớp A (đã đủ)" */
+  optionFullMark: 'đã đủ',
+  /** Nộp / sửa đơn mà lựa chọn đã đủ số lượng tối đa (409), vd người khác vừa nộp trước */
+  optionFull: (questionLabel: string, option: string) =>
+    `Câu “${questionLabel}”: lựa chọn “${option}” đã đủ số lượng tối đa. Hãy chọn lựa chọn khác.`,
   notNumber: 'Nhập một số.',
   invalidDate: 'Ngày không hợp lệ.',
   fileRequired: 'Tải lên ít nhất một tệp.',

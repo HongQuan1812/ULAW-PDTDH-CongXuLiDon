@@ -114,6 +114,8 @@
 /* tổng số lựa chọn ở cuối hàng tiêu đề, chữ thường (tiêu đề khối có thể viết hoa) */
 .optionsCount{margin-left:auto;font-size:12.5px;font-weight:400;color:var(--muted);letter-spacing:0;text-transform:none;white-space:nowrap}
 .option{display:flex;align-items:center;gap:8px}
+/* ô số lượng tối đa của lựa chọn, hẹp, số canh phải */
+.optionLimit{flex:none;width:84px;min-height:42px;text-align:right;font-variant-numeric:tabular-nums}
 /* nút thêm lựa chọn và chú thích phím tắt */
 .optionsFoot{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .optionsKeys{color:var(--faint);font-size:12px}
