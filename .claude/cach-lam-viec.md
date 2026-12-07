@@ -12,7 +12,7 @@ Rút ra từ những lần người dùng nhắc. Áp dụng cho mọi phiên, m
 ## Quyết định
 
 - **Việc đã đồng ý thì tự quyết chi tiết**, nói ngắn đã chọn gì, không hỏi lại. Chỉ hỏi khi đổi phạm vi, khó đảo ngược, hoặc là nghiệp vụ phải hỏi người khác.
-- **Không tự commit, merge, push** khi chưa được cho phép rõ ràng. Đồng ý làm việc không có nghĩa là đồng ý commit. Sửa xong, chạy test thì để nguyên thay đổi, báo kết quả.
+- **Không tự commit, merge, push** khi chưa được cho phép rõ ràng. Đồng ý làm việc không có nghĩa là đồng ý commit. Sửa xong, chạy test thì để nguyên thay đổi, báo kết quả. Cũng **không nhắc, không đề xuất push / merge / tạo Pull Request** ở cuối báo cáo; người dùng tự bảo khi cần.
 - **Làm đúng mô tả, không bày cơ chế.** Sửa bố cục thì làm thẳng theo lời người dùng, không tự thêm cơ chế phức tạp (vd hệ số co giãn, đo chiều cao bằng JS); chưa rõ thì hỏi.
 
 ## Code
