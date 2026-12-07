@@ -7,6 +7,10 @@ Loại đơn ban đầu là **32 mẫu đơn Word** của Phòng Đào tạo Đ�
 
 Xem @plan.md
 
+## Cách làm việc
+
+Xem @cach-lam-viec.md
+
 ## Nghiệp vụ cốt lõi (tóm tắt)
 
 Chi tiết: `docs/business-rules.md`.
