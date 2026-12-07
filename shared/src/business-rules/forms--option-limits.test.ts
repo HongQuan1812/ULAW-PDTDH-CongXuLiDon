@@ -1,10 +1,14 @@
 import { describe, expect, test } from 'vitest';
+import type { QuestionOf } from '../aux-schema/form-types--question-types';
 import type { FormSection } from '../aux-schema/form-types--sections';
 import {
   countLimitedChoices,
   findOverLimitChoice,
   hasOptionLimits,
   isOptionFull,
+  isTableCellValueFull,
+  normalizeGroupCell,
+  optionCountKey,
   optionSlotKey,
   sumOptionUsage,
   takesOptionSlots,
@@ -104,5 +108,63 @@ describe('sumOptionUsage, isOptionFull, takesOptionSlots', () => {
   test('chỉ đơn Từ chối trả chỗ lại', () => {
     expect(takesOptionSlots('tc')).toBe(false);
     for (const status of ['nop', 'xet', 'bs', 'bsg', 'duyet'] as const) expect(takesOptionSlots(status)).toBe(true);
+  });
+});
+
+describe('cột Chọn tính riêng theo cột khác', () => {
+  /** Bảng: cột Lớp (giới hạn A: 2) tính riêng theo cột Loại (Chọn) và cột Môn (Chữ). */
+  const TABLE: QuestionOf<'table'> = {
+    id: 'dk',
+    type: 'table',
+    label: 'Đăng kí lớp',
+    required: false,
+    rowName: 'lớp',
+    columns: [
+      { label: 'Lớp', type: 'select', options: ['A', 'B'], optionLimits: { A: 2 }, limitGroupColumns: [1, 2] },
+      { label: 'Loại', type: 'select', options: ['C', 'D'] },
+      { label: 'Môn', type: 'text' },
+    ],
+  };
+  const SECTIONS_WITH_TABLE: FormSection[] = [{ id: 's', title: 'T', main: true, questions: [TABLE] }];
+  const KEY = optionSlotKey('dk', 0);
+
+  test('chuẩn hóa chữ: bỏ khoảng trắng, bỏ dấu, chữ thường; số giữ nguyên', () => {
+    expect(normalizeGroupCell(' Luật  Dân sự ')).toBe('luatdansu');
+    expect(normalizeGroupCell('ĐẤT ĐAI')).toBe('datdai');
+    expect(normalizeGroupCell(3)).toBe('3');
+    expect(normalizeGroupCell(null)).toBe('');
+  });
+
+  test('đếm theo từng bộ giá trị; chữ khác cách viết vẫn cùng một bộ', () => {
+    const usage = countLimitedChoices(SECTIONS_WITH_TABLE, {
+      dk: [
+        ['A', 'C', 'Luật Dân sự'],
+        ['A', 'C', 'luat dan su'],
+        ['A', 'D', 'Luật Dân sự'],
+        ['B', 'C', 'Luật Dân sự'],
+      ],
+    });
+    expect(usage).toEqual({ [KEY]: { [optionCountKey('A', ['C', 'Luật Dân sự'])]: 2, [optionCountKey('A', ['D', 'Luật Dân sự'])]: 1 } });
+  });
+
+  test('vượt số lượng của một bộ thì báo kèm giá trị các cột kết hợp', () => {
+    const others = { [KEY]: { [optionCountKey('A', ['C', 'x'])]: 2 } };
+    expect(findOverLimitChoice(SECTIONS_WITH_TABLE, { dk: [['A', 'D', 'x']] }, others)).toBeNull();
+    expect(findOverLimitChoice(SECTIONS_WITH_TABLE, { dk: [['A', 'C', ' X ']] }, others)).toEqual({ questionLabel: 'Đăng kí lớp', option: 'A – Loại C – Môn X' });
+  });
+
+  test('khóa mục trong ô: cả cột có giới hạn lẫn cột kết hợp', () => {
+    const others = { [KEY]: { [optionCountKey('A', ['C', 'x'])]: 1 } };
+    const rows = [
+      ['A', 'C', 'x'],
+      [null, 'C', 'x'],
+      ['A', null, 'x'],
+    ];
+    // Dòng 2 (Loại C, Môn x): chọn Lớp A thì bộ A–C–x đã có 1 (đơn khác) + 1 (dòng 1) = 2 → đủ; Lớp B không giới hạn
+    expect(isTableCellValueFull(TABLE, rows, 1, 0, 'A', others)).toBe(true);
+    expect(isTableCellValueFull(TABLE, rows, 1, 0, 'B', others)).toBe(false);
+    // Dòng 3 (Lớp A, Môn x): chọn Loại C thì đủ, Loại D thì còn chỗ
+    expect(isTableCellValueFull(TABLE, rows, 2, 1, 'C', others)).toBe(true);
+    expect(isTableCellValueFull(TABLE, rows, 2, 1, 'D', others)).toBe(false);
   });
 });

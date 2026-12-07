@@ -3,6 +3,7 @@
    để trang nộp đơn khóa lựa chọn đã đủ. Cách đếm ở business-rules/forms--option-limits.ts. */
 import { z } from 'zod';
 
-/** Số chỗ đã dùng: theo khóa câu hỏi / cột (optionSlotKey) → theo chữ của lựa chọn → số chỗ. Chỉ có các lựa chọn có giới hạn. */
+/** Số chỗ đã dùng: theo khóa câu hỏi / cột (optionSlotKey) → theo khóa đếm (optionCountKey: chữ lựa chọn, kèm giá trị các cột kết hợp nếu có) → số chỗ.
+    Chỉ có các lựa chọn có giới hạn. */
 export const OptionUsageSchema = z.record(z.string(), z.record(z.string(), z.number().int().nonnegative()));
 export type OptionUsage = z.infer<typeof OptionUsageSchema>;

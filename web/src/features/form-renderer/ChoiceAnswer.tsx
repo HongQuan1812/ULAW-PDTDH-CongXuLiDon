@@ -21,7 +21,7 @@ export function ChoiceAnswer({
   describedBy,
 }: AnswerProps<'radio' | 'check'>) {
   const groupName = useId();
-  const isFull = useOptionFull(question.id, null, question.optionLimits);
+  const isFull = useOptionFull(question.id, question.optionLimits);
   const multiple = question.type === 'check';
   const chosen = multiple
     ? Array.isArray(answerValue)

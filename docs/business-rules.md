@@ -172,6 +172,11 @@ Luật tính hạn: `shared/src/business-rules/forms--deadlines.ts` (hàm thuầ
   - Đếm **theo phiên bản**: mỗi phiên bản đếm riêng, phiên bản mới đếm lại từ 0.
   - Đơn chiếm chỗ: mọi đơn của phiên bản đó **trừ đơn Từ chối** (Từ chối thì trả chỗ lại).
   - Câu hỏi: lá đơn chọn lựa chọn đó tính một chỗ. Cột chọn của bảng: **mỗi dòng** chọn giá trị đó tính một chỗ (người soạn tự đặt giới hạn ở cột phù hợp).
+  - Cột chọn của bảng **tính số Tối đa theo tổ hợp cột**: không đánh dấu thì tổ hợp chỉ có chính cột đó; đánh dấu thì là cột đó + các cột được đánh dấu (kiểu nào cũng được),
+    vd cột Lớp (A, B, C) + cột Loại (C, D, E), Lớp A tối đa 50 thì A–C, A–D, A–E mỗi cặp tối đa 50.
+    Giá trị các cột kết hợp so sau khi chuẩn hóa: bỏ khoảng trắng, bỏ dấu, không phân biệt hoa thường (số giữ nguyên).
+    Trang nộp đơn khóa theo dòng, cả ở cột có giới hạn lẫn cột kết hợp kiểu Chọn; cột kết hợp gõ tay (chữ, số, ngày) thì máy chủ kiểm tra khi gửi.
+    Xóa một cột thì tổ hợp của các cột khác tự bỏ cột đó ra.
   - Trang nộp đơn, sửa đơn: lựa chọn đã đủ hiện mờ, ghi "(đã đủ)", không chọn được (lựa chọn chính lá đơn đang giữ thì vẫn giữ được).
     Máy chủ đếm lại khi nộp / sửa đơn, trong transaction có khóa theo phiên bản: vượt số lượng thì **409** "Câu “…”: lựa chọn “…” đã đủ số lượng tối đa…", không lưu gì; trang nộp đơn tải lại để khóa lựa chọn đó.
 - Bảng học phần trong các mẫu đơn là câu hỏi bảng nhiều dòng.
