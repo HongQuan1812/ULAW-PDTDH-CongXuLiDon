@@ -107,6 +107,13 @@ describe('filterRows', () => {
     expect(codesOf(filterRows(ROWS, FIELDS, '', groupOf('or', equals('status', 'nop'), equals('status', 'duyet'))))).toEqual(['A-10', 'A-1']);
   });
 
+  it('"không": lật kết quả của điều kiện; ô trống thỏa điều kiện phủ định', () => {
+    const notXet = filterRows(ROWS, FIELDS, '', groupOf('and', { ...equals('status', 'xet'), negate: true }));
+    expect(codesOf(notXet)).toEqual(['A-10', 'A-1']);
+    const notCb1 = filterRows(ROWS, FIELDS, '', groupOf('and', { ...equals('handler', 'cb-1'), negate: true }));
+    expect(codesOf(notCb1)).toEqual(['A-10', 'A-3']);
+  });
+
   it('nhóm lồng nhau: Người xử lí = cb-1 Và (Đang xét Hoặc Đã duyệt)', () => {
     const filters = groupOf('and', equals('handler', 'cb-1'), groupOf('or', equals('status', 'xet'), equals('status', 'duyet')));
     expect(codesOf(filterRows(ROWS, FIELDS, '', filters))).toEqual(['A-2', 'A-1']);

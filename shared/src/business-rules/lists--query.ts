@@ -202,11 +202,11 @@ export function filterRows<Row>(
 ): Row[] {
   const keyword = normalizeText(search.trim());
 
-  // Dòng thỏa một mục lọc: điều kiện thì so ô của cột; nhóm thì các mục có tác dụng nối bằng Và / Hoặc (không còn mục nào: thỏa)
+  // Dòng thỏa một mục lọc: điều kiện thì so ô của cột (điều kiện "không" thì lật kết quả); nhóm thì các mục có tác dụng nối bằng Và / Hoặc (không còn mục nào: thỏa)
   const isApplicable = (node: ListFilterNode): boolean =>
     isFilterGroup(node) ? node.children.some(isApplicable) : isFilterActive(node) && fields.some((field) => field.key === node.fieldKey);
   const matchesNode = (node: ListFilterNode, row: Row): boolean => {
-    if (!isFilterGroup(node)) return matchesFilter(fields.find((field) => field.key === node.fieldKey)!, node, row);
+    if (!isFilterGroup(node)) return matchesFilter(fields.find((field) => field.key === node.fieldKey)!, node, row) !== Boolean(node.negate);
     const applicableChildren = node.children.filter(isApplicable);
     if (!applicableChildren.length) return true;
     return node.join === 'and'
