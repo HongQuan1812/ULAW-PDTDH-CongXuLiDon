@@ -1,7 +1,7 @@
 /* Nội dung bảng nổi "Lọc": cây điều kiện lọc.
    Nhóm gốc gồm các điều kiện và nhóm con (lồng tối đa MAX_FILTER_GROUP_DEPTH tầng); mỗi nhóm nối các mục bằng Và hoặc Hoặc.
    Mỗi nhóm một đường dọc bên trái, nhánh ngang vào từng mục; Và màu xanh, Hoặc màu cam. Giữa hai mục là nút ghi cách nối, bấm để đổi cả nhóm.
-   Mỗi điều kiện: cột · điều kiện ("=", "Trong khoảng" ở cột số / ngày, "Chứa" / "Bắt đầu bằng" / "Kết thúc bằng" ở cột chữ) · giá trị. */
+   Mỗi điều kiện: cột · nút "không" (bấm để phủ định điều kiện) · điều kiện ("=", "Trong khoảng" ở cột số / ngày, "Chứa" / "Bắt đầu bằng" / "Kết thúc bằng" ở cột chữ) · giá trị. */
 import { Fragment } from 'react';
 import {
   MAX_FILTER_GROUP_DEPTH,
@@ -136,7 +136,7 @@ export function FilterPanel<Row>({ fields, filterOptions, filters, onChange, def
   );
 
   /**
-   * Một điều kiện: cột, "=" / "Trong khoảng", giá trị, nút bỏ.
+   * Một điều kiện: cột, nút "không", "=" / "Trong khoảng", giá trị, nút bỏ.
    * Đổi cột hoặc đổi "=" / "Trong khoảng" thì xóa giá trị cũ.
    * @param rule  điều kiện
    * @returns     dòng điều kiện; cột không còn trong bảng thì không hiện
@@ -157,6 +157,15 @@ export function FilterPanel<Row>({ fields, filterOptions, filters, onChange, def
               </option>
             ))}
           </select>
+          <button
+            type="button"
+            className={`${styles.filterNegate} ${rule.negate ? styles.filterNegateOn : ''}`}
+            aria-pressed={Boolean(rule.negate)}
+            title={rule.negate ? 'Đang phủ định điều kiện. Bấm để bỏ' : 'Bấm để phủ định điều kiện'}
+            onClick={() => changeRule(rule.id, { negate: !rule.negate })}
+          >
+            không
+          </button>
           <select
             aria-label="Điều kiện"
             value={rule.operator}

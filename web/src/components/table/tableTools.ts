@@ -93,7 +93,7 @@ let nextFilterNodeId = 1;
  * @returns         điều kiện lọc chưa có giá trị (chưa có tác dụng)
  */
 export function createFilterRule(fieldKey: string, operator: FilterOperator = 'equals'): FilterRule {
-  return { id: nextFilterNodeId++, fieldKey, operator, value: '', from: '', to: '' };
+  return { id: nextFilterNodeId++, fieldKey, operator, value: '', from: '', to: '', negate: false };
 }
 
 /**
@@ -107,15 +107,15 @@ export function createFilterGroup(join: FilterJoin = 'and', children: FilterNode
 }
 
 /**
- * Bộ lọc gửi lên máy chủ: chỉ giữ mục đang có tác dụng (bỏ điều kiện chưa có giá trị, nhóm trống), bỏ số định danh.
+ * Bộ lọc gửi lên máy chủ: chỉ giữ mục đang có tác dụng (bỏ điều kiện chưa có giá trị, nhóm trống), bỏ số định danh; negate chỉ gửi khi bật.
  * @param group  nhóm lọc trên giao diện
  * @returns      nhóm lọc theo ListFilterGroup
  */
 export function toListFilters(group: FilterGroup): ListFilterGroup {
   const children = group.children.filter(isFilterActive).map((node): ListFilterNode => {
     if (isFilterGroup(node)) return toListFilters(node);
-    const { fieldKey, operator, value, from, to } = node;
-    return { fieldKey, operator, value, from, to };
+    const { fieldKey, operator, value, from, to, negate } = node;
+    return { fieldKey, operator, value, from, to, ...(negate && { negate }) };
   });
   return { join: group.join, children };
 }

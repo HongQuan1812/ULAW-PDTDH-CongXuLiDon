@@ -33,6 +33,8 @@ export const ListFilterSchema = z.object({
   /** Hai đầu khoảng khi operator = 'range'; bỏ trống một đầu = không giới hạn đầu đó */
   from: z.string().default(''),
   to: z.string().default(''),
+  /** true = phủ định ("không"): dòng thỏa khi KHÔNG khớp điều kiện, vd Trạng thái không = Chờ duyệt (ô trống cũng thỏa) */
+  negate: z.boolean().optional(),
 });
 export type ListFilter = z.infer<typeof ListFilterSchema>;
 

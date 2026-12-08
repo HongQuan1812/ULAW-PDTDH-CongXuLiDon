@@ -144,6 +144,12 @@ describe('forms (danh sách đơn)', () => {
     const filtered = ManagedFormsResponseSchema.parse((await request(server()).get('/api/forms').query({ pageSize: 100, filters }).set('Cookie', cookie).expect(200)).body);
     expect(filtered.total).toBeGreaterThanOrEqual(all.forms.filter((form) => form.deadlineState === someState).length);
     expect(filtered.forms.every((form) => form.deadlineState === someState)).toBe(true);
+
+    // Lọc "không": bỏ đúng các dòng của tình trạng đó
+    const notFilters = JSON.stringify({ join: 'and', children: [{ fieldKey: 'deadlineState', operator: 'equals', value: someState, from: '', to: '', negate: true }] });
+    const notFiltered = ManagedFormsResponseSchema.parse((await request(server()).get('/api/forms').query({ pageSize: 100, filters: notFilters }).set('Cookie', cookie).expect(200)).body);
+    expect(notFiltered.forms.every((form) => form.deadlineState !== someState)).toBe(true);
+    expect(notFiltered.total + filtered.total).toBe(all.total);
   });
 
   it('GET /forms/cccds: trả CCCD đầy đủ của người nộp đã hỏi, 422 khi thiếu danh sách', async () => {

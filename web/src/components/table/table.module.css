@@ -59,18 +59,22 @@
 .filterItem:only-child>.filterWire,.filterItem:only-child>.filterBranch{display:none}
 .filterJoin{position:absolute;left:-22px;top:50%;transform:translate(-50%,-50%);z-index:1;border:1.5px solid var(--join);background:var(--wire-bg);color:var(--join);font-size:12px;font-weight:700;line-height:18px;border-radius:999px;padding:2px 9px;cursor:pointer;white-space:nowrap}
 .filterJoin:hover{background:color-mix(in srgb,var(--join) 16%,var(--wire-bg))}
-.filterRule{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,120px) minmax(0,1.3fr);gap:8px;align-items:center}
+.filterRule{flex:1;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,120px) minmax(0,1.3fr);gap:8px;align-items:center}
 .filterRule>select,.filterRule>input{width:auto;min-width:0;min-height:36px;padding:6px 12px;font-size:13.5px}
 .filterRule>span:not(.rangeTo):has(>input)>input:first-child{min-height:36px;padding:6px 40px 6px 12px;font-size:13.5px}
 .filterRule>.rangeGroup{min-width:0}
 /* "Trong khoảng": hai ô Từ / Đến xuống một hàng riêng, không chen với cột và điều kiện */
-.filterRuleRange>:nth-child(3){grid-column:1/-1}
+.filterRuleRange>:nth-child(4){grid-column:1/-1}
+/* Nút "không" trước ô điều kiện: tắt thì chữ nhạt, viền đứt; bật thì đỏ, đậm (điều kiện bị phủ định) */
+.filterNegate{min-height:36px;padding:0 10px;border:1px dashed var(--line-2);border-radius:999px;background:none;color:var(--faint);font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}
+.filterNegate:hover{color:var(--muted);border-color:var(--muted)}
+.filterNegateOn,.filterNegateOn:hover{border:1px solid var(--danger);background:var(--danger-soft);color:var(--danger);font-weight:600}
 .filterSubGroup{flex:1;display:grid;gap:6px;padding:8px 8px 6px 4px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2)}
 .filterSubGroup>.filterGroup{--wire-bg:var(--surface-2)}
 .filterSubHead{display:flex;justify-content:space-between;align-items:center;padding-left:12px;font-size:12.5px;color:var(--muted)}
 .filterAdds{display:flex;gap:16px;flex-wrap:wrap;padding-left:12px}
 .popFoot>.filterAdds{padding-left:0}
-@media (max-width:600px){.filterRule{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.filterRule>:nth-child(3){grid-column:1/-1}}
+@media (max-width:600px){.filterRule{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}.filterRule>:nth-child(4){grid-column:1/-1}}
 .popFoot{display:flex;justify-content:space-between;gap:10px;padding-top:10px;border-top:1px solid var(--line)}
 .linkButton{border:0;background:none;color:var(--accent);font-weight:500;font-size:13px;cursor:pointer;padding:4px 2px}
 .linkButton:hover{text-decoration:underline;text-underline-offset:3px}
