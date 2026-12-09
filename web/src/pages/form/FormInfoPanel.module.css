@@ -5,6 +5,8 @@
    - thẻ dài hơn màn hình (data-tall, FormInfoPanel đo và đặt): không dính, cuộn theo trang để xem hết;
      vừa chuyển sang dài thì đứng yên chỗ đang thấy (--tall-offset đẩy xuống), cuộn ngược lên thì thẻ trượt lên theo */
 .side{min-width:0;position:sticky;top:calc(var(--nav-h) + 24px + env(safe-area-inset-top,0px))}
+/* trang có đầu trang dính (StickyHead: trang đơn, soạn loại đơn): dính ngay dưới đầu trang theo chiều cao thật (--sticky-head-h), không bị đầu trang che */
+:global(body:has([data-sticky-head])) .side{top:calc(var(--nav-h) + var(--sticky-head-h,0px) + 16px + env(safe-area-inset-top,0px))}
 .side[data-tall="true"]{position:static;margin-top:var(--tall-offset,0px)}
 .card{display:grid;overflow:hidden;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg)}
 .head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 10px 10px 20px;border-bottom:1px solid var(--line)}

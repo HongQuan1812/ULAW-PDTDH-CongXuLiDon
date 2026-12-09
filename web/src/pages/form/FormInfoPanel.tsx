@@ -155,14 +155,24 @@ export function FormInfoPanel({ panel, title = DEFAULT_PANEL_TITLE, children }: 
       if (gap > 0) setTallOffset(Math.max(0, tallOffset - gap));
     };
 
+    // Đo lại khi thẻ, cửa sổ, đầu trang dính đổi cỡ (đầu trang đổi cỡ thì chỗ dính đổi theo);
+    // đợi một khung hình để đầu trang ghi xong chiều cao mới (--sticky-head-h) rồi mới đo
+    let frame = 0;
+    const measureNextFrame = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(measure);
+    };
     measure();
-    const observer = new ResizeObserver(measure);
+    const observer = new ResizeObserver(measureNextFrame);
     observer.observe(side);
-    window.addEventListener('resize', measure);
+    const stickyHead = document.querySelector('[data-sticky-head]');
+    if (stickyHead) observer.observe(stickyHead);
+    window.addEventListener('resize', measureNextFrame);
     window.addEventListener('scroll', followScrollUp, { passive: true });
     return () => {
+      cancelAnimationFrame(frame);
       observer.disconnect();
-      window.removeEventListener('resize', measure);
+      window.removeEventListener('resize', measureNextFrame);
       window.removeEventListener('scroll', followScrollUp);
     };
   }, [panel.isNarrow, panel.isOpen]);
