@@ -15,6 +15,7 @@ import { PAGE_PATH, personProfilePath, readOpenNotes, type ReturnState } from '.
 import { Button } from '../../components/Button';
 import { LoadError, loadErrorMessage } from '../../components/LoadError';
 import { RefreshButton } from '../../components/RefreshButton';
+import { StickyHead } from '../../components/StickyHead';
 import { DeadlinePill, StatusPill } from '../../components/StatusPill';
 import { useToast } from '../../components/Toast';
 import { useAuth } from '../../features/auth/useAuth';
@@ -157,7 +158,7 @@ function FormDetailView({ form }: { form: FormDetail }) {
 
   return (
     <div className={styles.form}>
-      <div className={styles.head}>
+      <StickyHead className={styles.head}>
         <div className={styles.headText}>
           <h1 className={styles.title}>Chi tiết đơn {form.code}</h1>
         </div>
@@ -166,7 +167,7 @@ function FormDetailView({ form }: { form: FormDetail }) {
           <FormExportButton form={form} />
           {canReceiveForm(role, form.status) && <ReceiveFormButton code={form.code} className={styles.headButton} />}
         </div>
-      </div>
+      </StickyHead>
 
       <StatusNotice form={form} />
 

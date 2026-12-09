@@ -12,6 +12,7 @@ import { PAGE_LABEL, PAGE_PATH, PERSON_PROFILE_LABEL, personProfilePath, type Re
 import { Button } from '../../components/Button';
 import { LoadError, loadErrorMessage } from '../../components/LoadError';
 import { RefreshButton } from '../../components/RefreshButton';
+import { StickyHead } from '../../components/StickyHead';
 import { useToast } from '../../components/Toast';
 import { useAuth } from '../../features/auth/useAuth';
 import { FormSections } from '../../features/form-renderer/FormSections';
@@ -135,13 +136,13 @@ function NewForm({
 
   return (
     <form className={styles.form} onSubmit={submit} noValidate>
-      <div className={styles.head}>
+      <StickyHead className={styles.head}>
         <div className={styles.headText}>
           <h1 className={styles.title}>{formType.name}</h1>
           {formType.description && <p className={styles.muted}>{formType.description}</p>}
         </div>
         <FormInfoPanelToggle panel={infoPanel} />
-      </div>
+      </StickyHead>
 
       {/* JUST FOR DEMO: START · xem thử dạng chỉ xem của lá đơn (như ở trang chi tiết đơn đã khóa), chỉ hiện khi VITE_APP_ENV = "dev" */}
       {SHOW_DEMO && (

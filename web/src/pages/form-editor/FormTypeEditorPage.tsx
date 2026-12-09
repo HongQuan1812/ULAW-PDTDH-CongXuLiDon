@@ -42,6 +42,7 @@ import { FORM_TYPE_VERSION_PARAM, NEW_FORM_TYPE_ID, PAGE_LABEL, PAGE_PATH, formT
 import { Button } from '../../components/Button';
 import { LoadError, loadErrorMessage } from '../../components/LoadError';
 import { Modal } from '../../components/Modal';
+import { StickyHead } from '../../components/StickyHead';
 import { RefreshButton } from '../../components/RefreshButton';
 import { useToast } from '../../components/Toast';
 import { DraftIssuesContext } from './draftIssues';
@@ -658,7 +659,7 @@ function FormTypeEditor({ managed, requestedVersion }: FormTypeEditorProps) {
 
   return (
     <DraftIssuesContext.Provider value={invalidTargets}>
-      <div className={styles.head}>
+      <StickyHead className={styles.head}>
         <h1 className={styles.title}>{isNew ? 'Tạo loại đơn' : `Soạn loại đơn ${versions[0]!.name}`}</h1>
         <div className={styles.headActions}>
           {showsVersionPanel && <FormInfoPanelToggle panel={versionPanel} label={`${VERSION_PANEL_TITLE} ${selectedVersion}`} />}
@@ -682,7 +683,7 @@ function FormTypeEditor({ managed, requestedVersion }: FormTypeEditorProps) {
           </div>
           {dirty && <span className={styles.dirty}>Chưa lưu</span>}
         </div>
-      </div>
+      </StickyHead>
 
       {/* Khung câu nhắc: dài hết bề ngang trang, trên cả nội dung và khung Phiên bản (như khung thông báo ở trang chi tiết đơn) */}
       {pageNotice && <div className={styles.notices}>{pageNotice}</div>}
