@@ -225,4 +225,9 @@ describe('cây lọc: Và / Hoặc, bỏ mục, gửi lên máy chủ', () => {
       children: [{ fieldKey: 'status', operator: 'equals', value: 'nop', from: '', to: '' }],
     });
   });
+
+  it('điều kiện "không": gửi kèm negate', () => {
+    const filters = createFilterGroup('and', [ruleOf('status', { value: 'nop', negate: true })]);
+    expect(toListFilters(filters).children).toEqual([{ fieldKey: 'status', operator: 'equals', value: 'nop', from: '', to: '', negate: true }]);
+  });
 });
