@@ -37,12 +37,11 @@ WORKDIR /app/api
 FROM base AS production
 
 # Cài thư viện trước khi chép mã nguồn: mã đổi mà thư viện không đổi thì Docker dùng lại lớp này
-# (cài xong tự chạy prisma generate, nên cần schema và prisma.config.ts; chỉ chép schema, không chép migrations:
-#  thêm migration thì lớp thư viện vẫn dùng lại, migrations vào image cùng mã nguồn ở dưới)
+# (cài xong tự chạy prisma generate, nên cần schema và prisma.config.ts)
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json tsconfig.base.json ./
 COPY shared/package.json shared/
 COPY api/package.json api/prisma.config.ts api/
-COPY api/prisma/schema.prisma api/prisma/
+COPY api/prisma api/prisma
 # prisma.config.ts dùng hàm đọc tệp env này
 COPY api/src/config/env-file.ts api/src/config/
 RUN pnpm install --frozen-lockfile --filter api...

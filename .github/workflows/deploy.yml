@@ -180,7 +180,6 @@ jobs:
       )
     # dev-machine: runner nào có nhãn chung này mà đang rảnh thì nhận · dev-machine-<số>, prod-machine: đúng máy đó
     runs-on: [self-hosted, "${{ inputs.target || 'dev-machine' }}"]
-    timeout-minutes: 20
 
     # Environment cùng tên lựa chọn, chỉ để bấm duyệt tay khi cần (Settings → Environments → <tên> → Required reviewers);
     # DEPLOY_DIR không để ở đây mà trong .env của runner từng máy
