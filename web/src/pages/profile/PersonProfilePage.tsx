@@ -54,7 +54,7 @@ export function PersonProfilePage() {
       )}
       <h1 className="sr-only">{PERSON_PROFILE_LABEL}</h1>
 
-      <section className={`${styles.card} ${styles.idCard}`}>
+      <section className={styles.idCard}>
         {profileQuery.isPending ? (
           <p className={styles.muted}>Đang tải thông tin…</p>
         ) : profile ? (
@@ -64,13 +64,9 @@ export function PersonProfilePage() {
                 <Avatar name={profile.name} size="xl" />
                 <div className={styles.titleGroup}>
                   <p className={styles.idName}>{profile.name}</p>
-                  {/* ↻ tải lại cả hồ sơ lẫn thông tin sinh viên */}
-                  <RefreshButton query={profileQuery} label="thông tin người nộp đơn" size="small" onRefresh={() => studentsQuery.refetch()} />
+                  <InfoButton onClick={() => setInfoOpen(true)} />
+                  {canEdit && <EditInfoButton onClick={() => setEditOpen(true)} />}
                 </div>
-              </div>
-              <div className={styles.idActions}>
-                <InfoButton onClick={() => setInfoOpen(true)} />
-                {canEdit && <EditInfoButton onClick={() => setEditOpen(true)} />}
               </div>
             </div>
             {/* Admin (editApplicant) chọn được MSSV chính, người khác chỉ xem */}
@@ -82,6 +78,7 @@ export function PersonProfilePage() {
               studentsQuery={studentsQuery}
               setMainStudent={canEdit ? setMainStudent : null}
               onEdit={canEdit ? () => setEditOpen(true) : undefined}
+              refreshButton={<RefreshButton query={profileQuery} label="thông tin người nộp đơn" size="small" onRefresh={() => studentsQuery.refetch()} />}
             />
           </>
         ) : (

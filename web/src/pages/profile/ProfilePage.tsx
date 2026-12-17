@@ -1,6 +1,6 @@
 /* Trang Thông tin cá nhân (bước 3): thẻ ảnh đại diện + họ tên (thông tin khác trong khung "Thông tin"),
    dưới là lưới thẻ dẫn tới trang con "Đơn đã nộp" và "Đơn phụ trách" (chỉ vai trò được xử lí đơn). */
-import { useCallback, useState } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import type { UseMutationResult, UseQueryResult } from '@tanstack/react-query';
 import {
@@ -14,7 +14,7 @@ import {
 } from '@ulaw/shared';
 import { useMyFullCccd, useMyProfile, useMyStudents, usePersonFullCccd, useSetMainStudent } from '../../api/profile';
 import { Avatar } from '../../components/Avatar';
-import { Button, ButtonLabel } from '../../components/Button';
+import { Button } from '../../components/Button';
 import { useToast } from '../../components/Toast';
 import { LoadError, loadErrorMessage } from '../../components/LoadError';
 import { RefreshButton } from '../../components/RefreshButton';
@@ -106,19 +106,15 @@ function IdentityCard({ profile }: { profile: Profile }) {
   const { user } = useAuth();
 
   return (
-    <section className={`${styles.card} ${styles.idCard}`}>
+    <section className={styles.idCard}>
       <div className={styles.idHead}>
         <div className={styles.idIdentity}>
           <Avatar name={profile.name} size="xl" />
           <div className={styles.titleGroup}>
             <p className={styles.idName}>{profile.name}</p>
-            {/* ↻ tải lại cả hồ sơ lẫn thông tin sinh viên */}
-            <RefreshButton query={profileQuery} label="thông tin cá nhân" size="small" onRefresh={() => studentsQuery.refetch()} />
+            <InfoButton onClick={() => setInfoOpen(true)} />
+            <EditInfoButton onClick={() => setEditOpen(true)} />
           </div>
-        </div>
-        <div className={styles.idActions}>
-          <InfoButton onClick={() => setInfoOpen(true)} />
-          <EditInfoButton onClick={() => setEditOpen(true)} />
         </div>
       </div>
 
@@ -129,6 +125,7 @@ function IdentityCard({ profile }: { profile: Profile }) {
         studentsQuery={studentsQuery}
         setMainStudent={setMainStudent}
         onEdit={() => setEditOpen(true)}
+        refreshButton={<RefreshButton query={profileQuery} label="thông tin cá nhân" size="small" onRefresh={() => studentsQuery.refetch()} />}
       />
 
       <AccountDialog open={editOpen} onClose={closeEdit} account={myAccount(user.id, profile)} />
@@ -187,7 +184,7 @@ const PROFILE_SECTION_STORAGE_KEY = {
 /**
  * Khung "Thông tin" mở từ nút cùng tên ở thẻ thông tin, gồm các mục thu gọn được như khung "Thông tin đơn":
  * Thông tin tài khoản (email, SĐT, CCCD che, bấm Hiện để xem đủ) và Thông tin sinh viên (các MSSV, chọn MSSV chính; dài thì cuộn riêng).
- * Thông tin sinh viên tải riêng: database trường lỗi thì chỉ mục đó báo lỗi (tải lại bằng nút ↻ cạnh họ tên);
+ * Thông tin sinh viên tải riêng: database trường lỗi thì chỉ mục đó báo lỗi (tải lại bằng nút ↻ cạnh tiêu đề khung);
  * tải xong mà không có MSSV nào (vd cán bộ) thì không có mục này.
  * @param open            đang mở hay không
  * @param onClose         đóng khung
@@ -196,6 +193,7 @@ const PROFILE_SECTION_STORAGE_KEY = {
  * @param studentsQuery   kết quả useMyStudents / usePersonStudents
  * @param setMainStudent  lệnh lưu MSSV chính; null = chỉ xem
  * @param onEdit          mở hộp "Sửa thông tin" (nút Sửa ở mục Thông tin tài khoản); bỏ trống = không được sửa, không có nút
+ * @param refreshButton   nút ↻ tải lại cả hồ sơ lẫn thông tin sinh viên, ngay bên phải tiêu đề khung
  * @returns               khung trượt
  */
 export function ProfileInfoSheet({
@@ -206,6 +204,7 @@ export function ProfileInfoSheet({
   studentsQuery,
   setMainStudent,
   onEdit,
+  refreshButton,
 }: {
   open: boolean;
   onClose: () => void;
@@ -214,11 +213,12 @@ export function ProfileInfoSheet({
   studentsQuery: UseQueryResult<StudentsResponse>;
   setMainStudent: UseMutationResult<StudentsResponse, Error, SetMainStudentRequest> | null;
   onEdit?: () => void;
+  refreshButton: ReactNode;
 }) {
   const studentCount = studentsQuery.data?.students.length;
 
   return (
-    <PanelSheet open={open} onClose={onClose} title="Thông tin">
+    <PanelSheet open={open} onClose={onClose} title="Thông tin" titleAction={refreshButton}>
       <FormInfoSection
         title="Thông tin tài khoản"
         action={onEdit && (
@@ -249,7 +249,7 @@ export function ProfileInfoSheet({
 
 /**
  * Chỗ thông tin sinh viên khi chưa có dữ liệu: đang tải thì câu chờ; lỗi (vd database trường không kết nối được)
- * thì câu báo lỗi (tải lại bằng nút ↻ cạnh họ tên). Đã có dữ liệu thì không hiện gì.
+ * thì câu báo lỗi (tải lại bằng nút ↻ cạnh tiêu đề khung). Đã có dữ liệu thì không hiện gì.
  * @param studentsQuery  kết quả useMyStudents / usePersonStudents
  * @returns              câu chờ, câu báo lỗi, hoặc null
  */
@@ -270,34 +270,32 @@ function studentValue(student: StudentInfo, key: keyof StudentInfo): string {
 }
 
 /**
- * Nút "Thông tin" ở đầu thẻ thông tin, mở khung thông tin tài khoản và thông tin sinh viên. Điện thoại chỉ còn icon.
+ * Nút "Thông tin" (chỉ icon) cạnh họ tên, mở khung thông tin tài khoản và thông tin sinh viên.
  * @param onClick  mở khung
  * @returns        nút
  */
 export function InfoButton({ onClick }: { onClick: () => void }) {
   return (
-    <Button aria-haspopup="dialog" aria-label="Thông tin" title="Thông tin" onClick={onClick}>
+    <Button className={styles.idIconButton} aria-haspopup="dialog" aria-label="Thông tin" title="Thông tin" onClick={onClick}>
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <rect x="3" y="4" width="18" height="16" rx="2" />
         <path d="M15 4v16" />
       </svg>
-      <ButtonLabel narrowHidden>Thông tin</ButtonLabel>
     </Button>
   );
 }
 
 /**
- * Nút "Sửa thông tin" ở đầu thẻ thông tin, mở hộp sửa tài khoản. Điện thoại chỉ còn icon.
+ * Nút "Sửa thông tin" (chỉ icon) cạnh họ tên, mở hộp sửa tài khoản.
  * @param onClick  mở hộp sửa
  * @returns        nút
  */
 export function EditInfoButton({ onClick }: { onClick: () => void }) {
   return (
-    <Button aria-haspopup="dialog" aria-label="Sửa thông tin" title="Sửa thông tin" onClick={onClick}>
+    <Button className={styles.idIconButton} aria-haspopup="dialog" aria-label="Sửa thông tin" title="Sửa thông tin" onClick={onClick}>
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M4 20h4L19 9l-4-4L4 16z" />
       </svg>
-      <ButtonLabel narrowHidden>Sửa thông tin</ButtonLabel>
     </Button>
   );
 }

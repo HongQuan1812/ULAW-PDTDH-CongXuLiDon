@@ -3,15 +3,15 @@
 .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:28px;min-width:0}
 .muted{color:var(--muted)}
 
-/* ---------- thẻ thông tin cá nhân ---------- */
+/* ---------- phần thông tin cá nhân: nằm thẳng trên nền trang, không khung (chỉ có tên + nút, khung thì như khung chồng khung) ---------- */
 .idCard{display:grid;gap:24px}
 .idHead{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
-/* tiêu đề + nút ↻ tải lại ngay bên phải, chiếm phần còn lại của hàng (các nút khác dồn sang phải) */
+/* tiêu đề + nút ngay bên phải (↻ tải lại; họ tên thì nút Thông tin, Sửa thông tin), chiếm phần còn lại của hàng */
 .titleGroup{display:flex;align-items:center;gap:10px;flex:1;min-width:0}
 /* ảnh đại diện + tên luôn đi chung một hàng; tên dài quá thì xuống dòng trong cụm */
 .idIdentity{display:flex;align-items:center;gap:inherit;flex:1 1 auto;min-width:0}
-/* cụm nút Thông tin, Sửa thông tin ở đầu thẻ: không đủ chỗ cạnh tên thì cả cụm xuống hàng, nằm bên phải */
-.idActions{display:flex;align-items:center;gap:8px;margin-left:auto}
+/* nút Thông tin, Sửa thông tin cạnh họ tên: chỉ icon, tròn */
+.idIconButton{width:40px;padding:0;flex:none}
 /* thẻ khi chưa tải được hồ sơ: câu báo lỗi + nút ↻ */
 .errorCard{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .idName{min-width:0;font-size:clamp(22px,2.4vw,26px);font-weight:600;line-height:1.2;letter-spacing:-.03em}

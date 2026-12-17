@@ -218,16 +218,29 @@ export function FormInfoPanel({ panel, title = DEFAULT_PANEL_TITLE, children }: 
  * Dùng cho khung "Thông tin đơn" ở màn hình hẹp và khung "Thông tin" ở trang thông tin cá nhân.
  * @param open      đang mở hay không
  * @param onClose   đóng khung
- * @param title     tiêu đề khung
- * @param children  các mục (PanelSection / FormInfoSection)
- * @returns         khung trượt
+ * @param title        tiêu đề khung
+ * @param titleAction  nút nhỏ ngay bên phải tiêu đề (vd ↻ tải lại); bỏ trống = không có
+ * @param children     các mục (PanelSection / FormInfoSection)
+ * @returns            khung trượt
  */
-export function PanelSheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
+export function PanelSheet({
+  open,
+  onClose,
+  title,
+  titleAction,
+  children,
+}: {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  titleAction?: ReactNode;
+  children: ReactNode;
+}) {
   const sectionsRef = useRef<HTMLDivElement>(null);
   useFillSpareSpace(sectionsRef, open);
 
   return (
-    <Sheet open={open} onClose={onClose} title={title}>
+    <Sheet open={open} onClose={onClose} title={title} titleAction={titleAction}>
       <div ref={sectionsRef} className={`${styles.sections} ${styles.sheetSections}`}>{children}</div>
     </Sheet>
   );
