@@ -1,5 +1,5 @@
 /* Khung nổi "Mẫu xuất đơn" (Word) và "Mẫu xuất danh sách đơn" (Excel) trong trình soạn loại đơn: cùng một khung, khác mục đích;
-   mở từ nút tròn ở cạnh phải màn hình (EditorDock.tsx).
+   mở từ nút menu ở góc phải dưới màn hình (EditorDock.tsx).
    Mẫu thuộc loại đơn (dùng chung mọi phiên bản). Chọn file (bấm hoặc kéo thả, như câu hỏi tải tệp của lá đơn), đổi tên, xóa
    chỉ ghi nhận trong trình duyệt và trình soạn hiện "Chưa lưu"; bấm Lưu mới gửi lên máy chủ (exportTemplateChanges.ts).
    Mã trong mỗi mẫu tự được kiểm tra (không cần bấm nút), theo bản soạn đang hiện
@@ -86,7 +86,7 @@ function useSettledValue<Value>(value: Value, delayMs: number): Value {
 }
 
 /**
- * Khung nổi Mẫu xuất đơn / Mẫu xuất danh sách đơn (mở từ nút tròn ở cạnh phải, xem EditorDock.tsx).
+ * Khung nổi Mẫu xuất đơn / Mẫu xuất danh sách đơn (mở từ nút menu ở góc phải dưới, xem EditorDock.tsx).
  * @param props  xem ExportTemplatesPanelProps; onClose: bấm nút đóng
  * @returns      khung nổi: đầu khung (tên, lời giới thiệu, nút đóng) và phần cuộn được (Cách tạo một mẫu, các mẫu, Bảng mã)
  */

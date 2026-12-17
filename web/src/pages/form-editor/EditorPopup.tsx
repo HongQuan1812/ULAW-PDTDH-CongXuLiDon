@@ -1,4 +1,4 @@
-/* Khung nổi của trình soạn loại đơn, mở từ một nút tròn ở cạnh phải (EditorDock.tsx): đầu khung (tên, lời giới thiệu, nút đóng)
+/* Khung nổi của trình soạn loại đơn, mở từ một ô của nút menu ở góc phải dưới (EditorDock.tsx): đầu khung (tên, lời giới thiệu, nút đóng)
    và phần cuộn được bên dưới. Khung Cấu hình thời gian và khung Mẫu xuất file cùng dùng. Bấm Esc thì đóng khung, như các hộp thoại khác;
    đang mở hộp thoại con (xem tệp…) thì Esc chỉ đóng hộp thoại đó. */
 import { useId, type ReactNode } from 'react';

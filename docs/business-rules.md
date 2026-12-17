@@ -151,7 +151,7 @@ Luật tính hạn: `shared/src/business-rules/forms--deadlines.ts` (hàm thuầ
   - **Đưa về Nháp** (`shared/src/business-rules/form-types--revert-draft.ts`): phiên bản Đang mở hoặc Đã đóng về lại Nháp được khi là phiên bản mới nhất và **chưa có đơn nào nộp theo** (máy chủ đếm lại lúc lưu). Về Nháp thì ngừng nhận đơn, nội dung sửa lại được; mã đơn mở khóa lại nếu không còn phiên bản nào từng mở.
   - Muốn sửa nội dung đã khóa (đã có đơn nộp theo) thì tạo phiên bản mới.
   - Đổi trạng thái: mục **Chuyển sang …** trong menu ⋯ ở đầu trình soạn, rồi bấm Lưu. Thẻ Thông tin loại đơn chỉ hiện trạng thái (đủ Nháp / Đang mở / Đã đóng, tô trạng thái đang chọn), không bấm đổi được.
-- **Cấu hình thời gian** (nút tròn đồng hồ ở góc phải dưới trình soạn, khung **Cấu hình thời gian**; hợp đồng `GET/PUT /form-types/:id/time-settings`, luật ở `shared/src/business-rules/form-types--schedule.ts`):
+- **Cấu hình thời gian** (ô đồng hồ của nút menu ở góc phải dưới trình soạn, khung **Cấu hình thời gian**; hợp đồng `GET/PUT /form-types/:id/time-settings`, luật ở `shared/src/business-rules/form-types--schedule.ts`):
   thuộc **loại đơn**, áp dụng cho mọi phiên bản; sửa không tạo phiên bản mới, bấm Lưu ở hàng nút cuối như mẫu xuất file.
   - **Thời gian xử lí tối đa** (số ngày làm việc, 1–365, để trống = không giới hạn). Đơn lưu kèm bản chụp lúc nộp, nên sửa chỉ áp dụng cho đơn nộp sau đó, đơn đã nộp giữ hạn cũ (mục **Hạn xử lí đơn**). Seed dev đặt sẵn cho mọi loại đơn; bản thật để trống, Phòng tự đặt.
   - **Thời gian đóng mở**: mỗi loại đơn **một** giờ tự mở và **một** giờ tự đóng (giờ Việt Nam, tới phút), đều không bắt buộc; giờ đóng phải sau giờ mở. Hẹn đợt mới thì sửa giờ cũ; xóa trống là bỏ hẹn.

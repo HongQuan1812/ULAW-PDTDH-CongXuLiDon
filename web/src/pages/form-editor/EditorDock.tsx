@@ -1,21 +1,17 @@
-/* Cột nút tròn nổi ở cạnh phải màn hình của trình soạn loại đơn, trên xuống dưới: "Cấu hình thời gian" (đồng hồ),
-   "Mẫu xuất đơn" (Word) và "Mẫu xuất danh sách đơn" (Excel).
-   Bấm một nút thì mở khung nổi của nút đó (TimeSettingsPanel, ExportTemplatesPanel), bấm lại hoặc bấm nút đóng thì đóng; mỗi lúc chỉ mở một khung.
-   Số ở góc nút mẫu là số mẫu đang có (kể cả mẫu chưa lưu); có thay đổi chưa lưu thì số đổi màu cam. Nút đồng hồ có thay đổi chưa lưu thì có chấm cam. */
-import { useRef, type CSSProperties } from 'react';
+/* Nút menu nổi ở góc phải dưới của trình soạn loại đơn (FloatingMenu, như nút menu bảng tin của Quản lý công việc). Thanh menu, trên xuống dưới:
+   "Cấu hình thời gian" (đồng hồ), "Mẫu xuất đơn" (Word) và "Mẫu xuất danh sách đơn" (Excel).
+   Bấm một ô thì mở khung nổi của ô đó (TimeSettingsPanel, ExportTemplatesPanel), bấm lại ô đó hoặc bấm nút đóng thì đóng; mỗi lúc chỉ mở một khung.
+   Số ở góc ô mẫu là số mẫu đang có (kể cả mẫu chưa lưu); có thay đổi chưa lưu thì số đổi màu cam. Ô đồng hồ có thay đổi chưa lưu thì có chấm cam;
+   thanh đang đóng mà có ô chưa lưu thì nút menu có chấm cam. */
 import type { ExportTemplate, ExportTemplatePurpose } from '@ulaw/shared';
 import { useExportTemplates } from '../../api/exports';
-import { useFloatingButtonBottom } from '../../lib/useFloatingButtonBottom';
+import { FloatingMenu, type FloatingMenuItem } from '../../components/FloatingMenu';
 import { PANEL_TEXT, ExportTemplatesPanel, type ExportTemplatesPanelProps } from './ExportTemplatesPanel';
 import { templateRows, type ExportTemplateChanges } from './exportTemplateChanges';
 import { TIME_SETTINGS_TITLE, TimeSettingsPanel, type TimeSettingsPanelProps } from './TimeSettingsPanel';
-import styles from './EditorDock.module.css';
 
 /** Khung nổi của trình soạn: cấu hình thời gian, hoặc mẫu xuất file theo mục đích. */
 export type EditorDockPanel = 'time' | ExportTemplatePurpose;
-
-/** Khoảng cách từ hai nút tròn tới đáy màn hình (px): màn hình rộng, màn hình hẹp (như CSS). */
-const DOCK_BOTTOM = { wide: 16, narrow: 16 };
 
 /** Thứ tự các nút, trên xuống dưới. */
 const PURPOSES: readonly ExportTemplatePurpose[] = ['form', 'list'];
@@ -80,63 +76,48 @@ interface EditorDockProps {
   onOpenPanelChange: (panel: EditorDockPanel | null) => void;
 }
 
+/** Màu nền mỗi ô: đồng hồ xám, mẫu đơn (Word) xanh dương, mẫu danh sách đơn (Excel) xanh lá. */
+const TILE_COLORS: Record<EditorDockPanel, string> = { time: 'var(--muted)', form: 'var(--accent)', list: 'var(--ok)' };
+
+/** Chữ ngắn dưới biểu tượng ở mỗi ô của thanh menu. */
+const SHORT_LABELS: Record<EditorDockPanel, string> = { time: 'Thời gian', form: 'Mẫu đơn', list: 'Danh sách' };
+
 /**
- * Ba nút tròn nổi và khung nổi đang mở.
+ * Nút menu nổi (ba ô: cấu hình thời gian, mẫu xuất đơn, mẫu xuất danh sách đơn) và khung nổi đang mở.
  * @param props  xem EditorDockProps
- * @returns      các nút, và khung của nút đang mở
+ * @returns      nút menu, thanh menu, và khung của ô đang mở
  */
 export function EditorDock({ templates, timeSettings, openPanel, onOpenPanelChange }: EditorDockProps) {
   const { formTypeId, changes } = templates;
   const { unsaved: timeUnsaved, ...timePanelProps } = timeSettings;
-  const isTimeOpen = openPanel === 'time';
   const savedTemplates = useExportTemplates(formTypeId ?? '', formTypeId !== null).data ?? [];
-  // Có thanh dính đáy (Lưu…) chồng lên chỗ của hai nút thì nút và khung nâng lên đứng trên thanh
-  const dockRef = useRef<HTMLDivElement>(null);
-  const dockBottom = useFloatingButtonBottom(dockRef, DOCK_BOTTOM);
-  const dockBottomStyle = dockBottom === null ? undefined : ({ '--dock-bottom': `${dockBottom}px` } as CSSProperties);
+
+  // Bấm ô: mở khung của ô; khung đó đang mở thì đóng
+  const togglePanel = (panel: EditorDockPanel) => onOpenPanelChange(openPanel === panel ? null : panel);
+
+  // Ô Cấu hình thời gian (chấm cam khi chưa lưu), rồi mỗi mục đích mẫu một ô (số mẫu, cam khi chưa lưu)
+  const items: FloatingMenuItem[] = [
+    { key: 'time', label: TIME_SETTINGS_TITLE, shortLabel: SHORT_LABELS.time, icon: <ClockIcon />, color: TILE_COLORS.time, unsaved: timeUnsaved, active: openPanel === 'time', onSelect: () => togglePanel('time') },
+    ...PURPOSES.map((purpose) => ({
+      key: purpose,
+      label: PANEL_TEXT[purpose].title,
+      shortLabel: SHORT_LABELS[purpose],
+      icon: <PurposeIcon purpose={purpose} />,
+      color: TILE_COLORS[purpose],
+      count: templateRows(savedTemplates, changes, purpose).length,
+      unsaved: hasChangesFor(changes, savedTemplates, purpose),
+      active: openPanel === purpose,
+      onSelect: () => togglePanel(purpose),
+    })),
+  ];
 
   return (
-    <div className={styles.dockScope} style={dockBottomStyle}>
-      {/* data-floating-button: nút Lên đầu trang đứng bên trái cột nút này */}
-      <div className={styles.dock} ref={dockRef} data-floating-button>
-        <button
-          type="button"
-          className={`${styles.fab} ${styles.fabTime} ${isTimeOpen ? styles.fabOpen : ''}`}
-          aria-expanded={isTimeOpen}
-          aria-label={`${isTimeOpen ? 'Đóng' : 'Mở'} ${TIME_SETTINGS_TITLE}${timeUnsaved ? ', có thay đổi chưa lưu' : ''}`}
-          title={timeUnsaved ? `${TIME_SETTINGS_TITLE} · có thay đổi chưa lưu` : TIME_SETTINGS_TITLE}
-          onClick={() => onOpenPanelChange(isTimeOpen ? null : 'time')}
-        >
-          <ClockIcon />
-          {timeUnsaved && <span className={`${styles.fabBadge} ${styles.fabBadgeUnsaved} ${styles.fabDot}`} aria-hidden="true" />}
-        </button>
-        {PURPOSES.map((purpose) => {
-          const title = PANEL_TEXT[purpose].title;
-          const count = templateRows(savedTemplates, changes, purpose).length;
-          const unsaved = hasChangesFor(changes, savedTemplates, purpose);
-          const isOpen = openPanel === purpose;
-          return (
-            <button
-              key={purpose}
-              type="button"
-              className={`${styles.fab} ${purpose === 'list' ? styles.fabFormList : ''} ${isOpen ? styles.fabOpen : ''}`}
-              aria-expanded={isOpen}
-              aria-label={`${isOpen ? 'Đóng' : 'Mở'} ${title}${count ? `, ${count} mẫu` : ''}${unsaved ? ', có thay đổi chưa lưu' : ''}`}
-              title={unsaved ? `${title} · có thay đổi chưa lưu` : title}
-              onClick={() => onOpenPanelChange(isOpen ? null : purpose)}
-            >
-              <PurposeIcon purpose={purpose} />
-              {count > 0 && <span className={`${styles.fabBadge} ${unsaved ? styles.fabBadgeUnsaved : ''}`}>{count}</span>}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Khung của nút đang mở; đổi nút thì dựng lại khung mới */}
-      {isTimeOpen && <TimeSettingsPanel {...timePanelProps} onClose={() => onOpenPanelChange(null)} />}
+    <FloatingMenu items={items} label="Menu trình soạn">
+      {/* Khung của ô đang mở; đổi ô thì dựng lại khung mới */}
+      {openPanel === 'time' && <TimeSettingsPanel {...timePanelProps} onClose={() => onOpenPanelChange(null)} />}
       {openPanel && openPanel !== 'time' && (
         <ExportTemplatesPanel key={openPanel} purpose={openPanel} {...templates} onClose={() => onOpenPanelChange(null)} />
       )}
-    </div>
+    </FloatingMenu>
   );
 }

@@ -1,0 +1,51 @@
+/* Nút menu nổi, thanh menu (FloatingMenu.tsx), theo nút menu bảng tin của Quản lý công việc.
+   Nút tròn màu chính; thanh dọc bo góc ngay trên nút, ô vuông bo góc, số ở góc ô. */
+/* chỉ để nút, thanh và khung con thừa hưởng --fab-bottom (chỗ đứng đã tính để không đè thanh dính đáy) */
+.scope{display:contents}
+.fab{position:fixed;right:24px;bottom:calc(var(--fab-bottom,24px) + env(safe-area-inset-bottom,0px));z-index:41;width:52px;height:52px;border:0;border-radius:50%;display:grid;place-items:center;
+  background:var(--accent);color:var(--on-accent);box-shadow:var(--shadow-lg),var(--shadow);cursor:pointer;transition:transform .15s,background .15s,bottom .18s ease-out}
+.fab:hover{background:var(--accent-ink);transform:translateY(-1px)}
+.fab:focus-visible{outline:3px solid color-mix(in srgb,var(--focus) 40%,transparent);outline-offset:3px}
+/* biểu tượng: bốn ô ↔ ×, mở thì xoay sang phải 90°, bốn ô mờ đi, × hiện lên (cùng chỗ) */
+.fabIcon{display:grid;place-items:center;transition:transform .28s cubic-bezier(.3,1.4,.5,1)}
+.fabIcon>svg{grid-area:1/1;transition:opacity .18s ease,transform .28s ease}
+.fabIcon>svg:last-child{opacity:0;transform:scale(.6)}
+.fabIconOpen{transform:rotate(90deg)}
+.fabIconOpen>svg:first-child{opacity:0;transform:scale(.6)}
+.fabIconOpen>svg:last-child{opacity:1;transform:none}
+
+/* thanh: nền xanh nhạt (như nút trạng thái đang chọn), viền mảnh, bóng mềm; giữa thẳng giữa nút (rộng 68 = ô 52 + 2×7 đệm + 2 viền), cách nút 12px; đóng thì tụt xuống, mờ đi.
+   Góc thanh = góc ô + khoảng đệm để hai đường bo song song. */
+.bar{position:fixed;right:16px;bottom:calc(var(--fab-bottom,24px) + 52px + 12px + env(safe-area-inset-bottom,0px));z-index:41;width:68px;box-sizing:border-box;
+  display:flex;flex-direction:column;align-items:center;gap:4px;padding:7px;border:1px solid color-mix(in srgb,var(--line) 70%,transparent);border-radius:19px;
+  background:var(--accent-soft);backdrop-filter:blur(14px) saturate(1.4);-webkit-backdrop-filter:blur(14px) saturate(1.4);
+  box-shadow:0 10px 30px -8px color-mix(in srgb,#000 22%,transparent),0 2px 6px color-mix(in srgb,#000 6%,transparent);
+  opacity:0;transform:translateY(16px) scale(.96);transform-origin:50% 100%;visibility:hidden;transition:opacity .18s ease,transform .22s cubic-bezier(.2,.9,.3,1.15),visibility 0s linear .22s,bottom .18s ease-out}
+.open{opacity:1;transform:none;visibility:visible;transition:opacity .18s ease,transform .22s cubic-bezier(.2,.9,.3,1.15),bottom .18s ease-out}
+/* ô: nền trong suốt, rê chuột mới hiện nền màu chính nhạt; khung của ô đang mở thì nền đậm hơn; biểu tượng màu chính, chữ nhỏ màu phụ */
+.tile{position:relative;display:grid;place-items:center;align-content:center;gap:3px;width:52px;aspect-ratio:1;padding:3px 0;border:0;border-radius:12px;background:transparent;color:var(--accent);font:inherit;cursor:pointer;transition:background .15s,color .15s}
+.tile:hover{background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.tile:active,.tileActive{background:color-mix(in srgb,var(--accent) 16%,transparent)}
+.tile:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.tileIcon{display:grid;place-items:center;height:18px}
+.tileIcon svg{width:18px;height:18px}
+.tileLabel{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:9px;font-weight:500;letter-spacing:-.02em;line-height:1.2;color:var(--muted)}
+.tile:hover .tileLabel,.tileActive .tileLabel{color:var(--fg)}
+/* ô có màu (item.color): nền đặc màu đó, biểu tượng và chữ trắng; rê chuột hoặc khung đang mở thì nền đậm hơn */
+.tileColored{background:var(--tile-color);color:var(--on-accent)}
+.tileColored .tileLabel,.tileColored:hover .tileLabel,.tileColored.tileActive .tileLabel{color:var(--on-accent)}
+.tileColored:hover,.tileColored:active,.tileColored.tileActive{background:color-mix(in srgb,var(--tile-color) 80%,#000)}
+/* số ở góc ô; có thay đổi chưa lưu thì màu cam như nhãn "Chưa lưu" */
+.badge{position:absolute;top:-4px;right:-4px;min-width:16px;height:16px;padding:0 4px;box-sizing:border-box;border-radius:999px;background:var(--accent);color:var(--on-accent);font-size:10px;font-weight:700;line-height:16px;text-align:center;box-shadow:0 0 0 2px var(--accent-soft)}
+.badgeUnsaved{background:var(--s-bs-fg)}
+/* ô có màu: số nền trắng, chữ cùng màu ô (như số ở góc nút tròn cũ); chưa lưu vẫn cam */
+.tileColored .badge{background:var(--surface);color:var(--tile-color)}
+.tileColored .badgeUnsaved{background:var(--s-bs-fg);color:var(--on-accent)}
+/* chấm cam không có số */
+.dot{min-width:10px;width:10px;height:10px;padding:0;top:6px;right:6px}
+.fabDot{top:2px;right:2px;width:12px;height:12px}
+@media (prefers-reduced-motion:reduce){.fab,.bar,.open,.fabIcon,.fabIcon>svg{transition:none}}
+@media (max-width:560px){
+  .fab{right:16px;bottom:calc(var(--fab-bottom,16px) + env(safe-area-inset-bottom,0px))}
+  .bar{right:8px;bottom:calc(var(--fab-bottom,16px) + 52px + 12px + env(safe-area-inset-bottom,0px))}
+}

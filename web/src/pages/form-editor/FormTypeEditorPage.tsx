@@ -6,8 +6,8 @@
    - Phiên bản Nháp sửa được; Lưu ở Nháp để soạn tiếp, hoặc ở Đang mở để mở (nội dung khóa lại).
    - Phiên bản đã khóa (Đang mở / Đã đóng) chỉ đổi được trạng thái. Sửa nội dung của nó thì trình soạn tự chép ra phiên bản mới;
      nếu đang có phiên bản Nháp thì phiên bản đã khóa chỉ xem được.
-   Cấu hình thời gian (thời gian xử lí, giờ tự mở / đóng) và mẫu xuất file (đơn và danh sách đơn) thuộc loại đơn (mọi phiên bản), mỗi thứ một nút tròn nổi
-   ở cạnh phải mở một khung nổi: sửa cũng là thay đổi chưa lưu, bấm Lưu thì gửi lên sau khi lưu loại đơn (kể cả khi đang xem phiên bản đã khóa).
+   Cấu hình thời gian (thời gian xử lí, giờ tự mở / đóng) và mẫu xuất file (đơn và danh sách đơn) thuộc loại đơn (mọi phiên bản), mỗi thứ một ô trong nút menu nổi
+   ở góc phải dưới, mở một khung nổi: sửa cũng là thay đổi chưa lưu, bấm Lưu thì gửi lên sau khi lưu loại đơn (kể cả khi đang xem phiên bản đã khóa).
    Thay đổi chưa lưu được giữ lại khi đi trang khác (formTypeDrafts.ts). */
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
@@ -757,7 +757,7 @@ function FormTypeEditor({ managed, requestedVersion }: FormTypeEditorProps) {
               </div>
             </fieldset>
 
-            {/* Cấu hình thời gian, mẫu xuất đơn (Word) và danh sách đơn (Excel): ba nút tròn nổi ở cạnh phải, mỗi nút mở một khung nổi
+            {/* Cấu hình thời gian, mẫu xuất đơn (Word) và danh sách đơn (Excel): ba ô của nút menu nổi ở góc phải dưới, mỗi ô mở một khung nổi
                 (nằm trong phần Soạn nên tab Xem trước thì ẩn). Thuộc loại đơn (mọi phiên bản) nên không bị khóa theo phiên bản;
                 thay đổi chờ bấm Lưu */}
             <EditorDock
