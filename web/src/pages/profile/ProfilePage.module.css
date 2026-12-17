@@ -28,6 +28,9 @@
 /* tiêu đề không bị bóp xuống dòng; cụm nút bên phải không đủ chỗ thì cả cụm xuống dòng, các nút vẫn đứng chung một hàng */
 .sectionHead>.titleGroup{min-width:max-content}
 .headActions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-left:auto}
+/* nút thêm / tạo mới (+) đứng sau cùng; điện thoại: ở góc phải hàng tiêu đề, cụm nút khác xuống hàng dưới */
+.headAdd{display:flex;align-items:center;margin-left:auto}
+.headActions+.headAdd{margin-left:0}
 
 /* ---------- mục "Thông tin sinh viên" trong khung "Thông tin" ---------- */
 .sheetIntro{color:var(--muted);font-size:13px}
@@ -55,6 +58,8 @@
   .card{padding:20px}
   .tableCard{padding:0}
   .sectionHead{padding:20px 16px 0}
+  .sectionHead:has(> .headAdd)>.headActions{order:1;flex-basis:100%}
+  .headActions+.headAdd{margin-left:auto}
   .idHead{gap:12px}
 }
 @media (prefers-reduced-motion:reduce){.studentOption{transition:none}}

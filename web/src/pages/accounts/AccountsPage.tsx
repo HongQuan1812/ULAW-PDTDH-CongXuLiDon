@@ -93,8 +93,8 @@ export function AccountsPage() {
             </h1>
             <RefreshButton query={accountsTable.pageQuery} label="Quản lí tài khoản" size="small" />
           </div>
-          <div className={profileStyles.headActions}>
-            {cccdToggleButton}
+          <div className={profileStyles.headActions}>{cccdToggleButton}</div>
+          <div className={profileStyles.headAdd}>
             <Button variant="primary" aria-haspopup="dialog" aria-label="Tạo tài khoản" title="Tạo tài khoản" onClick={() => setDialog({ account: null })}>
               <AddIcon />
               <ButtonLabel narrowHidden>Tạo tài khoản</ButtonLabel>
