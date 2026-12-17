@@ -15,6 +15,7 @@ import {
   FORM_MESSAGES,
   FormTypeSchema,
   SEED_EXPORT_TEMPLATE,
+  UPLOAD_MESSAGES,
   XLSX_CONTENT_TYPE,
   exportTemplatePath,
   exportTemplatesPath,
@@ -26,6 +27,7 @@ import {
 } from '@ulaw/shared';
 import { PrismaService } from '../src/common/prisma.service';
 import { createTestApp } from './create-test-app';
+import { removeTestTempUploads, uploadTempFiles } from './temp-uploads';
 
 /** Đơn của sv-1 (người nộp đơn khi đăng nhập thử) và đơn của sinh viên khác (sv-2), trong dữ liệu mẫu. */
 const OWN_FORM_CODE = 'XMR-2026-001-01520';
@@ -75,11 +77,21 @@ describe('exports', () => {
     return (response.headers['set-cookie'] as unknown as string[]).map((cookie) => cookie.split(';')[0]).join('; ');
   }
 
-  /** Gửi lưu các thay đổi về mẫu: phần chữ JSON và các file mới (id tạm → [tên file, nội dung]). */
-  function saveTemplates(cookie: string, changes: SaveExportTemplatesRequest, files: Record<string, [string, Buffer]> = {}, formTypeId = 'xmr') {
-    const call = request(server()).put(`/api${exportTemplatesPath(formTypeId)}`).set('Cookie', cookie).field(EXPORT_TEMPLATE_FIELDS.changes, JSON.stringify(changes));
-    for (const [tempId, [fileName, content]] of Object.entries(files)) call.attach(tempId, content, fileName);
-    return call;
+  /**
+   * Lưu các thay đổi về mẫu như trình duyệt: tải các file mới lên chỗ tạm rồi gửi thay đổi kèm mã tệp tạm.
+   * @param cookie      phiên của người lưu
+   * @param changes     xóa, đổi tên, thêm
+   * @param files       file mới: id tạm → [tên file, nội dung]
+   * @param formTypeId  mã loại đơn
+   * @returns           expect(mã trạng thái): gửi rồi kiểm mã trạng thái, trả response
+   */
+  function saveTemplates(cookie: string, changes: Omit<SaveExportTemplatesRequest, 'uploadIds'>, files: Record<string, [string, Buffer]> = {}, formTypeId = 'xmr') {
+    return {
+      expect: async (status: number) => {
+        const uploadIds = await uploadTempFiles(app, cookie, files);
+        return request(server()).put(`/api${exportTemplatesPath(formTypeId)}`).set('Cookie', cookie).send({ ...changes, uploadIds }).expect(status);
+      },
+    };
   }
 
   /** Xóa các mẫu test đã thêm. */
@@ -99,6 +111,7 @@ describe('exports', () => {
 
   afterAll(async () => {
     await cleanUp();
+    await removeTestTempUploads(prisma);
     await app.close();
   });
 
@@ -227,6 +240,32 @@ describe('exports', () => {
     expect(messageOf(noFormType)).toBe(EXPORT_MESSAGES.formTypeNotFound);
 
     expect(await countTestTemplates()).toBe(before);
+  });
+
+  it('lưu các mẫu: nhận tệp tạm rồi xóa; tệp tạm của người khác thì không lưu gì', async () => {
+    const staffCookie = await loginAs('nguoiXuLiDon');
+    const adminCookie = await loginAs('admin');
+    const added = [{ tempId: 'local-1', name: `${TEST_NAME} tệp tạm`, purpose: 'form' as const }];
+    const tempRows = (uploadIds: Record<string, string>) => prisma.tempUpload.count({ where: { id: { in: Object.values(uploadIds) } } });
+
+    // Tệp tạm do người khác tải: không lưu, tệp tạm còn nguyên
+    const othersUploadIds = await uploadTempFiles(app, adminCookie, { 'local-1': ['cua-admin.docx', sampleDocx] });
+    const foreign = await request(server())
+      .put(`/api${exportTemplatesPath('xmr')}`)
+      .set('Cookie', staffCookie)
+      .send({ removed: [], renamed: [], added, uploadIds: othersUploadIds })
+      .expect(422);
+    expect(messageOf(foreign)).toBe(UPLOAD_MESSAGES.gone);
+    expect(await tempRows(othersUploadIds)).toBe(1);
+
+    // Tệp tạm của mình: lưu thành mẫu, dòng tạm bị xóa, gửi lại cùng mã thì báo hết hạn
+    const uploadIds = await uploadTempFiles(app, staffCookie, { 'local-1': ['cua-minh.docx', sampleDocx] });
+    const body = { removed: [], renamed: [], added, uploadIds };
+    const saved = ExportTemplatesResponseSchema.parse((await request(server()).put(`/api${exportTemplatesPath('xmr')}`).set('Cookie', staffCookie).send(body).expect(200)).body);
+    expect(saved.templates.find((template) => template.name === `${TEST_NAME} tệp tạm`)).toMatchObject({ fileName: 'cua-minh.docx', sizeBytes: sampleDocx.byteLength });
+    expect(await tempRows(uploadIds)).toBe(0);
+    const again = await request(server()).put(`/api${exportTemplatesPath('xmr')}`).set('Cookie', staffCookie).send(body).expect(422);
+    expect(messageOf(again)).toBe(UPLOAD_MESSAGES.gone);
   });
 
   it('xuất đơn của mình: điền họ tên, mã đơn, không còn mã trong ngoặc', async () => {

@@ -1,11 +1,11 @@
 /* Ô trả lời tải tệp. Tệp vừa chọn đang tải lên chỗ tạm (bấm gửi rồi, trong 10 giây chờ) thì dòng tệp ghi Đang chờ / Đang tải lên 45%, thanh % ở đáy dòng. */
 import { useCallback, useId, useState } from 'react';
-import { UPLOAD_MESSAGES, acceptedExtensions, acceptedExtensionsText, fileExtLabel, formatFileSize, validateFile, type FileRef } from '@ulaw/shared';
+import { acceptedExtensions, acceptedExtensionsText, fileExtLabel, formatFileSize, validateFile, type FileRef } from '@ulaw/shared';
 import { FileDropZone } from '../../components/FileDropZone';
 import { FilePreview } from '../file-preview/FilePreview';
 import type { AnswerProps } from './answerProps';
 import { keepLocalFile, readLocalFile } from './localFiles';
-import { useUploadProgress } from '../uploads/tempUploads';
+import { UploadState } from '../uploads/UploadState';
 import { CloseIcon } from '../../components/CloseIcon';
 import styles from './FormRenderer.module.css';
 
@@ -28,25 +28,6 @@ function readFiles(answerValue: unknown): FileRef[] {
   if (!Array.isArray(answerValue)) return [];
   return answerValue.filter(
     (file): file is FileRef => typeof file === 'object' && file !== null && 'id' in file && 'name' in file,
-  );
-}
-
-/**
- * Tình trạng tải lên chỗ tạm của một tệp vừa chọn: chữ Đang chờ / Đang tải lên 45%, thanh % ở đáy dòng. Không đang tải (tệp đã ở máy chủ, chưa bấm gửi, tải xong): không hiện.
- * @param fileId  id tệp trong câu trả lời
- * @returns       chữ và thanh; không đang tải thì null
- */
-function UploadState({ fileId }: { fileId: string }) {
-  const progress = useUploadProgress(readLocalFile(fileId));
-  if (!progress) return null;
-  const percent = progress.status === 'uploading' ? progress.percent : 0;
-  return (
-    <>
-      <span className={styles.uploadLabel}>{progress.status === 'uploading' ? UPLOAD_MESSAGES.progress(percent) : UPLOAD_MESSAGES.waiting}</span>
-      <span className={styles.uploadBar} role="progressbar" aria-label={`Tải lên ${percent}%`} aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}>
-        <span style={{ width: `${percent}%` }} />
-      </span>
-    </>
   );
 }
 
@@ -129,7 +110,7 @@ export function FileAnswer({
                 {file.name}
               </button>
               <span className={styles.fileSize}>{formatFileSize(file.sizeBytes)}</span>
-              <UploadState fileId={file.id} />
+              <UploadState file={readLocalFile(file.id)} />
               {!readOnly && (
                 <button
                   type="button"

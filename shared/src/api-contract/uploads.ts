@@ -43,8 +43,8 @@ export const TempUploadSchema = z.object({
 });
 export type TempUpload = z.infer<typeof TempUploadSchema>;
 
-/** Mã các tệp tạm gắn vào thứ chứa, theo thứ tự lưu. Không gửi: không có tệp mới. */
-export const UploadIdsSchema = z.array(z.string().min(1)).default([]);
+/** Mã tệp tạm (POST /uploads) theo id tạm của tệp mới (id do trình duyệt đặt). Không có tệp mới: {}. */
+export const UploadIdsSchema = z.record(z.string(), z.string().min(1)).default({});
 
 /* ---------- Câu thông báo ---------- */
 

@@ -25,7 +25,7 @@ export async function removeTestTempUploads(prisma: PrismaService): Promise<void
 export async function uploadTempFiles(
   app: INestApplication,
   cookie: string,
-  files: Readonly<Record<string, readonly [string, string]>>,
+  files: Readonly<Record<string, readonly [string, string | Buffer]>>,
 ): Promise<Record<string, string>> {
   const uploadIds: Record<string, string> = {};
   for (const [tempId, [name, content]] of Object.entries(files)) {

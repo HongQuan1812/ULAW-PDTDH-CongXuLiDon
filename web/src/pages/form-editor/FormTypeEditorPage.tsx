@@ -48,11 +48,12 @@ import { StickyHead } from '../../components/StickyHead';
 import { RefreshButton } from '../../components/RefreshButton';
 import { useToast } from '../../components/Toast';
 import { useUndoable } from '../../features/undo/UndoProvider';
+import { cancelUploads, startUploads, useReleaseDroppedUploads } from '../../features/uploads/tempUploads';
 import { useMountedRef } from '../../lib/useMountedRef';
 import { DraftIssuesContext } from './draftIssues';
 import { EditorMoreMenu } from './EditorMoreMenu';
 import { EditorDock, type EditorDockPanel } from './EditorDock';
-import { NO_TEMPLATE_CHANGES, hasTemplateChanges, toSaveTemplatesRequest } from './exportTemplateChanges';
+import { NO_TEMPLATE_CHANGES, hasTemplateChanges, sendTemplateChanges, stagedTemplateFiles } from './exportTemplateChanges';
 import { FormTypeInfoCard } from './FormTypeInfoCard';
 import { useFormInfoPanel } from '../form/FormInfoPanel';
 import { FormTypePreview } from './FormTypePreview';
@@ -304,6 +305,8 @@ function FormTypeEditor({ managed, requestedVersion }: FormTypeEditorProps) {
   // (khung Phiên bản vẫn ghi "Chưa lưu" ở phiên bản đó). Thay đổi về mẫu xuất file thì tính ở mọi phiên bản.
   const statusChanged = isLockedVersion && statusChange?.version === selectedVersion;
   const templatesChanged = hasTemplateChanges(templateChanges);
+  // File của các mẫu mới: bấm Lưu là tải lên chỗ tạm ngay
+  const templateFiles = useMemo(() => stagedTemplateFiles(templateChanges), [templateChanges]);
   const timeChanged = timeForm !== null;
   const dirty = editingSelected || statusChanged || templatesChanged || timeChanged;
 
@@ -443,7 +446,8 @@ function FormTypeEditor({ managed, requestedVersion }: FormTypeEditorProps) {
    * 2. Phiên bản Nháp / loại đơn mới: kiểm tra bản soạn (còn lỗi: tô đỏ, liệt kê, đưa con trỏ tới ô lỗi đầu tiên, không lưu gì)
    *    rồi tạo loại đơn, thêm phiên bản mới, hoặc lưu đè phiên bản Nháp.
    * 3. Cấu hình thời gian (loại đơn mới thì sau khi đã tạo). Còn lỗi thì kiểm tra ngay từ đầu, mở khung Cấu hình thời gian, không lưu gì.
-   * 4. Mẫu xuất file: gửi mọi thay đổi cùng các file mới trong một lần (loại đơn mới thì sau khi đã tạo).
+   * 4. Mẫu xuất file: file mới tải lên chỗ tạm ngay lúc bấm Lưu (Hoàn tác thì bỏ); gửi mọi thay đổi kèm mã tệp tạm trong một lần
+   *    (loại đơn mới thì sau khi đã tạo).
    */
   const save = async () => {
     setEditorMode('edit');
@@ -481,7 +485,13 @@ function FormTypeEditor({ managed, requestedVersion }: FormTypeEditorProps) {
       }
     }
 
-    undoable.run({ key: undoKey, message: isNew ? `Tạo loại đơn ${shownDraft.name.trim()}` : `Lưu loại đơn ${versions[0]!.name}`, perform: send });
+    undoable.run({
+      key: undoKey,
+      message: isNew ? `Tạo loại đơn ${shownDraft.name.trim()}` : `Lưu loại đơn ${versions[0]!.name}`,
+      perform: send,
+      onUndo: () => cancelUploads(templateFiles),
+    });
+    startUploads(templateFiles);
   };
 
   /** Gửi các phần có thay đổi (hết 10 giây chờ của save). */
@@ -556,7 +566,7 @@ function FormTypeEditor({ managed, requestedVersion }: FormTypeEditorProps) {
     // 4. Mẫu xuất file. Lỗi thì giữ các thay đổi (loại đơn vừa tạo thì chuyển sang giữ theo mã mới) để bấm Lưu lại
     if (templatesChanged) {
       try {
-        await saveTemplates.mutateAsync({ formTypeId: savedFormTypeId, ...toSaveTemplatesRequest(templateChanges) });
+        await sendTemplateChanges(templateChanges, (changes) => saveTemplates.mutateAsync({ formTypeId: savedFormTypeId, changes }));
         discardTemplateChanges(formTypeId);
         setTemplateChanges(NO_TEMPLATE_CHANGES);
         if (!contentChanged && !statusChanged) toast(EXPORT_MESSAGES.saved, 'success');
@@ -702,6 +712,9 @@ function FormTypeEditor({ managed, requestedVersion }: FormTypeEditorProps) {
   const deletesWholeFormType = versions.length === 1;
   const isSaving =
     undoable.isPending(undoKey) || saveVersion.isPending || setVersionStatus.isPending || saveTemplates.isPending || saveTimeSettings.isPending || deleteVersion.isPending || deleteFormType.isPending;
+
+  // Lưu lỗi rồi gỡ mẫu mới, Bỏ thay đổi: máy chủ xóa tệp tạm ngay. Rời trang thì giữ, vì thay đổi chưa lưu còn giữ file (quay lại Lưu tiếp được)
+  useReleaseDroppedUploads(templateFiles, isSaving, false);
 
   return (
     <DraftIssuesContext.Provider value={invalidTargets}>

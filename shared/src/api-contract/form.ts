@@ -9,6 +9,7 @@ import { FormDeadlineSchema } from '../aux-schema/forms--deadlines';
 import { FORM_EVENT_ACTIONS, type FormEventAction } from '../aux-schema/forms--events';
 import { OptionUsageSchema } from '../aux-schema/forms--option-usage';
 import { FORM_STATUSES, type FormStatus } from '../aux-schema/forms--statuses';
+import { UploadIdsSchema } from './uploads';
 
 /* ---------- Đường dẫn (phần sau /api) ---------- */
 
@@ -184,7 +185,7 @@ export const SubmitFormRequestSchema = z.object({
   /** Nộp thay: id người nộp đơn mà đơn thuộc về (cần quyền submitForApplicant). Bỏ trống = đơn của chính mình (quyền submit) */
   applicantId: z.string().min(1).optional(),
   /** Mã tệp tạm (POST /uploads) theo id tạm của tệp mới trong câu trả lời. Không có tệp mới: {} */
-  uploadIds: z.record(z.string(), z.string().min(1)).default({}),
+  uploadIds: UploadIdsSchema,
 });
 export type SubmitFormRequest = z.infer<typeof SubmitFormRequestSchema>;
 

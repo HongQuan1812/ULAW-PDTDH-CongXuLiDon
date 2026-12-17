@@ -41,17 +41,15 @@ export function useExportTemplates(formTypeId: string, enabled = true) {
 }
 
 /**
- * Lưu các thay đổi về mẫu của một loại đơn (xóa, đổi tên, thêm) cùng các file mới trong một lần. Xong thì danh sách mẫu tải lại.
- * @returns  kết quả useMutation; gọi mutateAsync({ formTypeId, changes, filesByTempId }) → các mẫu sau khi lưu
+ * Lưu các thay đổi về mẫu của một loại đơn (xóa, đổi tên, thêm) trong một lần; file mới đã tải lên chỗ tạm, chỉ gửi mã tệp tạm.
+ * Xong thì danh sách mẫu tải lại.
+ * @returns  kết quả useMutation; gọi mutateAsync({ formTypeId, changes }) → các mẫu sau khi lưu
  */
 export function useSaveExportTemplates() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ formTypeId, changes, filesByTempId }: { formTypeId: string; changes: SaveExportTemplatesRequest; filesByTempId: ReadonlyMap<string, File> }) => {
-      const body = new FormData();
-      body.append(EXPORT_TEMPLATE_FIELDS.changes, JSON.stringify(changes));
-      filesByTempId.forEach((file, tempId) => body.append(tempId, file, file.name));
-      const response = await apiFetch<ExportTemplatesResponse>(exportTemplatesPath(formTypeId), { method: 'PUT', body });
+    mutationFn: async ({ formTypeId, changes }: { formTypeId: string; changes: SaveExportTemplatesRequest }) => {
+      const response = await apiFetch<ExportTemplatesResponse>(exportTemplatesPath(formTypeId), { method: 'PUT', body: JSON.stringify(changes) });
       return response.templates;
     },
     onSuccess: (templates, { formTypeId }) => {

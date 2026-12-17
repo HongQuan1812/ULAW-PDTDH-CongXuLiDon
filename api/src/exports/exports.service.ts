@@ -7,6 +7,7 @@ import {
   DOCX_CONTENT_TYPE,
   EXPORT_MESSAGES,
   EXPORT_TEMPLATE_FILE,
+  EXPORT_TEMPLATE_MAX_MB,
   FORM_COUNT_TAG,
   buildExportData,
   checkDocxTemplate,
@@ -21,6 +22,7 @@ import {
   formListSheetName,
   templatePurposeOfFile,
   textToTag,
+  UPLOAD_MESSAGES,
   type ExportSource,
   type ExportFormListRequest,
   type ExportTemplate,
@@ -35,11 +37,13 @@ import {
 import { ApiException } from '../common/api-exception';
 import { PrismaService } from '../common/prisma.service';
 import { toVietnamTime } from '../common/vietnam-time';
+import { FileStorageService } from '../files/file-storage.service';
+import { TempUploadsService, claimTempUpload } from '../files/temp-uploads.service';
 import { FormService } from '../form/form.service';
-import type { ExportTemplate as ExportTemplateRow, Form, User } from '../generated/prisma/client';
+import type { ExportTemplate as ExportTemplateRow, Form, TempUpload as TempUploadRow, User } from '../generated/prisma/client';
 import { StudentDirectoryService } from '../student-directory/student-directory.service';
 
-/** Một file mẫu nhận được trong body multipart. */
+/** Một file mẫu nhận được trong body multipart (kiểm tra mã mẫu chưa lưu). */
 export interface UploadedTemplateFile {
   /** Tên file người dùng đặt (đã đọc đúng chữ có dấu) */
   fileName: string;
@@ -97,11 +101,15 @@ export class ExportsService {
    * @param prisma            kết nối database
    * @param formService       lấy lá đơn người xem được phép xem
    * @param studentDirectory  MSSV chính của người nộp đơn
+   * @param tempUploads       tệp tạm của các mẫu mới
+   * @param storage           đọc, xóa tệp tạm trên ổ đĩa
    */
   constructor(
     private readonly prisma: PrismaService,
     private readonly formService: FormService,
     private readonly studentDirectory: StudentDirectoryService,
+    private readonly tempUploads: TempUploadsService,
+    private readonly storage: FileStorageService,
   ) {}
 
   /**
@@ -129,59 +137,62 @@ export class ExportsService {
   }
 
   /**
-   * Lưu các thay đổi về mẫu trong một lần: kiểm tra hết trước, sai một chỗ thì không lưu gì.
+   * Lưu các thay đổi về mẫu trong một lần: kiểm tra hết trước, sai một chỗ thì không lưu gì (tệp tạm còn nguyên, gửi lại được).
+   * Mẫu mới lấy nội dung từ tệp tạm của cán bộ; lưu xong thì xóa tệp tạm.
    * @param formTypeId  mã loại đơn (đã biết là có)
-   * @param changes     xóa, đổi tên, thêm
-   * @param uploads     file của các mẫu mới theo id tạm
+   * @param changes     xóa, đổi tên, thêm, mã tệp tạm của mẫu mới
    * @param staff       cán bộ đang lưu
    * @returns           các mẫu sau khi lưu
-   * @throws            404 mẫu cần xóa / đổi tên không còn · 422 thiếu file, sai loại file, không đọc được
+   * @throws            404 mẫu cần xóa / đổi tên không còn · 422 thiếu tệp tạm, tệp tạm hết hạn, sai loại file, quá cỡ, không đọc được
    */
-  async saveTemplates(
-    formTypeId: string,
-    changes: SaveExportTemplatesRequest,
-    uploads: ReadonlyMap<string, UploadedTemplateFile>,
-    staff: User,
-  ): Promise<ExportTemplatesResponse> {
+  async saveTemplates(formTypeId: string, changes: SaveExportTemplatesRequest, staff: User): Promise<ExportTemplatesResponse> {
     // Mẫu cần xóa / đổi tên phải còn
     const savedRows = await this.prisma.exportTemplate.findMany({ where: { formTypeId }, select: { id: true } });
     const savedIds = new Set(savedRows.map((row) => row.id));
     const touchedIds = [...changes.removed, ...changes.renamed.map((rename) => rename.templateId)];
     if (touchedIds.some((templateId) => !savedIds.has(templateId))) throw new ApiException(404, EXPORT_MESSAGES.templateNotFound);
 
-    // Mỗi mẫu mới phải có file đúng loại (.docx cho mẫu đơn, .xlsx cho mẫu danh sách đơn) và đọc được
-    const newTemplates: { name: string; purpose: ExportTemplatePurpose; upload: UploadedTemplateFile }[] = [];
+    // Mỗi mẫu mới phải có tệp tạm của cán bộ, đúng loại (.docx cho mẫu đơn, .xlsx cho mẫu danh sách đơn), không quá cỡ, đọc được
+    const temps = await this.tempUploads.take(staff.id, changes.uploadIds);
+    const newTemplates: { name: string; purpose: ExportTemplatePurpose; temp: TempUploadRow; content: Buffer }[] = [];
     for (const added of changes.added) {
-      const upload = uploads.get(added.tempId);
-      if (!upload) throw new ApiException(422, EXPORT_MESSAGES.fileMissing(added.name));
+      const temp = temps.get(added.tempId);
+      if (!temp) throw new ApiException(422, EXPORT_MESSAGES.fileMissing(added.name));
       const messages = TEMPLATE_FILE_MESSAGES[added.purpose];
-      if (!hasTemplateExtension(upload.fileName, added.purpose)) throw new ApiException(422, messages.wrongType);
-      if (!(await isReadableTemplateFile(upload.content, added.purpose))) throw new ApiException(422, `${upload.fileName}: ${messages.unreadable}`);
-      newTemplates.push({ name: added.name.trim(), purpose: added.purpose, upload });
+      if (!hasTemplateExtension(temp.name, added.purpose)) throw new ApiException(422, messages.wrongType);
+      if (temp.sizeBytes > EXPORT_TEMPLATE_MAX_MB * 1024 * 1024) throw new ApiException(422, EXPORT_MESSAGES.tooLarge(temp.name));
+      const content = await this.storage.read(temp.storagePath);
+      if (!content) throw new ApiException(422, UPLOAD_MESSAGES.gone);
+      if (!(await isReadableTemplateFile(content, added.purpose))) throw new ApiException(422, `${temp.name}: ${messages.unreadable}`);
+      newTemplates.push({ name: added.name.trim(), purpose: added.purpose, temp, content });
     }
 
-    // Lưu theo thứ tự: xóa, đổi tên, thêm (cùng một transaction); cùng giờ tải lên thì theo thứ tự gửi
+    // Lưu theo thứ tự: xóa, đổi tên, thêm (cùng một transaction, nhận tệp tạm trong đó); cùng giờ tải lên thì theo thứ tự gửi
     const uploadedAt = new Date();
-    await this.prisma.$transaction([
-      this.prisma.exportTemplate.deleteMany({ where: { formTypeId, id: { in: changes.removed } } }),
-      ...changes.renamed.map(({ templateId, name }) => this.prisma.exportTemplate.update({ where: { id: templateId }, data: { name: name.trim() } })),
-      ...newTemplates.map(({ name, purpose, upload }, index) =>
-        this.prisma.exportTemplate.create({
+    await this.prisma.$transaction(async (transaction) => {
+      await transaction.exportTemplate.deleteMany({ where: { formTypeId, id: { in: changes.removed } } });
+      for (const { templateId, name } of changes.renamed) await transaction.exportTemplate.update({ where: { id: templateId }, data: { name: name.trim() } });
+      for (const [index, { name, purpose, temp, content }] of newTemplates.entries()) {
+        await claimTempUpload(transaction, temp);
+        await transaction.exportTemplate.create({
           data: {
             id: `tpl-${randomUUID()}`,
             formTypeId,
             purpose,
             name,
-            fileName: upload.fileName,
-            sizeBytes: upload.content.byteLength,
-            // Prisma nhận Uint8Array trên ArrayBuffer thường; Buffer của multer có thể nằm trên vùng nhớ dùng chung
-            content: new Uint8Array(upload.content),
+            fileName: temp.name,
+            sizeBytes: content.byteLength,
+            // Prisma nhận Uint8Array trên ArrayBuffer thường; Buffer đọc từ ổ đĩa có thể nằm trên vùng nhớ dùng chung
+            content: new Uint8Array(content),
             uploadedAt: new Date(uploadedAt.getTime() + index),
             uploadedById: staff.id,
           },
-        }),
-      ),
-    ]);
+        });
+      }
+    });
+
+    // Nội dung đã nằm trong mẫu: xóa tệp tạm trên ổ đĩa
+    await this.storage.removeQuietly(newTemplates.map(({ temp }) => temp.storagePath));
     return this.findTemplates(formTypeId);
   }
 

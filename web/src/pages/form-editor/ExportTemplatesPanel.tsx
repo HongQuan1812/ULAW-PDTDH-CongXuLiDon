@@ -28,6 +28,7 @@ import { LoadError, loadErrorMessage } from '../../components/LoadError';
 import { RefreshButton } from '../../components/RefreshButton';
 import { useToast } from '../../components/Toast';
 import { FilePreview, type PreviewFile } from '../../features/file-preview/FilePreview';
+import { UploadState } from '../../features/uploads/UploadState';
 import { saveToDevice } from '../../lib/saveToDevice';
 import { checkFailureOf, checkResultOf, type TemplateResult } from '../../features/export/checkResult';
 import { IconButton } from '../../components/IconButton';
@@ -347,6 +348,7 @@ function TemplateList({
                       </span>
                     </button>
                   )}
+                  {row.kind === 'staged' && <UploadState file={row.staged.file} />}
                   <div className={styles.actions}>
                     <IconButton icon="view" label="Xem mẫu" disabled={busy} onClick={() => void viewTemplate(row)} />
                     <IconButton icon="download" label="Tải mẫu gốc về máy" disabled={busy} onClick={() => void downloadTemplate(row)} />

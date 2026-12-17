@@ -9,6 +9,7 @@ import {
   EXPORT_ENDPOINTS,
   EXPORT_MESSAGES,
   EXPORT_TEMPLATE_FIELDS,
+  EXPORT_TEMPLATE_MAX_MB,
   ExportDraftRequestSchema,
   ExportFormRequestSchema,
   ExportFormListRequestSchema,
@@ -29,7 +30,7 @@ import type { User } from '../generated/prisma/client';
 import { ExportsService, type DownloadFile, type UploadedTemplateFile } from './exports.service';
 
 /** Dung lượng tối đa của một file mẫu. */
-const MAX_TEMPLATE_BYTES = 20 * 1024 * 1024;
+const MAX_TEMPLATE_BYTES = EXPORT_TEMPLATE_MAX_MB * 1024 * 1024;
 
 /**
  * Mô tả Swagger cho các lệnh trả file.
@@ -106,23 +107,17 @@ export class ExportsController {
   }
 
   /**
-   * Lưu các thay đổi về mẫu (multipart/form-data: trường changes là chuỗi JSON, mỗi file mới một trường tên bằng id tạm).
+   * Lưu các thay đổi về mẫu (file mẫu mới đã tải lên chỗ tạm, body chỉ mang mã tệp tạm).
    * @returns  các mẫu sau khi lưu
-   * @throws   404 không có loại đơn, mẫu không còn · 422 sai dạng, thiếu file, sai loại file, không đọc được
+   * @throws   404 không có loại đơn, mẫu không còn · 422 sai dạng, thiếu tệp tạm, sai loại file, quá cỡ, không đọc được
    */
   @Put(EXPORT_ENDPOINTS.templates)
   @RequirePermission('manageFormTypes', EXPORT_MESSAGES[403])
-  @UseInterceptors(AnyFilesInterceptor({ limits: { fileSize: MAX_TEMPLATE_BYTES } }))
   @ApiOkResponse({ schema: openApiSchemaOf(ExportTemplatesResponseSchema) })
-  async save(
-    @CurrentUser() staff: User,
-    @Param('formTypeId') formTypeId: string,
-    @Req() request: Request,
-    @UploadedFiles() files: MulterFile[] = [],
-  ): Promise<ExportTemplatesResponse> {
+  async save(@CurrentUser() staff: User, @Param('formTypeId') formTypeId: string, @Body() requestBody: unknown): Promise<ExportTemplatesResponse> {
     await this.exportsService.assertFormTypeExists(formTypeId);
-    const changes = parseOrReject(jsonFieldOf(request, EXPORT_TEMPLATE_FIELDS.changes), SaveExportTemplatesRequestSchema);
-    return this.exportsService.saveTemplates(formTypeId, changes, uploadsByField(files), staff);
+    const changes = parseOrReject(requestBody, SaveExportTemplatesRequestSchema);
+    return this.exportsService.saveTemplates(formTypeId, changes, staff);
   }
 
   /**

@@ -100,10 +100,6 @@
 .fileName:hover{color:var(--accent);text-decoration:underline}
 .fileName:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:4px}
 .fileSize{font-size:12.5px;color:var(--muted);white-space:nowrap}
-/* đang tải lên chỗ tạm: chữ tình trạng, thanh % sát đáy dòng */
-.uploadLabel{font-size:12.5px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
-.uploadBar{position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--surface-2)}
-.uploadBar>span{display:block;height:100%;background:var(--accent);transition:width .2s ease}
 /* khung hẹp (điện thoại): loại + tên ở trên; cỡ, tình trạng tải, nút gỡ ở dưới (như Quản lí công việc) */
 @container (max-width:520px){
 .fileList li{flex-wrap:wrap;row-gap:6px;padding:10px 8px 10px 14px}

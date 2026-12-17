@@ -231,6 +231,9 @@ Mỗi loại đơn có hai nhóm mẫu, lưu ở máy chủ theo loại đơn, d
 - **Mẫu xuất đơn** (Word `.docx`): điền dữ liệu của một lá đơn.
 - **Mẫu xuất danh sách đơn** (Excel `.xlsx`): điền các lá đơn của loại đơn theo phiên bản và ngày nộp, mỗi đơn một hàng.
 
+Thêm, đổi tên, xóa mẫu ở trình soạn loại đơn chỉ là thay đổi chưa lưu. Bấm Lưu thì file mẫu mới tải lên chỗ tạm ngay như tệp của đơn (dòng mẫu ghi Đang chờ / Đang tải lên 45%), song song với 10 giây Hoàn tác; hết giờ gửi mọi thay đổi kèm mã tệp tạm trong một lần, máy chủ chép nội dung file vào mẫu rồi xóa tệp tạm. File mẫu tối đa 20 MB.
+Hoàn tác, gửi lỗi rồi gỡ mẫu mới hoặc Bỏ thay đổi thì máy chủ xóa ngay tệp tạm. Rời trình soạn thì giữ, vì thay đổi chưa lưu còn giữ file.
+
 ### Mẫu xuất đơn (Word)
 
 - Cán bộ soạn mẫu bằng Word, gõ **mã trường** trong ngoặc nhọn vào chỗ cần điền (vd `{ho_ten}`, `{mssv}`), rồi tải file `.docx` lên ở khung "Mẫu xuất đơn" của trình soạn loại đơn.
