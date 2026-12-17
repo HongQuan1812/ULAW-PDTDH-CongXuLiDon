@@ -8,6 +8,7 @@ import { useRemoveBackupTarget } from '../../api/backups';
 import { Button } from '../../components/Button';
 import { Modal } from '../../components/Modal';
 import { useToast } from '../../components/Toast';
+import { IconButton } from '../../components/IconButton';
 import { BackupTargetDialog } from './BackupTargetDialog';
 import { PanelSection } from '../form/FormInfoPanel';
 import styles from './BackupsPage.module.css';
@@ -126,9 +127,7 @@ export function BackupTargetsCard({
                   </span>
                 )}
               </div>
-              <button type="button" className={styles.linkButton} onClick={() => onEdit(target)} aria-label={`Sửa nơi lưu ${target.name}`}>
-                Sửa
-              </button>
+              <IconButton icon="edit" label={`Sửa nơi lưu ${target.name}`} onClick={() => onEdit(target)} />
             </li>
           ))}
         </ul>

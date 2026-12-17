@@ -30,7 +30,7 @@ import { useToast } from '../../components/Toast';
 import { FilePreview, type PreviewFile } from '../../features/file-preview/FilePreview';
 import { saveToDevice } from '../../lib/saveToDevice';
 import { checkFailureOf, checkResultOf, type TemplateResult } from '../../features/export/checkResult';
-import { EditorIconButton } from './EditorIconButton';
+import { IconButton } from '../../components/IconButton';
 import { EditorPopup } from './EditorPopup';
 import { ExportHowTo, ExportTagGuide } from './ExportTagGuide';
 import { removeRow, renameRow, stageTemplate, templateRows, type ExportTemplateChanges, type TemplateRow } from './exportTemplateChanges';
@@ -348,15 +348,15 @@ function TemplateList({
                     </button>
                   )}
                   <div className={styles.actions}>
-                    <EditorIconButton icon="view" label="Xem mẫu" disabled={busy} onClick={() => void viewTemplate(row)} />
-                    <EditorIconButton icon="download" label="Tải mẫu gốc về máy" disabled={busy} onClick={() => void downloadTemplate(row)} />
-                    <EditorIconButton
-                      icon="rename"
+                    <IconButton icon="view" label="Xem mẫu" disabled={busy} onClick={() => void viewTemplate(row)} />
+                    <IconButton icon="download" label="Tải mẫu gốc về máy" disabled={busy} onClick={() => void downloadTemplate(row)} />
+                    <IconButton
+                      icon="edit"
                       label={`Đổi tên: ${purpose === 'form' ? 'tên này hiện khi chọn mẫu lúc Xuất đơn' : 'tên này cũng là phần sau của tên file xuất ra'}`}
                       disabled={busy || saving}
                       onClick={() => setRenamingId(row.id)}
                     />
-                    <EditorIconButton
+                    <IconButton
                       icon="delete"
                       label={row.kind === 'staged' ? 'Gỡ mẫu chưa lưu' : 'Xóa mẫu'}
                       disabled={busy || saving}

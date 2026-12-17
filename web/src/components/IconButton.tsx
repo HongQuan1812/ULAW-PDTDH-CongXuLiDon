@@ -1,5 +1,6 @@
-/* Nút biểu tượng tròn của trình soạn: đưa lên, đưa xuống, nhân bản, xem, tải về, đổi tên, xóa, bỏ. */
-import styles from './FormTypeEditor.module.css';
+/* Nút biểu tượng tròn, dùng ở chỗ hẹp thay cho nút chữ: đưa lên, đưa xuống, nhân bản, xem, tải về, sửa / đổi tên, xóa, bỏ. */
+import type { MouseEvent } from 'react';
+import styles from './IconButton.module.css';
 
 /** Hình vẽ của từng biểu tượng (đường SVG trên khung 24×24). */
 const ICON_PATHS = {
@@ -8,32 +9,32 @@ const ICON_PATHS = {
   copy: 'M5 15V5a2 2 0 0 1 2-2h10',
   view: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z',
   download: 'M12 4v11M7 10l5 5 5-5M5 20h14',
-  rename: 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z',
+  edit: 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z',
   delete: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',
   remove: 'M6 6l12 12M18 6 6 18',
 } as const;
 
-export type EditorIcon = keyof typeof ICON_PATHS;
+export type IconName = keyof typeof ICON_PATHS;
 
-interface EditorIconButtonProps {
-  icon: EditorIcon;
+interface IconButtonProps {
+  icon: IconName;
   /** Tên nút cho trình đọc màn hình và chữ hiện khi rê chuột, vd "Đưa câu hỏi lên" */
   label: string;
-  onClick: () => void;
+  onClick: (event: MouseEvent<HTMLButtonElement>) => void;
   disabled?: boolean;
 }
 
 /**
  * Nút tròn chỉ có biểu tượng. Nút xóa / bỏ có màu đỏ.
- * @param props  xem EditorIconButtonProps
+ * @param props  xem IconButtonProps
  * @returns      thẻ <button>
  */
-export function EditorIconButton({ icon, label, onClick, disabled = false }: EditorIconButtonProps) {
+export function IconButton({ icon, label, onClick, disabled = false }: IconButtonProps) {
   const isDestructive = icon === 'delete' || icon === 'remove';
   return (
     <button
       type="button"
-      className={`${styles.iconButton} ${isDestructive ? styles.deleteButton : ''}`}
+      className={`${styles.button} ${isDestructive ? styles.danger : ''}`}
       aria-label={label}
       title={label}
       onClick={onClick}

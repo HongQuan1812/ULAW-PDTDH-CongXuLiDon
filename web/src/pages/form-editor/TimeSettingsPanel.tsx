@@ -15,7 +15,7 @@ import { DateInput } from '../../components/DateInput';
 import { Field } from '../../components/Field';
 import { LoadError, loadErrorMessage } from '../../components/LoadError';
 import { RefreshButton } from '../../components/RefreshButton';
-import { EditorIconButton } from './EditorIconButton';
+import { IconButton } from '../../components/IconButton';
 import { EditorPopup } from './EditorPopup';
 import { NO_SCHEDULE, toSaveTimeSettingsRequest, type ScheduleInput, type TimeSettingsForm } from './timeSettingsForm';
 import styles from './TimeSettingsPanel.module.css';
@@ -208,7 +208,7 @@ function ScheduleField({ label, hint, action, input, isDone, error, onInputChang
           aria-invalid={timeInvalid || undefined}
           onChange={(event) => onInputChange({ ...input, time: event.target.value })}
         />
-        {hasSchedule && <EditorIconButton icon="remove" label={`Bỏ hẹn giờ ${action}`} onClick={() => onInputChange(NO_SCHEDULE)} />}
+        {hasSchedule && <IconButton icon="remove" label={`Bỏ hẹn giờ ${action}`} onClick={() => onInputChange(NO_SCHEDULE)} />}
         {isDone && <span className={styles.done}>✓ đã {action}</span>}
       </span>
     </Field>

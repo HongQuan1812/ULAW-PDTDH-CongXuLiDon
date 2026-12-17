@@ -9,7 +9,7 @@
 import { useLayoutEffect, useRef, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react';
 import type { OptionLimits } from '@ulaw/shared';
 import { GrowingTextarea } from '../../features/form-renderer/GrowingTextarea';
-import { EditorIconButton } from './EditorIconButton';
+import { IconButton } from '../../components/IconButton';
 import { insertEmptyOption, optionLimitList, optionLimitsOf, parseOptionLimit, pasteOptions, removeAt, replaceAt } from './formTypeDraft';
 import styles from './FormTypeEditor.module.css';
 
@@ -189,7 +189,7 @@ export function OptionsEditor({ heading, mark, options, limits, invalidOptionInd
               aria-label={`Số lượng tối đa của ${optionLabel(i + 1).toLowerCase()}`}
               onChange={(event) => emit(options, replaceAt(limitList, i, parseOptionLimit(event.target.value)))}
             />
-            <EditorIconButton icon="remove" label="Xóa lựa chọn" disabled={options.length < 2} onClick={() => removeOption(i)} />
+            <IconButton icon="remove" label="Xóa lựa chọn" disabled={options.length < 2} onClick={() => removeOption(i)} />
           </div>
         ))}
         {/* Nút thêm: thêm ô trống ở cuối và đưa con trỏ vào luôn */}

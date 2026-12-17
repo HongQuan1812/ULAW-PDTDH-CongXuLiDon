@@ -6,7 +6,7 @@ import { Field } from '../../components/Field';
 import { Switch } from '../../components/Switch';
 import { GrowingTextarea } from '../../features/form-renderer/GrowingTextarea';
 import { useDraftIssues } from './draftIssues';
-import { EditorIconButton } from './EditorIconButton';
+import { IconButton } from '../../components/IconButton';
 import { duplicateQuestion, moveItem, newQuestion, removeAt, replaceAt } from './formTypeDraft';
 import { QuestionEditor, type QuestionAction } from './QuestionEditor';
 import styles from './FormTypeEditor.module.css';
@@ -64,9 +64,9 @@ export function SectionEditor({ section, index, sectionCount, focusQuestionId, a
         <span className={styles.sectionNumber}>{index + 1}</span>
         <h2 className={section.title ? '' : styles.untitled}>{section.title || 'Phần chưa có tên'}</h2>
         <div className={styles.iconActions}>
-          <EditorIconButton icon="up" label="Đưa phần lên" disabled={index === 0} onClick={() => onAction('moveUp')} />
-          <EditorIconButton icon="down" label="Đưa phần xuống" disabled={index === sectionCount - 1} onClick={() => onAction('moveDown')} />
-          <EditorIconButton icon="delete" label="Xóa phần" disabled={sectionCount < 2} onClick={() => onAction('delete')} />
+          <IconButton icon="up" label="Đưa phần lên" disabled={index === 0} onClick={() => onAction('moveUp')} />
+          <IconButton icon="down" label="Đưa phần xuống" disabled={index === sectionCount - 1} onClick={() => onAction('moveDown')} />
+          <IconButton icon="delete" label="Xóa phần" disabled={sectionCount < 2} onClick={() => onAction('delete')} />
         </div>
       </div>
 

@@ -1,0 +1,6 @@
+/* Nút biểu tượng tròn: chữ xám, rê chuột thì nền nhạt; nút xóa / bỏ màu đỏ */
+.button{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;border:0;background:transparent;color:var(--muted);cursor:pointer;flex:none}
+.button:hover{background:var(--hover);color:var(--fg)}
+.button:disabled{opacity:.35;cursor:not-allowed;background:transparent}
+.danger{color:var(--danger)}
+.danger:hover{background:var(--danger-soft);color:var(--danger)}

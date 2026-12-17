@@ -22,6 +22,7 @@ import { BackToSettings } from '../settings/BackToSettings';
 import { AccountDialog } from '../../features/accounts/AccountDialog';
 import { useAuth } from '../../features/auth/useAuth';
 import { EMPTY_TEXT } from '../../lib/format';
+import { IconButton } from '../../components/IconButton';
 import tableStyles from '../../components/table/table.module.css';
 import profileStyles from '../profile/ProfilePage.module.css';
 import styles from './AccountsPage.module.css';
@@ -150,16 +151,14 @@ export function AccountsPage() {
                       <AccountCell key={field.key} field={field} account={account} query={query} isMe={account.id === user.id} />
                     ))}
                     <td className={tableStyles.goCell}>
-                      <Button
-                        className={styles.editButton}
-                        aria-label={`Sửa tài khoản ${account.name}`}
+                      <IconButton
+                        icon="edit"
+                        label={`Sửa tài khoản ${account.name}`}
                         onClick={(event) => {
                           event.stopPropagation();
                           setDialog({ account });
                         }}
-                      >
-                        Sửa
-                      </Button>
+                      />
                     </td>
                   </tr>
                 ))

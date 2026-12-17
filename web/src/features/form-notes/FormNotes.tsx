@@ -16,6 +16,7 @@ import { useAuth } from '../auth/useAuth';
 import { useUndoable } from '../undo/UndoProvider';
 import { formatDateTime } from '../../lib/format';
 import { useCloseOnEscape } from '../../lib/useCloseOnEscape';
+import { IconButton } from '../../components/IconButton';
 import { useFloatingButtonBottom } from '../../lib/useFloatingButtonBottom';
 import { NoteIcon } from './NoteIcon';
 import styles from './FormNotes.module.css';
@@ -318,8 +319,8 @@ function NoteItem({ code, note }: { code: string; note: FormNote }) {
         </div>
         {editable && mode === 'view' && !deleting && (
           <span className={styles.noteActions}>
-            <button type="button" onClick={startEdit}>Sửa</button>
-            <button type="button" className={styles.dangerText} onClick={remove}>Xóa</button>
+            <IconButton icon="edit" label="Sửa ghi chú" onClick={startEdit} />
+            <IconButton icon="delete" label="Xóa ghi chú" onClick={remove} />
           </span>
         )}
       </div>
