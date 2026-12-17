@@ -354,11 +354,13 @@ function FormTypeEditor({ managed, requestedVersion }: FormTypeEditorProps) {
     if (contentLocked) return;
     if (editingSelected) {
       // Bản đang sửa có thể vừa bị bỏ (sửa về đúng như lúc đầu) mà trang chưa kịp vẽ lại, vd bộ gõ tiếng Việt
-      // xóa "d" rồi chèn "Đ" liền nhau: khi đó sửa tiếp trên bản ngay trước, không bỏ mất chữ vừa gõ
+      // xóa "d" rồi chèn "Đ" liền nhau: khi đó sửa tiếp trên bản ngay trước, không bỏ mất chữ vừa gõ,
+      // và xem lại phiên bản của bản đó (lúc bị bỏ, phiên bản mới chép ra đã chuyển về phiên bản gốc)
       setEdit((current) => {
         const latestEdit = current ?? edit;
         return latestEdit && { ...latestEdit, draft: changeDraft(latestEdit.draft) };
       });
+      setSelectedVersion(edit.version);
       return;
     }
     if (isNew || selectedSaved?.status === 'draft') {
