@@ -3,6 +3,7 @@ import { EMPTY_RICH_TEXT_DOC, QuestionSchema, type Question } from '@ulaw/shared
 import {
   changeQuestionType,
   cleanPrefix,
+  copyFormTypeDraft,
   duplicateQuestion,
   insertEmptyOption,
   moveItem,
@@ -67,6 +68,16 @@ describe('bản soạn loại đơn', () => {
     expect(cleanPrefix('đơn')).toBe('DON');
     expect(cleanPrefix('abcdefg')).toBe('ABCDEFG');
     expect(cleanPrefix('Xét miễn học phần')).toBe('XETMIENHOC');
+  });
+});
+
+describe('tạo bản sao loại đơn', () => {
+  it('giữ mô tả, các phần; tên thêm (bản sao), mã đơn trống, Nháp; không dùng chung đối tượng với bản gốc', () => {
+    const original = { ...newFormTypeDraft(), name: 'Thôi học', prefix: 'TH', description: 'Mô tả', status: 'open' as const };
+    const copied = copyFormTypeDraft(original);
+    expect(copied).toMatchObject({ name: 'Thôi học (bản sao)', prefix: '', description: 'Mô tả', status: 'draft' });
+    expect(copied.sections).toEqual(original.sections);
+    expect(copied.sections[0]).not.toBe(original.sections[0]);
   });
 });
 

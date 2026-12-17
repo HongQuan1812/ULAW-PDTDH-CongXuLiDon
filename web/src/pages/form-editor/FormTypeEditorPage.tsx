@@ -41,7 +41,7 @@ import {
   type SaveFormTypeVersionTarget,
 } from '../../api/form-types';
 import { useSaveExportTemplates } from '../../api/exports';
-import { FORM_TYPE_VERSION_PARAM, NEW_FORM_TYPE_ID, PAGE_LABEL, PAGE_PATH, formTypeEditorPath, readPreviousPageLabel } from '../../app/paths';
+import { FORM_TYPE_VERSION_PARAM, NEW_FORM_TYPE_ID, PAGE_LABEL, PAGE_PATH, formTypeEditorPath, readPreviousPageLabel, type ReturnState } from '../../app/paths';
 import { Button } from '../../components/Button';
 import { LoadError, loadErrorMessage } from '../../components/LoadError';
 import { StickyHead } from '../../components/StickyHead';
@@ -60,13 +60,14 @@ import { useFormInfoPanel } from '../form/FormInfoPanel';
 import { FormTypePreview } from './FormTypePreview';
 import { FormTypeStatsPanel } from './FormTypeStatsPanel';
 import { FormTypeVersionPanel, VERSION_PANEL_STORAGE_KEY, type VersionChoice } from './FormTypeVersionPanel';
-import { draftFromVersion, moveItem, moveQuestion, sameDraft, newFormTypeDraft, newSection, removeAt, replaceAt, sectionFlashKey, type FormTypeDraft } from './formTypeDraft';
+import { draftFromVersion, copyFormTypeDraft, moveItem, moveQuestion, sameDraft, newFormTypeDraft, newSection, removeAt, replaceAt, sectionFlashKey, type FormTypeDraft } from './formTypeDraft';
 import {
   discardTemplateChanges,
   discardUnsavedEdit,
   keepTemplateChanges,
   keepTimeChanges,
   keepUnsavedEdit,
+  startNewFormType,
   readTemplateChanges,
   readTimeChanges,
   readUnsavedEdit,
@@ -643,6 +644,14 @@ function FormTypeEditor({ managed, requestedVersion }: FormTypeEditorProps) {
     });
   };
 
+  /** Tạo bản sao (menu ⋯): mở trình soạn loại đơn mới với nội dung phiên bản đang xem, chưa lưu; nút quay lại về loại đơn này. */
+  const copyFormType = () => {
+    const name = shownDraft.name;
+    startNewFormType(copyFormTypeDraft(shownDraft));
+    navigate(formTypeEditorPath(NEW_FORM_TYPE_ID), { state: { previousPageLabel: `loại đơn ${name}` } satisfies ReturnState });
+    toast(FORM_TYPE_MESSAGES.copied(name), 'info');
+  };
+
   // Các phiên bản để chọn: phiên bản mới đang soạn (chưa lưu) đứng đầu, rồi các phiên bản đã lưu, mới trước.
   // Phiên bản đang sửa dở thì ghi tên theo bản đang sửa.
   const versionChoices: VersionChoice[] = [
@@ -718,7 +727,8 @@ function FormTypeEditor({ managed, requestedVersion }: FormTypeEditorProps) {
   return (
     <DraftIssuesContext.Provider value={invalidTargets}>
       <StickyHead kind="formType" className={styles.head}>
-        <h1 className={styles.title}>{isNew ? 'Tạo loại đơn' : `Soạn loại đơn ${versions[0]!.name}`}</h1>
+        {/* Tiêu đề chạy theo ô Tên loại đơn của phiên bản đang xem (chưa lưu cũng đổi); ô trống thì chỉ còn "Tạo loại đơn" / "Soạn loại đơn" */}
+        <h1 className={styles.title}>{`${isNew ? 'Tạo' : 'Soạn'} loại đơn ${shownDraft.name.trim()}`.trim()}</h1>
         <div className={styles.headActions}>
           <div className={styles.tabs} role="tablist" aria-label="Chế độ">
             {EDITOR_MODES.filter(([mode]) => mode !== 'stats' || managed).map(([mode, label]) => (
@@ -736,7 +746,7 @@ function FormTypeEditor({ managed, requestedVersion }: FormTypeEditorProps) {
               </button>
             ))}
           </div>
-          {/* Menu ⋯: Phiên bản · Xuất danh sách đơn · Link nộp đơn · đổi trạng thái · Xóa bản nháp · Xóa loại đơn (loại đơn mới chưa lưu chỉ có đổi trạng thái) */}
+          {/* Menu ⋯: Phiên bản · Xuất danh sách đơn · Link nộp đơn · Tạo bản sao · đổi trạng thái · Xóa bản nháp · Xóa loại đơn (loại đơn mới chưa lưu chỉ có đổi trạng thái) */}
           <EditorMoreMenu
             managed={managed}
             versionPanel={versionPanel}
@@ -744,6 +754,7 @@ function FormTypeEditor({ managed, requestedVersion }: FormTypeEditorProps) {
             status={shownStatus}
             statusChoices={statusChoices}
             onStatusChange={changeStatus}
+            onCopy={copyFormType}
             onDeleteDraft={selectedSaved?.status === 'draft' && !deletesWholeFormType ? removeDraftVersion : null}
             onDelete={removeFormType}
           />

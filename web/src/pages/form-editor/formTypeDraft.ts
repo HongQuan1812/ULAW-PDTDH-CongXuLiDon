@@ -60,6 +60,16 @@ export function newFormTypeDraft(): FormTypeDraft {
 }
 
 /**
+ * Bản sao để tạo loại đơn mới từ khung loại đơn cũ: giữ mô tả, các phần, câu hỏi; tên thêm "(bản sao)",
+ * mã đơn để trống (mỗi loại đơn một mã), trạng thái Nháp.
+ * @param draft  bản soạn của phiên bản đang xem
+ * @returns      bản soạn của loại đơn mới
+ */
+export function copyFormTypeDraft(draft: FormTypeDraft): FormTypeDraft {
+  return { ...structuredClone(draft), name: `${draft.name} (bản sao)`, prefix: '', status: 'draft' };
+}
+
+/**
  * Hai bản soạn có cùng nội dung không (không tính thứ tự khóa trong đối tượng, bỏ qua khóa mang giá trị undefined).
  * @param firstDraft   bản thứ nhất
  * @param secondDraft  bản thứ hai

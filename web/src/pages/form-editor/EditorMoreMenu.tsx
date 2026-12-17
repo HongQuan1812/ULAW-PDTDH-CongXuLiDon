@@ -2,6 +2,7 @@
    - Phiên bản N: hiện khung Phiên bản (chỉ có khi khung đang ẩn, hoặc màn hình hẹp)
    - Xuất danh sách đơn: mở hộp xuất; khóa khi chưa có mẫu danh sách đơn hoặc chưa có phiên bản nào được mở
    - Link nộp đơn: mở hộp có link nộp đơn và nút Sao chép
+   - Tạo bản sao: tạo loại đơn mới từ nội dung phiên bản đang xem (mở trình soạn loại đơn mới, chưa lưu)
    - Chuyển sang <trạng thái>: chọn trạng thái của phiên bản đang xem (Nháp → Đang mở, Đang mở ↔ Đã đóng), bấm Lưu mới áp dụng;
      thẻ Thông tin loại đơn chỉ hiện trạng thái, không chọn được. Loại đơn mới chưa lưu chỉ có mục này.
    - Xóa bản nháp N (chữ đỏ): chỉ khi đang xem phiên bản Nháp đã lưu và loại đơn còn phiên bản khác; xóa phiên bản đó
@@ -9,6 +10,7 @@
 import { useState } from 'react';
 import { FORM_TYPE_STATUS_LABEL, canDeleteFormType, type FormTypeStatus, type ManagedFormType } from '@ulaw/shared';
 import { DeleteIcon } from '../../components/Button';
+import { Icon } from '../../components/IconButton';
 import { MoreMenu, type MoreMenuItem } from '../../components/MoreMenu';
 import { useAuth } from '../../features/auth/useAuth';
 import {
@@ -40,6 +42,7 @@ type OpenDialog = 'export' | 'submitLink' | null;
  * @param status           trạng thái đang chọn của phiên bản đang xem
  * @param statusChoices    các trạng thái chọn được (Nháp: Nháp / Đang mở; đã khóa: Đang mở / Đã đóng)
  * @param onStatusChange   gọi khi chọn trạng thái khác (như bấm nút trạng thái trước đây)
+ * @param onCopy           gọi khi chọn Tạo bản sao
  * @param onDeleteDraft    gọi khi chọn Xóa bản nháp; null thì không có mục này (không xem bản Nháp, hoặc loại đơn chỉ có một phiên bản)
  * @param onDelete         gọi khi chọn Xóa loại đơn (loại đơn đã lưu, mọi đơn đã Duyệt / Từ chối)
  * @returns                nút ⋯, hộp Xuất danh sách đơn, hộp Link nộp đơn
@@ -51,6 +54,7 @@ export function EditorMoreMenu({
   status,
   statusChoices,
   onStatusChange,
+  onCopy,
   onDeleteDraft,
   onDelete,
 }: {
@@ -60,6 +64,7 @@ export function EditorMoreMenu({
   status: FormTypeStatus;
   statusChoices: readonly FormTypeStatus[];
   onStatusChange: (status: FormTypeStatus) => void;
+  onCopy: () => void;
   onDeleteDraft: (() => void) | null;
   onDelete: () => void;
 }) {
@@ -82,7 +87,7 @@ export function EditorMoreMenu({
   // Loại đơn mới chưa lưu: chỉ có mục đổi trạng thái
   if (!managed) return <MoreMenu items={statusItems} label="Thêm việc với loại đơn" />;
 
-  // Các mục theo thứ tự: Phiên bản (khi khung đang ẩn) · Xuất danh sách đơn · Link nộp đơn · đổi trạng thái · Xóa bản nháp · Xóa loại đơn (dưới cùng)
+  // Các mục theo thứ tự: Phiên bản (khi khung đang ẩn) · Xuất danh sách đơn · Link nộp đơn · Tạo bản sao · đổi trạng thái · Xóa bản nháp · Xóa loại đơn (dưới cùng)
   const items: MoreMenuItem[] = [
     ...(canOpenPanel(versionPanel)
       ? [
@@ -112,6 +117,13 @@ export function EditorMoreMenu({
       hint: 'Lấy link để người nộp đơn bấm vào là soạn đơn ngay',
       opensDialog: true,
       onSelect: () => setOpenDialog('submitLink'),
+    },
+    {
+      key: 'copy',
+      label: 'Tạo bản sao',
+      icon: <Icon icon="copy" />,
+      hint: `Tạo loại đơn mới từ nội dung phiên bản ${selectedVersion}`,
+      onSelect: onCopy,
     },
     ...statusItems,
     ...(onDeleteDraft

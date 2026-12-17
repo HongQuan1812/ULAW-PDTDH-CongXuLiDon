@@ -165,6 +165,8 @@ Luật tính hạn: `shared/src/business-rules/forms--deadlines.ts` (hàm thuầ
   - **Đã đóng**: không nhận đơn mới; đơn đã nộp vẫn xử lí bình thường. Phiên bản đã khóa đổi qua lại Đang mở / Đã đóng.
   - **Đưa về Nháp** (`shared/src/business-rules/form-types--revert-draft.ts`): phiên bản Đang mở hoặc Đã đóng về lại Nháp được khi là phiên bản mới nhất và **chưa có đơn nào nộp theo** (máy chủ đếm lại lúc lưu). Về Nháp thì ngừng nhận đơn, nội dung sửa lại được; mã đơn mở khóa lại nếu không còn phiên bản nào từng mở.
   - Muốn sửa nội dung đã khóa (đã có đơn nộp theo) thì tạo phiên bản mới.
+- **Tạo bản sao** (menu ⋯ trên đầu trình soạn, loại đơn đã lưu): tạo loại đơn mới dựa trên khung loại đơn cũ. Mở trình soạn loại đơn mới với nội dung phiên bản đang xem (tên thêm "(bản sao)", mô tả, các phần, câu hỏi); mã đơn để trống để nhập mã mới, trạng thái Nháp; bấm Lưu mới tạo.
+  Không chép mẫu xuất file, cấu hình thời gian. Đang có loại đơn mới soạn dở (chưa lưu) thì bị thay bằng bản sao, như bấm **+ Tạo loại đơn**.
 - **Xóa loại đơn** (menu ⋯ của trình soạn, `canDeleteFormType`): được khi mọi đơn đã nộp theo loại đơn đều Đã duyệt / Từ chối (hoặc chưa có đơn).
   Xóa thì mất luôn mọi phiên bản, mẫu xuất file và mọi đơn của loại đó (kèm tệp). Còn đơn chưa có kết quả thì mục bị khóa, máy chủ trả 409.
   - Đổi trạng thái: mục **Chuyển sang …** trong menu ⋯ ở đầu trình soạn, rồi bấm Lưu. Thẻ Thông tin loại đơn chỉ hiện trạng thái (đủ Nháp / Đang mở / Đã đóng, tô trạng thái đang chọn), không bấm đổi được.
