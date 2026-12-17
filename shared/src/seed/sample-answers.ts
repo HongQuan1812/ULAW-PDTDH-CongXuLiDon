@@ -1,6 +1,7 @@
 /* Câu trả lời mẫu cho đơn mẫu của mọi loại đơn: dựng theo cấu trúc loại đơn (từng câu hỏi, từng cột bảng),
    nội dung lấy theo mã câu hỏi / tên cột cho hợp nghĩa, thay đổi theo số thứ tự để các đơn không giống hệt nhau. */
 import type { FileRef, FormAnswers, FormSection, Question, TableCell, TableColumn } from '../aux-schema';
+import { plainTextToRichText } from '../aux-schema/rich-text';
 
 /* Học phần mẫu: [tên học phần, số tín chỉ, học phần tương đương ở cơ sở khác, cơ sở đào tạo]. */
 export const SAMPLE_SUBJECTS: [string, number, string, string][] = [
@@ -158,7 +159,7 @@ function sampleAnswer(question: Question, index: number, code: string, baseDate:
     case 'text':
       return pick(TEXTS[question.id] ?? [question.placeholder?.replace(/^VD:\s*/, '') ?? 'Theo hồ sơ đính kèm'], index);
     case 'para':
-      return { type: 'doc', content: pick(PARAGRAPHS[question.id] ?? PARAGRAPHS['li-do']!, index).map((text) => ({ type: 'paragraph', content: [{ type: 'text', text }] })) };
+      return plainTextToRichText(pick(PARAGRAPHS[question.id] ?? PARAGRAPHS['li-do']!, index).join('\n'));
     case 'number':
       return pick(NUMBERS[question.id] ?? [1], index);
     case 'date':

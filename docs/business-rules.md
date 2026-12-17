@@ -340,6 +340,20 @@ API `GET /form-types/:formTypeId/stats`; máy chủ đếm và chia nhóm bằng
 - Khôi phục từ bản sao lưu: chưa làm.
 - Backend: bảng `BackupTarget`, `BackupSchedule` (một dòng), `BackupRun`, module `api/src/backups/`. Image api cài sẵn `pg_dump` 18 (khớp PostgreSQL).
 
+## Văn bản có định dạng
+
+Khối thông báo của loại đơn, câu trả lời Đoạn văn, ghi chú nội bộ, nội dung thư (Cấu hình email) dùng chung **ô soạn theo khối như Notion** (thư viện BlockNote, `web/src/components/rich-text/`; cùng cơ chế với app Quản lý công việc).
+
+- **Mỗi dòng một khối.** Enter tạo khối mới; Shift+Enter xuống dòng trong khối. **Tab** thụt khối vào thành khối con của khối trên, Shift+Tab đưa ra.
+- Loại khối: đoạn, tiêu đề **H1–H4**, gạch đầu dòng, danh sách số, **khối thu gọn ▸** (bấm ▸ để mở / đóng khối con), **đường kẻ**, **bảng**. Gõ tắt: `- ` hoặc `* ` gạch đầu dòng, `1. ` danh sách số, `# ` đến `#### ` tiêu đề, `> ` khối thu gọn, `---` đường kẻ; gõ `/` mở menu chọn loại khối (tìm được bằng cả từ khóa tiếng Anh).
+- Tô chữ thì hiện thanh định dạng nổi: đậm (Ctrl+B), nghiêng (Ctrl+I), gạch chân (Ctrl+U), gạch ngang, **màu chữ, màu nền**. Không có ảnh, tệp, code, trích dẫn, checklist.
+- **Di chuyển khối**: rê chuột vào khối thì hiện nút ＋ ⋮⋮ bên trái; kéo ⋮⋮ để đổi chỗ (khối con đi theo), bấm ⋮⋮ mở thanh nút: loại khối, màu, xóa (thụt ra / vào trên máy cảm ứng). Điện thoại: chạm vào khối thì hiện nút.
+- **Đường dẫn** `http://`, `https://` trong chữ thành liên kết mở thẻ mới khi xem; không lưu link, trong ô soạn đường dẫn có màu liên kết nhưng bấm là để sửa.
+- Ô chỉ xem hiện cùng kiểu với ô soạn; khối thu gọn mặc định đóng.
+- Lưu dạng **danh sách khối** (`RichTextDocSchema`, `shared/src/aux-schema/rich-text.ts`): máy chủ chỉ nhận các loại khối, định dạng ở trên. Dữ liệu cũ (JSON của Tiptap) đã đổi sang khối bằng migration `20261217090000_van_ban_khoi`.
+- **Thư**: máy chủ đổi khối sang HTML, mọi kiểu ghi thẳng vào thẻ (trình đọc thư bỏ CSS ngoài); khối thu gọn hiện mở sẵn, màu theo bảng màu sáng. Mã `{…}` trong ô soạn thư tô xanh (mã có) / đỏ (mã lạ).
+- Xuất Word, xuất Excel, thống kê dùng **chữ thường** của văn bản: mỗi khối một dòng, danh sách có `- ` / `1. ` đầu dòng, khối con thụt vào, hàng bảng nối ô bằng ` | `.
+
 ## Quy ước màu
 
 Biến màu ở `web/src/styles/tokens.css`. Màu chủ đạo là **xanh da trời** (`--accent`); xanh lá chỉ dùng cho trạng thái Đã duyệt.

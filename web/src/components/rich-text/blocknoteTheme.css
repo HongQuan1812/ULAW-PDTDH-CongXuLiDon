@@ -1,0 +1,37 @@
+/* Màu, chữ, bo góc của trình soạn BlockNote theo tokens.css (sáng / tối tự đổi theo biến của app).
+   Tệp toàn cục (không phải CSS Module) vì menu, thanh định dạng của BlockNote vẽ ra ngoài ô soạn. Đè cả .bn-root[data-color-scheme] (BlockNote tự gắn sáng / tối). */
+.bn-root,.bn-root[data-color-scheme]{
+  --bn-font-family-default:var(--font);
+  --bn-text-color-primary:var(--fg); --bn-background-color-editor:transparent;
+  --bn-text-color-menu:var(--fg); --bn-background-color-menu:var(--surface);
+  --bn-text-color-tooltip:var(--fg); --bn-background-color-tooltip:var(--surface-2);
+  --bn-text-color-hovered:var(--fg); --bn-background-color-hovered:var(--hover);
+  --bn-text-color-selected:var(--accent-ink); --bn-background-color-selected:var(--accent-soft);
+  --bn-text-color-disabled:var(--faint); --bn-background-color-disabled:var(--surface-2);
+  --bn-text-color-muted:var(--muted); --bn-text-color-secondary:var(--muted); --bn-text-color-placeholder:var(--faint); --bn-editor-placeholder-color:var(--faint);
+  --bn-border-color:var(--line); --bn-border-color-strong:var(--line-2); --bn-focus-ring-color:var(--focus);
+  --bn-editor-indent-guide-color:transparent; /* không vẽ đường kẻ dọc ở khối con */
+  --bn-accent-color:var(--accent); --bn-error-color:var(--danger); --bn-error-background:var(--danger-soft);
+  --bn-shadow-default:var(--shadow-lg); --bn-shadow-subtle:var(--shadow);
+  --bn-radius-small:6px; --bn-radius-medium:8px; --bn-radius-large:var(--r);
+  --bn-block-selection-background:color-mix(in srgb,var(--accent) 10%,transparent); --bn-block-selection-border-color:color-mix(in srgb,var(--accent) 35%,transparent);
+  --bn-text-color-gray:var(--rt-gray); --bn-background-color-gray:var(--rt-gray-bg); --bn-text-color-brown:var(--rt-brown); --bn-background-color-brown:var(--rt-brown-bg); --bn-text-color-red:var(--rt-red); --bn-background-color-red:var(--rt-red-bg); --bn-text-color-orange:var(--rt-orange); --bn-background-color-orange:var(--rt-orange-bg); --bn-text-color-yellow:var(--rt-yellow); --bn-background-color-yellow:var(--rt-yellow-bg); --bn-text-color-green:var(--rt-green); --bn-background-color-green:var(--rt-green-bg); --bn-text-color-blue:var(--rt-blue); --bn-background-color-blue:var(--rt-blue-bg); --bn-text-color-purple:var(--rt-purple); --bn-background-color-purple:var(--rt-purple-bg); --bn-text-color-pink:var(--rt-pink); --bn-background-color-pink:var(--rt-pink-bg);
+}
+
+/* Hình khối đang kéo theo chuột: BlockNote để nền trong suốt (inline style) nên chỉ thấy chữ mờ; cho nền, viền như thẻ để nhìn rõ */
+.bn-drag-preview{background:var(--surface) !important;border:1px solid var(--line-2);border-radius:var(--r)}
+/* Đang kéo khối (blockDragging.ts): khối rời chỗ cũ, các khối dưới dồn lên; thả xong mới hiện ở chỗ mới */
+.bn-editor [data-dragging-away]{height:0;margin:0;padding:0;overflow:hidden;visibility:hidden} /* cao 0 thay vì display:none: vẫn đo được chỗ, vạch xanh cạnh nó không nhảy lên đầu trang */
+/* Menu ⋮⋮ đang mở (BlockSideMenu.tsx): tô nền khối đang thao tác, cả khối con, như khối được chọn */
+.bn-editor [data-menu-target] > .bn-block{margin-inline:-6px;padding-inline:6px;background:var(--bn-block-selection-background);box-shadow:inset 0 0 0 1px var(--bn-block-selection-border-color);border-radius:4px}
+/* Nút ＋ ⋮⋮ bên trái khối: biểu tượng 16px (BlockNote để 24px, to so với chữ 14px), chừa chút đệm để bấm, di chuột thì có nền */
+.bn-side-menu .bn-side-menu-button.bn-ak-button{padding:2px 1px;border-radius:4px}
+.bn-side-menu .bn-side-menu-button svg{width:16px;height:16px}
+/* Thanh nút của ⋮⋮ (BlockSideMenu.tsx): khung ngoài (popover) không viền, không đệm, chỉ thấy thanh nút như thanh định dạng chữ */
+.bn-ak-popover.bn-block-actions{padding:0;border:0;background:none;box-shadow:none;overflow:visible}
+/* Thanh định dạng, thanh nút ⋮⋮: BlockNote để overflow:scroll nên Windows luôn vẽ thanh cuộn ▲▼◀▶ dưới, phải thanh; chỉ cuộn ngang khi thanh dài hơn chỗ (điện thoại hẹp) */
+.bn-ak-toolbar{overflow-x:auto;overflow-y:hidden}
+/* Nút Xóa khối (thanh nút ⋮⋮): thùng rác màu đỏ như nút xóa của app */
+.bn-block-delete-button.bn-toolbar-button{color:var(--danger)}
+/* Nút thụt ra / vào (thanh nút ⋮⋮) chỉ cho máy cảm ứng, không có phím Tab; máy có chuột dùng Tab / Shift+Tab */
+@media (hover:hover) and (pointer:fine){.bn-block-indent-button{display:none !important}}

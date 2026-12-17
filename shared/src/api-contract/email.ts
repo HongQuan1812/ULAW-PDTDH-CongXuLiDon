@@ -32,7 +32,7 @@ export const EmailSenderSchema = z.object({
 export type EmailSender = z.infer<typeof EmailSenderSchema>;
 
 /** Thư của một lúc gửi. Đang tắt thì không gửi, nhưng tiêu đề và nội dung vẫn giữ để bật lại.
-    Nội dung là văn bản có định dạng (in đậm, tiêu đề, danh sách…), lưu dạng JSON của Tiptap; máy chủ đổi sang HTML lúc gửi. */
+    Nội dung là văn bản có định dạng (in đậm, tiêu đề, danh sách…), lưu dạng danh sách khối của BlockNote; máy chủ đổi sang HTML lúc gửi. */
 export const EmailEventSettingSchema = z.object({
   kind: z.enum(EMAIL_EVENT_KINDS),
   enabled: z.boolean(),

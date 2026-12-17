@@ -16,7 +16,7 @@ describe('SaveFormNoteRequestSchema', () => {
   });
 
   it('từ chối nội dung có loại nút lạ', () => {
-    const content = { type: 'doc', content: [{ type: 'script', text: 'alert(1)' }] };
+    const content = [{ type: 'script', content: [{ type: 'text', text: 'alert(1)' }] }];
     expect(SaveFormNoteRequestSchema.safeParse({ content }).success).toBe(false);
   });
 });

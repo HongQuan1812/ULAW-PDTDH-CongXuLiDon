@@ -24,49 +24,11 @@ export const SCHOOL_FORM_TYPES_SEED: readonly FormType[] = [
             id: 'info-luu-y',
             type: 'info',
             color: 'blue',
-            content: {
-              type: 'doc',
-              content: [
-                {
-                  type: 'paragraph',
-                  content: [
-                    { type: 'text', text: 'Áp dụng cho sinh viên muốn đăng ký học thêm hoặc đăng ký sang học phần khác khi học phần đã đăng ký không mở lớp.' },
-                  ],
-                },
-                {
-                  type: 'bulletList',
-                  content: [
-                    {
-                      type: 'listItem',
-                      content: [
-                        {
-                          type: 'paragraph',
-                          content: [
-                            { type: 'text', text: 'Nộp đơn trước khi học phần được tổ chức giảng dạy theo kế hoạch, ' },
-                            { type: 'text', text: 'tối thiểu 5 ngày làm việc', marks: [{ type: 'bold' }] },
-                            { type: 'text', text: '.' },
-                          ],
-                        },
-                      ],
-                    },
-                    {
-                      type: 'listItem',
-                      content: [
-                        {
-                          type: 'paragraph',
-                          content: [
-                            {
-                              type: 'text',
-                              text: 'Sau 07 ngày làm việc (tính từ ngày nộp đơn), kiểm tra kết quả trên tài khoản đào tạo của sinh viên và thực hiện các nghĩa vụ khác theo quy định của Trường.',
-                            },
-                          ],
-                        },
-                      ],
-                    },
-                  ],
-                },
-              ],
-            },
+            content: [
+              { type: 'paragraph', content: [{ type: 'text', text: 'Áp dụng cho sinh viên muốn đăng ký học thêm hoặc đăng ký sang học phần khác khi học phần đã đăng ký không mở lớp.' }] },
+              { type: 'bulletListItem', content: [{ type: 'text', text: 'Nộp đơn trước khi học phần được tổ chức giảng dạy theo kế hoạch, ' }, { type: 'text', text: 'tối thiểu 5 ngày làm việc', styles: { bold: true } }, { type: 'text', text: '.' }] },
+              { type: 'bulletListItem', content: [{ type: 'text', text: 'Sau 07 ngày làm việc (tính từ ngày nộp đơn), kiểm tra kết quả trên tài khoản đào tạo của sinh viên và thực hiện các nghĩa vụ khác theo quy định của Trường.' }] },
+            ],
           },
           { id: 'hoc-ky', type: 'radio', label: 'Học kỳ', required: true, options: ['Học kỳ 1', 'Học kỳ 2'] },
           { id: 'nam-hoc', type: 'text', label: 'Năm học', required: true, placeholder: 'VD: 2026 - 2027' },
@@ -125,43 +87,10 @@ export const SCHOOL_FORM_TYPES_SEED: readonly FormType[] = [
             id: 'info-luu-y',
             type: 'info',
             color: 'blue',
-            content: {
-              type: 'doc',
-              content: [
-                {
-                  type: 'bulletList',
-                  content: [
-                    {
-                      type: 'listItem',
-                      content: [
-                        {
-                          type: 'paragraph',
-                          content: [
-                            { type: 'text', text: 'Nộp đơn trước khi học phần được tổ chức giảng dạy theo kế hoạch, ' },
-                            { type: 'text', text: 'tối thiểu 5 ngày làm việc', marks: [{ type: 'bold' }] },
-                            { type: 'text', text: '.' },
-                          ],
-                        },
-                      ],
-                    },
-                    {
-                      type: 'listItem',
-                      content: [
-                        {
-                          type: 'paragraph',
-                          content: [
-                            {
-                              type: 'text',
-                              text: 'Sau 07 ngày làm việc (tính từ ngày nộp đơn), kiểm tra kết quả trên tài khoản đào tạo của sinh viên và thực hiện các nghĩa vụ khác theo quy định của Trường.',
-                            },
-                          ],
-                        },
-                      ],
-                    },
-                  ],
-                },
-              ],
-            },
+            content: [
+              { type: 'bulletListItem', content: [{ type: 'text', text: 'Nộp đơn trước khi học phần được tổ chức giảng dạy theo kế hoạch, ' }, { type: 'text', text: 'tối thiểu 5 ngày làm việc', styles: { bold: true } }, { type: 'text', text: '.' }] },
+              { type: 'bulletListItem', content: [{ type: 'text', text: 'Sau 07 ngày làm việc (tính từ ngày nộp đơn), kiểm tra kết quả trên tài khoản đào tạo của sinh viên và thực hiện các nghĩa vụ khác theo quy định của Trường.' }] },
+            ],
           },
           { id: 'hoc-ky', type: 'radio', label: 'Học kỳ', required: true, options: ['Học kỳ 1', 'Học kỳ 2'] },
           { id: 'nam-hoc', type: 'text', label: 'Năm học', required: true, placeholder: 'VD: 2026 - 2027' },
@@ -219,52 +148,11 @@ export const SCHOOL_FORM_TYPES_SEED: readonly FormType[] = [
             id: 'info-luu-y',
             type: 'info',
             color: 'blue',
-            content: {
-              type: 'doc',
-              content: [
-                {
-                  type: 'paragraph',
-                  content: [
-                    {
-                      type: 'text',
-                      text: 'Áp dụng cho sinh viên đã được xét cho tạm hoãn học học phần; hoặc chuyển lớp, chuyển chương trình đào tạo trong quá trình học; hoặc đăng ký học bổ sung kiến thức.',
-                    },
-                  ],
-                },
-                {
-                  type: 'bulletList',
-                  content: [
-                    {
-                      type: 'listItem',
-                      content: [
-                        {
-                          type: 'paragraph',
-                          content: [
-                            {
-                              type: 'text',
-                              text: 'Nộp đơn kèm kết quả giải quyết cho hoãn học, hoặc quyết định cho phép chuyển lớp, chuyển chương trình đào tạo.',
-                            },
-                          ],
-                        },
-                      ],
-                    },
-                    {
-                      type: 'listItem',
-                      content: [
-                        {
-                          type: 'paragraph',
-                          content: [
-                            { type: 'text', text: 'Nộp đơn ' },
-                            { type: 'text', text: 'trước 10 ngày làm việc', marks: [{ type: 'bold' }] },
-                            { type: 'text', text: ' tính từ ngày bắt đầu học của học phần.' },
-                          ],
-                        },
-                      ],
-                    },
-                  ],
-                },
-              ],
-            },
+            content: [
+              { type: 'paragraph', content: [{ type: 'text', text: 'Áp dụng cho sinh viên đã được xét cho tạm hoãn học học phần; hoặc chuyển lớp, chuyển chương trình đào tạo trong quá trình học; hoặc đăng ký học bổ sung kiến thức.' }] },
+              { type: 'bulletListItem', content: [{ type: 'text', text: 'Nộp đơn kèm kết quả giải quyết cho hoãn học, hoặc quyết định cho phép chuyển lớp, chuyển chương trình đào tạo.' }] },
+              { type: 'bulletListItem', content: [{ type: 'text', text: 'Nộp đơn ' }, { type: 'text', text: 'trước 10 ngày làm việc', styles: { bold: true } }, { type: 'text', text: ' tính từ ngày bắt đầu học của học phần.' }] },
+            ],
           },
           { id: 'hoc-ky', type: 'radio', label: 'Học kỳ', required: true, options: ['Học kỳ 1', 'Học kỳ 2'] },
           { id: 'nam-hoc', type: 'text', label: 'Năm học', required: true, placeholder: 'VD: 2026 - 2027' },
@@ -340,20 +228,9 @@ export const SCHOOL_FORM_TYPES_SEED: readonly FormType[] = [
             id: 'info-luu-y',
             type: 'info',
             color: 'blue',
-            content: {
-              type: 'doc',
-              content: [
-                {
-                  type: 'paragraph',
-                  content: [
-                    {
-                      type: 'text',
-                      text: 'Áp dụng cho sinh viên muốn rút bớt, hủy các học phần trong khối lượng học tập đã đăng ký theo kế hoạch, học lại, học cải thiện, học phần ngoại khóa, học phần tự chọn.',
-                    },
-                  ],
-                },
-              ],
-            },
+            content: [
+              { type: 'paragraph', content: [{ type: 'text', text: 'Áp dụng cho sinh viên muốn rút bớt, hủy các học phần trong khối lượng học tập đã đăng ký theo kế hoạch, học lại, học cải thiện, học phần ngoại khóa, học phần tự chọn.' }] },
+            ],
           },
           { id: 'hoc-ky', type: 'radio', label: 'Học kỳ', required: true, options: ['Học kỳ 1', 'Học kỳ 2'] },
           { id: 'nam-hoc', type: 'text', label: 'Năm học', required: true, placeholder: 'VD: 2026 - 2027' },
@@ -413,10 +290,9 @@ export const SCHOOL_FORM_TYPES_SEED: readonly FormType[] = [
             id: 'info-luu-y',
             type: 'info',
             color: 'blue',
-            content: {
-              type: 'doc',
-              content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Áp dụng cho sinh viên đã được giải quyết cho hoãn thi kết thúc học phần.' }] }],
-            },
+            content: [
+              { type: 'paragraph', content: [{ type: 'text', text: 'Áp dụng cho sinh viên đã được giải quyết cho hoãn thi kết thúc học phần.' }] },
+            ],
           },
           { id: 'hoc-ky', type: 'radio', label: 'Học kỳ', required: true, options: ['Học kỳ 1', 'Học kỳ 2'] },
           { id: 'nam-hoc', type: 'text', label: 'Năm học', required: true, placeholder: 'VD: 2026 - 2027' },
@@ -480,20 +356,9 @@ export const SCHOOL_FORM_TYPES_SEED: readonly FormType[] = [
             id: 'info-luu-y',
             type: 'info',
             color: 'blue',
-            content: {
-              type: 'doc',
-              content: [
-                {
-                  type: 'paragraph',
-                  content: [
-                    {
-                      type: 'text',
-                      text: 'Áp dụng cho sinh viên đã đăng ký học các học phần cải thiện, học lại bị trùng lịch thi kết thúc học phần, hoặc có lí do chính đáng khác.',
-                    },
-                  ],
-                },
-              ],
-            },
+            content: [
+              { type: 'paragraph', content: [{ type: 'text', text: 'Áp dụng cho sinh viên đã đăng ký học các học phần cải thiện, học lại bị trùng lịch thi kết thúc học phần, hoặc có lí do chính đáng khác.' }] },
+            ],
           },
           { id: 'hoc-ky', type: 'radio', label: 'Học kỳ', required: true, options: ['Học kỳ 1', 'Học kỳ 2'] },
           { id: 'nam-hoc', type: 'text', label: 'Năm học', required: true, placeholder: 'VD: 2026 - 2027' },
@@ -553,42 +418,10 @@ export const SCHOOL_FORM_TYPES_SEED: readonly FormType[] = [
             id: 'info-luu-y',
             type: 'info',
             color: 'blue',
-            content: {
-              type: 'doc',
-              content: [
-                {
-                  type: 'bulletList',
-                  content: [
-                    {
-                      type: 'listItem',
-                      content: [
-                        {
-                          type: 'paragraph',
-                          content: [
-                            { type: 'text', text: 'Có xác nhận của cơ quan (nếu đi công tác) và ' },
-                            { type: 'text', text: 'giấy tờ minh chứng (bắt buộc)', marks: [{ type: 'bold' }] },
-                            { type: 'text', text: ', vd: quyết định cử đi công tác, giấy xác nhận của bệnh viện từ tuyến cấp huyện hoặc tương đương trở lên.' },
-                          ],
-                        },
-                      ],
-                    },
-                    {
-                      type: 'listItem',
-                      content: [
-                        {
-                          type: 'paragraph',
-                          content: [
-                            { type: 'text', text: 'Nộp đơn trước khi thi kết thúc học phần theo kế hoạch, ' },
-                            { type: 'text', text: 'tối thiểu trước 07 ngày làm việc', marks: [{ type: 'bold' }] },
-                            { type: 'text', text: ' tính đến ngày thi.' },
-                          ],
-                        },
-                      ],
-                    },
-                  ],
-                },
-              ],
-            },
+            content: [
+              { type: 'bulletListItem', content: [{ type: 'text', text: 'Có xác nhận của cơ quan (nếu đi công tác) và ' }, { type: 'text', text: 'giấy tờ minh chứng (bắt buộc)', styles: { bold: true } }, { type: 'text', text: ', vd: quyết định cử đi công tác, giấy xác nhận của bệnh viện từ tuyến cấp huyện hoặc tương đương trở lên.' }] },
+              { type: 'bulletListItem', content: [{ type: 'text', text: 'Nộp đơn trước khi thi kết thúc học phần theo kế hoạch, ' }, { type: 'text', text: 'tối thiểu trước 07 ngày làm việc', styles: { bold: true } }, { type: 'text', text: ' tính đến ngày thi.' }] },
+            ],
           },
           { id: 'hoc-ky', type: 'radio', label: 'Học kỳ', required: true, options: ['Học kỳ 1', 'Học kỳ 2'] },
           { id: 'nam-hoc', type: 'text', label: 'Năm học', required: true, placeholder: 'VD: 2026 - 2027' },
@@ -685,20 +518,9 @@ export const SCHOOL_FORM_TYPES_SEED: readonly FormType[] = [
             id: 'info-luu-y',
             type: 'info',
             color: 'blue',
-            content: {
-              type: 'doc',
-              content: [
-                {
-                  type: 'paragraph',
-                  content: [
-                    {
-                      type: 'text',
-                      text: 'Áp dụng cho sinh viên có dự thi nhưng không có điểm, hoặc điểm khác với điểm giảng viên chấm thi công bố tại buổi thi đối với môn thi vấn đáp, giáo dục thể chất.',
-                    },
-                  ],
-                },
-              ],
-            },
+            content: [
+              { type: 'paragraph', content: [{ type: 'text', text: 'Áp dụng cho sinh viên có dự thi nhưng không có điểm, hoặc điểm khác với điểm giảng viên chấm thi công bố tại buổi thi đối với môn thi vấn đáp, giáo dục thể chất.' }] },
+            ],
           },
           { id: 'hoc-ky', type: 'radio', label: 'Học kỳ', required: true, options: ['Học kỳ 1', 'Học kỳ 2'] },
           { id: 'nam-hoc', type: 'text', label: 'Năm học', required: true, placeholder: 'VD: 2026 - 2027' },
@@ -747,51 +569,11 @@ export const SCHOOL_FORM_TYPES_SEED: readonly FormType[] = [
             id: 'info-luu-y',
             type: 'info',
             color: 'blue',
-            content: {
-              type: 'doc',
-              content: [
-                {
-                  type: 'bulletList',
-                  content: [
-                    {
-                      type: 'listItem',
-                      content: [
-                        {
-                          type: 'paragraph',
-                          content: [
-                            { type: 'text', text: 'Có xác nhận của cơ quan (nếu đi công tác) và ' },
-                            { type: 'text', text: 'giấy tờ minh chứng (bắt buộc)', marks: [{ type: 'bold' }] },
-                            { type: 'text', text: ', vd: quyết định cử đi công tác, giấy xác nhận của bệnh viện, cơ sở, đơn vị có thẩm quyền.' },
-                          ],
-                        },
-                      ],
-                    },
-                    {
-                      type: 'listItem',
-                      content: [
-                        {
-                          type: 'paragraph',
-                          content: [
-                            { type: 'text', text: 'Nộp đơn trước khi học phần được tổ chức giảng dạy theo kế hoạch, ' },
-                            { type: 'text', text: 'tối thiểu trước 05 ngày làm việc', marks: [{ type: 'bold' }] },
-                            { type: 'text', text: '.' },
-                          ],
-                        },
-                      ],
-                    },
-                    {
-                      type: 'listItem',
-                      content: [
-                        {
-                          type: 'paragraph',
-                          content: [{ type: 'text', text: 'Sau 10 ngày làm việc (tính từ ngày nộp đơn), liên hệ Phòng Đào tạo Đại học để nhận kết quả.' }],
-                        },
-                      ],
-                    },
-                  ],
-                },
-              ],
-            },
+            content: [
+              { type: 'bulletListItem', content: [{ type: 'text', text: 'Có xác nhận của cơ quan (nếu đi công tác) và ' }, { type: 'text', text: 'giấy tờ minh chứng (bắt buộc)', styles: { bold: true } }, { type: 'text', text: ', vd: quyết định cử đi công tác, giấy xác nhận của bệnh viện, cơ sở, đơn vị có thẩm quyền.' }] },
+              { type: 'bulletListItem', content: [{ type: 'text', text: 'Nộp đơn trước khi học phần được tổ chức giảng dạy theo kế hoạch, ' }, { type: 'text', text: 'tối thiểu trước 05 ngày làm việc', styles: { bold: true } }, { type: 'text', text: '.' }] },
+              { type: 'bulletListItem', content: [{ type: 'text', text: 'Sau 10 ngày làm việc (tính từ ngày nộp đơn), liên hệ Phòng Đào tạo Đại học để nhận kết quả.' }] },
+            ],
           },
           { id: 'hoc-ky', type: 'radio', label: 'Học kỳ', required: true, options: ['Học kỳ 1', 'Học kỳ 2'] },
           { id: 'nam-hoc', type: 'text', label: 'Năm học', required: true, placeholder: 'VD: 2026 - 2027' },
@@ -841,68 +623,13 @@ export const SCHOOL_FORM_TYPES_SEED: readonly FormType[] = [
             id: 'info-luu-y',
             type: 'info',
             color: 'blue',
-            content: {
-              type: 'doc',
-              content: [
-                {
-                  type: 'paragraph',
-                  content: [
-                    { type: 'text', text: 'Nghỉ học tạm thời ' },
-                    { type: 'text', text: '01 năm', marks: [{ type: 'bold' }] },
-                    { type: 'text', text: ' và bảo lưu kết quả học tập.' },
-                  ],
-                },
-                {
-                  type: 'bulletList',
-                  content: [
-                    {
-                      type: 'listItem',
-                      content: [
-                        {
-                          type: 'paragraph',
-                          content: [
-                            { type: 'text', text: 'Điền đầy đủ thông tin, có xác nhận của cơ quan, đơn vị (nếu được điều động, cử đi công tác) và ' },
-                            { type: 'text', text: 'giấy tờ minh chứng (bắt buộc)', marks: [{ type: 'bold' }] },
-                            { type: 'text', text: ', vd: quyết định điều động, cử đi công tác, giấy xác nhận của bệnh viện, cơ sở, đơn vị có thẩm quyền.' },
-                          ],
-                        },
-                      ],
-                    },
-                    {
-                      type: 'listItem',
-                      content: [
-                        {
-                          type: 'paragraph',
-                          content: [
-                            { type: 'text', text: 'Nộp đơn ' },
-                            { type: 'text', text: 'tối thiểu trước 10 ngày làm việc', marks: [{ type: 'bold' }] },
-                            { type: 'text', text: ' trước khi bắt đầu học kỳ.' },
-                          ],
-                        },
-                      ],
-                    },
-                    {
-                      type: 'listItem',
-                      content: [
-                        {
-                          type: 'paragraph',
-                          content: [
-                            {
-                              type: 'text',
-                              text: 'Sau 10 ngày làm việc (tính từ ngày bắt đầu kế hoạch giảng dạy của học kỳ), nhận kết quả tại Phòng Đào tạo Đại học (A.102) sau khi được báo qua email.',
-                            },
-                          ],
-                        },
-                      ],
-                    },
-                    {
-                      type: 'listItem',
-                      content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Liên hệ: (028) 39400.989 - nhánh 112; email: dtdh@hcmulaw.edu.vn.' }] }],
-                    },
-                  ],
-                },
-              ],
-            },
+            content: [
+              { type: 'paragraph', content: [{ type: 'text', text: 'Nghỉ học tạm thời ' }, { type: 'text', text: '01 năm', styles: { bold: true } }, { type: 'text', text: ' và bảo lưu kết quả học tập.' }] },
+              { type: 'bulletListItem', content: [{ type: 'text', text: 'Điền đầy đủ thông tin, có xác nhận của cơ quan, đơn vị (nếu được điều động, cử đi công tác) và ' }, { type: 'text', text: 'giấy tờ minh chứng (bắt buộc)', styles: { bold: true } }, { type: 'text', text: ', vd: quyết định điều động, cử đi công tác, giấy xác nhận của bệnh viện, cơ sở, đơn vị có thẩm quyền.' }] },
+              { type: 'bulletListItem', content: [{ type: 'text', text: 'Nộp đơn ' }, { type: 'text', text: 'tối thiểu trước 10 ngày làm việc', styles: { bold: true } }, { type: 'text', text: ' trước khi bắt đầu học kỳ.' }] },
+              { type: 'bulletListItem', content: [{ type: 'text', text: 'Sau 10 ngày làm việc (tính từ ngày bắt đầu kế hoạch giảng dạy của học kỳ), nhận kết quả tại Phòng Đào tạo Đại học (A.102) sau khi được báo qua email.' }] },
+              { type: 'bulletListItem', content: [{ type: 'text', text: 'Liên hệ: (028) 39400.989 - nhánh 112; email: dtdh@hcmulaw.edu.vn.' }] },
+            ],
           },
           { id: 'tu-hoc-ky', type: 'radio', label: 'Nghỉ từ học kỳ', required: true, options: ['Học kỳ 1', 'Học kỳ 2'] },
           { id: 'tu-nam-hoc', type: 'text', label: 'Năm học bắt đầu nghỉ', required: true, placeholder: 'VD: 2026 - 2027' },
@@ -960,60 +687,12 @@ export const SCHOOL_FORM_TYPES_SEED: readonly FormType[] = [
             id: 'info-luu-y',
             type: 'info',
             color: 'blue',
-            content: {
-              type: 'doc',
-              content: [
-                {
-                  type: 'bulletList',
-                  content: [
-                    {
-                      type: 'listItem',
-                      content: [
-                        {
-                          type: 'paragraph',
-                          content: [
-                            { type: 'text', text: 'Điền đầy đủ thông tin, có xác nhận của cơ quan, đơn vị (nếu được điều động, cử đi công tác) và ' },
-                            { type: 'text', text: 'giấy tờ minh chứng (bắt buộc)', marks: [{ type: 'bold' }] },
-                            { type: 'text', text: ', vd: quyết định điều động, cử đi công tác, giấy xác nhận của bệnh viện, cơ sở, đơn vị có thẩm quyền.' },
-                          ],
-                        },
-                      ],
-                    },
-                    {
-                      type: 'listItem',
-                      content: [
-                        {
-                          type: 'paragraph',
-                          content: [
-                            { type: 'text', text: 'Nộp đơn ' },
-                            { type: 'text', text: 'tối thiểu trước 10 ngày làm việc', marks: [{ type: 'bold' }] },
-                            { type: 'text', text: ' trước khi bắt đầu học kỳ.' },
-                          ],
-                        },
-                      ],
-                    },
-                    {
-                      type: 'listItem',
-                      content: [
-                        {
-                          type: 'paragraph',
-                          content: [
-                            {
-                              type: 'text',
-                              text: 'Sau 10 ngày làm việc (tính từ ngày bắt đầu kế hoạch giảng dạy của học kỳ), nhận kết quả tại Phòng Đào tạo Đại học (A.102) sau khi được báo qua email.',
-                            },
-                          ],
-                        },
-                      ],
-                    },
-                    {
-                      type: 'listItem',
-                      content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Liên hệ: (028) 39400.989 - nhánh 112; email: dtdh@hcmulaw.edu.vn.' }] }],
-                    },
-                  ],
-                },
-              ],
-            },
+            content: [
+              { type: 'bulletListItem', content: [{ type: 'text', text: 'Điền đầy đủ thông tin, có xác nhận của cơ quan, đơn vị (nếu được điều động, cử đi công tác) và ' }, { type: 'text', text: 'giấy tờ minh chứng (bắt buộc)', styles: { bold: true } }, { type: 'text', text: ', vd: quyết định điều động, cử đi công tác, giấy xác nhận của bệnh viện, cơ sở, đơn vị có thẩm quyền.' }] },
+              { type: 'bulletListItem', content: [{ type: 'text', text: 'Nộp đơn ' }, { type: 'text', text: 'tối thiểu trước 10 ngày làm việc', styles: { bold: true } }, { type: 'text', text: ' trước khi bắt đầu học kỳ.' }] },
+              { type: 'bulletListItem', content: [{ type: 'text', text: 'Sau 10 ngày làm việc (tính từ ngày bắt đầu kế hoạch giảng dạy của học kỳ), nhận kết quả tại Phòng Đào tạo Đại học (A.102) sau khi được báo qua email.' }] },
+              { type: 'bulletListItem', content: [{ type: 'text', text: 'Liên hệ: (028) 39400.989 - nhánh 112; email: dtdh@hcmulaw.edu.vn.' }] },
+            ],
           },
           { id: 'hoc-ky', type: 'radio', label: 'Xin tiếp tục học từ học kỳ', required: true, options: ['Học kỳ 1', 'Học kỳ 2'] },
           { id: 'nam-hoc', type: 'text', label: 'Năm học', required: true, placeholder: 'VD: 2026 - 2027' },
@@ -1094,60 +773,12 @@ export const SCHOOL_FORM_TYPES_SEED: readonly FormType[] = [
             id: 'info-luu-y',
             type: 'info',
             color: 'blue',
-            content: {
-              type: 'doc',
-              content: [
-                {
-                  type: 'bulletList',
-                  content: [
-                    {
-                      type: 'listItem',
-                      content: [
-                        {
-                          type: 'paragraph',
-                          content: [
-                            { type: 'text', text: 'Điền đầy đủ thông tin, có xác nhận của cơ quan, đơn vị (nếu được điều động, cử đi công tác) và ' },
-                            { type: 'text', text: 'giấy tờ minh chứng (bắt buộc)', marks: [{ type: 'bold' }] },
-                            { type: 'text', text: ', vd: quyết định điều động, cử đi công tác, giấy xác nhận của bệnh viện, cơ sở, đơn vị có thẩm quyền.' },
-                          ],
-                        },
-                      ],
-                    },
-                    {
-                      type: 'listItem',
-                      content: [
-                        {
-                          type: 'paragraph',
-                          content: [
-                            { type: 'text', text: 'Nộp đơn ' },
-                            { type: 'text', text: 'tối thiểu trước 10 ngày làm việc', marks: [{ type: 'bold' }] },
-                            { type: 'text', text: ' trước khi bắt đầu học kỳ.' },
-                          ],
-                        },
-                      ],
-                    },
-                    {
-                      type: 'listItem',
-                      content: [
-                        {
-                          type: 'paragraph',
-                          content: [
-                            {
-                              type: 'text',
-                              text: 'Sau 10 ngày làm việc (tính từ ngày bắt đầu kế hoạch giảng dạy của học kỳ), nhận kết quả tại Phòng Đào tạo Đại học (A.102) sau khi được báo qua email.',
-                            },
-                          ],
-                        },
-                      ],
-                    },
-                    {
-                      type: 'listItem',
-                      content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Liên hệ: (028) 39400.989 - nhánh 112; email: dtdh@hcmulaw.edu.vn.' }] }],
-                    },
-                  ],
-                },
-              ],
-            },
+            content: [
+              { type: 'bulletListItem', content: [{ type: 'text', text: 'Điền đầy đủ thông tin, có xác nhận của cơ quan, đơn vị (nếu được điều động, cử đi công tác) và ' }, { type: 'text', text: 'giấy tờ minh chứng (bắt buộc)', styles: { bold: true } }, { type: 'text', text: ', vd: quyết định điều động, cử đi công tác, giấy xác nhận của bệnh viện, cơ sở, đơn vị có thẩm quyền.' }] },
+              { type: 'bulletListItem', content: [{ type: 'text', text: 'Nộp đơn ' }, { type: 'text', text: 'tối thiểu trước 10 ngày làm việc', styles: { bold: true } }, { type: 'text', text: ' trước khi bắt đầu học kỳ.' }] },
+              { type: 'bulletListItem', content: [{ type: 'text', text: 'Sau 10 ngày làm việc (tính từ ngày bắt đầu kế hoạch giảng dạy của học kỳ), nhận kết quả tại Phòng Đào tạo Đại học (A.102) sau khi được báo qua email.' }] },
+              { type: 'bulletListItem', content: [{ type: 'text', text: 'Liên hệ: (028) 39400.989 - nhánh 112; email: dtdh@hcmulaw.edu.vn.' }] },
+            ],
           },
           { id: 'ngay-thoi-hoc', type: 'date', label: 'Thôi học kể từ ngày', required: true },
           { id: 'hoc-ky', type: 'radio', label: 'Học kỳ', required: true, options: ['Học kỳ 1', 'Học kỳ 2'] },
@@ -1238,19 +869,9 @@ export const SCHOOL_FORM_TYPES_SEED: readonly FormType[] = [
             id: 'info-luu-y',
             type: 'info',
             color: 'blue',
-            content: {
-              type: 'doc',
-              content: [
-                {
-                  type: 'paragraph',
-                  content: [
-                    { type: 'text', text: 'Chuyển từ chương trình chuẩn sang chương trình chất lượng cao phải ' },
-                    { type: 'text', text: 'nộp kèm bản chụp chứng chỉ ngoại ngữ', marks: [{ type: 'bold' }] },
-                    { type: 'text', text: ' theo quy định.' },
-                  ],
-                },
-              ],
-            },
+            content: [
+              { type: 'paragraph', content: [{ type: 'text', text: 'Chuyển từ chương trình chuẩn sang chương trình chất lượng cao phải ' }, { type: 'text', text: 'nộp kèm bản chụp chứng chỉ ngoại ngữ', styles: { bold: true } }, { type: 'text', text: ' theo quy định.' }] },
+            ],
           },
           {
             id: 'chuyen',
@@ -1298,43 +919,10 @@ export const SCHOOL_FORM_TYPES_SEED: readonly FormType[] = [
             id: 'info-luu-y',
             type: 'info',
             color: 'blue',
-            content: {
-              type: 'doc',
-              content: [
-                {
-                  type: 'bulletList',
-                  content: [
-                    {
-                      type: 'listItem',
-                      content: [
-                        {
-                          type: 'paragraph',
-                          content: [
-                            {
-                              type: 'text',
-                              text: 'Dành cho sinh viên quá thời hạn tối đa hoàn thành khóa học, chưa tích lũy đủ tín chỉ, học phần theo chương trình đào tạo, hoặc không đạt chuẩn ngoại ngữ, có nguyện vọng nhận bằng tốt nghiệp theo hình thức đào tạo khác.',
-                            },
-                          ],
-                        },
-                      ],
-                    },
-                    {
-                      type: 'listItem',
-                      content: [
-                        {
-                          type: 'paragraph',
-                          content: [
-                            { type: 'text', text: 'Không đạt chuẩn đầu ra của chương trình đại trà nhưng đạt chuẩn của hình thức vừa làm vừa học, từ xa: ' },
-                            { type: 'text', text: 'nộp kèm bản chụp phiếu điểm, chứng chỉ ngoại ngữ', marks: [{ type: 'bold' }] },
-                            { type: 'text', text: ' (mang bản chính để đối chiếu).' },
-                          ],
-                        },
-                      ],
-                    },
-                  ],
-                },
-              ],
-            },
+            content: [
+              { type: 'bulletListItem', content: [{ type: 'text', text: 'Dành cho sinh viên quá thời hạn tối đa hoàn thành khóa học, chưa tích lũy đủ tín chỉ, học phần theo chương trình đào tạo, hoặc không đạt chuẩn ngoại ngữ, có nguyện vọng nhận bằng tốt nghiệp theo hình thức đào tạo khác.' }] },
+              { type: 'bulletListItem', content: [{ type: 'text', text: 'Không đạt chuẩn đầu ra của chương trình đại trà nhưng đạt chuẩn của hình thức vừa làm vừa học, từ xa: ' }, { type: 'text', text: 'nộp kèm bản chụp phiếu điểm, chứng chỉ ngoại ngữ', styles: { bold: true } }, { type: 'text', text: ' (mang bản chính để đối chiếu).' }] },
+            ],
           },
           { id: 'hinh-thuc-moi', type: 'radio', label: 'Chuyển sang hình thức đào tạo', required: true, options: ['Vừa làm vừa học', 'Từ xa'] },
         ],
@@ -1384,63 +972,15 @@ export const SCHOOL_FORM_TYPES_SEED: readonly FormType[] = [
             id: 'info-luu-y',
             type: 'info',
             color: 'blue',
-            content: {
-              type: 'doc',
-              content: [
-                {
-                  type: 'paragraph',
-                  content: [
-                    {
-                      type: 'text',
-                      text: 'Dành cho sinh viên của các cơ sở đào tạo khác có nguyện vọng chuyển đến học tại Trường Đại học Luật Thành phố Hồ Chí Minh.',
-                    },
-                  ],
-                },
-                {
-                  type: 'bulletList',
-                  content: [
-                    { type: 'listItem', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Bằng tốt nghiệp THPT (bản sao).' }] }] },
-                    {
-                      type: 'listItem',
-                      content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Giấy chứng nhận kết quả thi tốt nghiệp THPT (bản chính).' }] }],
-                    },
-                    {
-                      type: 'listItem',
-                      content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Bảng điểm của cơ sở đào tạo đang theo học (bản sao).' }] }],
-                    },
-                    { type: 'listItem', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Giấy khai sinh (bản sao).' }] }] },
-                    {
-                      type: 'listItem',
-                      content: [
-                        {
-                          type: 'paragraph',
-                          content: [
-                            {
-                              type: 'text',
-                              text: 'Giấy tờ chứng minh lí do chuyển trường: giấy xác nhận thông tin cư trú (hoặc căn cước công dân, thẻ căn cước, giấy thông báo số định danh cá nhân), hoặc giấy xác nhận hoàn cảnh gia đình khó khăn (bản sao).',
-                            },
-                          ],
-                        },
-                      ],
-                    },
-                    {
-                      type: 'listItem',
-                      content: [
-                        {
-                          type: 'paragraph',
-                          content: [
-                            {
-                              type: 'text',
-                              text: 'Giấy báo trúng tuyển (bản sao); giấy xác nhận quá trình học tập, rèn luyện, có xác nhận không đang bị xem xét buộc thôi học hoặc kỷ luật (bản chính hoặc bản sao có chứng thực).',
-                            },
-                          ],
-                        },
-                      ],
-                    },
-                  ],
-                },
-              ],
-            },
+            content: [
+              { type: 'paragraph', content: [{ type: 'text', text: 'Dành cho sinh viên của các cơ sở đào tạo khác có nguyện vọng chuyển đến học tại Trường Đại học Luật Thành phố Hồ Chí Minh.' }] },
+              { type: 'bulletListItem', content: [{ type: 'text', text: 'Bằng tốt nghiệp THPT (bản sao).' }] },
+              { type: 'bulletListItem', content: [{ type: 'text', text: 'Giấy chứng nhận kết quả thi tốt nghiệp THPT (bản chính).' }] },
+              { type: 'bulletListItem', content: [{ type: 'text', text: 'Bảng điểm của cơ sở đào tạo đang theo học (bản sao).' }] },
+              { type: 'bulletListItem', content: [{ type: 'text', text: 'Giấy khai sinh (bản sao).' }] },
+              { type: 'bulletListItem', content: [{ type: 'text', text: 'Giấy tờ chứng minh lí do chuyển trường: giấy xác nhận thông tin cư trú (hoặc căn cước công dân, thẻ căn cước, giấy thông báo số định danh cá nhân), hoặc giấy xác nhận hoàn cảnh gia đình khó khăn (bản sao).' }] },
+              { type: 'bulletListItem', content: [{ type: 'text', text: 'Giấy báo trúng tuyển (bản sao); giấy xác nhận quá trình học tập, rèn luyện, có xác nhận không đang bị xem xét buộc thôi học hoặc kỷ luật (bản chính hoặc bản sao có chứng thực).' }] },
+            ],
           },
           { id: 'truong-dang-hoc', type: 'text', label: 'Trường đang học', required: true },
           { id: 'noi-thuong-tru', type: 'text', label: 'Nơi thường trú trước khi chuyển trường', required: true },
@@ -1513,64 +1053,12 @@ export const SCHOOL_FORM_TYPES_SEED: readonly FormType[] = [
             id: 'info-luu-y',
             type: 'info',
             color: 'blue',
-            content: {
-              type: 'doc',
-              content: [
-                {
-                  type: 'paragraph',
-                  content: [
-                    {
-                      type: 'text',
-                      text: 'Chỉ áp dụng cho sinh viên đã học và tốt nghiệp trình độ đại học hình thức chính quy tại Trường Đại học Luật Thành phố Hồ Chí Minh.',
-                    },
-                  ],
-                },
-                {
-                  type: 'bulletList',
-                  content: [
-                    {
-                      type: 'listItem',
-                      content: [
-                        {
-                          type: 'paragraph',
-                          content: [
-                            { type: 'text', text: 'Khối lượng tín chỉ đề nghị công nhận, chuyển đổi ' },
-                            { type: 'text', text: 'không vượt quá 50%', marks: [{ type: 'bold' }] },
-                            { type: 'text', text: ' khối lượng học tập tối thiểu của chương trình đào tạo đang học.' },
-                          ],
-                        },
-                      ],
-                    },
-                    {
-                      type: 'listItem',
-                      content: [
-                        {
-                          type: 'paragraph',
-                          content: [
-                            { type: 'text', text: 'Kết quả xét miễn ghi kèm ký hiệu ' },
-                            { type: 'text', text: 'T', marks: [{ type: 'bold' }] },
-                            { type: 'text', text: ', được tính vào điểm trung bình học kỳ, năm học và tích lũy toàn khóa.' },
-                          ],
-                        },
-                      ],
-                    },
-                    {
-                      type: 'listItem',
-                      content: [
-                        {
-                          type: 'paragraph',
-                          content: [
-                            { type: 'text', text: 'Nộp đơn trước khi học phần được tổ chức giảng dạy theo kế hoạch, ' },
-                            { type: 'text', text: 'tối thiểu trước 10 ngày làm việc', marks: [{ type: 'bold' }] },
-                            { type: 'text', text: '.' },
-                          ],
-                        },
-                      ],
-                    },
-                  ],
-                },
-              ],
-            },
+            content: [
+              { type: 'paragraph', content: [{ type: 'text', text: 'Chỉ áp dụng cho sinh viên đã học và tốt nghiệp trình độ đại học hình thức chính quy tại Trường Đại học Luật Thành phố Hồ Chí Minh.' }] },
+              { type: 'bulletListItem', content: [{ type: 'text', text: 'Khối lượng tín chỉ đề nghị công nhận, chuyển đổi ' }, { type: 'text', text: 'không vượt quá 50%', styles: { bold: true } }, { type: 'text', text: ' khối lượng học tập tối thiểu của chương trình đào tạo đang học.' }] },
+              { type: 'bulletListItem', content: [{ type: 'text', text: 'Kết quả xét miễn ghi kèm ký hiệu ' }, { type: 'text', text: 'T', styles: { bold: true } }, { type: 'text', text: ', được tính vào điểm trung bình học kỳ, năm học và tích lũy toàn khóa.' }] },
+              { type: 'bulletListItem', content: [{ type: 'text', text: 'Nộp đơn trước khi học phần được tổ chức giảng dạy theo kế hoạch, ' }, { type: 'text', text: 'tối thiểu trước 10 ngày làm việc', styles: { bold: true } }, { type: 'text', text: '.' }] },
+            ],
           },
           {
             id: 'hoc-phan',
@@ -1613,59 +1101,12 @@ export const SCHOOL_FORM_TYPES_SEED: readonly FormType[] = [
             id: 'info-luu-y',
             type: 'info',
             color: 'blue',
-            content: {
-              type: 'doc',
-              content: [
-                {
-                  type: 'paragraph',
-                  content: [{ type: 'text', text: 'Áp dụng cho các học phần trong chương trình đào tạo, đối với sinh viên đã học ở cơ sở đào tạo khác.' }],
-                },
-                {
-                  type: 'bulletList',
-                  content: [
-                    {
-                      type: 'listItem',
-                      content: [
-                        {
-                          type: 'paragraph',
-                          content: [
-                            { type: 'text', text: 'Khối lượng tín chỉ đề nghị công nhận, chuyển đổi ' },
-                            { type: 'text', text: 'không vượt quá 50%', marks: [{ type: 'bold' }] },
-                            { type: 'text', text: ' khối lượng học tập tối thiểu của chương trình đào tạo đang học.' },
-                          ],
-                        },
-                      ],
-                    },
-                    {
-                      type: 'listItem',
-                      content: [
-                        {
-                          type: 'paragraph',
-                          content: [
-                            { type: 'text', text: 'Kết quả xét miễn ghi kèm ký hiệu ' },
-                            { type: 'text', text: 'R', marks: [{ type: 'bold' }] },
-                            { type: 'text', text: ', không tính vào điểm trung bình học kỳ, năm học và tích lũy toàn khóa.' },
-                          ],
-                        },
-                      ],
-                    },
-                    {
-                      type: 'listItem',
-                      content: [
-                        {
-                          type: 'paragraph',
-                          content: [
-                            { type: 'text', text: 'Nộp đơn trước khi học phần được tổ chức giảng dạy theo kế hoạch, ' },
-                            { type: 'text', text: 'tối thiểu trước 05 ngày làm việc', marks: [{ type: 'bold' }] },
-                            { type: 'text', text: '.' },
-                          ],
-                        },
-                      ],
-                    },
-                  ],
-                },
-              ],
-            },
+            content: [
+              { type: 'paragraph', content: [{ type: 'text', text: 'Áp dụng cho các học phần trong chương trình đào tạo, đối với sinh viên đã học ở cơ sở đào tạo khác.' }] },
+              { type: 'bulletListItem', content: [{ type: 'text', text: 'Khối lượng tín chỉ đề nghị công nhận, chuyển đổi ' }, { type: 'text', text: 'không vượt quá 50%', styles: { bold: true } }, { type: 'text', text: ' khối lượng học tập tối thiểu của chương trình đào tạo đang học.' }] },
+              { type: 'bulletListItem', content: [{ type: 'text', text: 'Kết quả xét miễn ghi kèm ký hiệu ' }, { type: 'text', text: 'R', styles: { bold: true } }, { type: 'text', text: ', không tính vào điểm trung bình học kỳ, năm học và tích lũy toàn khóa.' }] },
+              { type: 'bulletListItem', content: [{ type: 'text', text: 'Nộp đơn trước khi học phần được tổ chức giảng dạy theo kế hoạch, ' }, { type: 'text', text: 'tối thiểu trước 05 ngày làm việc', styles: { bold: true } }, { type: 'text', text: '.' }] },
+            ],
           },
           {
             id: 'hoc-phan',
@@ -1721,30 +1162,10 @@ export const SCHOOL_FORM_TYPES_SEED: readonly FormType[] = [
             id: 'info-luu-y',
             type: 'info',
             color: 'blue',
-            content: {
-              type: 'doc',
-              content: [
-                { type: 'paragraph', content: [{ type: 'text', text: 'Chỉ áp dụng cho sinh viên được chuyển trường theo quy định.' }] },
-                {
-                  type: 'bulletList',
-                  content: [
-                    {
-                      type: 'listItem',
-                      content: [
-                        {
-                          type: 'paragraph',
-                          content: [
-                            { type: 'text', text: 'Nộp đơn trước khi học phần được tổ chức giảng dạy theo kế hoạch, ' },
-                            { type: 'text', text: 'tối thiểu trước 05 ngày làm việc', marks: [{ type: 'bold' }] },
-                            { type: 'text', text: '.' },
-                          ],
-                        },
-                      ],
-                    },
-                  ],
-                },
-              ],
-            },
+            content: [
+              { type: 'paragraph', content: [{ type: 'text', text: 'Chỉ áp dụng cho sinh viên được chuyển trường theo quy định.' }] },
+              { type: 'bulletListItem', content: [{ type: 'text', text: 'Nộp đơn trước khi học phần được tổ chức giảng dạy theo kế hoạch, ' }, { type: 'text', text: 'tối thiểu trước 05 ngày làm việc', styles: { bold: true } }, { type: 'text', text: '.' }] },
+            ],
           },
           { id: 'truong-cu', type: 'text', label: 'Trường đã hoàn tất các học phần', required: true },
           {
@@ -1788,64 +1209,12 @@ export const SCHOOL_FORM_TYPES_SEED: readonly FormType[] = [
             id: 'info-luu-y',
             type: 'info',
             color: 'blue',
-            content: {
-              type: 'doc',
-              content: [
-                {
-                  type: 'paragraph',
-                  content: [
-                    {
-                      type: 'text',
-                      text: 'Chỉ áp dụng cho sinh viên đã học và hoàn thành chứng chỉ đối với các học phần tin học đại cương, giáo dục quốc phòng an ninh.',
-                    },
-                  ],
-                },
-                {
-                  type: 'bulletList',
-                  content: [
-                    {
-                      type: 'listItem',
-                      content: [
-                        {
-                          type: 'paragraph',
-                          content: [
-                            { type: 'text', text: 'Khối lượng tín chỉ đề nghị công nhận, chuyển đổi ' },
-                            { type: 'text', text: 'không vượt quá 50%', marks: [{ type: 'bold' }] },
-                            { type: 'text', text: ' khối lượng học tập tối thiểu của chương trình đào tạo đang học.' },
-                          ],
-                        },
-                      ],
-                    },
-                    {
-                      type: 'listItem',
-                      content: [
-                        {
-                          type: 'paragraph',
-                          content: [
-                            { type: 'text', text: 'Kết quả xét miễn ghi kèm ký hiệu ' },
-                            { type: 'text', text: 'R', marks: [{ type: 'bold' }] },
-                            { type: 'text', text: ', không tính vào điểm trung bình học kỳ, năm học và tích lũy toàn khóa.' },
-                          ],
-                        },
-                      ],
-                    },
-                    {
-                      type: 'listItem',
-                      content: [
-                        {
-                          type: 'paragraph',
-                          content: [
-                            { type: 'text', text: 'Nộp đơn trước khi học phần được tổ chức giảng dạy theo kế hoạch, ' },
-                            { type: 'text', text: 'tối thiểu trước 10 ngày làm việc', marks: [{ type: 'bold' }] },
-                            { type: 'text', text: '.' },
-                          ],
-                        },
-                      ],
-                    },
-                  ],
-                },
-              ],
-            },
+            content: [
+              { type: 'paragraph', content: [{ type: 'text', text: 'Chỉ áp dụng cho sinh viên đã học và hoàn thành chứng chỉ đối với các học phần tin học đại cương, giáo dục quốc phòng an ninh.' }] },
+              { type: 'bulletListItem', content: [{ type: 'text', text: 'Khối lượng tín chỉ đề nghị công nhận, chuyển đổi ' }, { type: 'text', text: 'không vượt quá 50%', styles: { bold: true } }, { type: 'text', text: ' khối lượng học tập tối thiểu của chương trình đào tạo đang học.' }] },
+              { type: 'bulletListItem', content: [{ type: 'text', text: 'Kết quả xét miễn ghi kèm ký hiệu ' }, { type: 'text', text: 'R', styles: { bold: true } }, { type: 'text', text: ', không tính vào điểm trung bình học kỳ, năm học và tích lũy toàn khóa.' }] },
+              { type: 'bulletListItem', content: [{ type: 'text', text: 'Nộp đơn trước khi học phần được tổ chức giảng dạy theo kế hoạch, ' }, { type: 'text', text: 'tối thiểu trước 10 ngày làm việc', styles: { bold: true } }, { type: 'text', text: '.' }] },
+            ],
           },
           {
             id: 'hoc-phan',
@@ -1887,20 +1256,9 @@ export const SCHOOL_FORM_TYPES_SEED: readonly FormType[] = [
             id: 'info-luu-y',
             type: 'info',
             color: 'blue',
-            content: {
-              type: 'doc',
-              content: [
-                {
-                  type: 'paragraph',
-                  content: [
-                    {
-                      type: 'text',
-                      text: 'Áp dụng cho sinh viên đủ điều kiện làm khóa luận tốt nghiệp (theo danh sách Trường công bố) nhưng không có nguyện vọng làm khóa luận.',
-                    },
-                  ],
-                },
-              ],
-            },
+            content: [
+              { type: 'paragraph', content: [{ type: 'text', text: 'Áp dụng cho sinh viên đủ điều kiện làm khóa luận tốt nghiệp (theo danh sách Trường công bố) nhưng không có nguyện vọng làm khóa luận.' }] },
+            ],
           },
           { id: 'diem-tb', type: 'number', label: 'Điểm trung bình tích lũy toàn khóa (thang 4)', required: true, placeholder: 'VD: 3,25' },
           { id: 'hoc-ky', type: 'radio', label: 'Tính đến hết học kỳ', required: true, options: ['Học kỳ 1', 'Học kỳ 2'] },
@@ -1945,43 +1303,10 @@ export const SCHOOL_FORM_TYPES_SEED: readonly FormType[] = [
             id: 'info-luu-y',
             type: 'info',
             color: 'blue',
-            content: {
-              type: 'doc',
-              content: [
-                {
-                  type: 'bulletList',
-                  content: [
-                    {
-                      type: 'listItem',
-                      content: [
-                        {
-                          type: 'paragraph',
-                          content: [
-                            { type: 'text', text: 'Đề nghị cấp lại: ' },
-                            { type: 'text', text: 'nộp kèm Giấy giới thiệu thực tập cũ', marks: [{ type: 'bold' }] },
-                            { type: 'text', text: ' đã được cấp.' },
-                          ],
-                        },
-                      ],
-                    },
-                    {
-                      type: 'listItem',
-                      content: [
-                        {
-                          type: 'paragraph',
-                          content: [
-                            {
-                              type: 'text',
-                              text: 'Muốn đổi nơi thực tập sau khi đã có xác nhận của cơ quan tiếp nhận: phải có xác nhận lại của cơ quan đó, đồng ý cho đổi nơi thực tập, có chữ ký và đóng dấu của người có thẩm quyền.',
-                            },
-                          ],
-                        },
-                      ],
-                    },
-                  ],
-                },
-              ],
-            },
+            content: [
+              { type: 'bulletListItem', content: [{ type: 'text', text: 'Đề nghị cấp lại: ' }, { type: 'text', text: 'nộp kèm Giấy giới thiệu thực tập cũ', styles: { bold: true } }, { type: 'text', text: ' đã được cấp.' }] },
+              { type: 'bulletListItem', content: [{ type: 'text', text: 'Muốn đổi nơi thực tập sau khi đã có xác nhận của cơ quan tiếp nhận: phải có xác nhận lại của cơ quan đó, đồng ý cho đổi nơi thực tập, có chữ ký và đóng dấu của người có thẩm quyền.' }] },
+            ],
           },
           {
             id: 'truong-hop',
@@ -2048,38 +1373,10 @@ export const SCHOOL_FORM_TYPES_SEED: readonly FormType[] = [
             id: 'info-luu-y',
             type: 'info',
             color: 'blue',
-            content: {
-              type: 'doc',
-              content: [
-                {
-                  type: 'paragraph',
-                  content: [
-                    {
-                      type: 'text',
-                      text: 'Áp dụng cho sinh viên đã được đồng ý hoãn xét công nhận tốt nghiệp, hoặc xét công nhận tốt nghiệp sau đợt chính khóa.',
-                    },
-                  ],
-                },
-                {
-                  type: 'bulletList',
-                  content: [
-                    {
-                      type: 'listItem',
-                      content: [
-                        {
-                          type: 'paragraph',
-                          content: [
-                            { type: 'text', text: 'Nộp kèm ' },
-                            { type: 'text', text: 'minh chứng chứng chỉ ngoại ngữ, tin học', marks: [{ type: 'bold' }] },
-                            { type: 'text', text: '.' },
-                          ],
-                        },
-                      ],
-                    },
-                  ],
-                },
-              ],
-            },
+            content: [
+              { type: 'paragraph', content: [{ type: 'text', text: 'Áp dụng cho sinh viên đã được đồng ý hoãn xét công nhận tốt nghiệp, hoặc xét công nhận tốt nghiệp sau đợt chính khóa.' }] },
+              { type: 'bulletListItem', content: [{ type: 'text', text: 'Nộp kèm ' }, { type: 'text', text: 'minh chứng chứng chỉ ngoại ngữ, tin học', styles: { bold: true } }, { type: 'text', text: '.' }] },
+            ],
           },
           { id: 'co-cai-thien', type: 'radio', label: 'Học phần cải thiện, học lại đã hoàn thành', required: true, options: ['Không có', 'Có'] },
           {
@@ -2143,19 +1440,9 @@ export const SCHOOL_FORM_TYPES_SEED: readonly FormType[] = [
             id: 'info-luu-y',
             type: 'info',
             color: 'blue',
-            content: {
-              type: 'doc',
-              content: [
-                {
-                  type: 'paragraph',
-                  content: [
-                    { type: 'text', text: 'Nộp đơn ' },
-                    { type: 'text', text: 'trước 10 ngày làm việc', marks: [{ type: 'bold' }] },
-                    { type: 'text', text: ' kể từ thời gian quy định trong thông báo, kế hoạch xét tốt nghiệp của Trường.' },
-                  ],
-                },
-              ],
-            },
+            content: [
+              { type: 'paragraph', content: [{ type: 'text', text: 'Nộp đơn ' }, { type: 'text', text: 'trước 10 ngày làm việc', styles: { bold: true } }, { type: 'text', text: ' kể từ thời gian quy định trong thông báo, kế hoạch xét tốt nghiệp của Trường.' }] },
+            ],
           },
           { id: 'dot', type: 'text', label: 'Hoãn xét công nhận tốt nghiệp đợt', required: true, placeholder: 'VD: tháng 6/2027' },
         ],
@@ -2208,43 +1495,10 @@ export const SCHOOL_FORM_TYPES_SEED: readonly FormType[] = [
             id: 'info-luu-y',
             type: 'info',
             color: 'blue',
-            content: {
-              type: 'doc',
-              content: [
-                {
-                  type: 'bulletList',
-                  content: [
-                    {
-                      type: 'listItem',
-                      content: [
-                        {
-                          type: 'paragraph',
-                          content: [
-                            {
-                              type: 'text',
-                              text: 'Dành cho sinh viên lớp chất lượng cao chưa đạt điểm trung bình tích lũy, chuẩn ngoại ngữ hoặc chứng chỉ tin học MOS, có nguyện vọng nhận bằng tốt nghiệp chương trình chuẩn (đại trà).',
-                            },
-                          ],
-                        },
-                      ],
-                    },
-                    {
-                      type: 'listItem',
-                      content: [
-                        {
-                          type: 'paragraph',
-                          content: [
-                            { type: 'text', text: 'Không đạt chuẩn đầu ra chất lượng cao nhưng đạt chuẩn chương trình chuẩn: ' },
-                            { type: 'text', text: 'nộp kèm bản chụp phiếu điểm, chứng chỉ ngoại ngữ', marks: [{ type: 'bold' }] },
-                            { type: 'text', text: ' (mang bản chính để đối chiếu).' },
-                          ],
-                        },
-                      ],
-                    },
-                  ],
-                },
-              ],
-            },
+            content: [
+              { type: 'bulletListItem', content: [{ type: 'text', text: 'Dành cho sinh viên lớp chất lượng cao chưa đạt điểm trung bình tích lũy, chuẩn ngoại ngữ hoặc chứng chỉ tin học MOS, có nguyện vọng nhận bằng tốt nghiệp chương trình chuẩn (đại trà).' }] },
+              { type: 'bulletListItem', content: [{ type: 'text', text: 'Không đạt chuẩn đầu ra chất lượng cao nhưng đạt chuẩn chương trình chuẩn: ' }, { type: 'text', text: 'nộp kèm bản chụp phiếu điểm, chứng chỉ ngoại ngữ', styles: { bold: true } }, { type: 'text', text: ' (mang bản chính để đối chiếu).' }] },
+            ],
           },
           { id: 'hoc-ky', type: 'radio', label: 'Tính đến học kỳ', required: true, options: ['Học kỳ 1', 'Học kỳ 2'] },
           { id: 'nam-hoc', type: 'text', label: 'Năm học', required: true, placeholder: 'VD: 2026 - 2027' },
@@ -2291,24 +1545,10 @@ export const SCHOOL_FORM_TYPES_SEED: readonly FormType[] = [
             id: 'info-luu-y',
             type: 'info',
             color: 'blue',
-            content: {
-              type: 'doc',
-              content: [
-                {
-                  type: 'bulletList',
-                  content: [
-                    {
-                      type: 'listItem',
-                      content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Nhận kết quả trực tiếp tại Phòng Đào tạo Đại học (A.102).' }] }],
-                    },
-                    {
-                      type: 'listItem',
-                      content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Liên hệ: (028) 39400.989 - nhánh 112; email: dtdh@hcmulaw.edu.vn.' }] }],
-                    },
-                  ],
-                },
-              ],
-            },
+            content: [
+              { type: 'bulletListItem', content: [{ type: 'text', text: 'Nhận kết quả trực tiếp tại Phòng Đào tạo Đại học (A.102).' }] },
+              { type: 'bulletListItem', content: [{ type: 'text', text: 'Liên hệ: (028) 39400.989 - nhánh 112; email: dtdh@hcmulaw.edu.vn.' }] },
+            ],
           },
           { id: 'noi-dung', type: 'para', label: 'Nội dung đề nghị', required: true },
           { id: 'li-do', type: 'para', label: 'Lí do đề nghị', required: true },
@@ -2415,19 +1655,9 @@ export const SCHOOL_FORM_TYPES_SEED: readonly FormType[] = [
             id: 'info-luu-y',
             type: 'info',
             color: 'blue',
-            content: {
-              type: 'doc',
-              content: [
-                {
-                  type: 'paragraph',
-                  content: [
-                    { type: 'text', text: 'Đơn gửi Tổ chức Giáo dục IIG Việt Nam - Chi nhánh Thành phố Hồ Chí Minh. Lí do cá nhân: nộp ' },
-                    { type: 'text', text: 'tối thiểu trước 05 ngày làm việc', marks: [{ type: 'bold' }] },
-                    { type: 'text', text: ' tính đến ngày thi.' },
-                  ],
-                },
-              ],
-            },
+            content: [
+              { type: 'paragraph', content: [{ type: 'text', text: 'Đơn gửi Tổ chức Giáo dục IIG Việt Nam - Chi nhánh Thành phố Hồ Chí Minh. Lí do cá nhân: nộp ' }, { type: 'text', text: 'tối thiểu trước 05 ngày làm việc', styles: { bold: true } }, { type: 'text', text: ' tính đến ngày thi.' }] },
+            ],
           },
           { id: 'dot-cu', type: 'text', label: 'Đợt thi đã đăng ký', required: true, placeholder: 'VD: đợt 1 tháng 3/2027' },
           { id: 'ngay-thi-cu', type: 'date', label: 'Ngày thi đã đăng ký', required: true },
@@ -2486,10 +1716,9 @@ export const SCHOOL_FORM_TYPES_SEED: readonly FormType[] = [
             id: 'info-luu-y',
             type: 'info',
             color: 'blue',
-            content: {
-              type: 'doc',
-              content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Đơn gửi Tổ chức Giáo dục IIG Việt Nam - Chi nhánh Thành phố Hồ Chí Minh.' }] }],
-            },
+            content: [
+              { type: 'paragraph', content: [{ type: 'text', text: 'Đơn gửi Tổ chức Giáo dục IIG Việt Nam - Chi nhánh Thành phố Hồ Chí Minh.' }] },
+            ],
           },
           { id: 'dot', type: 'text', label: 'Đợt thi xin hủy', required: true, placeholder: 'VD: đợt 1 tháng 3/2027' },
           { id: 'ngay-thi', type: 'date', label: 'Ngày thi', required: true },
@@ -2550,15 +1779,9 @@ export const SCHOOL_FORM_TYPES_SEED: readonly FormType[] = [
             id: 'info-luu-y',
             type: 'info',
             color: 'blue',
-            content: {
-              type: 'doc',
-              content: [
-                {
-                  type: 'paragraph',
-                  content: [{ type: 'text', text: 'Áp dụng cho sinh viên chương trình văn bằng 2 hình thức chính quy, vừa làm vừa học, từ xa.' }],
-                },
-              ],
-            },
+            content: [
+              { type: 'paragraph', content: [{ type: 'text', text: 'Áp dụng cho sinh viên chương trình văn bằng 2 hình thức chính quy, vừa làm vừa học, từ xa.' }] },
+            ],
           },
           { id: 'gioi-tinh', type: 'radio', label: 'Giới tính', required: true, options: ['Nam', 'Nữ'] },
           { id: 'nam-thu', type: 'number', label: 'Sinh viên năm thứ', required: true },

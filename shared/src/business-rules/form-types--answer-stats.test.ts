@@ -120,7 +120,7 @@ const version2Sections: FormSection[] = [
     main: false,
     questions: [
       { id: 'hk', type: 'radio', label: 'Học kỳ đề nghị', required: true, options: ['Học kỳ 1', 'Học kỳ 2'] },
-      { id: 'gt', type: 'info', content: { type: 'doc', content: [{ type: 'paragraph' }] } },
+      { id: 'gt', type: 'info', content: [] },
       {
         id: 'bang',
         type: 'table',

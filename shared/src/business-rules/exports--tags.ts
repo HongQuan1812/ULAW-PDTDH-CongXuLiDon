@@ -254,9 +254,6 @@ function spacedPhone(phone: string | null): string {
   return phone ? phone.replace(/^(\d{4})(\d{3})(\d{3})$/, '$1 $2 $3') : '';
 }
 
-/** Câu trả lời là văn bản có định dạng (câu hỏi đoạn văn) hay không. */
-const isRichTextAnswer = (value: AnswerValue): value is RichTextDoc => typeof value === 'object' && !Array.isArray(value);
-
 /**
  * Câu trả lời của một câu hỏi (không phải bảng) dưới dạng chữ để điền:
  * đoạn văn → chữ thường (đoạn nối bằng xuống dòng); chọn nhiều → nối bằng dấu phẩy; tệp → tên các tệp; ngày → dd/mm/yyyy; chưa trả lời → "".
@@ -266,7 +263,8 @@ const isRichTextAnswer = (value: AnswerValue): value is RichTextDoc => typeof va
  */
 function answerText(question: Question, value: AnswerValue | undefined): string | number {
   if (value === undefined || value === null) return '';
-  if (isRichTextAnswer(value)) return richTextToPlainText(value);
+  // Đoạn văn: văn bản có định dạng (danh sách khối); đơn cũ có thể còn là chuỗi
+  if (question.type === 'para') return typeof value === 'string' ? value : richTextToPlainText(value as RichTextDoc);
   if (Array.isArray(value)) {
     return value.map((item) => (typeof item === 'object' && item !== null && 'name' in item ? item.name : String(item))).join(', ');
   }

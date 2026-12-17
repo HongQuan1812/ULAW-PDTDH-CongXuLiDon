@@ -212,7 +212,7 @@ model FormNote {
   form      Form      @relation(fields: [formCode], references: [code], onDelete: Cascade)
   authorId  String
   author    User      @relation(fields: [authorId], references: [id])
-  // Văn bản có định dạng (RichTextDoc của Tiptap)
+  // Văn bản có định dạng (RichTextDoc: danh sách khối của BlockNote)
   content   Json
   createdAt DateTime  @default(now()) @db.Timestamptz(3)
   // Lần sửa gần nhất; null = chưa sửa lần nào

@@ -34,6 +34,9 @@
   --r:10px; --r-lg:16px; --nav-h:64px; --side-w:0px;
   /* Quy ước: nền xám = không sửa được (ô nhập chỉ đọc, ô thông tin chỉ xem). Tự đổi theo giao diện sáng / tối. */
   --readonly-bg:color-mix(in srgb,var(--faint) 24%,var(--surface));
+  /* màu chữ, màu nền của văn bản có định dạng (bảng màu của BlockNote; components/rich-text) */
+  --rt-gray:oklch(51.4% 0 0); --rt-gray-bg:oklch(93% 0 0); --rt-brown:oklch(48.5% .06 50); --rt-brown-bg:oklch(93% .015 50); --rt-red:oklch(50.5% .11 35); --rt-red-bg:oklch(93% .04 35); --rt-orange:oklch(50.5% .11 65); --rt-orange-bg:oklch(93% .04 65); --rt-yellow:oklch(50.5% .11 95); --rt-yellow-bg:oklch(93% .04 95);
+  --rt-green:oklch(50.5% .11 135); --rt-green-bg:oklch(93% .04 135); --rt-blue:oklch(50.5% .11 235); --rt-blue-bg:oklch(93% .04 235); --rt-purple:oklch(50.5% .11 300); --rt-purple-bg:oklch(93% .04 300); --rt-pink:oklch(50.5% .11 345); --rt-pink-bg:oklch(93% .04 345);
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
   --bg:#0F131A; --surface:#161C26; --surface-2:#1C2330; --hover:#232B3A;
@@ -52,6 +55,8 @@
   --chart-1:#5CBDF3; --chart-2:#5CC3A6; --chart-3:#E8B54F; --chart-4:#AE98EA; --chart-5:#EE8FA4; --chart-other:#3A4558;
   --on-chart:#0B111A; --on-chart-other:#D5DCE7;
   --shadow-sm:0 1px 2px rgba(0,0,0,.25); --shadow:0 1px 2px rgba(0,0,0,.2),0 8px 24px -12px rgba(0,0,0,.5); --shadow-lg:0 24px 60px -20px rgba(0,0,0,.65);
+  --rt-gray:oklch(71.5% 0 0); --rt-gray-bg:oklch(34% 0 0); --rt-brown:oklch(73% .06 50); --rt-brown-bg:oklch(34% .035 50); --rt-red:oklch(75% .1 35); --rt-red-bg:oklch(34% .08 35); --rt-orange:oklch(75% .1 65); --rt-orange-bg:oklch(34% .08 65); --rt-yellow:oklch(75% .1 95); --rt-yellow-bg:oklch(34% .08 95);
+  --rt-green:oklch(75% .1 135); --rt-green-bg:oklch(34% .08 135); --rt-blue:oklch(75% .1 235); --rt-blue-bg:oklch(34% .08 235); --rt-purple:oklch(75% .1 300); --rt-purple-bg:oklch(34% .08 300); --rt-pink:oklch(75% .1 345); --rt-pink-bg:oklch(34% .08 345);
   color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#0F131A; --surface:#161C26; --surface-2:#1C2330; --hover:#232B3A;
@@ -70,5 +75,7 @@
   --chart-1:#5CBDF3; --chart-2:#5CC3A6; --chart-3:#E8B54F; --chart-4:#AE98EA; --chart-5:#EE8FA4; --chart-other:#3A4558;
   --on-chart:#0B111A; --on-chart-other:#D5DCE7;
   --shadow-sm:0 1px 2px rgba(0,0,0,.25); --shadow:0 1px 2px rgba(0,0,0,.2),0 8px 24px -12px rgba(0,0,0,.5); --shadow-lg:0 24px 60px -20px rgba(0,0,0,.65);
+  --rt-gray:oklch(71.5% 0 0); --rt-gray-bg:oklch(34% 0 0); --rt-brown:oklch(73% .06 50); --rt-brown-bg:oklch(34% .035 50); --rt-red:oklch(75% .1 35); --rt-red-bg:oklch(34% .08 35); --rt-orange:oklch(75% .1 65); --rt-orange-bg:oklch(34% .08 65); --rt-yellow:oklch(75% .1 95); --rt-yellow-bg:oklch(34% .08 95);
+  --rt-green:oklch(75% .1 135); --rt-green-bg:oklch(34% .08 135); --rt-blue:oklch(75% .1 235); --rt-blue-bg:oklch(34% .08 235); --rt-purple:oklch(75% .1 300); --rt-purple-bg:oklch(34% .08 300); --rt-pink:oklch(75% .1 345); --rt-pink-bg:oklch(34% .08 345);
   color-scheme:dark}
 

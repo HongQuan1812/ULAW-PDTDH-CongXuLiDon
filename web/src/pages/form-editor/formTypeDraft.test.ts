@@ -40,7 +40,7 @@ describe('bản soạn loại đơn', () => {
   });
 
   it('đổi khối thông báo sang loại khác thì câu hỏi trống tên; đổi lại khối thông báo thì giữ nguyên nội dung', () => {
-    const info = { id: 'i1', type: 'info', content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Lưu ý' }] }] } } as Question;
+    const info = { id: 'i1', type: 'info', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Lưu ý' }] }] } as Question;
     expect(changeQuestionType(info, 'text')).toMatchObject({ id: 'i1', type: 'text', label: '' });
     expect(changeQuestionType(info, 'info')).toBe(info);
   });
