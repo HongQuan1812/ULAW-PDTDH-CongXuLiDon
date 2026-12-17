@@ -10,6 +10,7 @@ import { BlockNoteView } from '@blocknote/ariakit';
 import '@blocknote/ariakit/style.css';
 import './blocknoteTheme.css';
 import type { RichTextDoc } from '@ulaw/shared';
+import { useShownTheme } from '../../lib/theme';
 import { moveCursorBelowNewDivider, textLinkExtension, toggleShortcutExtension } from './richTextExtensions';
 import { blockDropExtension, computeBlockDropPosition } from './blockDragging';
 import { BlockSideMenuController } from './BlockSideMenu';
@@ -82,6 +83,8 @@ export function RichTextEditor({ value, onChange, label, placeholder, disabled =
   // Nội dung vừa báo lên: value quay về đúng nó thì không nạp lại (nạp lại làm mất con trỏ)
   const emittedRef = useRef<RichTextDoc | null>(value);
   const loadingRef = useRef(false);
+  // Sáng / tối theo app (BlockNote tự theo máy: app Sáng, máy Tối thì nút ＋ ⋮⋮, thanh nút ra màu trắng trên nền trắng)
+  const shownTheme = useShownTheme();
 
   const editor = useCreateBlockNote(
     {
@@ -139,6 +142,7 @@ export function RichTextEditor({ value, onChange, label, placeholder, disabled =
     >
       <BlockNoteView
         editor={editor}
+        theme={shownTheme}
         editable={!disabled}
         formattingToolbar={false}
         slashMenu={false}

@@ -82,3 +82,37 @@ export function useThemeChoice(): [ThemeChoice, (choice: ThemeChoice) => void] {
 
   return [themeChoice, changeThemeChoice];
 }
+
+/**
+ * Giao diện trang đang hiện thật: lựa chọn ép (data-theme trên <html>), "Theo máy" thì theo cài đặt sáng / tối của máy.
+ * @returns  'light' hoặc 'dark'
+ */
+function readShownTheme(): 'light' | 'dark' {
+  const forced = document.documentElement.getAttribute('data-theme');
+  if (forced === 'light' || forced === 'dark') return forced;
+  return matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
+/**
+ * Hook giao diện trang đang hiện thật, cho thư viện tự chọn sáng / tối theo máy (vd trình soạn BlockNote):
+ * app chọn Sáng mà máy để Tối thì thư viện phải theo app. Đổi lựa chọn (cả tab khác) hay đổi cài đặt máy thì đổi theo.
+ * @returns  'light' hoặc 'dark'
+ */
+export function useShownTheme(): 'light' | 'dark' {
+  const [shownTheme, setShownTheme] = useState(readShownTheme);
+
+  // Nghe data-theme trên <html> đổi, cài đặt sáng / tối của máy đổi
+  useEffect(() => {
+    const refresh = () => setShownTheme(readShownTheme());
+    const observer = new MutationObserver(refresh);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    const systemDark = matchMedia('(prefers-color-scheme: dark)');
+    systemDark.addEventListener('change', refresh);
+    return () => {
+      observer.disconnect();
+      systemDark.removeEventListener('change', refresh);
+    };
+  }, []);
+
+  return shownTheme;
+}
