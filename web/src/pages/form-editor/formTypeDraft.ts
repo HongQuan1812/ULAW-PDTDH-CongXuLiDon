@@ -147,6 +147,20 @@ export function moveItem<Item>(items: readonly Item[], from: number, to: number)
 }
 
 /**
+ * Khóa nháy (lib/flash.ts) của một phần trong trình soạn, để phần vừa đưa lên / xuống nháy lên.
+ * @param sectionId  id phần
+ * @returns          vd 'phan:s1'
+ */
+export const sectionFlashKey = (sectionId: string) => `phan:${sectionId}`;
+
+/**
+ * Khóa nháy (lib/flash.ts) của một câu hỏi trong trình soạn, để câu vừa đưa lên / xuống (kể cả sang phần khác) nháy lên.
+ * @param questionId  id câu hỏi
+ * @returns           vd 'cau-hoi:q1'
+ */
+export const questionFlashKey = (questionId: string) => `cau-hoi:${questionId}`;
+
+/**
  * Đưa câu hỏi lên / xuống một bậc. Câu đầu phần đi lên thì sang cuối phần trên; câu cuối phần đi xuống thì sang đầu phần dưới.
  * @param sections       các phần
  * @param sectionIndex   vị trí phần chứa câu hỏi

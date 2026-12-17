@@ -2,6 +2,7 @@
    (số thứ tự · loại câu hỏi · Bắt buộc · nút đưa lên / xuống / nhân bản / xóa), các ô có nhãn,
    khối cài đặt riêng theo loại câu hỏi, công tắc Bắt buộc trả lời và ô "Mã dùng trong file Word".
    Khối thông báo chỉ có nội dung (soạn như Notion) và màu nền. */
+import { useRef } from 'react';
 import {
   FORM_TYPE_ISSUE_TARGET,
   INFO_BLOCK_COLORS,
@@ -21,7 +22,8 @@ import { Switch } from '../../components/Switch';
 import { GrowingTextarea } from '../../features/form-renderer/GrowingTextarea';
 import { useDraftIssues } from './draftIssues';
 import { IconButton } from '../../components/IconButton';
-import { changeQuestionType } from './formTypeDraft';
+import { FLASH_CLASS, useFlashing } from '../../lib/flash';
+import { changeQuestionType, questionFlashKey } from './formTypeDraft';
 import { QuestionSettings } from './QuestionSettings';
 import styles from './FormTypeEditor.module.css';
 
@@ -52,8 +54,12 @@ export function QuestionEditor({ question, index, canMoveUp, canMoveDown, autoFo
   const required = 'required' in question && question.required;
   const invalidTargets = useDraftIssues();
 
+  // Vừa đưa lên / xuống thì nháy và cuộn tới (sang phần khác thì khung vẽ lại ở chỗ mới)
+  const boxRef = useRef<HTMLDivElement>(null);
+  const flashing = useFlashing(questionFlashKey(question.id), boxRef);
+
   return (
-    <div className={`${styles.question} ${isInfo ? styles.infoBlock : ''}`}>
+    <div ref={boxRef} className={`${styles.question} ${styles.flashScrollTarget} ${isInfo ? styles.infoBlock : ''} ${flashing ? FLASH_CLASS : ''}`}>
       <div className={styles.questionHead}>
         <span className={styles.questionNumber}>{isInfo ? 'Khối thông báo' : `Câu hỏi ${index + 1}`}</span>
         {!isInfo && <span className={styles.badge}>{QUESTION_TYPE_LABEL[question.type]}</span>}

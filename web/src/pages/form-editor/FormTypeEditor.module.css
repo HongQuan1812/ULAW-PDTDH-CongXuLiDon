@@ -180,3 +180,5 @@
   .fileSettings .fileColumn:last-child{max-width:160px}
 }
 .addButton{justify-self:start}
+/* Câu hỏi, đầu phần vừa đưa lên / xuống (nháy, cuộn tới): dừng ngay dưới thanh trên cùng và đầu trang dính, không bị che */
+.flashScrollTarget{scroll-margin-top:calc(var(--nav-h) + var(--sticky-head-h,0px) + 16px + env(safe-area-inset-top,0px));scroll-margin-bottom:16px}

@@ -1,5 +1,6 @@
 /* Một phần trong trình soạn: số thứ tự, tiêu đề, nút đưa lên / xuống / xóa phần,
    công tắc Nội dung chính, ô tiêu đề và mô tả phần, các câu hỏi, nút "+ Thêm câu hỏi". */
+import { useRef } from 'react';
 import { FORM_TYPE_ISSUE_TARGET, type FormSection, type Question } from '@ulaw/shared';
 import { Button } from '../../components/Button';
 import { Field } from '../../components/Field';
@@ -7,7 +8,8 @@ import { Switch } from '../../components/Switch';
 import { GrowingTextarea } from '../../features/form-renderer/GrowingTextarea';
 import { useDraftIssues } from './draftIssues';
 import { IconButton } from '../../components/IconButton';
-import { duplicateQuestion, newQuestion, removeAt, replaceAt } from './formTypeDraft';
+import { FLASH_CLASS, flash, useFlashing } from '../../lib/flash';
+import { duplicateQuestion, newQuestion, questionFlashKey, removeAt, replaceAt, sectionFlashKey } from './formTypeDraft';
 import { QuestionEditor, type QuestionAction } from './QuestionEditor';
 import styles from './FormTypeEditor.module.css';
 
@@ -40,6 +42,10 @@ export function SectionEditor({ section, index, sectionCount, focusQuestionId, a
   const setQuestions = (questions: Question[]) => onChange({ ...section, questions });
   const invalidTargets = useDraftIssues();
 
+  // Vừa đưa lên / xuống thì nháy cả phần và cuộn tới đầu phần (phần thường cao hơn màn hình)
+  const headRef = useRef<HTMLDivElement>(null);
+  const flashing = useFlashing(sectionFlashKey(section.id), headRef);
+
   /**
    * Làm một việc với câu hỏi ở vị trí questionIndex.
    * @param questionIndex  vị trí câu hỏi
@@ -47,8 +53,11 @@ export function SectionEditor({ section, index, sectionCount, focusQuestionId, a
    */
   const actOnQuestion = (questionIndex: number, action: QuestionAction) => {
     const { questions } = section;
-    if (action === 'moveUp') onMoveQuestion(questionIndex, -1);
-    else if (action === 'moveDown') onMoveQuestion(questionIndex, 1);
+    if (action === 'moveUp' || action === 'moveDown') {
+      // Đưa lên / xuống (có thể sang phần khác) rồi nháy câu đó để không mất dấu
+      onMoveQuestion(questionIndex, action === 'moveUp' ? -1 : 1);
+      flash([questionFlashKey(questions[questionIndex]!.id)], true);
+    }
     else if (action === 'duplicate') setQuestions(duplicateQuestion(questions, questionIndex));
     else setQuestions(removeAt(questions, questionIndex));
   };
@@ -61,8 +70,8 @@ export function SectionEditor({ section, index, sectionCount, focusQuestionId, a
   };
 
   return (
-    <section className={styles.card} aria-label={`Phần ${index + 1}`}>
-      <div className={styles.cardHead}>
+    <section className={`${styles.card} ${flashing ? FLASH_CLASS : ''}`} aria-label={`Phần ${index + 1}`}>
+      <div ref={headRef} className={`${styles.cardHead} ${styles.flashScrollTarget}`}>
         <span className={styles.sectionNumber}>{index + 1}</span>
         <h2 className={section.title ? '' : styles.untitled}>{section.title || 'Phần chưa có tên'}</h2>
         <div className={styles.iconActions}>

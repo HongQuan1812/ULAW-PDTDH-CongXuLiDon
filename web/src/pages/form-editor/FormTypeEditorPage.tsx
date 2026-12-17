@@ -49,6 +49,7 @@ import { RefreshButton } from '../../components/RefreshButton';
 import { useToast } from '../../components/Toast';
 import { useUndoable } from '../../features/undo/UndoProvider';
 import { cancelUploads, startUploads, useReleaseDroppedUploads } from '../../features/uploads/tempUploads';
+import { flash } from '../../lib/flash';
 import { useMountedRef } from '../../lib/useMountedRef';
 import { DraftIssuesContext } from './draftIssues';
 import { EditorMoreMenu } from './EditorMoreMenu';
@@ -59,7 +60,7 @@ import { useFormInfoPanel } from '../form/FormInfoPanel';
 import { FormTypePreview } from './FormTypePreview';
 import { FormTypeStatsPanel } from './FormTypeStatsPanel';
 import { FormTypeVersionPanel, VERSION_PANEL_STORAGE_KEY, type VersionChoice } from './FormTypeVersionPanel';
-import { draftFromVersion, moveItem, moveQuestion, sameDraft, newFormTypeDraft, newSection, removeAt, replaceAt, type FormTypeDraft } from './formTypeDraft';
+import { draftFromVersion, moveItem, moveQuestion, sameDraft, newFormTypeDraft, newSection, removeAt, replaceAt, sectionFlashKey, type FormTypeDraft } from './formTypeDraft';
 import {
   discardTemplateChanges,
   discardUnsavedEdit,
@@ -403,12 +404,15 @@ function FormTypeEditor({ managed, requestedVersion }: FormTypeEditorProps) {
   /**
    * Làm một việc với phần ở vị trí index.
    * @param index   vị trí phần
-   * @param action  đưa lên, đưa xuống, xóa
+   * @param action  đưa lên, đưa xuống (phần đó nháy lên để không mất dấu), xóa
    */
   const actOnSection = (index: number, action: SectionAction) => {
-    if (action === 'moveUp') setSections((sections) => moveItem(sections, index, index - 1));
-    else if (action === 'moveDown') setSections((sections) => moveItem(sections, index, index + 1));
-    else setSections((sections) => removeAt(sections, index));
+    if (action === 'delete') {
+      setSections((sections) => removeAt(sections, index));
+      return;
+    }
+    setSections((sections) => moveItem(sections, index, action === 'moveUp' ? index - 1 : index + 1));
+    flash([sectionFlashKey(shownDraft.sections[index]!.id)], true);
   };
 
   /** Thêm phần mới ở cuối (có sẵn một câu hỏi trống), đưa con trỏ vào ô tiêu đề phần. */
