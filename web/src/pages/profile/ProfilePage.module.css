@@ -27,6 +27,9 @@
 .tableCard{padding:0}
 .sectionHead{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:24px 24px 0}
 .sectionHead h2{font-size:17px;font-weight:600;min-width:0}
+/* tiêu đề không bị bóp xuống dòng; cụm nút bên phải không đủ chỗ thì cả cụm xuống dòng, các nút vẫn đứng chung một hàng */
+.sectionHead>.titleGroup{min-width:max-content}
+.headActions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-left:auto}
 
 /* ---------- khung "Thông tin sinh viên" ---------- */
 .sheetIntro{padding:14px 20px 2px;color:var(--muted);font-size:13px}

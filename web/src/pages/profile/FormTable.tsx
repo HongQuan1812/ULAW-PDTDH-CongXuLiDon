@@ -2,7 +2,7 @@
    cùng các cột thông tin đơn, tìm kiếm / Sắp xếp / Lọc,
    phân trang ở máy chủ (trạng thái do useServerTable giữ); bấm một dòng để mở trang chi tiết đơn.
    Nút › đầu dòng (và nút mở / đóng tất cả ở tiêu đề) sổ xuống phần xem nhanh ngay trong bảng (QuickView). */
-import { Fragment, useMemo, useState, type KeyboardEvent, type ReactElement, type ReactNode } from 'react';
+import { Fragment, useMemo, useState, type KeyboardEvent, type ReactElement } from 'react';
 import { useNavigate } from 'react-router';
 import { DEADLINE_STATE_FIELD_KEY, NOTE_COUNT_FIELD_KEY, can, type DeadlineState, type FormSummary } from '@ulaw/shared';
 import { formPath, PAGE_LABEL, type FormPageState } from '../../app/paths';
@@ -44,8 +44,6 @@ interface FormTableProps<Row extends FormSummary> {
   pageLabel?: string;
   /** Tự vẽ ô của một số cột (vd nút Tiếp nhận); trả về thẻ <td> có key, hoặc undefined để dùng cách vẽ mặc định */
   renderCell?: (field: TableField<Row>, form: Row, query: string) => ReactElement | undefined;
-  /** Tùy chọn: các nút thêm trên thanh công cụ, ngay sau nút Lọc (vd Hiện CCCD) */
-  extraButtons?: ReactNode;
 }
 
 /**
@@ -64,7 +62,6 @@ export function FormTable<Row extends FormSummary>({
   groupStartKey,
   pageLabel = PAGE_LABEL.profile,
   renderCell: renderCustomCell,
-  extraButtons,
 }: FormTableProps<Row>) {
   const navigate = useNavigate();
   const { role } = useAuth();
@@ -193,7 +190,6 @@ export function FormTable<Row extends FormSummary>({
         filters={filters}
         onFiltersChange={table.setFilters}
         defaultFilterKey="status"
-        extraButtons={extraButtons}
       />
 
       <div className={`${tableStyles.tableWrap} ${isPageLoading ? tableStyles.pageLoading : ''}`}>

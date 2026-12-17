@@ -1,6 +1,6 @@
-/* Thanh công cụ phía trên bảng: ô tìm kiếm, nút Sắp xếp, nút Lọc, và các nút thêm của từng trang
-   (vd Hiện CCCD) nằm ngay sau nút Lọc. Mỗi lúc chỉ mở một bảng nổi. */
-import { useCallback, useState, type ReactNode } from 'react';
+/* Thanh công cụ phía trên bảng: ô tìm kiếm, nút Sắp xếp, nút Lọc. Mỗi lúc chỉ mở một bảng nổi.
+   Nút riêng của từng trang (vd Hiện CCCD) nằm ở đầu thẻ, không nằm ở đây. */
+import { useCallback, useState } from 'react';
 import { FilterPanel } from './FilterPanel';
 import { FilterIcon, SortIcon } from './icons';
 import { SearchField } from './SearchField';
@@ -27,8 +27,6 @@ interface TableToolbarProps<Row> {
   onFiltersChange: (filters: FilterGroup) => void;
   /** Cột của điều kiện lọc mới thêm, vd 'status' */
   defaultFilterKey: string;
-  /** Tùy chọn: các nút thêm, nằm ngay sau nút Lọc, vd <CccdToggleButton> */
-  extraButtons?: ReactNode;
 }
 
 type OpenTool = 'sort' | 'filter' | null;
@@ -40,7 +38,7 @@ type OpenTool = 'sort' | 'filter' | null;
  */
 export function TableToolbar<Row>(props: TableToolbarProps<Row>) {
   const { fields, filterOptions, query, onQueryChange, searchPlaceholder, searchLabel } = props;
-  const { sorting, onSortingChange, defaultSortNote, filters, onFiltersChange, defaultFilterKey, extraButtons } = props;
+  const { sorting, onSortingChange, defaultSortNote, filters, onFiltersChange, defaultFilterKey } = props;
   const [openTool, setOpenTool] = useState<OpenTool>(null);
 
   // Bấm nút: mở bảng của nút (đóng bảng kia), bấm lại thì đóng.
@@ -88,7 +86,6 @@ export function TableToolbar<Row>(props: TableToolbarProps<Row>) {
             defaultFieldKey={defaultFilterKey}
           />
         </ToolPopover>
-        {extraButtons}
       </div>
     </div>
   );

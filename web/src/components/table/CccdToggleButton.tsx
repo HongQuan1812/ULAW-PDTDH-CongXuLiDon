@@ -1,8 +1,9 @@
-/* Nút "Hiện CCCD / Ẩn CCCD" trên thanh công cụ của bảng, nằm sau nút Lọc.
-   Cùng kiểu với nút Sắp xếp, Lọc; đang hiện thì tô màu như nút đang bật.
+/* Nút "Hiện CCCD / Ẩn CCCD" ở đầu thẻ bảng (cạnh tiêu đề), không nằm chung hàng tìm kiếm / Sắp xếp / Lọc.
+   Nút thường như các nút đầu thẻ khác; đang hiện thì tô màu như nút đang bật.
    useCccdToggle gom việc bật / tắt, tải số CCCD và báo lỗi, các bảng có nút Hiện CCCD cùng dùng. */
 import { useEffect, useState, type ReactElement } from 'react';
 import type { UseQueryResult } from '@tanstack/react-query';
+import { Button } from '../Button';
 import { useToast } from '../Toast';
 import styles from './table.module.css';
 
@@ -21,15 +22,14 @@ type CccdsById = Readonly<Record<string, string | null>>;
  */
 export function CccdToggleButton({ shown, loading, onToggle }: { shown: boolean; loading: boolean; onToggle: () => void }) {
   return (
-    <button
-      type="button"
-      className={`${styles.toolButton} ${shown ? styles.toolButtonOn : ''}`}
+    <Button
+      className={shown ? styles.toolButtonOn : undefined}
       aria-pressed={shown}
       disabled={loading}
       onClick={onToggle}
     >
       {loading ? 'Đang tải…' : shown ? 'Ẩn CCCD' : 'Hiện CCCD'}
-    </button>
+    </Button>
   );
 }
 

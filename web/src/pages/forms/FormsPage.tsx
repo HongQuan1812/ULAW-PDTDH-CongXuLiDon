@@ -1,8 +1,8 @@
 /* Trang Quản lí đơn: bảng mọi đơn của mọi người nộp, gộp thông tin đơn
    và thông tin người nộp (cột theo MANAGED_FORM_LIST_FIELDS, Họ và tên mở đầu nhóm bên phải);
    tìm kiếm / Sắp xếp / Lọc / phân trang ở máy chủ, dùng chung với các bảng đơn khác.
-   Cột "Thời gian tiếp nhận" có nút Tiếp nhận cho đơn đang chờ; nút Hiện CCCD (thanh công cụ, sau nút Lọc) bỏ che số CCCD
-   của những người đang có trên trang bảng. */
+   Cột "Thời gian tiếp nhận" có nút Tiếp nhận cho đơn đang chờ; nút Hiện CCCD (đầu thẻ) bỏ che số CCCD
+   của những người đang có trên trang bảng. Màn hình hẹp: nút Thống kê ở đầu khung mở các khung thống kê (FormStatsPanel). */
 import { useMemo, useState, type ReactElement } from 'react';
 import { DEADLINE_STATE_FIELD_KEY, MANAGED_FORM_LIST_FIELDS, canReceiveForm, type ManagedFormSummary } from '@ulaw/shared';
 import { ALL_FORMS_SOURCE, useApplicantCccds, useFormStats } from '../../api/forms';
@@ -18,7 +18,7 @@ import { EMPTY_TEXT, formatDateTime, formatPhone } from '../../lib/format';
 import tableStyles from '../../components/table/table.module.css';
 import profileStyles from '../profile/ProfilePage.module.css';
 import { FORM_PAGE_SIZE, FormTable } from '../profile/FormTable';
-import { FormStatsPanel } from './FormStatsPanel';
+import { FormStatsPanel, StatsButton, useFormStatsLayout } from './FormStatsPanel';
 import styles from './FormsPage.module.css';
 
 /** Tên bảng, để nhớ cách xem khi đi qua trang khác. */
@@ -26,11 +26,12 @@ const TABLE_ID = 'forms.all';
 
 /**
  * Trang Quản lí đơn.
- * @returns  tiêu đề và bảng mọi đơn (nút Hiện CCCD trên thanh công cụ, sau nút Lọc)
+ * @returns  tiêu đề và bảng mọi đơn (đầu thẻ: nút Thống kê khi màn hình hẹp, nút Hiện CCCD)
  */
 export function FormsPage() {
   const { role } = useAuth();
   const statsQuery = useFormStats();
+  const statsLayout = useFormStatsLayout();
 
   // Điều kiện lọc của bảng do trang giữ, để ô thống kê bấm được là lọc bảng (bắt đầu từ cách xem đã nhớ)
   const [filters, setFilters] = useState<FilterGroup>(() => readTableState(TABLE_ID)?.filters ?? createFilterGroup());
@@ -90,15 +91,20 @@ export function FormsPage() {
     return undefined;
   };
 
+  const activeStatus = equalsFilterValue(filters, 'status');
+  const activeFormTypeId = equalsFilterValue(filters, 'formType');
+  const activeDeadlineState = equalsFilterValue(filters, DEADLINE_STATE_FIELD_KEY);
+
   return (
     <div className={profileStyles.page}>
       <FormStatsPanel
+        layout={statsLayout}
         statsQuery={statsQuery}
-        activeStatus={equalsFilterValue(filters, 'status')}
-        activeFormTypeId={equalsFilterValue(filters, 'formType')}
+        activeStatus={activeStatus}
+        activeFormTypeId={activeFormTypeId}
         onToggleStatus={(status) => setFilters((rules) => toggleEqualsFilter(rules, 'status', status))}
         onToggleFormType={(formTypeId) => setFilters((rules) => toggleEqualsFilter(rules, 'formType', formTypeId))}
-        activeDeadlineState={equalsFilterValue(filters, DEADLINE_STATE_FIELD_KEY)}
+        activeDeadlineState={activeDeadlineState}
         onToggleDeadlineState={(state) => setFilters((rules) => toggleEqualsFilter(rules, DEADLINE_STATE_FIELD_KEY, state))}
       />
       <section className={`${profileStyles.card} ${profileStyles.tableCard}`} aria-labelledby="all-forms-title">
@@ -108,6 +114,10 @@ export function FormsPage() {
               Quản lí đơn
             </h1>
             <RefreshButton query={formsTable.pageQuery} label="Quản lí đơn" size="small" />
+          </div>
+          <div className={profileStyles.headActions}>
+            <StatsButton layout={statsLayout} active={Boolean(activeStatus ?? activeFormTypeId ?? activeDeadlineState)} />
+            {cccdToggleButton}
           </div>
         </div>
 
@@ -121,7 +131,6 @@ export function FormsPage() {
           groupStartKey="name"
           pageLabel="Quản lí đơn"
           renderCell={renderCell}
-          extraButtons={cccdToggleButton}
         />
       </section>
     </div>

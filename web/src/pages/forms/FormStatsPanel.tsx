@@ -2,7 +2,9 @@
    "Theo trạng thái" (tổng, thanh tỉ lệ nhiều màu, 6 ô), "Theo loại đơn" (vành khuyên, FormTypeDonut)
    và "Theo tình trạng hạn" (thanh ngang, DeadlineBars; nằm dưới khung trạng thái).
    Số liệu đếm trên TẤT CẢ đơn, không đổi theo ô tìm kiếm / bộ lọc của bảng.
-   Bấm một ô trạng thái, một loại đơn hoặc một ô tình trạng hạn thì lọc bảng bên dưới; bấm lại để bỏ lọc. */
+   Bấm một ô trạng thái, một loại đơn hoặc một ô tình trạng hạn thì lọc bảng bên dưới; bấm lại để bỏ lọc.
+   Màn hình hẹp (dưới 960 px, ba khung sẽ xếp thành ba hàng) thì ẩn đi như Quản lý công việc: nút Thống kê ở đầu khung Quản lí đơn
+   mở ba khung trong khung trượt từ phải (đang lọc theo một ô thống kê thì nút có chấm xanh). Màn hình rộng ra thì khung trượt tự đóng. */
 import {
   FORM_STATUSES,
   FORM_STATUS_LABEL,
@@ -10,14 +12,66 @@ import {
   type FormStats,
   type FormStatus,
 } from '@ulaw/shared';
+import { useEffect, useState } from 'react';
+import { Button, ButtonLabel } from '../../components/Button';
 import { LoadError, loadErrorMessage } from '../../components/LoadError';
 import { RefreshButton } from '../../components/RefreshButton';
+import { Sheet } from '../../components/Sheet';
+import { useMediaQuery } from '../../lib/useMediaQuery';
 import type { UseQueryResult } from '@tanstack/react-query';
 import styles from './FormStatsPanel.module.css';
 import { DeadlineBars } from './DeadlineBars';
 import { FormTypeDonut } from './FormTypeDonut';
 
+/** Biểu tượng biểu đồ cột của nút Thống kê. */
+const CHART_ICON = (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M4 20h16" />
+    <path d="M7 16v-5" />
+    <path d="M12 16V6" />
+    <path d="M17 16v-8" />
+  </svg>
+);
+
+/**
+ * Hàng thống kê đang hiện hay đã thay bằng nút Thống kê, khung trượt đang mở không.
+ * @returns  narrow (hàng ẩn, có nút Thống kê), open, setOpen
+ */
+export function useFormStatsLayout() {
+  const narrow = useMediaQuery('(max-width:960px)');
+  const [open, setOpen] = useState(false);
+
+  // Màn hình rộng ra, hàng thống kê hiện lại: đóng khung trượt
+  useEffect(() => {
+    if (!narrow) setOpen(false);
+  }, [narrow]);
+
+  return { narrow, open: open && narrow, setOpen };
+}
+
+/** Bố cục hàng thống kê (useFormStatsLayout). */
+export type FormStatsLayout = ReturnType<typeof useFormStatsLayout>;
+
+/**
+ * Nút Thống kê ở đầu khung Quản lí đơn: chỉ có khi hàng thống kê ẩn.
+ * @param layout  bố cục hàng thống kê
+ * @param active  đang lọc theo một ô thống kê (chấm xanh)
+ * @returns       nút, hoặc null
+ */
+export function StatsButton({ layout, active }: { layout: FormStatsLayout; active: boolean }) {
+  if (!layout.narrow) return null;
+  return (
+    <Button className={styles.statsButton} aria-label="Thống kê" title={`${active ? 'Đang lọc theo thống kê. ' : ''}Xem thống kê`} onClick={() => layout.setOpen(true)}>
+      {CHART_ICON}
+      <ButtonLabel narrowHidden>Thống kê</ButtonLabel>
+      {active && <i className={styles.dot} aria-label="đang lọc" />}
+    </Button>
+  );
+}
+
 interface FormStatsPanelProps {
+  /** Bố cục hàng thống kê (useFormStatsLayout) */
+  layout: FormStatsLayout;
   /** Kết quả useFormStats() */
   statsQuery: UseQueryResult<FormStats>;
   /** Trạng thái đang lọc ở bảng (null = không lọc) */
@@ -46,11 +100,12 @@ interface CountTile<Key extends string> {
 const percentOf = (part: number, total: number): number => (total ? Math.round((part * 100) / total) : 0);
 
 /**
- * Ba khung thống kê.
+ * Ba khung thống kê; màn hình hẹp: khung trượt Thống kê.
  * @param props  xem FormStatsPanelProps
- * @returns      ba thẻ; đang tải hiện khung trống, lỗi hiện câu báo kèm nút ↻
+ * @returns      hàng ba thẻ (đang tải hiện khung trống, lỗi hiện câu báo kèm nút ↻), hoặc khung trượt
  */
 export function FormStatsPanel({
+  layout,
   statsQuery,
   activeStatus,
   activeFormTypeId,
@@ -62,8 +117,8 @@ export function FormStatsPanel({
   const stats = statsQuery.data;
   const errorMessage = loadErrorMessage(statsQuery);
 
-  return (
-    <div className={styles.stats}>
+  const cards = (
+    <>
       <section className={`${styles.card} ${styles.tileCard}`} aria-labelledby="stats-status-title">
         {/* Tiêu đề, nút ↻ (tải lại số liệu thống kê) · tổng số đơn */}
         <div className={styles.head}>
@@ -127,7 +182,15 @@ export function FormStatsPanel({
         ) : null}
         {!stats && !errorMessage ? <div className={styles.placeholder} aria-busy="true" /> : null}
       </section>
-    </div>
+    </>
+  );
+
+  if (!layout.narrow) return <div className={styles.stats}>{cards}</div>;
+  return (
+    <Sheet open={layout.open} onClose={() => layout.setOpen(false)} title="Thống kê">
+      {/* chỉ dựng các khung khi mở, để id tiêu đề các khung không có trong trang lúc đóng */}
+      <div className={`${styles.stats} ${styles.sheet}`}>{layout.open && cards}</div>
+    </Sheet>
   );
 }
 

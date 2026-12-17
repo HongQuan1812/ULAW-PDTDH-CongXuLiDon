@@ -2,7 +2,7 @@
    Bảng mọi tài khoản (người nộp đơn và cán bộ): họ tên (tài khoản của mình có nhãn "Bạn"), email, vai trò, SĐT, CCCD;
    tìm kiếm / Sắp xếp / Lọc / phân trang dùng chung với các bảng khác, mặc định xếp theo họ tên A → Z.
    Bấm một dòng: mở trang thông tin của tài khoản đó (dòng của mình → Thông tin cá nhân). Nút Sửa cuối dòng, nút "+ Tạo tài khoản" ở đầu thẻ,
-   nút Hiện CCCD trên thanh công cụ (sau nút Lọc). */
+   nút Hiện CCCD cạnh nút đó. */
 import { useMemo, useState, type KeyboardEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { ACCOUNT_LIST_FIELDS, ROLES, type Account, type RoleId } from '@ulaw/shared';
@@ -38,7 +38,7 @@ const COLUMN_COUNT = ACCOUNT_LIST_FIELDS.length + 1;
 
 /**
  * Trang Quản lí tài khoản.
- * @returns  thẻ bảng tài khoản: tiêu đề, nút ↻ và "+ Tạo tài khoản" ở đầu thẻ; thanh công cụ (có Hiện CCCD); hộp tạo / sửa tài khoản
+ * @returns  thẻ bảng tài khoản: tiêu đề, nút ↻ và "+ Tạo tài khoản" ở đầu thẻ; Hiện CCCD ở đầu thẻ; hộp tạo / sửa tài khoản
  */
 export function AccountsPage() {
   const { user } = useAuth();
@@ -93,9 +93,12 @@ export function AccountsPage() {
             </h1>
             <RefreshButton query={accountsTable.pageQuery} label="Quản lí tài khoản" size="small" />
           </div>
-          <Button variant="primary" onClick={() => setDialog({ account: null })}>
-            + Tạo tài khoản
-          </Button>
+          <div className={profileStyles.headActions}>
+            {cccdToggleButton}
+            <Button variant="primary" onClick={() => setDialog({ account: null })}>
+              + Tạo tài khoản
+            </Button>
+          </div>
         </div>
 
         <TableToolbar
@@ -111,7 +114,6 @@ export function AccountsPage() {
           filters={filters}
           onFiltersChange={accountsTable.setFilters}
           defaultFilterKey="role"
-          extraButtons={cccdToggleButton}
         />
 
         {/* Đang chờ trang mới: trang cũ mờ đi, không bấm được, có vạch tải ở mép trên bảng */}
