@@ -1,6 +1,6 @@
 /* Ô trả lời tải tệp. */
 import { useCallback, useId, useState } from 'react';
-import { acceptedExtensions, acceptedExtensionsText, formatFileSize, validateFile, type FileRef } from '@ulaw/shared';
+import { acceptedExtensions, acceptedExtensionsText, fileExtLabel, formatFileSize, validateFile, type FileRef } from '@ulaw/shared';
 import { FileDropZone } from '../../components/FileDropZone';
 import { FilePreview } from '../file-preview/FilePreview';
 import type { AnswerProps } from './answerProps';
@@ -31,15 +31,6 @@ function readFiles(answerValue: unknown): FileRef[] {
 }
 
 /**
- * Đuôi tệp để ghi trên nhãn nhỏ cạnh tên tệp.
- * @param fileName  tên tệp, vd 'bang-diem.pdf'
- * @returns         vd 'PDF'
- */
-function fileExtensionLabel(fileName: string): string {
-  return fileName.includes('.') ? fileName.split('.').pop()!.toUpperCase() : 'TỆP';
-}
-
-/**
  * Tải tệp: bấm hoặc kéo thả vào khung để chọn; tệp sai định dạng hoặc quá dung lượng bị bỏ và báo ngay.
  * Chỉ xem: chỉ có danh sách tệp.
  * Câu trả lời lưu: các tệp (FileRef). Tệp vừa chọn giữ trong trình duyệt (localFiles.ts), tải lên khi gửi đơn.
@@ -57,8 +48,10 @@ export function FileAnswer({
   const files = readFiles(answerValue);
   const rejectedId = useId();
   const [rejectedMessages, setRejectedMessages] = useState<string[]>([]);
-  const [previewedFile, setPreviewedFile] = useState<FileRef | null>(null);
-  const closePreview = useCallback(() => setPreviewedFile(null), []);
+  // Tệp đang xem: vị trí trong danh sách; đóng: null. Trình xem có dải tab để chuyển sang các tệp khác của câu trả lời
+  const [previewedIndex, setPreviewedIndex] = useState<number | null>(null);
+  const closePreview = useCallback(() => setPreviewedIndex(null), []);
+  const previewedFile = previewedIndex === null ? null : (files[previewedIndex] ?? null);
 
   /**
    * Thêm các tệp vừa chọn: bỏ tệp sai định dạng / quá dung lượng (ghi lí do), bỏ tệp trùng tên đã có.
@@ -103,15 +96,15 @@ export function FileAnswer({
 
       {files.length ? (
         <ul className={styles.fileList} aria-label="Các tệp đã chọn">
-          {files.map((file) => (
+          {files.map((file, index) => (
             <li key={file.id}>
-              <span className={styles.fileType}>{fileExtensionLabel(file.name)}</span>
+              <span className={styles.fileType}>{fileExtLabel(file.name)}</span>
               <button
                 type="button"
                 className={styles.fileName}
                 title={`Xem trước ${file.name}`}
                 aria-label={`Xem trước tệp ${file.name}`}
-                onClick={() => setPreviewedFile(file)}
+                onClick={() => setPreviewedIndex(index)}
               >
                 {file.name}
               </button>
@@ -134,7 +127,11 @@ export function FileAnswer({
         <p className={styles.emptyValue}>Chưa có tệp nào.</p>
       )}
 
-      <FilePreview file={previewedFile} onClose={closePreview} />
+      <FilePreview
+        file={previewedFile}
+        tabs={previewedIndex === null ? undefined : { label: 'Các tệp đã chọn', files, index: previewedIndex, onSelect: setPreviewedIndex }}
+        onClose={closePreview}
+      />
 
       {!readOnly && rejectedMessages.length > 0 && (
         <p id={rejectedId} className={styles.error} role="alert">

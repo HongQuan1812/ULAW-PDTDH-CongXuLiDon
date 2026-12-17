@@ -14,3 +14,5 @@
 .item:hover:not(:disabled){background:var(--hover)}
 .item:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
 .item:disabled{opacity:.5;cursor:not-allowed}
+/* dòng thông tin đầu menu (vd cỡ tệp, số trang ở trình xem tệp) */
+.note{margin:0 0 4px;padding:6px 12px 10px;border-bottom:1px solid var(--line);color:var(--muted);font-size:12.5px;line-height:1.45;max-width:300px;overflow-wrap:anywhere}

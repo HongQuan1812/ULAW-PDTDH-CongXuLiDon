@@ -1,6 +1,6 @@
 /* Nút "⋯" và menu thả xuống: gom các việc phụ của trang vào một chỗ cho đầu trang gọn (vd trình soạn loại đơn).
    Mỗi mục: biểu tượng + chữ; mục bị khóa thì mờ, rê chuột thấy lí do. Bấm mục thì đóng menu rồi làm việc của mục.
-   Bấm ra ngoài hoặc Esc thì đóng (như menu tài khoản). */
+   Bấm ra ngoài hoặc Esc thì đóng (như menu tài khoản). Đầu menu có thể có dòng thông tin (vd cỡ tệp ở trình xem tệp). */
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useCloseOnEscape } from '../lib/useCloseOnEscape';
 import styles from './MoreMenu.module.css';
@@ -27,9 +27,10 @@ export interface MoreMenuItem {
  * Nút ⋯ và menu thả xuống, canh phải theo nút.
  * @param items  các mục, theo thứ tự hiện; không có mục nào thì không hiện nút
  * @param label  tên của nút cho trình đọc màn hình, vd 'Thêm việc với loại đơn'
+ * @param note   dòng thông tin đầu menu (chữ nhỏ, không bấm được), vd '1,2 MB · 12 trang'; không có: không hiện
  * @returns      nút + menu khi đang mở
  */
-export function MoreMenu({ items, label }: { items: readonly MoreMenuItem[]; label: string }) {
+export function MoreMenu({ items, label, note }: { items: readonly MoreMenuItem[]; label: string; note?: string }) {
   const menuId = useId();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -92,6 +93,7 @@ export function MoreMenu({ items, label }: { items: readonly MoreMenuItem[]; lab
 
       {open && (
         <div ref={menuRef} id={menuId} role="menu" aria-label={label} className={styles.menu}>
+          {note && <p className={styles.note}>{note}</p>}
           {items.map((item) => (
             <button
               key={item.key}

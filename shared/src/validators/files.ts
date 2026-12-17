@@ -13,11 +13,28 @@ const PREVIEW_KIND_BY_EXTENSION: Record<string, PreviewKind> = {
 };
 
 /**
+ * Đuôi tệp, chữ thường.
+ * @param fileName  tên tệp, vd 'Bang-diem.PDF'
+ * @returns         vd 'pdf'; không có đuôi: ''
+ */
+export function fileExtension(fileName: string): string {
+  return fileName.includes('.') ? fileName.split('.').pop()!.toLowerCase() : '';
+}
+
+/**
+ * Nhãn đuôi tệp (cạnh tên tệp ở ô trả lời, thanh trên trình xem tệp).
+ * @param fileName  tên tệp, vd 'bang-diem.pdf'
+ * @returns         vd 'PDF'; không có đuôi: 'TỆP'
+ */
+export function fileExtLabel(fileName: string): string {
+  return fileExtension(fileName).toUpperCase() || 'TỆP';
+}
+
+/**
  * Cách xem trước của một tệp.
  * @param fileName  tên tệp, vd 'bang-diem.pdf'
  * @returns         loại xem trước; đuôi lạ, không có đuôi, .doc cũ thì 'none'
  */
 export function previewKindOf(fileName: string): PreviewKind {
-  const extension = fileName.includes('.') ? fileName.split('.').pop()!.toLowerCase() : '';
-  return PREVIEW_KIND_BY_EXTENSION[extension] ?? 'none';
+  return PREVIEW_KIND_BY_EXTENSION[fileExtension(fileName)] ?? 'none';
 }
