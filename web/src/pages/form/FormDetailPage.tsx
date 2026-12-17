@@ -8,11 +8,11 @@
    Loại đơn có mẫu xuất đơn thì có nút "Xuất đơn" ở đầu trang (điền đơn vào mẫu Word, xem trước rồi tải về).
    Cán bộ có quyền internalNotes thấy nút tròn Ghi chú nội bộ ở góc phải dưới (người nộp đơn không thấy).
    Các mục thông tin chung, người nộp đơn, người tiếp nhận, người xử lí, lịch sử thu gọn được (trình duyệt nhớ). Lịch sử cũ nhất ở trên. */
-import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 import { FORM_MESSAGES, can, canDecideOn, canDeleteForm, canEditForm, canReceiveForm, canTransferForm, deadlineDetailText, type FormDeadline, type FormDetail, type FormStatus } from '@ulaw/shared';
 import { useFormDetail } from '../../api/form';
-import { PAGE_PATH, personProfilePath, readOpenNotes, type ReturnState } from '../../app/paths';
+import { PAGE_PATH, formFlashKey, personProfilePath, readOpenNotes, type ReturnState } from '../../app/paths';
 import { Button } from '../../components/Button';
 import { LoadError, loadErrorMessage } from '../../components/LoadError';
 import { RefreshButton } from '../../components/RefreshButton';
@@ -30,6 +30,7 @@ import { useSaveFormChanges } from '../../features/form-renderer/useSaveFormChan
 import { ReceiveFormButton } from '../../features/receive/ReceiveFormButton';
 import { useUndoable } from '../../features/undo/UndoProvider';
 import { cancelUploads, startUploads, useReleaseDroppedUploads } from '../../features/uploads/tempUploads';
+import { flash } from '../../lib/flash';
 import { useMountedRef } from '../../lib/useMountedRef';
 import { EMPTY_TEXT, formatDateTime } from '../../lib/format';
 import { DecideBar } from './DecideBar';
@@ -126,6 +127,8 @@ export function FormDetailPage() {
   const { code = '' } = useParams();
   const formQuery = useFormDetail(code);
   const { backLabel, goBack } = useLeavePage();
+  // Ở trang này không chớp; rời trang thì bảng đơn cuộn tới dòng của đơn vừa mở và chớp dòng đó (như QLCV)
+  useEffect(() => () => flash([formFlashKey(code)], true), [code]);
 
   return (
     <div className={styles.page}>

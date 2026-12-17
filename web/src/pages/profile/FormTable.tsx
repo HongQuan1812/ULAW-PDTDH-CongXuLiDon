@@ -2,10 +2,10 @@
    cùng các cột thông tin đơn, tìm kiếm / Sắp xếp / Lọc,
    phân trang ở máy chủ (trạng thái do useServerTable giữ); bấm một dòng để mở trang chi tiết đơn.
    Nút › đầu dòng (và nút mở / đóng tất cả ở tiêu đề) sổ xuống phần xem nhanh ngay trong bảng (QuickView). */
-import { Fragment, useMemo, useState, type KeyboardEvent, type ReactElement, type ReactNode } from 'react';
+import { Fragment, useMemo, useRef, useState, type KeyboardEvent, type ReactElement, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { DEADLINE_STATE_FIELD_KEY, NOTE_COUNT_FIELD_KEY, can, type DeadlineState, type FormSummary } from '@ulaw/shared';
-import { formPath, PAGE_LABEL, type FormPageState } from '../../app/paths';
+import { formFlashKey, formPath, PAGE_LABEL, type FormPageState } from '../../app/paths';
 import { DeadlinePill, StatusPill } from '../../components/StatusPill';
 import { LoadError } from '../../components/LoadError';
 import { HeaderCell } from '../../components/table/HeaderCell';
@@ -16,6 +16,7 @@ import { displayText, type TableField } from '../../components/table/tableTools'
 import type { ServerTable } from '../../components/table/useServerTable';
 import { useAuth } from '../../features/auth/useAuth';
 import { NoteCountButton } from '../../features/form-notes/NoteCountButton';
+import { FLASH_CLASS, useFlashing } from '../../lib/flash';
 import { EMPTY_TEXT, formatDate } from '../../lib/format';
 import tableStyles from '../../components/table/table.module.css';
 import { QuickView } from './QuickView';
@@ -237,7 +238,7 @@ export function FormTable<Row extends FormSummary>({
                 const isOpen = openCodes.has(form.code);
                 return (
                   <Fragment key={form.code}>
-                    <tr className={tableStyles.rowLink} tabIndex={0} onClick={() => openForm(form.code)} onKeyDown={(event) => openOnEnter(event, form.code)}>
+                    <FormRow code={form.code} onOpen={() => openForm(form.code)} onKeyDown={(event) => openOnEnter(event, form.code)}>
                       <td className={quickStyles.expandCell}>
                         <button
                           type="button"
@@ -259,7 +260,7 @@ export function FormTable<Row extends FormSummary>({
                           <span className={tableStyles.goLabel}>Chi tiết ›</span>
                         </span>
                       </td>
-                    </tr>
+                    </FormRow>
                     {isOpen && (
                       <tr>
                         <td className={quickStyles.detailCell} />
@@ -286,6 +287,34 @@ export function FormTable<Row extends FormSummary>({
         loading={isPageLoading}
       />
     </>
+  );
+}
+
+/**
+ * Dòng của một đơn (bấm để mở): rời trang chi tiết của đơn này thì dòng cuộn vào tầm nhìn và chớp lên.
+ * @param code       mã đơn
+ * @param onOpen     mở trang chi tiết đơn
+ * @param onKeyDown  phím trên dòng (Enter để mở)
+ * @param children   các ô của dòng
+ * @returns          thẻ <tr>
+ */
+function FormRow({
+  code,
+  onOpen,
+  onKeyDown,
+  children,
+}: {
+  code: string;
+  onOpen: () => void;
+  onKeyDown: (event: KeyboardEvent<HTMLTableRowElement>) => void;
+  children: ReactNode;
+}) {
+  const rowRef = useRef<HTMLTableRowElement>(null);
+  const flashing = useFlashing(formFlashKey(code), rowRef);
+  return (
+    <tr ref={rowRef} className={`${tableStyles.rowLink} ${flashing ? FLASH_CLASS : ''}`} tabIndex={0} onClick={onOpen} onKeyDown={onKeyDown}>
+      {children}
+    </tr>
   );
 }
 

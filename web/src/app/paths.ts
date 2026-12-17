@@ -65,6 +65,15 @@ export function formPath(code: string): string {
   return `/don/${encodeURIComponent(code)}`;
 }
 
+/**
+ * Khóa chớp sáng của một lá đơn (lib/flash.ts): rời trang chi tiết đơn thì dòng của đơn đó trong bảng đơn chớp lên.
+ * @param code  mã đơn
+ * @returns     vd 'don:XMR-2026-001-00001'
+ */
+export function formFlashKey(code: string): string {
+  return `don:${code}`;
+}
+
 /** Trình soạn loại đơn, khai báo trong router: /soan-don/<mã loại đơn>. */
 export const FORM_TYPE_EDITOR_ROUTE = '/soan-don/:formTypeId';
 
