@@ -1,14 +1,18 @@
-/* Mục "Đơn phụ trách": mọi đơn một cán bộ là người tiếp nhận hoặc người xử lí,
+/* Khung "Đơn phụ trách": mọi đơn một cán bộ là người tiếp nhận hoặc người xử lí,
    tải từng trang. Bên phải bảng có 2 cột Người tiếp nhận / Người xử lí, ngăn bằng đường kẻ dọc.
-   Có ở trang Thông tin cá nhân của cán bộ (vai trò có quyền decide), và ở trang thông tin của một cán bộ khác
-   khi người xem có quyền viewAll. */
+   Trên bảng: khung thống kê Theo tình trạng hạn (như Quản lí đơn, nhưng chỉ đếm đơn phụ trách của cán bộ này), bấm hàng để lọc bảng;
+   Là trang con "Đơn phụ trách" của trang Thông tin cá nhân (vai trò có quyền decide),
+   và của trang thông tin một cán bộ khác khi người xem có quyền viewAll. */
 import { useMemo } from 'react';
-import { HANDLED_FORM_LIST_FIELDS, type HandledFormSummary } from '@ulaw/shared';
-import { HANDLED_FORMS_SOURCE } from '../../api/forms';
+import { DEADLINE_STATE_FIELD_KEY, HANDLED_FORM_LIST_FIELDS, type HandledFormSummary } from '@ulaw/shared';
+import { HANDLED_FORMS_SOURCE, useDeadlineStateCounts } from '../../api/forms';
 import type { ListSource } from '../../api/lists';
 import { personHandledFormsSource } from '../../api/profile';
+import { PROFILE_SUBPAGE_LABEL } from '../../app/paths';
 import { RefreshButton } from '../../components/RefreshButton';
-import { useServerTable } from '../../components/table/useServerTable';
+import { equalsFilterValue, toggleEqualsFilter } from '../../components/table/tableTools';
+import { useServerTable, useTableFilters } from '../../components/table/useServerTable';
+import { DeadlineStatsCard, StatsPanel } from '../forms/FormStatsPanel';
 import { FORM_PAGE_SIZE, FormTable } from './FormTable';
 import styles from './ProfilePage.module.css';
 
@@ -28,61 +32,72 @@ export function HandledForms() {
 
 /**
  * Mục "Đơn phụ trách" của một cán bộ khác (trang thông tin người khác).
- * @param userId     id cán bộ
- * @param pageLabel  tên trang đang xem, để trang chi tiết đơn có nút "‹ Quay lại <tên trang>"
- * @returns          khung có tiêu đề và bảng đơn phụ trách
+ * @param userId  id cán bộ
+ * @returns       khung có tiêu đề và bảng đơn phụ trách
  */
-export function PersonHandledForms({ userId, pageLabel }: { userId: string; pageLabel: string }) {
+export function PersonHandledForms({ userId }: { userId: string }) {
   const source = useMemo(() => personHandledFormsSource(userId), [userId]);
   return (
     <HandledFormsSection
       source={source}
       tableId="person.handledForms"
       emptyText="Cán bộ này chưa tiếp nhận hay phụ trách đơn nào."
-      pageLabel={pageLabel}
     />
   );
 }
 
 /**
- * Khung "Đơn phụ trách": tiêu đề, nút ↻ và bảng.
+ * Khung thống kê theo tình trạng hạn và khung "Đơn phụ trách": tiêu đề, nút ↻ và bảng.
  * @param source     nguồn của bảng (đơn phụ trách của mình, hoặc của một cán bộ khác)
  * @param tableId    tên bảng, để nhớ cách xem
  * @param emptyText  câu khi chưa có đơn nào
- * @param pageLabel  tên trang đang xem (không bắt buộc), cho nút quay lại ở trang chi tiết đơn
- * @returns          khung có tiêu đề và bảng
+ * @returns          khung thống kê; khung có tiêu đề và bảng
  */
 function HandledFormsSection({
   source,
   tableId,
   emptyText,
-  pageLabel,
 }: {
   source: ListSource<HandledFormSummary>;
   tableId: string;
   emptyText: string;
-  pageLabel?: string;
 }) {
-  const formsTable = useServerTable({ tableId, source, pageSize: FORM_PAGE_SIZE });
+  // Điều kiện lọc do khung giữ, để bấm hàng thống kê là lọc bảng
+  const [filters, setFilters] = useTableFilters(tableId);
+  const formsTable = useServerTable({ tableId, source, pageSize: FORM_PAGE_SIZE, filters, onFiltersChange: setFilters });
+
+  // Thống kê theo tình trạng hạn trên các đơn của danh sách này
+  const { query: countsQuery, counts: byDeadline } = useDeadlineStateCounts(source);
+  const activeDeadlineState = equalsFilterValue(filters, DEADLINE_STATE_FIELD_KEY);
 
   return (
-    <section className={`${styles.card} ${styles.tableCard}`} aria-labelledby="handled-forms-title">
-      <div className={styles.sectionHead}>
-        <div className={styles.titleGroup}>
-          <h2 id="handled-forms-title">Đơn phụ trách</h2>
-          <RefreshButton query={formsTable.pageQuery} label="Đơn phụ trách" size="small" />
+    <>
+      <StatsPanel>
+        <DeadlineStatsCard
+          query={countsQuery}
+          byDeadline={byDeadline}
+          activeDeadlineState={activeDeadlineState}
+          onToggleDeadlineState={(state) => setFilters((rules) => toggleEqualsFilter(rules, DEADLINE_STATE_FIELD_KEY, state))}
+        />
+      </StatsPanel>
+      <section className={`${styles.card} ${styles.tableCard}`} aria-labelledby="handled-forms-title">
+        <div className={styles.sectionHead}>
+          <div className={styles.titleGroup}>
+            <h1 id="handled-forms-title">{PROFILE_SUBPAGE_LABEL.handled}</h1>
+            <RefreshButton query={formsTable.pageQuery} label={PROFILE_SUBPAGE_LABEL.handled} size="small" />
+          </div>
         </div>
-      </div>
 
-      <FormTable
-        table={formsTable}
-        fields={HANDLED_FORM_LIST_FIELDS}
-        searchPlaceholder="Tìm theo mã đơn, trạng thái, người tiếp nhận, người xử lí"
-        searchLabel="Tìm đơn phụ trách"
-        emptyText={emptyText}
-        groupStartKey="receiver"
-        pageLabel={pageLabel}
-      />
-    </section>
+        <FormTable
+          table={formsTable}
+          fields={HANDLED_FORM_LIST_FIELDS}
+          searchPlaceholder="Tìm theo mã đơn, trạng thái, người tiếp nhận, người xử lí"
+          searchLabel="Tìm đơn phụ trách"
+          emptyText={emptyText}
+          groupStartKey="receiver"
+          pageLabel={PROFILE_SUBPAGE_LABEL.handled}
+        />
+      </section>
+    </>
   );
 }

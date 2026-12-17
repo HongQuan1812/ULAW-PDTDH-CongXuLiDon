@@ -24,13 +24,41 @@
 /* ---------- mục Đơn đã nộp: khung không đệm, bảng sát mép ---------- */
 .tableCard{padding:0}
 .sectionHead{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:24px 24px 0}
-.sectionHead h2{font-size:17px;font-weight:600;min-width:0}
+.sectionHead :is(h1,h2){font-size:17px;font-weight:600;min-width:0}
 /* tiêu đề không bị bóp xuống dòng; cụm nút bên phải không đủ chỗ thì cả cụm xuống dòng, các nút vẫn đứng chung một hàng */
 .sectionHead>.titleGroup{min-width:max-content}
 .headActions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-left:auto}
 /* nút thêm / tạo mới (+) đứng sau cùng; điện thoại: ở góc phải hàng tiêu đề, cụm nút khác xuống hàng dưới */
 .headAdd{display:flex;align-items:center;margin-left:auto}
 .headActions+.headAdd{margin-left:0}
+
+/* ---------- lưới thẻ dưới thẻ thông tin (ProfileGallery), theo thẻ số liệu của app Quản lý công việc ---------- */
+.gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:16px}
+/* mỗi thẻ: link + nút ở góc phải trên; 3 dòng (đầu thẻ · thanh · danh sách) theo lưới cha để các thẻ cùng hàng thẳng hàng */
+.galleryTile{position:relative;display:grid;grid-template-columns:minmax(0,1fr);grid-row:span 3;grid-template-rows:subgrid}
+.galleryCard{grid-row:1/-1;display:grid;grid-template-rows:subgrid;gap:12px;align-content:start;padding:18px 20px 20px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);color:var(--fg);text-decoration:none;transition:border-color .15s,box-shadow .15s}
+.galleryCard:hover{border-color:var(--line-2);box-shadow:var(--shadow)}
+.galleryCard:hover .galleryName{text-decoration:underline;text-underline-offset:3px}
+.galleryCard:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.galleryHead{display:flex;align-items:center;gap:12px;min-width:0}
+/* chừa chỗ cho nút ở góc */
+.galleryTile:has(>.galleryAction) .galleryHead{padding-right:52px}
+.galleryIcon{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent)}
+.galleryName{flex:1;min-width:0;font-size:16px;font-weight:600}
+.galleryTotal{flex:none;white-space:nowrap;font-size:13px;color:var(--muted)}
+.galleryAction{position:absolute;top:17px;right:18px}
+/* nút chỉ có icon: tròn như nút + khi hẹp */
+.galleryAction>button{padding:0 12px;flex:none}
+/* thanh chia đoạn: mỗi trạng thái một đoạn dài theo số đơn */
+.galleryBar{display:flex;gap:2px;height:8px;border-radius:999px;overflow:hidden;align-self:center}
+.galleryBar i{min-width:4px}
+.galleryBarEmpty{background:var(--surface-2)}
+.galleryList{display:grid;gap:6px;align-content:start}
+.galleryRow{display:grid;grid-template-columns:10px minmax(0,1fr) auto;align-items:center;gap:8px;font-size:13.5px}
+.galleryRow b{font-variant-numeric:tabular-nums}
+.galleryDot{width:10px;height:10px;border-radius:50%}
+.galleryEmpty{color:var(--muted);font-size:13px}
+/* số cần chú ý dưới danh sách, vd "21 quá hạn" */
 
 /* ---------- mục "Thông tin sinh viên" trong khung "Thông tin" ---------- */
 .sheetIntro{color:var(--muted);font-size:13px}
@@ -61,5 +89,9 @@
   .sectionHead:has(> .headAdd)>.headActions{order:1;flex-basis:100%}
   .headActions+.headAdd{margin-left:auto}
   .idHead{gap:12px}
+  /* lưới thẻ: mỗi thẻ một hàng, đầu thẻ vẫn như màn hình rộng */
+  .gallery{grid-template-columns:minmax(0,1fr);gap:12px}
+  .galleryCard{padding:16px}
+  .galleryAction{top:15px;right:14px}
 }
 @media (prefers-reduced-motion:reduce){.studentOption{transition:none}}

@@ -1,14 +1,17 @@
-/* Thanh ngang "Theo tình trạng hạn" ở khung thống kê Quản lí đơn.
+/* Thanh ngang "Theo tình trạng hạn" ở khung thống kê Quản lí đơn, Đơn phụ trách.
    Mỗi tình trạng một hàng: tên, thanh dài theo phần trăm (màu như nhãn tình trạng hạn ở bảng: Quá hạn đỏ, Sắp tới hạn vàng…, Không có hạn xám),
    số đơn, phần trăm. Đủ 6 tình trạng (kể cả chưa có đơn, để vẫn bấm lọc được).
    Bấm một hàng thì lọc bảng bên dưới; bấm lại để bỏ lọc. */
-import { DEADLINE_STATES, DEADLINE_STATE_LABEL, type DeadlineState, type FormStats } from '@ulaw/shared';
+import { DEADLINE_STATES, DEADLINE_STATE_LABEL, type DeadlineState } from '@ulaw/shared';
 import { percentText } from '../../components/DonutChart';
 import { DEADLINE_STATE_COLOR } from '../../components/StatusPill';
 import styles from './FormStatsPanel.module.css';
 
 interface DeadlineBarsProps {
-  stats: FormStats;
+  /** Số đơn theo tình trạng hạn */
+  byDeadline: Record<DeadlineState, number>;
+  /** Tổng số đơn, để tính phần trăm */
+  total: number;
   /** Tình trạng hạn đang lọc ở bảng (null = không lọc) */
   activeDeadlineState: string | null;
   /** Bấm một tình trạng hạn */
@@ -20,13 +23,13 @@ interface DeadlineBarsProps {
  * @param props  xem DeadlineBarsProps
  * @returns      danh sách hàng; mỗi hàng là nút bấm để lọc bảng
  */
-export function DeadlineBars({ stats, activeDeadlineState, onToggleDeadlineState }: DeadlineBarsProps) {
+export function DeadlineBars({ byDeadline, total, activeDeadlineState, onToggleDeadlineState }: DeadlineBarsProps) {
   return (
     <ul className={styles.deadlineBars}>
       {DEADLINE_STATES.map((state) => {
         const name = DEADLINE_STATE_LABEL[state];
-        const count = stats.byDeadline[state];
-        const share = stats.total ? count / stats.total : 0;
+        const count = byDeadline[state];
+        const share = total ? count / total : 0;
         const isOn = activeDeadlineState === state;
         return (
           <li key={state}>

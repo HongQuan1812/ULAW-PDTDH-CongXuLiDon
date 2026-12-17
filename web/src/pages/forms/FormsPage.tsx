@@ -3,15 +3,14 @@
    tìm kiếm / Sắp xếp / Lọc / phân trang ở máy chủ, dùng chung với các bảng đơn khác.
    Cột "Thời gian tiếp nhận" có nút Tiếp nhận cho đơn đang chờ; nút Hiện CCCD (đầu thẻ) bỏ che số CCCD
    của những người đang có trên trang bảng. Màn hình hẹp: nút Thống kê ở đầu khung mở các khung thống kê (FormStatsPanel). */
-import { useMemo, useState, type ReactElement } from 'react';
+import { useMemo, type ReactElement } from 'react';
 import { DEADLINE_STATE_FIELD_KEY, MANAGED_FORM_LIST_FIELDS, canReceiveForm, type ManagedFormSummary } from '@ulaw/shared';
 import { ALL_FORMS_SOURCE, useApplicantCccds, useFormStats } from '../../api/forms';
 import { RefreshButton } from '../../components/RefreshButton';
 import { useCccdToggle } from '../../components/table/CccdToggleButton';
 import { Highlight } from '../../components/table/Highlight';
-import { readTableState } from '../../components/table/tableStateStore';
-import { createFilterGroup, equalsFilterValue, toggleEqualsFilter, type FilterGroup, type TableField } from '../../components/table/tableTools';
-import { useServerTable } from '../../components/table/useServerTable';
+import { equalsFilterValue, toggleEqualsFilter, type TableField } from '../../components/table/tableTools';
+import { useServerTable, useTableFilters } from '../../components/table/useServerTable';
 import { useAuth } from '../../features/auth/useAuth';
 import { ReceiveFormButton } from '../../features/receive/ReceiveFormButton';
 import { EMPTY_TEXT, formatDateTime, formatPhone } from '../../lib/format';
@@ -34,7 +33,7 @@ export function FormsPage() {
   const statsLayout = useFormStatsLayout();
 
   // Điều kiện lọc của bảng do trang giữ, để ô thống kê bấm được là lọc bảng (bắt đầu từ cách xem đã nhớ)
-  const [filters, setFilters] = useState<FilterGroup>(() => readTableState(TABLE_ID)?.filters ?? createFilterGroup());
+  const [filters, setFilters] = useTableFilters(TABLE_ID);
   const formsTable = useServerTable({
     tableId: TABLE_ID,
     source: ALL_FORMS_SOURCE,

@@ -2,13 +2,13 @@
    - đơn của mình: #/nop-don/<mã loại đơn>, mở từ trang Thông tin cá nhân;
    - nộp thay (Admin): #/ho-so/<id người nộp đơn>/nop-don/<mã loại đơn>, mở từ trang thông tin người đó.
    Gồm: nội dung đơn theo cấu trúc loại đơn, khung "Thông tin đơn" bên phải, hàng nút dính đáy có ô cam đoan.
-   Gửi đơn: gửi câu trả lời và mọi tệp trong một lần; xong thì về trang thông tin của người nộp đơn, đơn mới nằm trong "Đơn đã nộp". */
+   Gửi đơn: gửi câu trả lời và mọi tệp trong một lần; xong thì về trang "Đơn đã nộp" của người nộp đơn. */
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useNavigationType, useParams } from 'react-router';
 import { FORM_MESSAGES, type FormTypeForSubmit } from '@ulaw/shared';
 import { useFormType } from '../../api/form-types';
 import { useMyProfile, usePersonProfile } from '../../api/profile';
-import { PAGE_LABEL, PAGE_PATH, PERSON_PROFILE_LABEL, personProfilePath, type ReturnState } from '../../app/paths';
+import { PAGE_PATH, PROFILE_SUBPAGE_LABEL, personProfilePath, profileSubpagePath, type ReturnState } from '../../app/paths';
 import { Button } from '../../components/Button';
 import { LoadError, loadErrorMessage } from '../../components/LoadError';
 import { RefreshButton } from '../../components/RefreshButton';
@@ -41,13 +41,12 @@ export function NewFormPage() {
   const navigate = useNavigate();
   const { backLabel, goBack, previousPageLabel } = useLeavePage();
 
-  // Gửi đơn xong: về trang thông tin của người nộp đơn (của mình: Thông tin cá nhân; nộp thay: trang người đó).
+  // Gửi đơn xong: về trang "Đơn đã nộp" của người nộp đơn (của mình: trong Thông tin cá nhân; nộp thay: trong trang người đó).
   // Trang trước chính là trang đó thì lùi lại như nút Back, không thì thay trang nộp đơn trong lịch sử,
   // để bấm Back không mở lại lá đơn đã gửi
-  const [ownerPageLabel, ownerPagePath] = applicantId
-    ? [PERSON_PROFILE_LABEL, personProfilePath(applicantId)]
-    : [PAGE_LABEL.profile, PAGE_PATH.profile];
-  const leaveAfterSubmit = () => (previousPageLabel === ownerPageLabel ? navigate(-1) : navigate(ownerPagePath, { replace: true }));
+  const ownerPagePath = profileSubpagePath(applicantId ? personProfilePath(applicantId) : PAGE_PATH.profile, 'submitted');
+  const leaveAfterSubmit = () =>
+    previousPageLabel === PROFILE_SUBPAGE_LABEL.submitted ? navigate(-1) : navigate(ownerPagePath, { replace: true });
 
   return (
     <div className={styles.page}>

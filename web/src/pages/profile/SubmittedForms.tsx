@@ -1,40 +1,73 @@
-/* Mục "Đơn đã nộp" trên trang Thông tin cá nhân:
-   bảng các đơn của mình, tải từng trang. Nút "Nộp đơn mới" mở hộp "Chọn loại đơn". */
-import { FORM_LIST_FIELDS } from '@ulaw/shared';
-import { MY_FORMS_SOURCE } from '../../api/forms';
-import { PAGE_LABEL } from '../../app/paths';
-import { useCan } from '../../features/auth/useAuth';
+/* Khung "Đơn đã nộp": bảng các đơn một người đã nộp, tải từng trang. Nút "Nộp đơn mới" mở hộp "Chọn loại đơn".
+   Trên bảng: khung thống kê Theo trạng thái (như Quản lí đơn, nhưng chỉ đếm đơn của người này), bấm ô để lọc bảng;
+   Dùng ở trang con "Đơn đã nộp" của trang thông tin của mình và của người khác. */
+import type { ReactNode } from 'react';
+import { FORM_LIST_FIELDS, type FormSummary } from '@ulaw/shared';
+import { useFormStatusCounts } from '../../api/forms';
+import type { ListSource } from '../../api/lists';
+import { PROFILE_SUBPAGE_LABEL } from '../../app/paths';
 import { RefreshButton } from '../../components/RefreshButton';
-import { useServerTable } from '../../components/table/useServerTable';
+import { equalsFilterValue, toggleEqualsFilter } from '../../components/table/tableTools';
+import { useServerTable, useTableFilters } from '../../components/table/useServerTable';
+import { StatsPanel, StatusStatsCard } from '../forms/FormStatsPanel';
 import { FORM_PAGE_SIZE, FormTable } from './FormTable';
-import { NewFormButton } from './NewFormButton';
 import styles from './ProfilePage.module.css';
 
 /**
- * Mục "Đơn đã nộp".
- * @returns  khung có tiêu đề, nút Nộp đơn mới (nếu có quyền nộp đơn), bảng đơn
+ * Khung "Đơn đã nộp".
+ * @param source         nguồn của bảng (đơn của mình, hoặc của một người khác)
+ * @param tableId        tên bảng, để nhớ cách xem
+ * @param newFormButton  nút "Nộp đơn mới" (không có quyền nộp thì bỏ trống)
+ * @param emptyText      câu khi chưa có đơn nào
+ * @returns              khung thống kê theo trạng thái; khung có tiêu đề, nút Nộp đơn mới, bảng đơn
  */
-export function SubmittedForms() {
-  const canSubmit = useCan('submit');
-  const formsTable = useServerTable({ tableId: 'profile.submittedForms', source: MY_FORMS_SOURCE, pageSize: FORM_PAGE_SIZE });
+export function SubmittedFormsSection({
+  source,
+  tableId,
+  newFormButton,
+  emptyText,
+}: {
+  source: ListSource<FormSummary>;
+  tableId: string;
+  newFormButton?: ReactNode;
+  emptyText: string;
+}) {
+  // Điều kiện lọc do khung giữ, để bấm ô thống kê là lọc bảng
+  const [filters, setFilters] = useTableFilters(tableId);
+  const formsTable = useServerTable({ tableId, source, pageSize: FORM_PAGE_SIZE, filters, onFiltersChange: setFilters });
+
+  // Thống kê theo trạng thái trên các đơn của danh sách này
+  const { query: countsQuery, counts: byStatus } = useFormStatusCounts(source);
+  const activeStatus = equalsFilterValue(filters, 'status');
 
   return (
-    <section className={`${styles.card} ${styles.tableCard}`} aria-labelledby="submitted-forms-title">
-      <div className={styles.sectionHead}>
-        <div className={styles.titleGroup}>
-          <h2 id="submitted-forms-title">Đơn đã nộp</h2>
-          <RefreshButton query={formsTable.pageQuery} label="Đơn đã nộp" size="small" />
+    <>
+      <StatsPanel>
+        <StatusStatsCard
+          query={countsQuery}
+          byStatus={byStatus}
+          activeStatus={activeStatus}
+          onToggleStatus={(status) => setFilters((rules) => toggleEqualsFilter(rules, 'status', status))}
+        />
+      </StatsPanel>
+      <section className={`${styles.card} ${styles.tableCard}`} aria-labelledby="submitted-forms-title">
+        <div className={styles.sectionHead}>
+          <div className={styles.titleGroup}>
+            <h1 id="submitted-forms-title">{PROFILE_SUBPAGE_LABEL.submitted}</h1>
+            <RefreshButton query={formsTable.pageQuery} label={PROFILE_SUBPAGE_LABEL.submitted} size="small" />
+          </div>
+          {newFormButton}
         </div>
-        {canSubmit && <NewFormButton previousPageLabel={PAGE_LABEL.profile} />}
-      </div>
 
-      <FormTable
-        table={formsTable}
-        fields={FORM_LIST_FIELDS}
-        searchPlaceholder="Tìm theo mã đơn, loại đơn, ngày nộp, trạng thái"
-        searchLabel="Tìm đơn đã nộp"
-        emptyText={canSubmit ? 'Chưa có đơn nào. Bấm “Nộp đơn mới” để tạo đơn.' : 'Chưa có đơn nào.'}
-      />
-    </section>
+        <FormTable
+          table={formsTable}
+          fields={FORM_LIST_FIELDS}
+          searchPlaceholder="Tìm theo mã đơn, loại đơn, ngày nộp, trạng thái"
+          searchLabel="Tìm đơn đã nộp"
+          emptyText={emptyText}
+          pageLabel={PROFILE_SUBPAGE_LABEL.submitted}
+        />
+      </section>
+    </>
   );
 }

@@ -1,5 +1,5 @@
-/* Trang Thông tin cá nhân (bước 3): thẻ ảnh đại diện + họ tên (thông tin khác trong khung "Thông tin"), mục "Đơn đã nộp",
-   và mục "Đơn phụ trách" (chỉ vai trò được xử lí đơn). */
+/* Trang Thông tin cá nhân (bước 3): thẻ ảnh đại diện + họ tên (thông tin khác trong khung "Thông tin"),
+   dưới là lưới thẻ dẫn tới trang con "Đơn đã nộp" và "Đơn phụ trách" (chỉ vai trò được xử lí đơn). */
 import { useCallback, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import type { UseMutationResult, UseQueryResult } from '@tanstack/react-query';
@@ -21,10 +21,11 @@ import { RefreshButton } from '../../components/RefreshButton';
 import { EMPTY_TEXT, formatPhone } from '../../lib/format';
 import { AccountDialog } from '../../features/accounts/AccountDialog';
 import { useAuth, useCan } from '../../features/auth/useAuth';
-import { readPreviousPageLabel } from '../../app/paths';
+import { PAGE_LABEL, PAGE_PATH, readPreviousPageLabel } from '../../app/paths';
+import { HANDLED_FORMS_SOURCE, MY_FORMS_SOURCE } from '../../api/forms';
 import { FormInfoSection, PanelSection, PanelSheet } from '../form/FormInfoPanel';
-import { HandledForms } from './HandledForms';
-import { SubmittedForms } from './SubmittedForms';
+import { DEADLINE_STATE_PARTS, FORM_STATUS_PARTS, FormBreakdown, FormTotal, ProfileGallery } from './ProfileGallery';
+import { NewFormButton } from './NewFormButton';
 import styles from './ProfilePage.module.css';
 import { BackButton } from '../../components/BackButton';
 
@@ -34,13 +35,14 @@ const LOAD_FAILED_TEXT = 'Không tải được thông tin cá nhân.';
 /**
  * Tải hồ sơ của mình rồi vẽ trang. Các bảng đơn tải riêng, không chờ hồ sơ.
  * Đã có hồ sơ thì luôn hiện hồ sơ, kể cả khi lần tải lại sau đó bị lỗi (lỗi đó báo bằng toast).
- * @returns  giao diện trang: thẻ thông tin (đang tải / lỗi / thông tin), mục Đơn đã nộp,
- *           và mục Đơn phụ trách nếu vai trò có quyền decide;
+ * @returns  giao diện trang: thẻ thông tin (đang tải / lỗi / thông tin), lưới thẻ: Đơn đã nộp,
+ *           và Đơn phụ trách nếu vai trò có quyền decide;
  *           mở từ trang đơn ("Xem hồ sơ ›") thì có thêm nút "‹ Quay lại đơn đang soạn" ở đầu trang
  */
 export function ProfilePage() {
   const profileQuery = useMyProfile();
   const canHandleForms = useCan('decide');
+  const canSubmit = useCan('submit');
   const navigate = useNavigate();
   const previousPageLabel = readPreviousPageLabel(useLocation().state);
 
@@ -62,8 +64,27 @@ export function ProfilePage() {
           <RefreshButton query={profileQuery} label="thông tin cá nhân" />
         </section>
       )}
-      <SubmittedForms />
-      {canHandleForms && <HandledForms />}
+      <ProfileGallery
+        profilePath={PAGE_PATH.profile}
+        profileLabel={PAGE_LABEL.profile}
+        tiles={[
+          {
+            subpage: 'submitted',
+            total: <FormTotal source={MY_FORMS_SOURCE} parts={FORM_STATUS_PARTS} />,
+            body: <FormBreakdown source={MY_FORMS_SOURCE} parts={FORM_STATUS_PARTS} />,
+            action: canSubmit && <NewFormButton previousPageLabel={PAGE_LABEL.profile} iconOnly />,
+          },
+          ...(canHandleForms
+            ? [
+                {
+                  subpage: 'handled' as const,
+                  total: <FormTotal source={HANDLED_FORMS_SOURCE} parts={DEADLINE_STATE_PARTS} />,
+                  body: <FormBreakdown source={HANDLED_FORMS_SOURCE} parts={DEADLINE_STATE_PARTS} />,
+                },
+              ]
+            : []),
+        ]}
+      />
     </div>
   );
 }

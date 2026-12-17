@@ -4,21 +4,19 @@
    (dùng chung với trang của mình; thông tin sinh viên tải riêng, database trường lỗi thì chỉ phần đó báo lỗi).
    Có quyền editApplicant (Admin) thì có nút "Sửa thông tin" (cùng hộp với nút Sửa ở Quản lí tài khoản)
    và chọn được MSSV chính trong khung "Thông tin".
-   Có quyền submitForApplicant (Admin) thì mục "Đơn đã nộp" có nút "Nộp đơn mới" để nộp đơn thay cho người đó.
-   Người đó là cán bộ (vai trò có quyền decide) và người xem có quyền viewAll thì có thêm mục "Đơn phụ trách". */
+   Dưới thẻ là lưới thẻ dẫn tới trang con "Đơn đã nộp" (Admin có nút "Nộp đơn mới" để nộp thay cho người đó),
+   và "Đơn phụ trách" khi người đó là cán bộ (vai trò có quyền decide) và người xem có quyền viewAll. */
 import { useMemo, useState } from 'react';
 import { useNavigate, useLocation, useParams } from 'react-router';
-import { FORM_LIST_FIELDS, can, type Account, type Profile } from '@ulaw/shared';
-import { personFormsSource, usePersonProfile, usePersonStudents, useSetPersonMainStudent } from '../../api/profile';
+import { can, type Account, type Profile } from '@ulaw/shared';
+import { personFormsSource, personHandledFormsSource, usePersonProfile, usePersonStudents, useSetPersonMainStudent } from '../../api/profile';
 import { Avatar } from '../../components/Avatar';
 import { LoadError, loadErrorMessage } from '../../components/LoadError';
 import { RefreshButton } from '../../components/RefreshButton';
-import { PERSON_PROFILE_LABEL, readPreviousPageLabel } from '../../app/paths';
+import { PERSON_PROFILE_LABEL, personProfilePath, readPreviousPageLabel } from '../../app/paths';
 import { useCan } from '../../features/auth/useAuth';
 import { AccountDialog } from '../../features/accounts/AccountDialog';
-import { useServerTable } from '../../components/table/useServerTable';
-import { FORM_PAGE_SIZE, FormTable } from './FormTable';
-import { PersonHandledForms } from './HandledForms';
+import { DEADLINE_STATE_PARTS, FORM_STATUS_PARTS, FormBreakdown, FormTotal, ProfileGallery } from './ProfileGallery';
 import { NewFormButton } from './NewFormButton';
 import { EditInfoButton, InfoButton, ProfileInfoSheet } from './ProfilePage';
 import styles from './ProfilePage.module.css';
@@ -29,24 +27,24 @@ const LOAD_FAILED_TEXT = 'Không tải được thông tin người nộp đơn.
 
 /**
  * Tải hồ sơ và các đơn đã nộp của người trong đường dẫn rồi vẽ trang (sửa, chọn MSSV chính, nộp thay: theo quyền).
- * @returns  thẻ thông tin (đang tải / lỗi / thông tin) và mục "Đơn đã nộp"
+ * @returns  thẻ thông tin (đang tải / lỗi / thông tin) và lưới thẻ dẫn tới trang con
  */
 export function PersonProfilePage() {
   const { userId = '' } = useParams();
   const profileQuery = usePersonProfile(userId);
   const studentsQuery = usePersonStudents(userId);
   const formsSource = useMemo(() => personFormsSource(userId), [userId]);
-  const formsTable = useServerTable({ tableId: 'person.submittedForms', source: formsSource, pageSize: FORM_PAGE_SIZE });
   const navigate = useNavigate();
   const previousPageLabel = readPreviousPageLabel(useLocation().state);
   const profile = profileQuery.data;
   const canEdit = useCan('editApplicant');
-  const canSubmitForApplicant = useCan('submitForApplicant');
   const canViewAll = useCan('viewAll');
+  const canSubmitForApplicant = useCan('submitForApplicant');
   const [editOpen, setEditOpen] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
   const setMainStudent = useSetPersonMainStudent(userId);
-  // Mục "Đơn phụ trách": người đó là cán bộ và người xem được xem mọi đơn
+  const handledFormsSource = useMemo(() => personHandledFormsSource(userId), [userId]);
+  // Thẻ "Đơn phụ trách": người đó là cán bộ và người xem được xem mọi đơn
   const showHandledForms = !!profile && can(profile.role, 'decide') && canViewAll;
 
   return (
@@ -94,25 +92,27 @@ export function PersonProfilePage() {
         )}
       </section>
 
-      <section className={`${styles.card} ${styles.tableCard}`} aria-labelledby="person-forms-title">
-        <div className={styles.sectionHead}>
-          <div className={styles.titleGroup}>
-            <h2 id="person-forms-title">Đơn đã nộp</h2>
-            <RefreshButton query={formsTable.pageQuery} label="Đơn đã nộp" size="small" />
-          </div>
-          {canSubmitForApplicant && <NewFormButton applicantId={userId} previousPageLabel={PERSON_PROFILE_LABEL} />}
-        </div>
-        <FormTable
-          table={formsTable}
-          fields={FORM_LIST_FIELDS}
-          searchPlaceholder="Tìm theo mã đơn, loại đơn, ngày nộp, trạng thái"
-          searchLabel="Tìm đơn đã nộp"
-          emptyText={canSubmitForApplicant ? 'Chưa có đơn nào. Bấm “Nộp đơn mới” để nộp đơn thay cho người này.' : 'Chưa có đơn nào.'}
-          pageLabel={PERSON_PROFILE_LABEL}
-        />
-      </section>
-
-      {showHandledForms && <PersonHandledForms userId={userId} pageLabel={PERSON_PROFILE_LABEL} />}
+      <ProfileGallery
+        profilePath={personProfilePath(userId)}
+        profileLabel={PERSON_PROFILE_LABEL}
+        tiles={[
+          {
+            subpage: 'submitted',
+            total: <FormTotal source={formsSource} parts={FORM_STATUS_PARTS} />,
+            body: <FormBreakdown source={formsSource} parts={FORM_STATUS_PARTS} />,
+            action: canSubmitForApplicant && <NewFormButton applicantId={userId} previousPageLabel={PERSON_PROFILE_LABEL} iconOnly />,
+          },
+          ...(showHandledForms
+            ? [
+                {
+                  subpage: 'handled' as const,
+                  total: <FormTotal source={handledFormsSource} parts={DEADLINE_STATE_PARTS} />,
+                  body: <FormBreakdown source={handledFormsSource} parts={DEADLINE_STATE_PARTS} />,
+                },
+              ]
+            : []),
+        ]}
+      />
 
       {canEdit && profile && (
         <AccountDialog open={editOpen} account={toAccount(userId, profile)} onClose={() => setEditOpen(false)} />

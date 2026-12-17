@@ -15,6 +15,12 @@ import { LoginPage } from '../pages/login/LoginPage';
 import { OnboardingPage } from '../pages/onboarding/OnboardingPage';
 import { PersonProfilePage } from '../pages/profile/PersonProfilePage';
 import { ProfilePage } from '../pages/profile/ProfilePage';
+import {
+  MyHandledFormsPage,
+  MySubmittedFormsPage,
+  PersonHandledFormsPage,
+  PersonSubmittedFormsPage,
+} from '../pages/profile/ProfileSubpages';
 import { SettingsPage } from '../pages/settings/SettingsPage';
 import { AppLayout } from './AppLayout';
 import { HomeRedirect, PageGuard } from './guards';
@@ -26,6 +32,7 @@ import {
   ONBOARDING_PATH,
   PAGE_PATH,
   PERSON_PROFILE_ROUTE,
+  profileSubpagePath,
 } from './paths';
 
 /* Đường dẫn dạng #/...
@@ -39,7 +46,22 @@ export const router = createHashRouter([
       { index: true, element: <HomeRedirect /> },
       { path: PAGE_PATH.profile, element: <PageGuard page="profile"><ProfilePage /></PageGuard> },
       // Xem hồ sơ người nộp đơn: cán bộ có quyền viewApplicant (máy chủ kiểm tra lại)
+      // Trang con của Thông tin cá nhân, mở từ lưới thẻ: Đơn đã nộp (ai cũng có), Đơn phụ trách (quyền decide)
+      { path: profileSubpagePath(PAGE_PATH.profile, 'submitted'), element: <PageGuard page="profile"><MySubmittedFormsPage /></PageGuard> },
+      {
+        path: profileSubpagePath(PAGE_PATH.profile, 'handled'),
+        element: <PageGuard page="profile" permission="decide"><MyHandledFormsPage /></PageGuard>,
+      },
       { path: PERSON_PROFILE_ROUTE, element: <PageGuard page="forms" permission="viewApplicant"><PersonProfilePage /></PageGuard> },
+      // Trang con của trang thông tin người khác; Đơn phụ trách cần quyền viewAll (máy chủ kiểm tra lại)
+      {
+        path: profileSubpagePath(PERSON_PROFILE_ROUTE, 'submitted'),
+        element: <PageGuard page="forms" permission="viewApplicant"><PersonSubmittedFormsPage /></PageGuard>,
+      },
+      {
+        path: profileSubpagePath(PERSON_PROFILE_ROUTE, 'handled'),
+        element: <PageGuard page="forms" permission="viewAll"><PersonHandledFormsPage /></PageGuard>,
+      },
       { path: NEW_FORM_ROUTE, element: <PageGuard page="profile" permission="submit"><NewFormPage /></PageGuard> },
       // Nộp đơn thay cho người khác: Admin có quyền submitForApplicant (máy chủ kiểm tra lại)
       {
