@@ -4,10 +4,12 @@
 .option{display:grid;gap:4px;width:100%;text-align:left;font:inherit;color:var(--fg);padding:16px 18px;border:1px solid var(--line);border-radius:var(--r-lg);background:var(--surface);cursor:pointer;transition:border-color .12s,background .12s}
 .option:hover,.option[aria-selected="true"]{border-color:color-mix(in srgb,var(--accent) 50%,var(--line));background:var(--accent-soft)}
 .optionTop{display:flex;align-items:center;gap:10px;justify-content:space-between}
-.optionTop b{font-size:15px;font-weight:600}
+.optionTop b{font-size:15px;font-weight:600;min-width:0;overflow-wrap:anywhere}
 /* tiền tố mã đơn, vd XMR */
-.prefix{display:inline-grid;place-items:center;min-width:38px;height:22px;padding:0 7px;border-radius:6px;background:var(--surface-2);color:var(--muted);font-size:10.5px;font-weight:600;letter-spacing:.05em}
+.prefix{flex:none;display:inline-grid;place-items:center;min-width:38px;height:22px;padding:0 7px;border-radius:6px;background:var(--surface-2);color:var(--muted);font-size:10.5px;font-weight:600;letter-spacing:.05em}
 .description{font-size:13px;color:var(--muted)}
 /* hạn nhận đơn (loại đơn có hẹn giờ tự đóng) */
 .acceptsUntil{font-size:12.5px;font-weight:600;color:var(--s-bs-fg)}
 .count{font-size:12.5px;color:var(--muted)}
+/* điện thoại: mã đơn xuống dưới tên, để tên dài dùng hết bề ngang thẻ */
+@media (max-width:620px){.optionTop{flex-direction:column;align-items:flex-start;gap:6px}}

@@ -23,6 +23,8 @@
 
 /* khối tên đứng trái, đẩy khối nút sang phải */
 .stickyHeadTitle{margin-right:auto}
+/* tên dài: chữ lấp đầy dòng rồi mới xuống, không chia đều các dòng (bỏ text-wrap:balance của h1 ở global.css) */
+.stickyHeadTitle,.stickyHeadTitle :is(h1,h2){text-wrap:wrap}
 .stickyHeadActions{/* chỉ để trang composes; kiểu khi thu gọn ở dưới */}
 
 /* nút thu gọn / mở rộng: góc phải hàng nhãn; mũi tên lật khi đã thu gọn; chỉ hiện khi đã cuộn xuống (đầu trang đang dính) */
