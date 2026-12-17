@@ -3,7 +3,7 @@
 import { useCallback, useState } from 'react';
 import { FORM_TYPE_MESSAGES } from '@ulaw/shared';
 import { useOpenFormTypes } from '../../api/form-types';
-import { Button } from '../../components/Button';
+import { AddIcon, Button, ButtonLabel } from '../../components/Button';
 import { loadErrorMessage } from '../../components/LoadError';
 import { useToast } from '../../components/Toast';
 import { FormTypePicker } from './FormTypePicker';
@@ -33,11 +33,9 @@ export function NewFormButton({ applicantId, previousPageLabel }: { applicantId?
 
   return (
     <>
-      <Button variant="primary" aria-haspopup="dialog" onClick={openPicker}>
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
-          <path d="M12 5v14M5 12h14" />
-        </svg>
-        Nộp đơn mới
+      <Button variant="primary" aria-haspopup="dialog" aria-label="Nộp đơn mới" title="Nộp đơn mới" onClick={openPicker}>
+        <AddIcon />
+        <ButtonLabel narrowHidden>Nộp đơn mới</ButtonLabel>
       </Button>
       <FormTypePicker
         open={pickerOpen}

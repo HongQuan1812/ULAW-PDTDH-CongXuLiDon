@@ -14,7 +14,7 @@ import {
 } from '@ulaw/shared';
 import { useMyFullCccd, useMyProfile, useMyStudents, usePersonFullCccd, useSetMainStudent } from '../../api/profile';
 import { Avatar } from '../../components/Avatar';
-import { Button } from '../../components/Button';
+import { Button, ButtonLabel } from '../../components/Button';
 import { useToast } from '../../components/Toast';
 import { LoadError, loadErrorMessage } from '../../components/LoadError';
 import { RefreshButton } from '../../components/RefreshButton';
@@ -87,19 +87,18 @@ function IdentityCard({ profile }: { profile: Profile }) {
   return (
     <section className={`${styles.card} ${styles.idCard}`}>
       <div className={styles.idHead}>
-        <Avatar name={profile.name} size="xl" />
-        <div className={styles.titleGroup}>
-          <p className={styles.idName}>{profile.name}</p>
-          {/* ↻ tải lại cả hồ sơ lẫn thông tin sinh viên */}
-          <RefreshButton query={profileQuery} label="thông tin cá nhân" size="small" onRefresh={() => studentsQuery.refetch()} />
+        <div className={styles.idIdentity}>
+          <Avatar name={profile.name} size="xl" />
+          <div className={styles.titleGroup}>
+            <p className={styles.idName}>{profile.name}</p>
+            {/* ↻ tải lại cả hồ sơ lẫn thông tin sinh viên */}
+            <RefreshButton query={profileQuery} label="thông tin cá nhân" size="small" onRefresh={() => studentsQuery.refetch()} />
+          </div>
         </div>
-        <InfoButton onClick={() => setInfoOpen(true)} />
-        <Button aria-haspopup="dialog" onClick={() => setEditOpen(true)}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M4 20h4L19 9l-4-4L4 16z" />
-          </svg>
-          Sửa thông tin
-        </Button>
+        <div className={styles.idActions}>
+          <InfoButton onClick={() => setInfoOpen(true)} />
+          <EditInfoButton onClick={() => setEditOpen(true)} />
+        </div>
       </div>
 
       <ProfileInfoSheet
@@ -250,18 +249,34 @@ function studentValue(student: StudentInfo, key: keyof StudentInfo): string {
 }
 
 /**
- * Nút "Thông tin" ở đầu thẻ thông tin, mở khung thông tin tài khoản và thông tin sinh viên.
+ * Nút "Thông tin" ở đầu thẻ thông tin, mở khung thông tin tài khoản và thông tin sinh viên. Điện thoại chỉ còn icon.
  * @param onClick  mở khung
  * @returns        nút
  */
 export function InfoButton({ onClick }: { onClick: () => void }) {
   return (
-    <Button aria-haspopup="dialog" onClick={onClick}>
+    <Button aria-haspopup="dialog" aria-label="Thông tin" title="Thông tin" onClick={onClick}>
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <rect x="3" y="4" width="18" height="16" rx="2" />
         <path d="M15 4v16" />
       </svg>
-      Thông tin
+      <ButtonLabel narrowHidden>Thông tin</ButtonLabel>
+    </Button>
+  );
+}
+
+/**
+ * Nút "Sửa thông tin" ở đầu thẻ thông tin, mở hộp sửa tài khoản. Điện thoại chỉ còn icon.
+ * @param onClick  mở hộp sửa
+ * @returns        nút
+ */
+export function EditInfoButton({ onClick }: { onClick: () => void }) {
+  return (
+    <Button aria-haspopup="dialog" aria-label="Sửa thông tin" title="Sửa thông tin" onClick={onClick}>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M4 20h4L19 9l-4-4L4 16z" />
+      </svg>
+      <ButtonLabel narrowHidden>Sửa thông tin</ButtonLabel>
     </Button>
   );
 }

@@ -8,7 +8,7 @@ import { useNavigate } from 'react-router';
 import { ACCOUNT_LIST_FIELDS, ROLES, type Account, type RoleId } from '@ulaw/shared';
 import { ACCOUNTS_SOURCE, useAccountCccds } from '../../api/accounts';
 import { PAGE_LABEL, PAGE_PATH, personProfilePath, type ReturnState } from '../../app/paths';
-import { Button } from '../../components/Button';
+import { AddIcon, Button, ButtonLabel } from '../../components/Button';
 import { LoadError } from '../../components/LoadError';
 import { RefreshButton } from '../../components/RefreshButton';
 import { HeaderCell } from '../../components/table/HeaderCell';
@@ -95,8 +95,9 @@ export function AccountsPage() {
           </div>
           <div className={profileStyles.headActions}>
             {cccdToggleButton}
-            <Button variant="primary" onClick={() => setDialog({ account: null })}>
-              + Tạo tài khoản
+            <Button variant="primary" aria-haspopup="dialog" aria-label="Tạo tài khoản" title="Tạo tài khoản" onClick={() => setDialog({ account: null })}>
+              <AddIcon />
+              <ButtonLabel narrowHidden>Tạo tài khoản</ButtonLabel>
             </Button>
           </div>
         </div>

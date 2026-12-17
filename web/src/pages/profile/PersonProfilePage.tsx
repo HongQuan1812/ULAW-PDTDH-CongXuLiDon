@@ -11,7 +11,6 @@ import { useNavigate, useLocation, useParams } from 'react-router';
 import { FORM_LIST_FIELDS, can, type Account, type Profile } from '@ulaw/shared';
 import { personFormsSource, usePersonProfile, usePersonStudents, useSetPersonMainStudent } from '../../api/profile';
 import { Avatar } from '../../components/Avatar';
-import { Button } from '../../components/Button';
 import { LoadError, loadErrorMessage } from '../../components/LoadError';
 import { RefreshButton } from '../../components/RefreshButton';
 import { PERSON_PROFILE_LABEL, readPreviousPageLabel } from '../../app/paths';
@@ -21,7 +20,7 @@ import { useServerTable } from '../../components/table/useServerTable';
 import { FORM_PAGE_SIZE, FormTable } from './FormTable';
 import { PersonHandledForms } from './HandledForms';
 import { NewFormButton } from './NewFormButton';
-import { InfoButton, ProfileInfoSheet } from './ProfilePage';
+import { EditInfoButton, InfoButton, ProfileInfoSheet } from './ProfilePage';
 import styles from './ProfilePage.module.css';
 import { BackButton } from '../../components/BackButton';
 
@@ -63,21 +62,18 @@ export function PersonProfilePage() {
         ) : profile ? (
           <>
             <div className={styles.idHead}>
-              <Avatar name={profile.name} size="xl" />
-              <div className={styles.titleGroup}>
-                <p className={styles.idName}>{profile.name}</p>
-                {/* ↻ tải lại cả hồ sơ lẫn thông tin sinh viên */}
-                <RefreshButton query={profileQuery} label="thông tin người nộp đơn" size="small" onRefresh={() => studentsQuery.refetch()} />
+              <div className={styles.idIdentity}>
+                <Avatar name={profile.name} size="xl" />
+                <div className={styles.titleGroup}>
+                  <p className={styles.idName}>{profile.name}</p>
+                  {/* ↻ tải lại cả hồ sơ lẫn thông tin sinh viên */}
+                  <RefreshButton query={profileQuery} label="thông tin người nộp đơn" size="small" onRefresh={() => studentsQuery.refetch()} />
+                </div>
               </div>
-              <InfoButton onClick={() => setInfoOpen(true)} />
-              {canEdit && (
-                <Button aria-haspopup="dialog" onClick={() => setEditOpen(true)}>
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M4 20h4L19 9l-4-4L4 16z" />
-                  </svg>
-                  Sửa thông tin
-                </Button>
-              )}
+              <div className={styles.idActions}>
+                <InfoButton onClick={() => setInfoOpen(true)} />
+                {canEdit && <EditInfoButton onClick={() => setEditOpen(true)} />}
+              </div>
             </div>
             {/* Admin (editApplicant) chọn được MSSV chính, người khác chỉ xem */}
             <ProfileInfoSheet

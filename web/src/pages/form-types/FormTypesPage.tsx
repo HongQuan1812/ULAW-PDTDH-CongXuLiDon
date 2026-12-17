@@ -8,7 +8,7 @@ import { useNavigate } from 'react-router';
 import { FORM_TYPE_STATUSES, FORM_TYPE_STATUS_LABEL, type FormTypeStatus, type FormTypeSummary } from '@ulaw/shared';
 import { useFormTypes } from '../../api/form-types';
 import { NEW_FORM_TYPE_ID, PAGE_LABEL, formTypeEditorPath, type ReturnState } from '../../app/paths';
-import { Button } from '../../components/Button';
+import { AddIcon, Button, ButtonLabel } from '../../components/Button';
 import { LoadError, loadErrorMessage } from '../../components/LoadError';
 import { RefreshButton } from '../../components/RefreshButton';
 import { FormTypeStatusPill } from '../../components/StatusPill';
@@ -127,6 +127,8 @@ export function FormTypesPage() {
           </div>
           <Button
             variant="primary"
+            aria-label="Tạo loại đơn"
+            title="Tạo loại đơn"
             onClick={() => {
               discardUnsavedEdit(NEW_FORM_TYPE_ID);
               discardTemplateChanges(NEW_FORM_TYPE_ID);
@@ -134,7 +136,8 @@ export function FormTypesPage() {
               openEditor(NEW_FORM_TYPE_ID);
             }}
           >
-            + Tạo loại đơn
+            <AddIcon />
+            <ButtonLabel narrowHidden>Tạo loại đơn</ButtonLabel>
           </Button>
         </div>
 

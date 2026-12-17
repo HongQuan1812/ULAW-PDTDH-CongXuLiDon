@@ -130,11 +130,13 @@
 /* đang tải: trang vừa bấm vẫn tô rõ */
 .pageButton[aria-current="page"]:disabled{opacity:1;cursor:progress}
 
-/* màn hình hẹp: nút công cụ chia đều chiều ngang; bảng nổi nằm sát đáy màn hình */
+/* màn hình hẹp: nút Sắp xếp / Lọc chỉ còn icon, nằm cùng hàng với ô tìm (không đủ chỗ thì xuống hàng, dồn phải); bảng nổi nằm sát đáy màn hình */
 @media (max-width:620px){
   .toolbar,.pager{padding-left:16px;padding-right:16px}
-  .toolButtons{width:100%}
-  .toolButtons>*{flex:1}
+  .search{flex-basis:120px}
+  .toolButtons{margin-left:auto}
   .toolButton{width:100%;padding:0 10px}
+  .toolButtons .toolButton{padding:0 12px}
+  .toolLabel{display:none}
   .popover{position:fixed;left:16px;right:16px;top:auto;bottom:calc(16px + env(safe-area-inset-bottom,0px));width:auto;max-height:70vh;overflow-y:auto}
 }

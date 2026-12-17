@@ -8,6 +8,10 @@
 .idHead{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
 /* tiêu đề + nút ↻ tải lại ngay bên phải, chiếm phần còn lại của hàng (các nút khác dồn sang phải) */
 .titleGroup{display:flex;align-items:center;gap:10px;flex:1;min-width:0}
+/* ảnh đại diện + tên luôn đi chung một hàng; tên dài quá thì xuống dòng trong cụm */
+.idIdentity{display:flex;align-items:center;gap:inherit;flex:1 1 auto;min-width:0}
+/* cụm nút Thông tin, Sửa thông tin ở đầu thẻ: không đủ chỗ cạnh tên thì cả cụm xuống hàng, nằm bên phải */
+.idActions{display:flex;align-items:center;gap:8px;margin-left:auto}
 /* thẻ khi chưa tải được hồ sơ: câu báo lỗi + nút ↻ */
 .errorCard{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .idName{min-width:0;font-size:clamp(22px,2.4vw,26px);font-weight:600;line-height:1.2;letter-spacing:-.03em}
@@ -45,12 +49,12 @@
 
 /* màn hình rộng: lề hai bên rộng hơn */
 @media (min-width:961px){.page{padding-left:32px;padding-right:32px}}
-/* màn hình hẹp: thẻ sát hơn, nút trên đầu thẻ giãn hết chiều ngang */
+/* màn hình hẹp: thẻ sát hơn; nút trên đầu thẻ chỉ còn icon; tên không bị bóp, không đủ chỗ thì cụm nút xuống hàng */
 @media (max-width:620px){
   .page{gap:18px;padding-top:24px}
   .card{padding:20px}
   .tableCard{padding:0}
   .sectionHead{padding:20px 16px 0}
-  .idHead>button{width:100%}
+  .idHead{gap:12px}
 }
 @media (prefers-reduced-motion:reduce){.studentOption{transition:none}}
