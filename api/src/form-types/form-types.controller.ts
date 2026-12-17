@@ -158,9 +158,9 @@ export class FormTypesController {
   }
 
   /**
-   * Mở / đóng phiên bản đã khóa.
+   * Mở / đóng phiên bản đã khóa, hoặc đưa về Nháp khi chưa có đơn nộp theo.
    * @returns  loại đơn sau khi đổi
-   * @throws   404 không có loại đơn, phiên bản · 409 phiên bản còn là Nháp · 422 sai dạng
+   * @throws   404 không có loại đơn, phiên bản · 409 phiên bản còn là Nháp, hoặc không đưa về Nháp được · 422 sai dạng
    */
   @Put(FORM_TYPE_ENDPOINTS.versionStatus)
   @RequirePermission('manageFormTypes', FORM_TYPE_MESSAGES[403])

@@ -5,6 +5,8 @@ import { Injectable, Logger } from '@nestjs/common';
 import {
   FORM_TYPE_DRAFT_MESSAGES,
   FORM_TYPE_MESSAGES,
+  REVERT_TO_DRAFT_BLOCK_MESSAGE,
+  revertToDraftBlock,
   computeFormTypeAnswerStats,
   dueScheduleSteps,
   issueMessages,
@@ -119,8 +121,20 @@ export class FormTypesService {
       prefix: row.prefix,
       prefixLocked: row.versions.some((version) => version.status !== 'draft'),
       formCount: await this.prisma.form.count({ where: { formTypeId: row.id } }),
+      versionsWithForms: await this.versionsWithForms(this.prisma, row.id),
       versions: [first!, ...rest],
     };
+  }
+
+  /**
+   * Các phiên bản đã có đơn nộp theo.
+   * @param client      PrismaService hoặc client của transaction đang chạy
+   * @param formTypeId  mã loại đơn
+   * @returns           số phiên bản, nhỏ trước
+   */
+  private async versionsWithForms(client: Prisma.TransactionClient | PrismaService, formTypeId: string): Promise<number[]> {
+    const groups = await client.form.groupBy({ by: ['formTypeVersion'], where: { formTypeId }, orderBy: { formTypeVersion: 'asc' } });
+    return groups.map((group) => group.formTypeVersion);
   }
 
   /**
@@ -404,18 +418,24 @@ export class FormTypesService {
   }
 
   /**
-   * Mở / đóng phiên bản đã khóa (lưu lại lúc đổi và người đổi).
+   * Mở / đóng phiên bản đã khóa, hoặc đưa về Nháp (lưu lại lúc đổi và người đổi).
    * @param formTypeId  mã loại đơn
    * @param version     số phiên bản
-   * @param status      Đang mở hoặc Đã đóng
+   * @param status      Đang mở, Đã đóng, hoặc Nháp (chỉ phiên bản mới nhất chưa có đơn nộp theo, xem revertToDraftBlock)
    * @param staffId     cán bộ đổi
    * @returns           loại đơn sau khi đổi
-   * @throws            404 không có loại đơn hoặc phiên bản · 409 phiên bản còn là Nháp
+   * @throws            404 không có loại đơn hoặc phiên bản · 409 phiên bản còn là Nháp, hoặc không đưa về Nháp được
    */
-  async setVersionStatus(formTypeId: string, version: number, status: 'open' | 'closed', staffId: string): Promise<ManagedFormType> {
+  async setVersionStatus(formTypeId: string, version: number, status: FormTypeStatus, staffId: string): Promise<ManagedFormType> {
     await this.prisma.$transaction(async (transaction) => {
       const formType = await this.loadFormType(transaction, formTypeId);
       if (this.findVersion(formType, version).status === 'draft') throw new ApiException(409, FORM_TYPE_MESSAGES.draftNotLocked);
+
+      // Đưa về Nháp: đếm lại đơn ngay trong lần lưu, lỡ có người vừa nộp
+      if (status === 'draft') {
+        const block = revertToDraftBlock(formType.versions, version, await this.versionsWithForms(transaction, formTypeId));
+        if (block) throw new ApiException(409, REVERT_TO_DRAFT_BLOCK_MESSAGE[block]);
+      }
 
       await this.applyStatus(transaction, formTypeId, version, status);
       await transaction.formTypeVersion.update({

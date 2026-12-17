@@ -174,6 +174,8 @@ export const ManagedFormTypeSchema = z.object({
   prefixLocked: z.boolean(),
   /** Số đơn đã nộp theo loại này (mọi phiên bản) */
   formCount: z.number().int().nonnegative(),
+  /** Các phiên bản đã có đơn nộp theo (chưa có đơn thì đưa về Nháp được, xem revertToDraftBlock) */
+  versionsWithForms: z.array(z.number().int().positive()),
   /** Các phiên bản, mới nhất trước; luôn có ít nhất một */
   versions: z.array(FormTypeVersionSchema).min(1),
 });
@@ -219,8 +221,9 @@ export const SaveFormTypeVersionRequestSchema = z.object({
 });
 export type SaveFormTypeVersionRequest = z.infer<typeof SaveFormTypeVersionRequestSchema>;
 
-/** Gửi lên khi mở / đóng phiên bản đã khóa. Mở thì phiên bản đang mở khác tự đóng. */
-export const SetFormTypeVersionStatusRequestSchema = z.object({ status: z.enum(LOCKED_VERSION_STATUSES) });
+/** Gửi lên khi mở / đóng phiên bản đã khóa, hoặc đưa về Nháp (chỉ khi chưa có đơn nộp theo, xem revertToDraftBlock).
+    Mở thì phiên bản đang mở khác tự đóng. */
+export const SetFormTypeVersionStatusRequestSchema = z.object({ status: z.enum(FORM_TYPE_STATUSES) });
 export type SetFormTypeVersionStatusRequest = z.infer<typeof SetFormTypeVersionStatusRequestSchema>;
 
 /* ---------- Cấu hình thời gian (nút đồng hồ ở trình soạn) ----------
@@ -506,6 +509,12 @@ export const FORM_TYPE_MESSAGES = {
   onlyDraftDeletable: 'Chỉ xóa được phiên bản nháp.',
   /** PUT trạng thái của phiên bản Nháp (409) */
   draftNotLocked: 'Phiên bản này còn là nháp. Chọn Đang mở rồi bấm Lưu để mở.',
+  /** PUT trạng thái Nháp cho phiên bản không phải mới nhất (409) */
+  revertNotLatest: 'Chỉ đưa được phiên bản mới nhất về Nháp.',
+  /** PUT trạng thái Nháp khi đã có đơn nộp theo phiên bản (409) */
+  revertHasForms: 'Đã có đơn nộp theo phiên bản này nên không đưa về Nháp được.',
+  /** Đưa về Nháp xong */
+  revertedToDraft: (name: string, version: number) => `Đã đưa phiên bản ${version} của ${name} về Nháp. Loại đơn ngừng nhận đơn, nội dung sửa lại được.`,
   /** Lưu xong, vd "Đã lưu phiên bản 2 của Thôi học (Nháp)." */
   saved: (name: string, version: number, statusLabel: string) => `Đã lưu phiên bản ${version} của ${name} (${statusLabel}).`,
   /** Mở xong; có phiên bản đang mở khác thì nhắc nó đã tự đóng */

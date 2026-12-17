@@ -54,6 +54,8 @@ import {
   ENDPOINTS,
   FORM_STATUSES,
   FORM_TYPE_MESSAGES,
+  REVERT_TO_DRAFT_BLOCK_MESSAGE,
+  revertToDraftBlock,
   dueScheduleSteps,
   issueMessages,
   markScheduleStepDone,
@@ -352,6 +354,7 @@ export function getManagedFormType(formTypeId: string): ManagedFormType | null {
     prefix: formType.prefix,
     prefixLocked: isPrefixLocked(formType),
     formCount: countFormsOfType(formType.id),
+    versionsWithForms: versionsWithForms(formType.id),
     versions: formType.versions.map(toVersion).reverse(),
   };
 }
@@ -387,6 +390,16 @@ export function getFormTypeSummaries(): FormTypeSummary[] {
  */
 export function countFormsOfType(formTypeId: string): number {
   return FORMS.filter((form) => form.formTypeId === formTypeId).length;
+}
+
+/**
+ * Các phiên bản của một loại đơn đã có đơn nộp theo.
+ * @param formTypeId  mã loại đơn
+ * @returns           số phiên bản, nhỏ trước
+ */
+function versionsWithForms(formTypeId: string): number[] {
+  const versions = new Set(FORMS.filter((form) => form.formTypeId === formTypeId).map((form) => form.formTypeSnapshot.version));
+  return [...versions].sort((a, b) => a - b);
 }
 
 /**
@@ -504,19 +517,23 @@ export function saveFormTypeVersion(formTypeId: string, version: number, input: 
 }
 
 /**
- * Mở / đóng phiên bản đã khóa (lưu lại lúc đổi và người đổi).
+ * Mở / đóng phiên bản đã khóa, hoặc đưa về Nháp (lưu lại lúc đổi và người đổi).
  * @param formTypeId  mã loại đơn
  * @param version     số phiên bản
- * @param status      Đang mở hoặc Đã đóng
+ * @param status      Đang mở, Đã đóng, hoặc Nháp (chỉ phiên bản mới nhất chưa có đơn nộp theo)
  * @param staffId     cán bộ đổi
  * @returns           kết quả
  */
-export function setFormTypeVersionStatus(formTypeId: string, version: number, status: 'open' | 'closed', staffId: string): FormTypeChange {
+export function setFormTypeVersionStatus(formTypeId: string, version: number, status: FormTypeStatus, staffId: string): FormTypeChange {
   const formType = findFormType(formTypeId);
   if (!formType) return { ok: false, status: 404, message: FORM_TYPE_MESSAGES.notFound };
   const target = formType.versions.find((candidate) => candidate.version === version);
   if (!target) return { ok: false, status: 404, message: FORM_TYPE_MESSAGES.versionNotFound };
   if (target.status === 'draft') return { ok: false, status: 409, message: FORM_TYPE_MESSAGES.draftNotLocked };
+
+  // Đưa về Nháp: chỉ phiên bản mới nhất, chưa có đơn nộp theo
+  const block = status === 'draft' ? revertToDraftBlock(formType.versions, version, versionsWithForms(formTypeId)) : null;
+  if (block) return { ok: false, status: 409, message: REVERT_TO_DRAFT_BLOCK_MESSAGE[block] };
 
   applyVersionStatus(formType, target, status);
   target.updatedAt = vietnamNow();

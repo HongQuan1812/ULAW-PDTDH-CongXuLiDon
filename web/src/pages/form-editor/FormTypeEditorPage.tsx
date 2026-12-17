@@ -16,10 +16,12 @@ import {
   EMPTY_FORM_TYPE_TIME_SETTINGS,
   EXPORT_MESSAGES,
   FORM_TYPE_MESSAGES,
+  FORM_TYPE_STATUSES,
   FORM_TYPE_STATUS_LABEL,
   FORM_TYPE_TIME_MESSAGES,
   LOCKED_VERSION_STATUSES,
   issueMessages,
+  revertToDraftBlock,
   validateFormTypeDraft,
   vietnamTimeOf,
   type FormSection,
@@ -171,13 +173,14 @@ function focusFirstIssue(): void {
 /**
  * Câu giải thích dưới các nút trạng thái.
  * @param status            trạng thái đang chọn
- * @param isLockedVersion   phiên bản đã khóa (chọn Đang mở / Đã đóng)
+ * @param isLockedVersion   phiên bản đã khóa (chọn Đang mở / Đã đóng, hoặc Nháp khi chưa có đơn nộp theo)
  * @param savedStatus       trạng thái đang lưu của phiên bản; phiên bản chưa lưu thì null
  * @param otherOpenVersion  phiên bản khác đang mở (sẽ tự đóng khi mở phiên bản này); không có thì null
  * @returns                 câu giải thích
  */
 function statusHintOf(status: FormTypeStatus, isLockedVersion: boolean, savedStatus: FormTypeStatus | null, otherOpenVersion: number | null): string {
   const autoClose = otherOpenVersion ? `; phiên bản ${otherOpenVersion} đang mở sẽ tự chuyển sang Đã đóng` : '';
+  if (status === 'draft' && isLockedVersion) return 'Bấm Lưu để đưa phiên bản này về Nháp: ngừng nhận đơn, nội dung sửa lại được.';
   if (status === 'draft') return 'Người nộp đơn chưa thấy phiên bản này. Lưu ở Nháp để soạn tiếp lúc khác.';
   if (status === 'closed') return 'Không nhận đơn mới theo phiên bản này; các đơn đã nộp vẫn xử lí bình thường.';
   if (savedStatus === 'open') return 'Người nộp đơn đang nộp theo phiên bản này.';
@@ -272,6 +275,14 @@ function FormTypeEditor({ managed, requestedVersion }: FormTypeEditorProps) {
   const contentLocked = isLockedVersion && !canStartNewVersion;
   const draftInProgress = edit?.version ?? savedDraftVersion;
   const latestVersionNumber = versions[0]?.version ?? 0;
+  // Trạng thái chọn được: phiên bản đã khóa thì mở / đóng, thêm Nháp khi chưa có đơn nộp theo (revertToDraftBlock)
+  // và không có phiên bản mới đang soạn dở (một loại đơn chỉ có một bản Nháp)
+  const canRevertToDraft = isLockedVersion && edit === null && managed !== null && revertToDraftBlock(versions, selectedVersion, managed.versionsWithForms) === null;
+  const statusChoices: readonly FormTypeStatus[] = !isLockedVersion
+    ? DRAFT_SAVE_STATUSES
+    : canRevertToDraft
+      ? FORM_TYPE_STATUSES
+      : LOCKED_VERSION_STATUSES;
 
   // Bản soạn đang hiện
   const savedDraft = useMemo(() => (managed && selectedSaved ? draftFromVersion(managed.prefix, selectedSaved) : null), [managed, selectedSaved]);
@@ -467,16 +478,18 @@ function FormTypeEditor({ managed, requestedVersion }: FormTypeEditorProps) {
     if (statusChanged && statusChange && selectedSaved) {
       const { version, status } = statusChange;
       try {
-        await setVersionStatus.mutateAsync({ version, status: status === 'open' ? 'open' : 'closed' });
+        await setVersionStatus.mutateAsync({ version, status });
       } catch (error) {
         toast(error instanceof Error ? error.message : String(error), 'error');
         return;
       }
       setStatusChange(null);
-      toast(
-        status === 'open' ? FORM_TYPE_MESSAGES.opened(selectedSaved.name, version, otherOpenVersion) : FORM_TYPE_MESSAGES.closed(selectedSaved.name, version),
-        'success',
-      );
+      const statusMessage = {
+        draft: FORM_TYPE_MESSAGES.revertedToDraft(selectedSaved.name, version),
+        open: FORM_TYPE_MESSAGES.opened(selectedSaved.name, version, otherOpenVersion),
+        closed: FORM_TYPE_MESSAGES.closed(selectedSaved.name, version),
+      }[status];
+      toast(statusMessage, 'success');
     }
 
     // 2. Nội dung: tạo loại đơn, thêm phiên bản mới, hoặc lưu đè phiên bản Nháp
@@ -684,7 +697,7 @@ function FormTypeEditor({ managed, requestedVersion }: FormTypeEditorProps) {
             versionPanel={versionPanel}
             selectedVersion={selectedVersion}
             status={shownStatus}
-            statusChoices={isLockedVersion ? LOCKED_VERSION_STATUSES : DRAFT_SAVE_STATUSES}
+            statusChoices={statusChoices}
             onStatusChange={changeStatus}
           />
           {dirty && <span className={styles.dirty}>Chưa lưu</span>}
