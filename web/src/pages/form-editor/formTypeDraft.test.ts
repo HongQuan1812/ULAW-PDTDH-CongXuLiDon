@@ -60,11 +60,12 @@ describe('bản soạn loại đơn', () => {
     expect(duplicated[2]).toBe(questions[1]);
   });
 
-  it('mã đơn bỏ dấu, chỉ giữ chữ in hoa A–Z, tối đa 5 chữ', () => {
+  it('mã đơn bỏ dấu, chỉ giữ chữ in hoa A–Z, tối đa 10 chữ', () => {
     expect(cleanPrefix('bl1')).toBe('BL');
-    expect(cleanPrefix('Xét miễn')).toBe('XETMI');
+    expect(cleanPrefix('Xét miễn')).toBe('XETMIEN');
     expect(cleanPrefix('đơn')).toBe('DON');
-    expect(cleanPrefix('abcdefg')).toBe('ABCDE');
+    expect(cleanPrefix('abcdefg')).toBe('ABCDEFG');
+    expect(cleanPrefix('Xét miễn học phần')).toBe('XETMIENHOC');
   });
 });
 

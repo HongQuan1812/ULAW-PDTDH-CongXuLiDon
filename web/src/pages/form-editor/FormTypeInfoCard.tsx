@@ -2,7 +2,7 @@
    tên loại đơn, mã đơn, mô tả ngắn của phiên bản đang xem, và trạng thái của phiên bản đó kèm câu giải thích.
    Trạng thái chỉ để xem: hiện đủ Nháp / Đang mở / Đã đóng, tô trạng thái đang chọn; đổi trạng thái ở menu ⋯ đầu trang (EditorMoreMenu).
    Thời gian xử lí tối đa thuộc loại đơn (mọi phiên bản) nên nằm ở khung Cấu hình thời gian (nút đồng hồ), không ở đây. */
-import { FORM_TYPE_ISSUE_TARGET, FORM_TYPE_STATUSES, FORM_TYPE_STATUS_LABEL, type FormTypeStatus } from '@ulaw/shared';
+import { FORM_TYPE_ISSUE_TARGET, FORM_TYPE_PREFIX_MAX, FORM_TYPE_PREFIX_MIN, FORM_TYPE_STATUSES, FORM_TYPE_STATUS_LABEL, type FormTypeStatus } from '@ulaw/shared';
 import { Field } from '../../components/Field';
 import { GrowingTextarea } from '../../features/form-renderer/GrowingTextarea';
 import { useDraftIssues } from './draftIssues';
@@ -54,7 +54,7 @@ export function FormTypeInfoCard({ draft, prefixLocked, contentLocked, status, s
           hint={
             prefixLocked
               ? 'Loại đơn đã phát hành nên không đổi được mã đơn'
-              : '2–5 chữ in hoa, đứng đầu mã mỗi đơn (vd XMR-2026-001-00001, 001 là phiên bản)'
+              : `${FORM_TYPE_PREFIX_MIN}–${FORM_TYPE_PREFIX_MAX} chữ in hoa, đứng đầu mã mỗi đơn (vd XMR-2026-001-00001, 001 là phiên bản)`
           }
         >
           <input

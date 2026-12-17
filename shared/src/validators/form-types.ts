@@ -6,10 +6,14 @@ import { MaxProcessingDaysSchema } from '../aux-schema/forms--deadlines';
 import type { FormTypeStatus } from '../aux-schema/form-types--statuses';
 import { COMMON_EXPORT_TAGS, EXPORT_TAG_PATTERN, FORM_COUNT_TAG, FORM_NUMBER_TAG, columnTag, questionTag, rowNumberTag } from '../business-rules/exports--tags';
 
+/** Số chữ ít nhất, nhiều nhất của mã đơn (tiền tố). */
+export const FORM_TYPE_PREFIX_MIN = 2;
+export const FORM_TYPE_PREFIX_MAX = 10;
+
 /** Câu báo lỗi của bản soạn loại đơn. "Phần 1, câu 2" đếm như trình soạn: câu hỏi đếm cả khối thông báo. */
 export const FORM_TYPE_DRAFT_MESSAGES = {
   nameRequired: 'Nhập tên loại đơn.',
-  prefixFormat: 'Mã đơn gồm 2–5 chữ in hoa.',
+  prefixFormat: `Mã đơn gồm ${FORM_TYPE_PREFIX_MIN}–${FORM_TYPE_PREFIX_MAX} chữ in hoa.`,
   /** Mã đơn trùng loại đơn khác (máy chủ trả 409 với câu này) */
   prefixTaken: (prefix: string) => `Mã ${prefix} đã được loại đơn khác dùng.`,
   sectionTitleRequired: (sectionNumber: number) => `Phần ${sectionNumber}: nhập tiêu đề phần.`,
@@ -32,8 +36,8 @@ export const FORM_TYPE_DRAFT_MESSAGES = {
     `Phần ${sectionNumber}, câu ${questionNumber}: mã {${tag}} trùng với ${usedAt}. Đặt mã trường khác${isColumn ? ' hoặc đổi tên cột' : ''}.`,
 } as const;
 
-/** Mã đơn hợp lệ: 2–5 chữ in hoa không dấu. */
-export const FORM_TYPE_PREFIX_PATTERN = /^[A-Z]{2,5}$/;
+/** Mã đơn hợp lệ: FORM_TYPE_PREFIX_MIN–FORM_TYPE_PREFIX_MAX chữ in hoa không dấu. */
+export const FORM_TYPE_PREFIX_PATTERN = new RegExp(`^[A-Z]{${FORM_TYPE_PREFIX_MIN},${FORM_TYPE_PREFIX_MAX}}$`);
 
 /**
  * Chỗ bị lỗi trong trình soạn, để tô đỏ đúng ô. Mỗi hàm trả một chuỗi riêng cho một ô.
