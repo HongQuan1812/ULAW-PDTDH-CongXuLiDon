@@ -1,5 +1,5 @@
 /* Khung nổi "Mẫu xuất đơn" (Word) và "Mẫu xuất danh sách đơn" (Excel) trong trình soạn loại đơn: cùng một khung, khác mục đích;
-   mở từ nút tròn ở cạnh phải màn hình (EditorDock.tsx).
+   mở từ nút menu ở góc phải dưới màn hình (EditorDock.tsx).
    Mẫu thuộc loại đơn (dùng chung mọi phiên bản). Chọn file (bấm hoặc kéo thả, như câu hỏi tải tệp của lá đơn), đổi tên, xóa
    chỉ ghi nhận trong trình duyệt và trình soạn hiện "Chưa lưu"; bấm Lưu mới gửi lên máy chủ (exportTemplateChanges.ts).
    Mã trong mỗi mẫu tự được kiểm tra (không cần bấm nút), theo bản soạn đang hiện
@@ -28,9 +28,10 @@ import { LoadError, loadErrorMessage } from '../../components/LoadError';
 import { RefreshButton } from '../../components/RefreshButton';
 import { useToast } from '../../components/Toast';
 import { FilePreview, type PreviewFile } from '../../features/file-preview/FilePreview';
+import { UploadState } from '../../features/uploads/UploadState';
 import { saveToDevice } from '../../lib/saveToDevice';
 import { checkFailureOf, checkResultOf, type TemplateResult } from '../../features/export/checkResult';
-import { EditorIconButton } from './EditorIconButton';
+import { IconButton } from '../../components/IconButton';
 import { EditorPopup } from './EditorPopup';
 import { ExportHowTo, ExportTagGuide } from './ExportTagGuide';
 import { removeRow, renameRow, stageTemplate, templateRows, type ExportTemplateChanges, type TemplateRow } from './exportTemplateChanges';
@@ -86,7 +87,7 @@ function useSettledValue<Value>(value: Value, delayMs: number): Value {
 }
 
 /**
- * Khung nổi Mẫu xuất đơn / Mẫu xuất danh sách đơn (mở từ nút tròn ở cạnh phải, xem EditorDock.tsx).
+ * Khung nổi Mẫu xuất đơn / Mẫu xuất danh sách đơn (mở từ nút menu ở góc phải dưới, xem EditorDock.tsx).
  * @param props  xem ExportTemplatesPanelProps; onClose: bấm nút đóng
  * @returns      khung nổi: đầu khung (tên, lời giới thiệu, nút đóng) và phần cuộn được (Cách tạo một mẫu, các mẫu, Bảng mã)
  */
@@ -126,7 +127,7 @@ export function ExportTemplatesPanel({
         onChangesChange={onChangesChange}
         saving={saving}
         version={version}
-        howTo={<ExportHowTo purpose={purpose} sections={draft.sections} formTypeName={draft.name} version={version} />}
+        howTo={(onUseFile) => <ExportHowTo purpose={purpose} sections={draft.sections} formTypeName={draft.name} version={version} onUseFile={onUseFile} />}
       />
       <ExportTagGuide purpose={purpose} questionTags={questionTags} version={version} />
     </EditorPopup>
@@ -155,8 +156,8 @@ function TemplateList({
   version,
   howTo,
 }: Omit<ExportTemplatesPanelProps, 'draft'> & {
-  /** Mục "Cách tạo một mẫu", đặt trên khung chọn file */
-  howTo: ReactNode;
+  /** Mục "Cách tạo một mẫu", đặt trên khung chọn file; nhận hàm thêm file mẫu có sẵn (undefined khi đang lưu) */
+  howTo: (onUseFile: ((file: File) => void) | undefined) => ReactNode;
   templatesQuery: ReturnType<typeof useExportTemplates>;
   checkRound: number;
   /** Bấm nút ↻ */
@@ -205,7 +206,7 @@ function TemplateList({
           ? checkExportTemplate(formTypeId!, row.id, checkDraft)
           : checkExportTemplateFile(row.staged.file, checkDraft);
       void checking
-        .then((check): TemplateResult => checkResultOf(check, 'phiên bản này'))
+        .then((check): TemplateResult => checkResultOf(check, 'phiên bản'))
         .catch((error: unknown): TemplateResult => checkFailureOf(error))
         .then((result) => {
           if (checkedDrafts.current.get(row.id) !== checkDraft) return;
@@ -217,9 +218,9 @@ function TemplateList({
   /**
    * Thêm các file vừa chọn / kéo thả làm mẫu mới (chưa lưu): bỏ file sai loại (khung mẫu đơn nhận .docx, khung danh sách đơn nhận .xlsx)
    * và file trùng tên với mẫu cùng khung đang chờ lưu (báo lí do bằng toast).
-   * @param chosenFiles  file từ hộp chọn file hoặc kéo thả
+   * @param chosenFiles  file từ hộp chọn file, kéo thả, hoặc file mẫu có sẵn (nút Sử dụng file mẫu)
    */
-  const addFiles = (chosenFiles: FileList) => {
+  const addFiles = (chosenFiles: ArrayLike<File>) => {
     const messages: string[] = [];
     const added = [...changes.added];
     Array.from(chosenFiles).forEach((file) => {
@@ -296,7 +297,7 @@ function TemplateList({
       </div>
 
       {/* Cách tạo một mẫu: ngay trên khung chọn file, đọc xong là chọn file luôn */}
-      {howTo}
+      {howTo(saving ? undefined : (file) => addFiles([file]))}
 
       {/* Chọn file: bấm hoặc kéo thả, như câu hỏi tải tệp của lá đơn; bấm Lưu mới tải lên */}
       {!saving && (
@@ -347,16 +348,17 @@ function TemplateList({
                       </span>
                     </button>
                   )}
+                  {row.kind === 'staged' && <UploadState file={row.staged.file} />}
                   <div className={styles.actions}>
-                    <EditorIconButton icon="view" label="Xem mẫu" disabled={busy} onClick={() => void viewTemplate(row)} />
-                    <EditorIconButton icon="download" label="Tải mẫu gốc về máy" disabled={busy} onClick={() => void downloadTemplate(row)} />
-                    <EditorIconButton
-                      icon="rename"
+                    <IconButton icon="view" label="Xem mẫu" disabled={busy} onClick={() => void viewTemplate(row)} />
+                    <IconButton icon="download" label="Tải mẫu gốc về máy" disabled={busy} onClick={() => void downloadTemplate(row)} />
+                    <IconButton
+                      icon="edit"
                       label={`Đổi tên: ${purpose === 'form' ? 'tên này hiện khi chọn mẫu lúc Xuất đơn' : 'tên này cũng là phần sau của tên file xuất ra'}`}
                       disabled={busy || saving}
                       onClick={() => setRenamingId(row.id)}
                     />
-                    <EditorIconButton
+                    <IconButton
                       icon="delete"
                       label={row.kind === 'staged' ? 'Gỡ mẫu chưa lưu' : 'Xóa mẫu'}
                       disabled={busy || saving}

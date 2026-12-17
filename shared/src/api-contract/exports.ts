@@ -1,5 +1,5 @@
 /* HỢP ĐỒNG nhóm API xuất file theo mẫu: đường dẫn, dữ liệu gửi / nhận, câu thông báo.
-   API giả (MSW), frontend và backend cùng theo file này.
+   Frontend và backend cùng theo file này.
 
    Mỗi loại đơn có hai nhóm mẫu, lưu ở máy chủ theo loại đơn (dùng chung mọi phiên bản), cùng một bộ mã trường trong
    ngoặc nhọn (xem business-rules/exports--tags.ts):
@@ -7,21 +7,22 @@
    - Mẫu xuất danh sách đơn (purpose 'list'): file Excel .xlsx, điền MỌI lá đơn của loại đơn, mỗi đơn một hàng
      (xem business-rules/exports--xlsx.ts).
    Cán bộ quản lí mẫu ở trình soạn loại đơn:
-   thêm, đổi tên, xóa mẫu chỉ ghi nhận trong trình duyệt; bấm Lưu thì gửi mọi thay đổi cùng các file mới trong MỘT lần
-   (như nộp đơn kèm tệp). Mẫu chưa lưu vẫn kiểm tra mã được bằng cách gửi kèm file.
+   thêm, đổi tên, xóa mẫu chỉ ghi nhận trong trình duyệt; bấm Lưu thì file mới tải lên chỗ tạm ngay (POST /uploads, song song 10 giây Hoàn tác),
+   hết giờ gửi mọi thay đổi kèm mã tệp tạm trong MỘT lần (như nộp đơn kèm tệp). Mẫu chưa lưu vẫn kiểm tra mã được bằng cách gửi kèm file.
    Máy chủ điền mẫu (Word: docxtemplater · Excel: ExcelJS) và trả file; định dạng của mẫu (font, bảng, căn lề) giữ nguyên.
    Các lệnh trả file (xem mẫu gốc, xuất file) trả nội dung .docx / .xlsx, không phải JSON;
    tên file trong Content-Disposition. */
 import { z } from 'zod';
 import type { FormSection } from '../aux-schema/form-types--sections';
+import { UploadIdsSchema } from './uploads';
 
 /* ---------- Đường dẫn (phần sau /api) ---------- */
 
 export const EXPORT_ENDPOINTS = {
   /** GET → ExportTemplatesResponse: các mẫu của loại đơn (nút Xuất đơn ở trang chi tiết đơn, khung Mẫu xuất file). Cần đăng nhập.
-      PUT (multipart/form-data: trường EXPORT_TEMPLATE_FIELDS.changes là SaveExportTemplatesRequest dạng chuỗi JSON,
-      mỗi file mới một trường tên bằng id tạm) → ExportTemplatesResponse: lưu các thay đổi (xóa, đổi tên, thêm) trong một lần;
-      sai một chỗ (mẫu không còn, file không đúng loại của mẫu hoặc không đọc được, thiếu file) thì không lưu gì.
+      PUT SaveExportTemplatesRequest (file mẫu mới đã tải lên chỗ tạm, chỉ gửi mã tệp tạm) → ExportTemplatesResponse: lưu các thay đổi
+      (xóa, đổi tên, thêm) trong một lần, máy chủ chép nội dung tệp tạm vào mẫu rồi xóa tệp tạm; sai một chỗ (mẫu không còn,
+      file không đúng loại của mẫu, quá EXPORT_TEMPLATE_MAX_MB hoặc không đọc được, thiếu tệp tạm) thì không lưu gì, tệp tạm còn nguyên.
       Cần quyền manageFormTypes; loại đơn không có thì 404 */
   templates: '/form-types/:formTypeId/export-templates',
   /** GET → file .docx / .xlsx: mẫu gốc còn nguyên các mã (nút Xem mẫu). Cần quyền manageFormTypes */
@@ -86,8 +87,11 @@ export function formExportCheckPath(code: string): string {
 
 /* ---------- Dữ liệu gửi / nhận ---------- */
 
-/** Các trường của body multipart: changes (lưu các mẫu), file và draft (kiểm tra mã mẫu chưa lưu). */
-export const EXPORT_TEMPLATE_FIELDS = { changes: 'changes', file: 'file', draft: 'draft' } as const;
+/** Các trường của body multipart kiểm tra mã mẫu chưa lưu: file và draft. */
+export const EXPORT_TEMPLATE_FIELDS = { file: 'file', draft: 'draft' } as const;
+
+/** File mẫu lớn nhất (MB). */
+export const EXPORT_TEMPLATE_MAX_MB = 20;
 
 /** Kiểu nội dung của file Word .docx. */
 export const DOCX_CONTENT_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
@@ -138,15 +142,16 @@ export type ExportTemplatesResponse = z.infer<typeof ExportTemplatesResponseSche
 /** Tên mẫu: không để trống. */
 const TemplateNameSchema = z.string().trim().min(1, 'Nhập tên mẫu.');
 
-/** Phần chữ của PUT /form-types/:formTypeId/export-templates (trường EXPORT_TEMPLATE_FIELDS.changes, dạng chuỗi JSON).
-    Máy chủ làm theo thứ tự: xóa, đổi tên, thêm. */
+/** Body của PUT /form-types/:formTypeId/export-templates. Máy chủ làm theo thứ tự: xóa, đổi tên, thêm. */
 export const SaveExportTemplatesRequestSchema = z.object({
   /** Id các mẫu đã lưu cần xóa */
   removed: z.array(z.string().min(1)),
   /** Mẫu đã lưu cần đổi tên */
   renamed: z.array(z.object({ templateId: z.string().min(1), name: TemplateNameSchema })),
-  /** Mẫu mới: nội dung file ở trường multipart tên bằng tempId; tên file lấy theo file gửi kèm */
+  /** Mẫu mới: id tạm do trình duyệt đặt; nội dung, tên file lấy theo tệp tạm ở uploadIds[tempId] */
   added: z.array(z.object({ tempId: z.string().min(1), name: TemplateNameSchema, purpose: ExportTemplatePurposeSchema })),
+  /** Mã tệp tạm (POST /uploads) theo id tạm của mẫu mới. Không có mẫu mới: {} */
+  uploadIds: UploadIdsSchema,
 });
 export type SaveExportTemplatesRequest = z.infer<typeof SaveExportTemplatesRequestSchema>;
 
@@ -225,6 +230,8 @@ export const EXPORT_MESSAGES = {
   renderFailed: (reason: string) => `Không tạo được file: ${reason}`,
   /** Lưu các mẫu thiếu file của một mẫu mới (422) */
   fileMissing: (name: string) => `Thiếu nội dung file của mẫu “${name}”. Hãy gỡ mẫu đó rồi chọn lại file.`,
+  /** File mẫu quá EXPORT_TEMPLATE_MAX_MB (422) */
+  tooLarge: (fileName: string) => `File “${fileName}” lớn hơn ${EXPORT_TEMPLATE_MAX_MB} MB, không dùng làm mẫu được.`,
   /** Chọn lại file trùng tên với mẫu mới đang chờ lưu (báo ngay, không thêm) */
   duplicateFile: (fileName: string) => `File “${fileName}” đã có trong danh sách chờ lưu.`,
   /** Chỉ lưu các mẫu (không đổi loại đơn) xong (toast) */

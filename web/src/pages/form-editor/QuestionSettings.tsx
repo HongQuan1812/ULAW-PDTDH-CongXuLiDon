@@ -14,7 +14,7 @@ import {
 import { RequiredMark } from '../../components/Field';
 import { GrowingTextarea } from '../../features/form-renderer/GrowingTextarea';
 import { useDraftIssues } from './draftIssues';
-import { EditorIconButton } from './EditorIconButton';
+import { IconButton } from '../../components/IconButton';
 import { OptionsEditor } from './OptionsEditor';
 import { DEFAULT_MAX_MB, FILE_FORMAT_GROUPS, MAX_MB_LIMIT, removeTableColumn, replaceAt } from './formTypeDraft';
 import styles from './FormTypeEditor.module.css';
@@ -179,7 +179,7 @@ function TableSettings({ question, onChange }: { question: QuestionOf<'table'>; 
               onChange={(event) => changeColumn(i, { sum: event.target.checked })}
             />
           </label>
-          <EditorIconButton icon="remove" label="Xóa cột" disabled={question.columns.length < 2} onClick={() => setColumns(removeTableColumn(question.columns, i))} />
+          <IconButton icon="remove" label="Xóa cột" disabled={question.columns.length < 2} onClick={() => setColumns(removeTableColumn(question.columns, i))} />
           {column.type === 'select' && (
             <div className={styles.columnOptions}>
               <OptionsEditor

@@ -1,0 +1,2 @@
+/* lí do gửi lỗi, ở đầu hộp vừa hiện lại */
+.problem{margin:0;padding:10px 14px;border-radius:12px;background:color-mix(in srgb,var(--danger) 10%,var(--surface));color:var(--danger);font-size:13.5px}

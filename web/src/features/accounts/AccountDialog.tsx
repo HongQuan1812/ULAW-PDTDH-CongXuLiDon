@@ -5,7 +5,8 @@
    Hộp thay đổi theo VAI TRÒ người đang dùng, không theo trang: có quyền manageAccounts (Admin) thì có phần Vai trò
    (vai trò của chính mình bị khóa); vai trò khác không thấy phần Vai trò.
    Tạo: họ tên, email trường, vai trò bắt buộc; CCCD, SĐT không bắt buộc (người dùng tự điền khi đăng nhập lần đầu).
-   Sửa: email không đổi được. Sửa tài khoản của mình lưu qua PUT /profile/me (vai trò nào cũng dùng được), tài khoản khác qua PUT /accounts/:userId. */
+   Sửa: email không đổi được. Sửa tài khoản của mình lưu qua PUT /profile/me (vai trò nào cũng dùng được), tài khoản khác qua PUT /accounts/:userId.
+   Bấm lưu thì hộp đóng, chờ 10 giây (Hoàn tác được) rồi mới gửi, lỗi thì hộp hiện lại. */
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
@@ -23,14 +24,14 @@ import {
   type CreateAccountRequest,
 } from '@ulaw/shared';
 import { useCreateAccount, useUpdateAccount } from '../../api/accounts';
-import { ApiError } from '../../api/client';
 import { useMyFullCccd, usePersonFullCccd, useUpdateProfile } from '../../api/profile';
 import { Button } from '../../components/Button';
 import { Field, RequiredMark } from '../../components/Field';
 import { LoadError, loadErrorMessage } from '../../components/LoadError';
-import { Modal } from '../../components/Modal';
 import { useToast } from '../../components/Toast';
 import { useAuth } from '../auth/useAuth';
+import { FormModal, useSendForm } from '../undo/FormModal';
+import { useUndoable } from '../undo/UndoProvider';
 import styles from './AccountDialog.module.css';
 
 /** Câu báo khi sửa xong tài khoản của mình ("Đã cập nhật thông tin" khi sửa từ trang thông tin). */
@@ -69,27 +70,27 @@ export function AccountDialog({ open, account, onClose, onCreated }: AccountDial
   const cccdReady = !hasCccd || fullCccdQuery.isSuccess;
 
   return (
-    <Modal open={open} onClose={onClose} title={account ? 'Sửa thông tin tài khoản' : 'Tạo tài khoản mới'}>
-      {cccdReady ? (
+    <FormModal open={open} onClose={onClose} title={account ? 'Sửa thông tin tài khoản' : 'Tạo tài khoản mới'}>
+      {(close) => cccdReady ? (
         <AccountForm
           key={account?.id ?? 'new'}
           account={account}
           isMine={isMine}
           fullCccd={hasCccd ? (fullCccdQuery.data?.cccd ?? '') : ''}
-          onClose={onClose}
+          onClose={close}
           onCreated={onCreated}
         />
       ) : fullCccdError ? (
         <>
           <LoadError message={`${fullCccdError} Đóng hộp này rồi mở lại để tải lại.`} />
           <div className={styles.actions}>
-            <Button onClick={onClose}>Đóng</Button>
+            <Button onClick={close}>Đóng</Button>
           </div>
         </>
       ) : (
         <p className={styles.muted}>Đang tải…</p>
       )}
-    </Modal>
+    </FormModal>
   );
 }
 
@@ -98,7 +99,7 @@ export function AccountDialog({ open, account, onClose, onCreated }: AccountDial
  * @param account    tài khoản cần sửa; null = tạo mới
  * @param isMine     tài khoản đang sửa là của người đang đăng nhập
  * @param fullCccd   số CCCD đầy đủ hiện tại; "" nếu chưa có hoặc tạo mới
- * @param onClose    gọi khi bấm Đóng hoặc lưu xong
+ * @param onClose    gọi khi bấm Đóng
  * @param onCreated  gọi sau khi tạo xong (không bắt buộc)
  * @returns          form
  */
@@ -120,7 +121,8 @@ function AccountForm({
   const createAccount = useCreateAccount();
   const updateAccount = useUpdateAccount();
   const updateProfile = useUpdateProfile();
-  const isSaving = createAccount.isPending || updateAccount.isPending || updateProfile.isPending;
+  const send = useSendForm();
+  const undoable = useUndoable();
 
   // Phần Vai trò: chỉ người có quyền quản lí tài khoản thấy; vai trò của chính mình bị khóa (tránh tự khóa mình khỏi trang này)
   const showRole = can(role, 'manageAccounts');
@@ -131,7 +133,6 @@ function AccountForm({
     register,
     handleSubmit,
     reset,
-    setError,
     setFocus,
     formState: { errors, isDirty },
   } = useForm<CreateAccountRequest>({
@@ -153,34 +154,41 @@ function AccountForm({
     event.target.value = event.target.value.replace(/\D/g, '');
   };
 
-  // Gửi lên máy chủ; thành công thì báo, đóng hộp thoại (các trang liên quan tự tải lại)
-  const onSubmit = handleSubmit(async (accountInput) => {
+  // Hộp đóng, chờ 10 giây rồi gửi; lỗi (vd email / CCCD đã có tài khoản) thì hộp hiện lại, ghi lí do
+  const onSubmit = handleSubmit((accountInput) => {
     const { email: _email, ...changes } = accountInput;
-    try {
-      if (account && isMine) {
-        // Tài khoản của mình: họ tên, CCCD, SĐT (vai trò không đổi)
-        await updateProfile.mutateAsync({ name: changes.name, cccd: changes.cccd, phone: changes.phone });
-        toast(MY_PROFILE_UPDATED_TEXT, 'success');
-      } else if (account) {
-        const saved = await updateAccount.mutateAsync({ userId: account.id, accountInput: changes });
-        toast(ACCOUNT_MESSAGES.saved(saved.name), 'success');
-      } else {
-        const created = await createAccount.mutateAsync(accountInput);
-        toast(ACCOUNT_MESSAGES.created(created.name, ROLES[created.role].name), 'success');
-        onCreated?.(created);
-      }
-      onClose();
-    } catch (error) {
-      // Email / CCCD đã có tài khoản (409): báo ngay dưới ô đó; lỗi khác: hiện toast
-      const message = error instanceof Error ? error.message : ACCOUNT_MESSAGES[422];
-      if (error instanceof ApiError && error.status === 409) {
-        const field = message === ACCOUNT_MESSAGES.emailTaken ? 'email' : 'cccd';
-        setError(field, { message });
-        setFocus(field);
-        return;
-      }
-      toast(message, 'error');
-    }
+    send(() =>
+      undoable.run(
+        account && isMine
+          ? {
+              // Tài khoản của mình: họ tên, CCCD, SĐT (vai trò không đổi)
+              key: `tai-khoan:${account.id}`,
+              message: 'Sửa thông tin của bạn',
+              perform: async () => {
+                await updateProfile.mutateAsync({ name: changes.name, cccd: changes.cccd, phone: changes.phone });
+                toast(MY_PROFILE_UPDATED_TEXT, 'success');
+              },
+            }
+          : account
+          ? {
+              key: `tai-khoan:${account.id}`,
+              message: `Sửa tài khoản ${account.name}`,
+              perform: async () => {
+                const saved = await updateAccount.mutateAsync({ userId: account.id, accountInput: changes });
+                toast(ACCOUNT_MESSAGES.saved(saved.name), 'success');
+              },
+            }
+          : {
+              key: `tai-khoan:moi:${accountInput.email}`,
+              message: `Tạo tài khoản ${accountInput.name}`,
+              perform: async () => {
+                const created = await createAccount.mutateAsync(accountInput);
+                toast(ACCOUNT_MESSAGES.created(created.name, ROLES[created.role].name), 'success');
+                onCreated?.(created);
+              },
+            },
+      ),
+    );
   });
 
   /** Bỏ thay đổi: các ô về như lúc mở hộp (bỏ cả câu báo lỗi), con trỏ về ô Họ và tên. */
@@ -263,11 +271,11 @@ function AccountForm({
       <div className={styles.actions}>
         {isDirty ? (
           <>
-            <Button variant="ghost" onClick={discardChanges} disabled={isSaving}>
+            <Button variant="ghost" onClick={discardChanges}>
               Bỏ thay đổi
             </Button>
-            <Button variant="primary" type="submit" disabled={isSaving}>
-              {isSaving ? 'Đang lưu…' : account ? 'Lưu thay đổi' : 'Tạo tài khoản'}
+            <Button variant="primary" type="submit" >
+              {account ? 'Lưu thay đổi' : 'Tạo tài khoản'}
             </Button>
           </>
         ) : (

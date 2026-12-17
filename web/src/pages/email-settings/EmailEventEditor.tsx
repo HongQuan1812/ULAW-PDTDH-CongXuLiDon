@@ -1,7 +1,7 @@
 /* Thư của một lúc gửi trên trang Cấu hình email:
    công tắc "Gửi email", tiêu đề, nút chèn mã, nội dung (soạn có định dạng như trình soạn văn bản); xem trước bằng dữ liệu mẫu; gửi thư thử.
    Lúc gửi đang tắt: phần soạn và xem trước mờ đi và không bấm được, công tắc vẫn bấm được. */
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import {
   EMAIL_EVENT_RECIPIENT,
   EMAIL_MESSAGES,
@@ -15,7 +15,6 @@ import {
   type EmailEventSetting,
   type EmailSender,
   type EmailTagValues,
-  type RichTextNode,
 } from '@ulaw/shared';
 import { useSendTestEmail } from '../../api/email';
 import { Button } from '../../components/Button';
@@ -25,7 +24,7 @@ import { useToast } from '../../components/Toast';
 import { useAuth } from '../../features/auth/useAuth';
 import { EmailComposer } from './EmailComposer';
 import type { FieldErrors } from './EmailSettingsPage';
-import richTextStyles from '../../components/rich-text/RichText.module.css';
+import { RichTextView } from '../../components/rich-text/RichTextView';
 import styles from './EmailSettingsPage.module.css';
 
 interface EmailEventEditorProps {
@@ -121,10 +120,8 @@ export function EmailEventEditor({ event, eventIndex, sender, senderAddress, fie
               <FilledText template={event.subject} values={sampleValues} highlight={false} />
             </dd>
           </dl>
-          <div className={`${styles.mailBody} ${richTextStyles.content} ${richTextStyles.view}`}>
-            {(event.body.content ?? []).map((node, index) => (
-              <FilledRichNode key={index} node={node} values={sampleValues} />
-            ))}
+          <div className={styles.mailBody}>
+            <RichTextView value={event.body} renderText={(text) => <FilledText template={text} values={sampleValues} highlight />} />
           </div>
         </div>
 
@@ -176,41 +173,4 @@ function FilledText({ template, values, highlight }: { template: string; values:
     }
     return <span key={index}>{part.text}</span>;
   });
-}
-
-/**
- * Một nút của nội dung thư (đoạn, tiêu đề, danh sách, chữ…) sau khi thay mã bằng dữ liệu mẫu, giữ nguyên định dạng.
- * @param node    nút của văn bản có định dạng
- * @param values  giá trị của từng mã
- * @returns       thẻ HTML tương ứng (p, h1–h3, ul, ol, li, br; chữ bọc strong / em / u theo định dạng)
- */
-function FilledRichNode({ node, values }: { node: RichTextNode; values: EmailTagValues }): ReactNode {
-  const children = (node.content ?? []).map((child, index) => <FilledRichNode key={index} node={child} values={values} />);
-
-  // Chữ: thay mã, rồi bọc các định dạng từ trong ra ngoài
-  if (node.type === 'text') {
-    return (node.marks ?? []).reduce<ReactNode>(
-      (inner, mark) => (mark.type === 'bold' ? <strong>{inner}</strong> : mark.type === 'italic' ? <em>{inner}</em> : <u>{inner}</u>),
-      <FilledText template={node.text ?? ''} values={values} highlight />,
-    );
-  }
-
-  // Các khối
-  switch (node.type) {
-    case 'paragraph':
-      // đoạn trống vẫn giữ một dòng, như trong ô soạn
-      return <p>{children.length > 0 ? children : <br />}</p>;
-    case 'heading':
-      return node.attrs?.level === 1 ? <h1>{children}</h1> : node.attrs?.level === 2 ? <h2>{children}</h2> : <h3>{children}</h3>;
-    case 'bulletList':
-      return <ul>{children}</ul>;
-    case 'orderedList':
-      return <ol>{children}</ol>;
-    case 'listItem':
-      return <li>{children}</li>;
-    case 'hardBreak':
-      return <br />;
-    default:
-      return <>{children}</>;
-  }
 }

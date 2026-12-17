@@ -1,5 +1,5 @@
 /* Ngày nghỉ: đọc, thêm, sửa, xóa. Quyền manageHolidays đã được guard kiểm tra ở controller;
-   ở đây kiểm tra không trùng ngày với ngày nghỉ khác (findOverlappingHoliday của shared, giống API giả). */
+   ở đây kiểm tra không trùng ngày với ngày nghỉ khác (findOverlappingHoliday của shared). */
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { HOLIDAY_MESSAGES, findOverlappingHoliday, holidayDatesOf, type Holiday, type HolidayDates, type HolidayInput, type HolidaysResponse } from '@ulaw/shared';

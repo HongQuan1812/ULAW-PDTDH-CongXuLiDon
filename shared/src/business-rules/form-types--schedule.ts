@@ -1,5 +1,5 @@
 /* Luật hẹn giờ mở / đóng loại đơn: tới giờ chưa, cần đổi trạng thái phiên bản nào, giữ hay bỏ dấu đã chạy.
-   Giờ đều là giờ Việt Nam, dạng chữ 'YYYY-MM-DDTHH:mm…'. Máy chủ kiểm mỗi phút; API giả và backend cùng dùng. */
+   Giờ đều là giờ Việt Nam, dạng chữ 'YYYY-MM-DDTHH:mm…'. Máy chủ kiểm mỗi phút. */
 import type { FormTypeTimeSettings, SaveFormTypeTimeSettingsRequest } from '../api-contract/form-types';
 import type { FormTypeStatus } from '../aux-schema/form-types--statuses';
 

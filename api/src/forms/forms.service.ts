@@ -1,6 +1,6 @@
 /* Các bảng danh sách đơn (đơn của tôi, đơn phụ trách, Quản lí đơn), thống kê và CCCD người nộp.
    Chỉ làm việc với database; kiểm tra quyền nằm ở controller. Tìm, lọc, sắp xếp làm trong bộ nhớ bằng applyListQuery
-   (đọc hết rồi lọc, như API giả); khi đơn nhiều và đo thấy chậm thì chuyển sang câu truy vấn SQL. */
+   (đọc hết rồi lọc); khi đơn nhiều và đo thấy chậm thì chuyển sang câu truy vấn SQL. */
 import { Injectable } from '@nestjs/common';
 import {
   FORM_LIST_DEFAULT_SORTING,
@@ -13,7 +13,6 @@ import {
   formDeadline,
   maskCccd,
   type DeadlineState,
-  type FormCccdsResponse,
   type FormStats,
   type FormSummary,
   type FormType,
@@ -108,19 +107,24 @@ export class FormsService {
   }
 
   /**
-   * Dựng dòng bảng Quản lí đơn: tóm tắt kèm tình trạng hạn, lúc tiếp nhận, số ghi chú và người nộp (CCCD che).
+   * Dựng dòng bảng Quản lí đơn: tóm tắt kèm tình trạng hạn, lúc tiếp nhận, số ghi chú, người xử lí và người nộp (CCCD che).
    * @param form          đơn kèm người nộp, số ghi chú và lịch sử
    * @param holidayDates  các ngày nghỉ, để tính tình trạng hạn
    * @param now           bây giờ, giờ Việt Nam 'YYYY-MM-DDTHH:mm'
    * @returns             dòng theo ManagedFormSummarySchema
    */
-  private toManagedSummary(form: Form & WithNoteCount & WithDeadlineEvents & { owner: User }, holidayDates: HolidayDates, now: string): ManagedFormSummary {
-    const { owner } = form;
+  private toManagedSummary(
+    form: Form & WithNoteCount & WithDeadlineEvents & { owner: User; handler: User | null },
+    holidayDates: HolidayDates,
+    now: string,
+  ): ManagedFormSummary {
+    const { owner, handler } = form;
     return {
       ...this.toSummary(form),
       deadlineState: this.deadlineStateOf(form, holidayDates, now),
       receivedAt: form.receivedAt ? toVietnamTime(form.receivedAt) : null,
       noteCount: form._count.notes,
+      handler: handler ? { id: handler.id, name: handler.name, email: handler.email } : null,
       applicant: { id: owner.id, name: owner.name, email: owner.email, phone: owner.phone, maskedCccd: maskCccd(owner.cccd) },
     };
   }
@@ -133,7 +137,12 @@ export class FormsService {
    */
   async findFormsOf(ownerId: string, listQuery: ListQuery): Promise<MyFormsResponse> {
     const forms = await this.prisma.form.findMany({ where: { ownerId } });
-    const { rows, ...pageMeta } = applyListQuery(forms.map((form) => this.toSummary(form)), FORM_LIST_FIELDS, listQuery, FORM_LIST_DEFAULT_SORTING);
+    const { rows, ...pageMeta } = applyListQuery(
+      forms.map((form) => this.toSummary(form)),
+      FORM_LIST_FIELDS,
+      listQuery,
+      FORM_LIST_DEFAULT_SORTING,
+    );
     return { forms: rows, ...pageMeta };
   }
 
@@ -164,12 +173,12 @@ export class FormsService {
   /**
    * Một trang trong mọi đơn của mọi người nộp (bảng Quản lí đơn).
    * @param listQuery       trang, số dòng, tìm, sắp xếp, lọc
-   * @param canSearchCccd   người xem có quyền viewApplicant: tìm được theo số CCCD đầy đủ (ô CCCD vẫn che)
+   * @param canSearchCccd   người xem có quyền viewApplicant: tìm được theo số CCCD đầy đủ (số điện thoại thì ai cũng tìm được)
    * @returns               theo ManagedFormsResponseSchema
    */
   async findManaged(listQuery: ListQuery, canSearchCccd: boolean): Promise<ManagedFormsResponse> {
     const [forms, holidayDates] = await Promise.all([
-      this.prisma.form.findMany({ include: { owner: true, ...NOTE_COUNT, ...DEADLINE_EVENTS } }),
+      this.prisma.form.findMany({ include: { owner: true, handler: true, ...NOTE_COUNT, ...DEADLINE_EVENTS } }),
       this.holidays.holidayDates(),
     ]);
     const now = toVietnamTime(new Date());
@@ -179,7 +188,7 @@ export class FormsService {
       MANAGED_FORM_LIST_FIELDS,
       listQuery,
       FORM_LIST_DEFAULT_SORTING,
-      canSearchCccd ? (row) => [fullCccdByFormCode.get(row.code) ?? ''] : undefined,
+      (row) => [row.applicant.phone ?? '', canSearchCccd ? (fullCccdByFormCode.get(row.code) ?? '') : ''],
     );
     return { forms: rows, ...pageMeta };
   }
@@ -217,18 +226,5 @@ export class FormsService {
     const now = toVietnamTime(new Date());
     const byDeadline = countDeadlineStates(formsWithEvents.map((form) => this.deadlineStateOf(form, holidayDates, now)));
     return { total: Object.values(byStatus).reduce((sum, count) => sum + count, 0), byStatus, byType, byDeadline };
-  }
-
-  /**
-   * CCCD đầy đủ của những người nộp đơn đã hỏi.
-   * @param userIds  id những người cần xem (đang có trên trang bảng)
-   * @returns        CCCD theo id; người chưa có CCCD, hoặc chưa nộp đơn nào, thì không có mặt
-   */
-  async findCccds(userIds: readonly string[]): Promise<FormCccdsResponse> {
-    const users = await this.prisma.user.findMany({
-      where: { id: { in: [...userIds] }, cccd: { not: null }, forms: { some: {} } },
-      select: { id: true, cccd: true },
-    });
-    return { cccds: Object.fromEntries(users.flatMap((user) => (user.cccd ? [[user.id, user.cccd]] : []))) };
   }
 }

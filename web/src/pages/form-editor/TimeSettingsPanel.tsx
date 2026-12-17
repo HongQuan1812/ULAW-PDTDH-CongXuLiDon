@@ -1,4 +1,4 @@
-/* Khung nổi "Cấu hình thời gian" của trình soạn loại đơn, mở từ nút tròn đồng hồ ở góc phải dưới (EditorDock.tsx).
+/* Khung nổi "Cấu hình thời gian" của trình soạn loại đơn, mở từ ô đồng hồ của nút menu ở góc phải dưới (EditorDock.tsx).
    Gồm hai mục: Thời gian xử lí (số ngày làm việc tối đa) và Thời gian đóng mở (một giờ tự mở kèm phiên bản sẽ mở, một giờ tự đóng).
    Cấu hình thuộc loại đơn (mọi phiên bản), không tạo phiên bản mới: sửa chỉ ghi nhận, bấm Lưu ở hàng nút cuối mới gửi lên (timeSettingsForm.ts).
    Giờ đã chạy hiện kèm "✓ đã mở" / "✓ đã đóng"; sửa sang giờ khác thì dấu mất, tới giờ mới lại chạy. Bấm Esc thì đóng khung. */
@@ -15,12 +15,12 @@ import { DateInput } from '../../components/DateInput';
 import { Field } from '../../components/Field';
 import { LoadError, loadErrorMessage } from '../../components/LoadError';
 import { RefreshButton } from '../../components/RefreshButton';
-import { EditorIconButton } from './EditorIconButton';
+import { IconButton } from '../../components/IconButton';
 import { EditorPopup } from './EditorPopup';
 import { NO_SCHEDULE, toSaveTimeSettingsRequest, type ScheduleInput, type TimeSettingsForm } from './timeSettingsForm';
 import styles from './TimeSettingsPanel.module.css';
 
-/** Tên khung, dùng cho nút tròn và tiêu đề. */
+/** Tên khung, dùng cho ô của nút menu và tiêu đề. */
 export const TIME_SETTINGS_TITLE = 'Cấu hình thời gian';
 
 /** Một phiên bản chọn được làm phiên bản tự mở. */
@@ -208,7 +208,7 @@ function ScheduleField({ label, hint, action, input, isDone, error, onInputChang
           aria-invalid={timeInvalid || undefined}
           onChange={(event) => onInputChange({ ...input, time: event.target.value })}
         />
-        {hasSchedule && <EditorIconButton icon="remove" label={`Bỏ hẹn giờ ${action}`} onClick={() => onInputChange(NO_SCHEDULE)} />}
+        {hasSchedule && <IconButton icon="remove" label={`Bỏ hẹn giờ ${action}`} onClick={() => onInputChange(NO_SCHEDULE)} />}
         {isDone && <span className={styles.done}>✓ đã {action}</span>}
       </span>
     </Field>

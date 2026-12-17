@@ -77,10 +77,13 @@ export function ToolPopover({ label, icon, count, open, onToggle, onClose, wide 
         className={`${styles.toolButton} ${count ? styles.toolButtonOn : ''}`}
         aria-haspopup="dialog"
         aria-expanded={open}
+        aria-label={label}
+        title={label}
         onClick={onToggle}
       >
         {icon}
-        {label}
+        {/* điện thoại chỉ còn icon (và số đang áp dụng) */}
+        <span className={styles.toolLabel}>{label}</span>
         {count > 0 && <span className={styles.count}>{count}</span>}
       </button>
       {open && (

@@ -20,7 +20,7 @@ import { RichTextEditor } from '../../components/rich-text/RichTextEditor';
 import { Switch } from '../../components/Switch';
 import { GrowingTextarea } from '../../features/form-renderer/GrowingTextarea';
 import { useDraftIssues } from './draftIssues';
-import { EditorIconButton } from './EditorIconButton';
+import { IconButton } from '../../components/IconButton';
 import { changeQuestionType } from './formTypeDraft';
 import { QuestionSettings } from './QuestionSettings';
 import styles from './FormTypeEditor.module.css';
@@ -57,10 +57,10 @@ export function QuestionEditor({ question, index, questionCount, autoFocus, onCh
         {!isInfo && <span className={styles.badge}>{QUESTION_TYPE_LABEL[question.type]}</span>}
         {required && <span className={styles.requiredBadge}>Bắt buộc</span>}
         <div className={styles.iconActions}>
-          <EditorIconButton icon="up" label="Đưa câu hỏi lên" disabled={index === 0} onClick={() => onAction('moveUp')} />
-          <EditorIconButton icon="down" label="Đưa câu hỏi xuống" disabled={index === questionCount - 1} onClick={() => onAction('moveDown')} />
-          <EditorIconButton icon="copy" label="Nhân bản câu hỏi" onClick={() => onAction('duplicate')} />
-          <EditorIconButton icon="delete" label="Xóa câu hỏi" onClick={() => onAction('delete')} />
+          <IconButton icon="up" label="Đưa câu hỏi lên" disabled={index === 0} onClick={() => onAction('moveUp')} />
+          <IconButton icon="down" label="Đưa câu hỏi xuống" disabled={index === questionCount - 1} onClick={() => onAction('moveDown')} />
+          <IconButton icon="copy" label="Nhân bản câu hỏi" onClick={() => onAction('duplicate')} />
+          <IconButton icon="delete" label="Xóa câu hỏi" onClick={() => onAction('delete')} />
         </div>
       </div>
 

@@ -142,7 +142,8 @@ describe('form-types', () => {
     expect((await call('put', `/${id}/versions/1/status`).send({ status: 'open' }).expect(409)).body.message).toBe(FORM_TYPE_MESSAGES.draftNotLocked);
     await call('put', `/${id}/versions/9`).send(draftOf('ZTT')).expect(404);
     await call('put', `/${id}/versions/abc`).send(draftOf('ZTT')).expect(404);
-    expect((await call('put', `/${id}/versions/1/status`).send({ status: 'draft' }).expect(422)).body.message).toBe(FORM_TYPE_MESSAGES.invalidRequest);
+    expect((await call('put', `/${id}/versions/1/status`).send({ status: 'draft' }).expect(409)).body.message).toBe(FORM_TYPE_MESSAGES.draftNotLocked);
+    expect((await call('put', `/${id}/versions/1/status`).send({ status: 'nop' }).expect(422)).body.message).toBe(FORM_TYPE_MESSAGES.invalidRequest);
 
     // Mở luôn khi lưu: khóa nội dung và mã đơn
     const opened = ManagedFormTypeSchema.parse((await call('put', `/${id}/versions/1`).send(draftOf('ZTT', { status: 'open' })).expect(200)).body);
@@ -171,6 +172,31 @@ describe('form-types', () => {
     await call('post', `/${id}/versions`).send(draftOf('ZTT')).expect(201);
     const afterDelete = ManagedFormTypeSchema.parse((await call('delete', `/${id}/versions/3`).expect(200)).body);
     expect(afterDelete.versions.map((version) => version.version)).toEqual([2, 1]);
+  });
+
+  it('đưa về Nháp: chỉ phiên bản mới nhất, chưa có đơn nộp theo; nội dung sửa lại được', async () => {
+    const cookie = await loginAs('nguoiXuLiDon');
+    const call = (method: 'post' | 'put', path: string) => request(server())[method](`/api/form-types${path}`).set('Cookie', cookie);
+
+    // Phiên bản 1 đã đóng, phiên bản 2 đang mở, chưa có đơn nào
+    const id = ManagedFormTypeSchema.parse((await call('post', '').send(draftOf('ZTU', { status: 'open' })).expect(201)).body).id;
+    await call('post', `/${id}/versions`).send(draftOf('ZTU', { status: 'open' })).expect(201);
+    expect(ManagedFormTypeSchema.parse((await call('put', `/${id}/versions/2/status`).send({ status: 'open' }).expect(200)).body).versionsWithForms).toEqual([]);
+
+    // Không phải phiên bản mới nhất: 409
+    expect((await call('put', `/${id}/versions/1/status`).send({ status: 'draft' }).expect(409)).body.message).toBe(FORM_TYPE_MESSAGES.revertNotLatest);
+
+    // Phiên bản mới nhất về Nháp: ngừng nhận đơn, sửa nội dung được; mã đơn vẫn khóa vì phiên bản 1 từng mở
+    const reverted = ManagedFormTypeSchema.parse((await call('put', `/${id}/versions/2/status`).send({ status: 'draft' }).expect(200)).body);
+    expect(reverted).toMatchObject({ prefixLocked: true, versions: [{ version: 2, status: 'draft' }, { version: 1, status: 'closed' }] });
+    await request(server()).get(`/api/form-types/${id}`).set('Cookie', cookie).expect(404);
+    await call('put', `/${id}/versions/2`).send(draftOf('ZTU', { name: 'Sửa sau khi về Nháp' })).expect(200);
+
+    // Đã có đơn nộp theo (loại đơn mẫu XMR): 409, trạng thái giữ nguyên
+    const sample = ManagedFormTypeSchema.parse((await request(server()).get('/api/form-types/xmr/versions').set('Cookie', cookie).expect(200)).body);
+    const latest = sample.versions[0]!;
+    expect(sample.versionsWithForms).toContain(latest.version);
+    expect((await call('put', `/xmr/versions/${latest.version}/status`).send({ status: 'draft' }).expect(409)).body.message).toBe(FORM_TYPE_MESSAGES.revertHasForms);
   });
 
   it('thống kê câu trả lời: đếm đúng số đơn theo điều kiện, 422 khi tham số sai, 404 khi không có', async () => {

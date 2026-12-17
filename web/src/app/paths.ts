@@ -65,6 +65,15 @@ export function formPath(code: string): string {
   return `/don/${encodeURIComponent(code)}`;
 }
 
+/**
+ * Khóa chớp sáng của một lá đơn (lib/flash.ts): rời trang chi tiết đơn thì dòng của đơn đó trong bảng đơn chớp lên.
+ * @param code  mã đơn
+ * @returns     vd 'don:XMR-2026-001-00001'
+ */
+export function formFlashKey(code: string): string {
+  return `don:${code}`;
+}
+
 /** Trình soạn loại đơn, khai báo trong router: /soan-don/<mã loại đơn>. */
 export const FORM_TYPE_EDITOR_ROUTE = '/soan-don/:formTypeId';
 
@@ -95,6 +104,32 @@ export const PERSON_PROFILE_ROUTE = '/ho-so/:userId';
  */
 export function personProfilePath(userId: string): string {
   return `/ho-so/${encodeURIComponent(userId)}`;
+}
+
+/** Các trang con của trang thông tin (của mình hoặc của người khác), mở từ thẻ trong lưới dưới thẻ thông tin. */
+export const PROFILE_SUBPAGES = ['submitted', 'handled'] as const;
+export type ProfileSubpage = (typeof PROFILE_SUBPAGES)[number];
+
+/** Phần đuôi đường dẫn của trang con, vd /thong-tin-ca-nhan/don-da-nop, /ho-so/sv-2/don-da-nop. */
+export const PROFILE_SUBPAGE_SEGMENT: Record<ProfileSubpage, string> = {
+  submitted: 'don-da-nop',
+  handled: 'don-phu-trach',
+};
+
+/** Tên trang con: tiêu đề thẻ, tiêu đề trang, nút "‹ Quay lại …" của trang chi tiết đơn mở từ đó. */
+export const PROFILE_SUBPAGE_LABEL: Record<ProfileSubpage, string> = {
+  submitted: 'Đơn đã nộp',
+  handled: 'Đơn phụ trách',
+};
+
+/**
+ * Đường dẫn trang con của một trang thông tin.
+ * @param profilePath  đường dẫn trang thông tin, vd PAGE_PATH.profile, personProfilePath('sv-2')
+ * @param subpage      trang con
+ * @returns            vd '/thong-tin-ca-nhan/don-da-nop'
+ */
+export function profileSubpagePath(profilePath: string, subpage: ProfileSubpage): string {
+  return `${profilePath}/${PROFILE_SUBPAGE_SEGMENT[subpage]}`;
 }
 
 /** Trang nộp đơn mới thay cho người khác, khai báo trong router: /ho-so/<id>/nop-don/<mã loại đơn>. */

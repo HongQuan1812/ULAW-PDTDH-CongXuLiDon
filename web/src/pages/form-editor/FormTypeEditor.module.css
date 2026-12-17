@@ -45,11 +45,6 @@
 
 /* nút biểu tượng: ↑ ↓ nhân bản xóa */
 .iconActions{display:flex;gap:2px}
-.iconButton{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;border:0;background:transparent;color:var(--muted);cursor:pointer;flex:none}
-.iconButton:hover{background:var(--hover);color:var(--fg)}
-.iconButton:disabled{opacity:.35;cursor:not-allowed;background:transparent}
-.deleteButton{color:var(--danger)}
-.deleteButton:hover{background:var(--danger-soft);color:var(--danger)}
 .linkButton{border:0;background:none;color:var(--accent);font-weight:500;font-size:13px;cursor:pointer;padding:4px 2px;justify-self:start}
 .linkButton:hover{text-decoration:underline;text-underline-offset:3px}
 

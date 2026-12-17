@@ -1,10 +1,10 @@
 /* Ô nhập một dòng chữ thường (trông như <input>) có mã {…}: tô màu mã như RichTextEditor, nhận lệnh chèn mã từ bên ngoài.
    Ô <input> thường không tô màu được một phần chữ, nên ô này dựng bằng Tiptap: một đoạn duy nhất, không định dạng, không xuống dòng. */
 import { useEffect, useMemo, useRef, type RefObject } from 'react';
-import { EditorContent, Node, useEditor } from '@tiptap/react';
+import { EditorContent, Extension, Node, useEditor } from '@tiptap/react';
 import { Placeholder } from '@tiptap/extensions';
 import type { EditorView } from '@tiptap/pm/view';
-import { createTagHighlightExtension, type TagInsertControl } from './tagHighlight';
+import { createTagHighlightPlugin, type TagInsertControl } from './tagHighlight';
 import styles from './RichText.module.css';
 
 interface TagTextInputProps {
@@ -57,7 +57,7 @@ export function TagTextInput({ value, onChange, label, placeholder, invalid = fa
   const tagsRef = useRef(tags);
   tagsRef.current = tags;
   const extensions = useMemo(
-    () => [...SINGLE_LINE_NODES, Placeholder.configure({ placeholder: placeholder ?? '' }), createTagHighlightExtension(tagsRef)],
+    () => [...SINGLE_LINE_NODES, Placeholder.configure({ placeholder: placeholder ?? '' }), Extension.create({ name: 'tagHighlight', addProseMirrorPlugins: () => [createTagHighlightPlugin(tagsRef)] })],
     [placeholder],
   );
 

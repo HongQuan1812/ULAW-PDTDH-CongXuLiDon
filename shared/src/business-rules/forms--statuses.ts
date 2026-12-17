@@ -1,4 +1,4 @@
-/* Luật theo trạng thái lá đơn: trạng thái nào thì sửa được, tiếp nhận được, chuyển giao được, ra quyết định được. */
+/* Luật theo trạng thái lá đơn: trạng thái nào thì sửa được, tiếp nhận được, chuyển giao được, ra quyết định được, xóa được. */
 import type { FormStatus } from '../aux-schema/forms--statuses';
 
 /** Người nộp sửa được đơn. */
@@ -9,6 +9,8 @@ export const RECEIVABLE: readonly FormStatus[] = ['nop', 'bsg'];
 export const TRANSFERABLE: readonly FormStatus[] = ['xet', 'bs', 'bsg'];
 /** Cán bộ bấm được Yêu cầu bổ sung / Duyệt / Từ chối. */
 export const DECIDABLE: readonly FormStatus[] = ['xet'];
+/** Đã có kết quả, coi như xong: xóa được đơn; loại đơn chỉ còn đơn ở các trạng thái này thì xóa được loại đơn. */
+export const FINISHED: readonly FormStatus[] = ['duyet', 'tc'];
 
 /**
  * Đơn ở trạng thái này người nộp còn sửa được không.
@@ -44,4 +46,13 @@ export function isTransferable(status: FormStatus): boolean {
  */
 export function isDecidable(status: FormStatus): boolean {
   return DECIDABLE.includes(status);
+}
+
+/**
+ * Đơn ở trạng thái này đã có kết quả (Đã duyệt / Từ chối) chưa.
+ * @param status  trạng thái lá đơn
+ * @returns       true nếu status thuộc FINISHED
+ */
+export function isFinished(status: FormStatus): boolean {
+  return FINISHED.includes(status);
 }

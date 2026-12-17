@@ -1,6 +1,6 @@
 /* HỢP ĐỒNG nhóm API NHIỀU lá đơn: các bảng đơn (đơn mình đã nộp, đơn phụ trách, Quản lí đơn) và CCCD người nộp.
    Một lá đơn (nộp, chi tiết, sửa, xử lí) nằm ở form.ts.
-   API giả (MSW), frontend và backend cùng theo file này. */
+   Frontend và backend cùng theo file này. */
 import { z } from 'zod';
 import { DEADLINE_STATES, DEADLINE_STATE_LABEL, FORM_STATUSES, FORM_STATUS_LABEL, FORM_TYPE_STATUSES, type DeadlineState, type ListSortRule } from '../aux-schema';
 import type { TableField } from '../business-rules/lists--query';
@@ -14,11 +14,8 @@ import { FormSummarySchema, StaffRefSchema, type FormSummary } from './form';
 export const FORMS_ENDPOINTS = {
   /** GET ?<một trang> → ManagedFormsResponse: một trang trong mọi đơn của mọi người nộp (bảng ở trang Quản lí đơn),
       cột theo MANAGED_FORM_LIST_FIELDS. Cần quyền viewAll.
-      CCCD người nộp trả dạng che; người có quyền viewApplicant tìm được theo số CCCD đầy đủ. Muốn xem đủ thì gọi cccds */
+      CCCD người nộp trả dạng che; người có quyền viewApplicant tìm được theo số CCCD đầy đủ. */
   list: '/forms',
-  /** GET ?userIds=… → FormCccdsResponse: CCCD đầy đủ của những người nộp đang có trên trang bảng (nút "Hiện CCCD" ở trang Quản lí đơn).
-      Cần quyền viewApplicant */
-  cccds: '/forms/cccds',
   /** GET: số đơn theo trạng thái và theo loại đơn → FormStats (hai khung thống kê đầu trang Quản lí đơn). Cần quyền viewAll */
   stats: '/forms/stats',
   /** GET ?<một trang> → MyFormsResponse: một trang trong các đơn mình đã nộp (bảng "Đơn đã nộp" trên trang Thông tin cá nhân),
@@ -73,6 +70,8 @@ export const ManagedFormSummarySchema = FormSummarySchema.extend({
   receivedAt: z.string().nullable(),
   /** Số ghi chú nội bộ của đơn (cột Ghi chú) */
   noteCount: z.number().int().nonnegative(),
+  /** Cán bộ đang xử lí; null = chưa tiếp nhận (để biết ai được xóa đơn, canDeleteForm) */
+  handler: StaffRefSchema.nullable(),
   applicant: ManagedApplicantSchema,
 });
 export type ManagedFormSummary = z.infer<typeof ManagedFormSummarySchema>;
@@ -81,9 +80,6 @@ export type ManagedFormSummary = z.infer<typeof ManagedFormSummarySchema>;
 export const ManagedFormsResponseSchema = ListPageMetaSchema.extend({ forms: z.array(ManagedFormSummarySchema) });
 export type ManagedFormsResponse = z.infer<typeof ManagedFormsResponseSchema>;
 
-/** Trả về từ GET /forms/cccds: CCCD đầy đủ theo id người nộp đã hỏi (người chưa có CCCD, hoặc chưa nộp đơn nào, thì không có mặt). */
-export const FormCccdsResponseSchema = z.object({ cccds: z.record(z.string(), z.string()) });
-export type FormCccdsResponse = z.infer<typeof FormCccdsResponseSchema>;
 
 /** Số đơn của một loại đơn (kể cả loại chưa có đơn nào, đếm 0). */
 export const FormTypeCountSchema = z.object({
@@ -183,15 +179,14 @@ export const HANDLED_FORM_LIST_FIELDS: TableField<HandledFormSummary>[] = [
   },
 ];
 
-/** Bảng Quản lí đơn: thông tin đơn, Tình trạng hạn, lúc tiếp nhận, Ghi chú, rồi thông tin người nộp. */
+/** Bảng Quản lí đơn: thông tin đơn, Tình trạng hạn, lúc tiếp nhận, Ghi chú, rồi Họ và tên, Email người nộp
+    (không có cột CCCD, SĐT; vẫn tìm được theo hai số này, xem findManaged). */
 export const MANAGED_FORM_LIST_FIELDS: TableField<ManagedFormSummary>[] = [
   ...FORM_LIST_FIELDS,
   deadlineStateField(),
   { key: 'receivedAt', label: 'Thời gian tiếp nhận', type: 'datetime', getValue: (form) => form.receivedAt },
   noteCountField(),
   { key: 'name', label: 'Họ và tên', type: 'text', getValue: (form) => form.applicant.name },
-  { key: 'cccd', label: 'Số CCCD', type: 'text', getValue: (form) => form.applicant.maskedCccd },
-  { key: 'phone', label: 'Số điện thoại', type: 'text', getValue: (form) => form.applicant.phone },
   { key: 'email', label: 'Email', type: 'text', getValue: (form) => form.applicant.email },
 ];
 
@@ -212,6 +207,4 @@ export const FORMS_MESSAGES = {
   listForbidden: 'Bạn không có quyền xem tất cả đơn.',
   /** GET /forms/stats khi vai trò không được xem mọi đơn (không có quyền viewAll) */
   statsForbidden: 'Bạn không có quyền xem thống kê đơn.',
-  /** GET /forms/cccds khi vai trò không được xem hồ sơ người nộp đơn (không có quyền viewApplicant) */
-  cccdsForbidden: 'Bạn không có quyền xem CCCD người nộp đơn.',
 } as const;

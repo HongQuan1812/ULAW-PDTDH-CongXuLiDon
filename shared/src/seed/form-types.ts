@@ -23,7 +23,7 @@ export const MAIN_SEED_FORM_TYPE_ID = 'xmr';
 /** Loại đơn có thêm phiên bản 1 cũ (Đã đóng), để thấy cách hiện nhiều phiên bản; phiên bản đang mở là 2. */
 export const MULTI_VERSION_SEED_FORM_TYPE_ID = 'th';
 
-/** Một phiên bản loại đơn trong API giả: nội dung, trạng thái, lần lưu gần nhất (id cán bộ). */
+/** Một phiên bản loại đơn mẫu: nội dung, trạng thái, lần lưu gần nhất (id cán bộ). */
 export interface SeedFormTypeVersion {
   version: number;
   status: FormTypeStatus;
@@ -34,7 +34,7 @@ export interface SeedFormTypeVersion {
   updatedById: string;
 }
 
-/** Một loại đơn trong API giả: mã loại đơn, mã đơn, thời gian xử lí tối đa, các phiên bản (cũ trước, mới sau). */
+/** Một loại đơn mẫu: mã loại đơn, mã đơn, thời gian xử lí tối đa, các phiên bản (cũ trước, mới sau). */
 export interface SeedFormType {
   id: string;
   prefix: string;

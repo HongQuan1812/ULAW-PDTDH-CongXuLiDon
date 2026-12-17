@@ -1,6 +1,6 @@
 /* HỢP ĐỒNG nhóm API MỘT lá đơn: nộp, xem chi tiết, sửa, tiếp nhận, ra quyết định, chuyển giao.
    Các bảng nhiều đơn (đơn của mình, đơn phụ trách, Quản lí đơn) nằm ở forms.ts.
-   API giả (MSW), frontend và backend cùng theo file này.
+   Frontend và backend cùng theo file này.
    Quy ước tên: form = lá đơn sinh viên nộp · form type = loại đơn (mẫu do cán bộ soạn). */
 import { z } from 'zod';
 import { FormSectionSchema } from '../aux-schema/form-types--sections';
@@ -9,20 +9,22 @@ import { FormDeadlineSchema } from '../aux-schema/forms--deadlines';
 import { FORM_EVENT_ACTIONS, type FormEventAction } from '../aux-schema/forms--events';
 import { OptionUsageSchema } from '../aux-schema/forms--option-usage';
 import { FORM_STATUSES, type FormStatus } from '../aux-schema/forms--statuses';
+import { UploadIdsSchema } from './uploads';
 
 /* ---------- Đường dẫn (phần sau /api) ---------- */
 
 export const FORM_ENDPOINTS = {
-  /** POST (multipart/form-data, xem SUBMIT_FORM_FIELDS) → FormSummary (201): nộp đơn mới, gửi câu trả lời và mọi tệp trong MỘT lần.
-      Cần quyền submit; nộp thay (có applicantId) cần quyền submitForApplicant. Máy chủ kiểm tra hết (câu trả lời, ô cam đoan, từng tệp); sai một chỗ thì trả lỗi và KHÔNG lưu gì.
+  /** POST SubmitFormRequest → FormSummary (201): nộp đơn mới. Tệp đã tải lên chỗ tạm từ trước (POST /uploads, song song 10 giây Hoàn tác), ở đây chỉ gửi mã tệp tạm (uploadIds).
+      Cần quyền submit; nộp thay (có applicantId) cần quyền submitForApplicant. Máy chủ kiểm tra hết (câu trả lời, ô cam đoan, từng tệp); sai một chỗ thì trả lỗi và KHÔNG lưu gì (tệp tạm vẫn còn, gửi lại được).
+      Tệp tạm không có, của người khác, đã gắn hoặc quá hạn: 422 UPLOAD_MESSAGES.gone.
       Lựa chọn đã đủ số lượng tối đa (business-rules/forms--option-limits.ts) thì 409 với ANSWER_MESSAGES.optionFull.
       Đúng hết thì sinh mã đơn, lưu đơn kèm bản chụp cấu trúc loại đơn lúc nộp và lưu các tệp */
   submit: '/forms',
   /** GET: một lá đơn, đủ nội dung → FormDetail (trang chi tiết đơn, xem nhanh).
       Xem được: người nộp đơn, hoặc cán bộ có quyền viewAll. Không có đơn, hoặc không được xem, đều trả 404 */
   detail: '/forms/:code',
-  /** PUT (multipart/form-data, cùng cách gửi như POST /forms, phần chữ theo UpdateFormRequestSchema) → FormDetail: sửa nội dung đơn.
-      Được sửa khi canEditForm. Tệp giữ lại mang id ở máy chủ, tệp mới mang id tạm và gửi kèm nội dung.
+  /** PUT UpdateFormRequest → FormDetail: sửa nội dung đơn (tệp mới gửi như POST /forms).
+      Được sửa khi canEditForm. Tệp giữ lại mang id ở máy chủ, tệp mới mang id tạm, kèm mã tệp tạm ở uploadIds.
       Tệp đã lưu mà không còn trong câu trả lời là tệp bị gỡ: máy chủ XÓA HẲN (cả nội dung trên ổ đĩa), sau khi đơn lưu xong.
       Sai một chỗ thì không lưu gì; lựa chọn đã đủ số lượng tối đa thì 409 như khi nộp. Đơn Cần bổ sung sau khi lưu chuyển sang Đã bổ sung */
   update: '/forms/:code',
@@ -41,6 +43,9 @@ export const FORM_ENDPOINTS = {
       (quyền transfer, không cần là người đang xử lí). Người nhận thành người xử lí, "Phụ trách từ" tính lại từ lúc này;
       người tiếp nhận, trạng thái, lí do không đổi */
   transfer: '/forms/:code/transfer',
+  /** DELETE → 204: xóa lá đơn, kèm ghi chú nội bộ, lịch sử và các tệp (cả nội dung trên ổ đĩa). Được làm khi canDeleteForm
+      (quyền deleteForm, đơn Đã duyệt / Từ chối, mình là người xử lí hoặc có quyền deleteAnyForm) */
+  remove: '/forms/:code',
 } as const;
 
 /**
@@ -165,10 +170,10 @@ export const FormDetailSchema = FormSummarySchema.extend({
 export type FormDetail = z.infer<typeof FormDetailSchema>;
 
 /**
- * Phần chữ của POST /forms (trường SUBMIT_FORM_FIELDS.request, dạng chuỗi JSON).
- * Câu trả lời của câu hỏi tải tệp là các FileRef có id tạm do trình duyệt đặt (vd 'local-…');
- * nội dung từng tệp gửi kèm trong cùng body, ở trường có tên đúng bằng id đó.
- * Máy chủ lấy tên, dung lượng theo tệp thật nhận được và đặt id mới cho tệp khi lưu.
+ * Body của POST /forms.
+ * Câu trả lời của câu hỏi tải tệp là các FileRef; tệp mới có id tạm do trình duyệt đặt (vd 'local-…'),
+ * nội dung đã tải lên chỗ tạm, uploadIds cho biết mã tệp tạm của từng id tạm.
+ * Máy chủ lấy tên, dung lượng theo tệp tạm và đặt id mới cho tệp khi lưu.
  */
 export const SubmitFormRequestSchema = z.object({
   /** Mã loại đơn, vd 'xmr' */
@@ -179,18 +184,14 @@ export const SubmitFormRequestSchema = z.object({
   committed: z.boolean(),
   /** Nộp thay: id người nộp đơn mà đơn thuộc về (cần quyền submitForApplicant). Bỏ trống = đơn của chính mình (quyền submit) */
   applicantId: z.string().min(1).optional(),
+  /** Mã tệp tạm (POST /uploads) theo id tạm của tệp mới trong câu trả lời. Không có tệp mới: {} */
+  uploadIds: UploadIdsSchema,
 });
 export type SubmitFormRequest = z.infer<typeof SubmitFormRequestSchema>;
 
-/** Phần chữ của PUT /forms/:code (trường SUBMIT_FORM_FIELDS.request): câu trả lời mới, ô cam đoan. */
+/** Body của PUT /forms/:code: câu trả lời mới, ô cam đoan, mã tệp tạm của tệp mới. */
 export const UpdateFormRequestSchema = SubmitFormRequestSchema.omit({ formTypeId: true, applicantId: true });
 export type UpdateFormRequest = z.infer<typeof UpdateFormRequestSchema>;
-
-/** Các trường trong body multipart của POST /forms và PUT /forms/:code. Ngoài trường request, mỗi tệp là một trường tên bằng id tạm của tệp. */
-export const SUBMIT_FORM_FIELDS = {
-  /** Chuỗi JSON theo SubmitFormRequestSchema */
-  request: 'request',
-} as const;
 
 /** Các quyết định cán bộ ra cho đơn Đang xét: mã trùng mã trạng thái đơn chuyển sang (Cần bổ sung, Đã duyệt, Từ chối). */
 export const FORM_DECISIONS = ['bs', 'duyet', 'tc'] as const;
@@ -274,6 +275,12 @@ export const FORM_MESSAGES = {
   invalidTransferTarget: 'Cán bộ nhận đơn không hợp lệ.',
   /** Chuyển giao xong (toast), vd "Đã chuyển giao đơn XMR-2026-001-01521 cho Trần Quốc Việt." */
   transferred: (code: string, staffName: string) => `Đã chuyển giao đơn ${code} cho ${staffName}.`,
+  /** DELETE /forms/:code khi không có quyền xóa đơn này: thiếu quyền deleteForm, hoặc đơn do người khác phụ trách (403) */
+  deleteForbidden: 'Bạn không có quyền xóa đơn này.',
+  /** DELETE /forms/:code khi đơn chưa có kết quả (409) */
+  notDeletable: 'Chỉ xóa được đơn đã duyệt hoặc đã từ chối.',
+  /** Xóa đơn xong (toast), vd "Đã xóa đơn XMR-2026-001-01521." */
+  deleted: (code: string) => `Đã xóa đơn ${code}.`,
   /** Bấm Lưu thay đổi mà câu trả lời vẫn như đã lưu (toast) */
   noChanges: 'Không có thay đổi nào để lưu.',
   /** Bấm Bỏ thay đổi: câu trả lời về như đã lưu (toast) */

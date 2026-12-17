@@ -11,9 +11,6 @@ import { useUndoable } from '../../features/undo/UndoProvider';
 import pageStyles from './FormPage.module.css';
 import styles from './DecideBar.module.css';
 
-/** Câu báo khi ra quyết định lỗi mà máy chủ không gửi kèm câu báo (vd mất mạng). */
-const DECIDE_FAILED_TEXT = 'Chưa ra được quyết định. Kiểm tra kết nối mạng rồi thử lại.';
-
 /** Quyết định cần ghi lí do, tức mọi quyết định trừ Duyệt. */
 type DecisionWithNote = Exclude<FormDecision, 'duyet'>;
 
@@ -53,7 +50,7 @@ export function DecideBar({ form }: { form: FormDetail }) {
 
   /**
    * Hẹn giờ gửi quyết định (10 giây, hoàn tác được); hộp thoại đóng ngay. Hết giờ thì gửi lên máy chủ,
-   * xong thì báo kết quả, lỗi thì báo câu máy chủ gửi.
+   * xong thì báo kết quả (lỗi thì UndoProvider báo).
    * @param decision  quyết định
    * @param noteText  lí do ("" nếu không ghi, hoặc Duyệt)
    */
@@ -62,11 +59,10 @@ export function DecideBar({ form }: { form: FormDetail }) {
     undoable.run({
       key: form.code,
       message: `${DECISION_LABELS[decision]} đơn ${form.code}`,
-      perform: () =>
-        decideForm
-          .mutateAsync({ decision, note: noteText })
-          .then((decidedForm) => toast(FORM_MESSAGES.decided[decision](decidedForm.code), 'success'))
-          .catch((error: Error) => toast(error.message || DECIDE_FAILED_TEXT, 'error')),
+      perform: async () => {
+        const decidedForm = await decideForm.mutateAsync({ decision, note: noteText });
+        toast(FORM_MESSAGES.decided[decision](decidedForm.code), 'success');
+      },
     });
   };
 

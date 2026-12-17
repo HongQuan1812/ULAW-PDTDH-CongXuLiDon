@@ -9,7 +9,8 @@ import styles from './Sheet.module.css';
  * Mở ra thì đưa con trỏ bàn phím vào khung; đóng lại thì trả về chỗ cũ (thường là nút đã mở khung).
  * @param open      đang mở hay không
  * @param onClose   gọi khi người dùng muốn đóng
- * @param title     tiêu đề trên đầu khung
+ * @param title        tiêu đề trên đầu khung
+ * @param titleAction  nút nhỏ ngay bên phải tiêu đề (vd ↻ tải lại); bỏ trống = không có
  * @param children  nội dung khung
  * @returns         khung (luôn có trong trang để chạy hiệu ứng trượt; lúc đóng thì ẩn và không bấm được)
  */
@@ -17,11 +18,13 @@ export function Sheet({
   open,
   onClose,
   title,
+  titleAction,
   children,
 }: {
   open: boolean;
   onClose: () => void;
   title: string;
+  titleAction?: ReactNode;
   children: ReactNode;
 }) {
   const titleId = useId();
@@ -53,7 +56,10 @@ export function Sheet({
         inert={!open}
       >
         <div className={styles.head}>
-          <h2 id={titleId}>{title}</h2>
+          <div className={styles.titleGroup}>
+            <h2 id={titleId}>{title}</h2>
+            {titleAction}
+          </div>
           <button type="button" className={styles.close} aria-label="Đóng" onClick={onClose}>
             <CloseIcon />
           </button>

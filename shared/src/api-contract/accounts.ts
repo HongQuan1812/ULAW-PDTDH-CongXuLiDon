@@ -1,5 +1,5 @@
 /* HỢP ĐỒNG nhóm API Quản lí tài khoản (chỉ vai trò có quyền manageAccounts): đường dẫn, dữ liệu gửi / nhận, câu thông báo.
-   API giả (MSW), frontend và backend cùng theo file này. */
+   Frontend và backend cùng theo file này. */
 import { z } from 'zod';
 import { ROLE_IDS } from '../aux-schema/accounts--roles';
 import type { ListSortRule } from '../aux-schema/lists';

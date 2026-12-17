@@ -2,13 +2,13 @@
    Bảng mọi tài khoản (người nộp đơn và cán bộ): họ tên (tài khoản của mình có nhãn "Bạn"), email, vai trò, SĐT, CCCD;
    tìm kiếm / Sắp xếp / Lọc / phân trang dùng chung với các bảng khác, mặc định xếp theo họ tên A → Z.
    Bấm một dòng: mở trang thông tin của tài khoản đó (dòng của mình → Thông tin cá nhân). Nút Sửa cuối dòng, nút "+ Tạo tài khoản" ở đầu thẻ,
-   nút Hiện CCCD trên thanh công cụ (sau nút Lọc). */
+   nút Hiện CCCD cạnh nút đó. */
 import { useMemo, useState, type KeyboardEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { ACCOUNT_LIST_FIELDS, ROLES, type Account, type RoleId } from '@ulaw/shared';
 import { ACCOUNTS_SOURCE, useAccountCccds } from '../../api/accounts';
 import { PAGE_LABEL, PAGE_PATH, personProfilePath, type ReturnState } from '../../app/paths';
-import { Button } from '../../components/Button';
+import { AddIcon, Button, ButtonLabel } from '../../components/Button';
 import { LoadError } from '../../components/LoadError';
 import { RefreshButton } from '../../components/RefreshButton';
 import { HeaderCell } from '../../components/table/HeaderCell';
@@ -22,6 +22,7 @@ import { BackToSettings } from '../settings/BackToSettings';
 import { AccountDialog } from '../../features/accounts/AccountDialog';
 import { useAuth } from '../../features/auth/useAuth';
 import { EMPTY_TEXT } from '../../lib/format';
+import { IconButton } from '../../components/IconButton';
 import tableStyles from '../../components/table/table.module.css';
 import profileStyles from '../profile/ProfilePage.module.css';
 import styles from './AccountsPage.module.css';
@@ -37,7 +38,7 @@ const COLUMN_COUNT = ACCOUNT_LIST_FIELDS.length + 1;
 
 /**
  * Trang Quản lí tài khoản.
- * @returns  thẻ bảng tài khoản: tiêu đề, nút ↻ và "+ Tạo tài khoản" ở đầu thẻ; thanh công cụ (có Hiện CCCD); hộp tạo / sửa tài khoản
+ * @returns  thẻ bảng tài khoản: tiêu đề, nút ↻ và "+ Tạo tài khoản" ở đầu thẻ; Hiện CCCD ở đầu thẻ; hộp tạo / sửa tài khoản
  */
 export function AccountsPage() {
   const { user } = useAuth();
@@ -92,9 +93,13 @@ export function AccountsPage() {
             </h1>
             <RefreshButton query={accountsTable.pageQuery} label="Quản lí tài khoản" size="small" />
           </div>
-          <Button variant="primary" onClick={() => setDialog({ account: null })}>
-            + Tạo tài khoản
-          </Button>
+          <div className={profileStyles.headActions}>{cccdToggleButton}</div>
+          <div className={profileStyles.headAdd}>
+            <Button variant="primary" aria-haspopup="dialog" aria-label="Tạo tài khoản" title="Tạo tài khoản" onClick={() => setDialog({ account: null })}>
+              <AddIcon />
+              <ButtonLabel narrowHidden>Tạo tài khoản</ButtonLabel>
+            </Button>
+          </div>
         </div>
 
         <TableToolbar
@@ -110,7 +115,6 @@ export function AccountsPage() {
           filters={filters}
           onFiltersChange={accountsTable.setFilters}
           defaultFilterKey="role"
-          extraButtons={cccdToggleButton}
         />
 
         {/* Đang chờ trang mới: trang cũ mờ đi, không bấm được, có vạch tải ở mép trên bảng */}
@@ -150,16 +154,14 @@ export function AccountsPage() {
                       <AccountCell key={field.key} field={field} account={account} query={query} isMe={account.id === user.id} />
                     ))}
                     <td className={tableStyles.goCell}>
-                      <Button
-                        className={styles.editButton}
-                        aria-label={`Sửa tài khoản ${account.name}`}
+                      <IconButton
+                        icon="edit"
+                        label={`Sửa tài khoản ${account.name}`}
                         onClick={(event) => {
                           event.stopPropagation();
                           setDialog({ account });
                         }}
-                      >
-                        Sửa
-                      </Button>
+                      />
                     </td>
                   </tr>
                 ))

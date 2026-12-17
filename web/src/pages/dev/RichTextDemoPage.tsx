@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { RichTextEditor } from '../../components/rich-text/RichTextEditor';
 import { RichTextView } from '../../components/rich-text/RichTextView';
-import type { RichTextDoc } from '../../components/rich-text/richTextExtensions';
+import type { RichTextDoc } from '@ulaw/shared';
 
 /**
  * Trang thử trình soạn văn bản: ô soạn, cách hiện chỉ xem và JSON sẽ lưu.

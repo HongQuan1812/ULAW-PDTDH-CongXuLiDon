@@ -23,7 +23,7 @@ import {
   type SetFormTypeVersionStatusRequest,
 } from '@ulaw/shared';
 import { apiFetch } from './client';
-import { FORM_STATS_KEY } from './forms';
+import { ALL_FORMS_KEY, FORM_STATS_KEY, HANDLED_FORMS_KEY, MY_FORMS_KEY } from './forms';
 
 /** Khóa lưu tạm mọi loại đơn (trang Quản lí loại đơn). */
 export const FORM_TYPES_KEY = ['formTypes', 'all'] as const;
@@ -160,6 +160,23 @@ export function useDeleteFormTypeVersion(formTypeId: string) {
     mutationFn: async (version: number) =>
       (await apiFetch<ManagedFormType | undefined>(formTypeVersionPath(formTypeId, version), { method: 'DELETE' })) ?? null,
     onSuccess: (formType) => afterFormTypeChange(queryClient, formTypeId, formType),
+  });
+}
+
+/**
+ * Xóa loại đơn kèm mọi phiên bản và mọi đơn đã nộp theo loại đó (máy chủ chỉ xóa khi mọi đơn đã Duyệt / Từ chối).
+ * Xong thì các bảng đơn tải lại như khi loại đơn đổi (xem afterFormTypeChange).
+ * @param formTypeId  mã loại đơn
+ * @returns           kết quả useMutation; gọi mutateAsync()
+ */
+export function useDeleteFormType(formTypeId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => apiFetch<void>(formTypeDetailPath(formTypeId), { method: 'DELETE' }),
+    onSuccess: () => {
+      afterFormTypeChange(queryClient, formTypeId, null);
+      for (const listKey of [MY_FORMS_KEY, HANDLED_FORMS_KEY, ALL_FORMS_KEY]) void queryClient.invalidateQueries({ queryKey: listKey });
+    },
   });
 }
 

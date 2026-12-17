@@ -1,20 +1,72 @@
-/* Trình xem tệp: toàn màn hình, luôn tối để tài liệu nổi bật. */
-.overlay{position:fixed;inset:0;z-index:70;background:rgba(12,16,14,.92);display:flex;flex-direction:column;color:#EEF3F1}
-.bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-block:calc(10px + env(safe-area-inset-top,0px)) 10px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px));background:#151B18;border-bottom:1px solid rgba(255,255,255,.06)}
-.name{font-weight:500;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:0 1 auto}
-.meta{font-size:12.5px;color:#9AA6A1;flex:1}
-.download{display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,.25);color:#EEF3F1;font-size:14px;font-weight:500;text-decoration:none}
-.download:hover{background:rgba(255,255,255,.1)}
-.close{display:inline-grid;place-items:center;width:36px;height:36px;border-radius:50%;border:0;background:transparent;color:#EEF3F1;cursor:pointer}
-.close:hover{background:rgba(255,255,255,.1);color:#fff}
-.close:focus-visible,.download:focus-visible{outline:2px solid #5CBDF3;outline-offset:2px}
-.body{flex:1;overflow:auto;padding:20px max(16px,env(safe-area-inset-right,0px)) calc(20px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;align-items:center;gap:14px}
+/* Trình xem tệp (theo trình xem của Quản lý công việc): thanh trên theo màu giao diện app, giữa là nền xám tối để trang tài liệu nổi lên. */
+.overlay{position:fixed;inset:0;z-index:70;background:#25292F;display:flex;flex-direction:column;color:#EEF3F1}
+.bar{position:relative;display:flex;align-items:center;gap:8px;min-height:56px;box-sizing:border-box;padding-block:calc(10px + env(safe-area-inset-top,0px)) 10px;padding-left:max(14px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px));background:var(--surface);color:var(--fg);border-bottom:1px solid var(--line)}
+/* nhãn đuôi tệp, màu theo loại */
+.kind{flex:none;display:grid;place-items:center;min-width:42px;height:32px;box-sizing:border-box;padding:0 6px;border-radius:8px;font-size:11px;font-weight:700;letter-spacing:.02em;background:var(--accent-soft);color:var(--accent-ink)}
+.kind[data-kind=pdf]{background:#FDECEA;color:#B42318}
+.kind[data-kind=word]{background:#E8F0FE;color:#1A56C4}
+.kind[data-kind=excel]{background:#E7F5EC;color:#137333}
+.kind[data-kind=image]{background:#E5F6F4;color:#0E7469}
+/* tên tệp (như Google Drive): rộng tối đa 420px, tên dài cắt "…", di chuột thấy đủ tên */
+.name{display:block;min-width:0;max-width:420px;padding:0 10px;font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* khoảng trống đẩy các nút còn lại sang phải */
+.barGap{flex:1 0 0}
+/* nút ⋯: không viền, cỡ như nút × */
+.more{flex:none;display:inline-flex}
+.more [aria-haspopup=menu]{width:36px;height:36px;border:0;background:transparent;color:var(--muted)}
+.more [aria-haspopup=menu]:hover,.more [aria-haspopup=menu][aria-expanded=true]{background:var(--hover);color:var(--fg)}
+.close{flex:none;display:inline-grid;place-items:center;width:36px;height:36px;border-radius:50%;border:0;background:transparent;color:var(--muted);cursor:pointer}
+.close:hover{background:var(--hover);color:var(--fg)}
+.close:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+
+/* dải tab tệp (nhiều tệp cùng chỗ): mỗi tab đuôi tệp, tên */
+.fileTabs{position:relative;flex:none;display:flex;gap:6px;padding:10px 16px;overflow-x:auto;background:#1E2227;border-bottom:1px solid rgba(255,255,255,.06)}
+.fileTab{flex:none;display:inline-flex;align-items:center;gap:8px;max-width:260px;min-height:32px;padding:0 12px 0 6px;border-radius:8px;border:1px solid transparent;background:none;color:#C6CFCB;font:inherit;font-size:13px;cursor:pointer}
+.fileTab:hover{background:rgba(255,255,255,.06)}
+.fileTab[aria-selected=true]{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.14);color:#fff}
+.fileTab:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.fileTabExt{font-size:10px;font-weight:700;padding:2px 5px;border-radius:5px;background:rgba(255,255,255,.1)}
+.fileTabName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* phần xem tệp và mũi tên tệp trước / sau ở giữa hai cạnh (máy tính; điện thoại vuốt ngang nên ẩn) */
+.bodyWrap{flex:1;min-height:0;position:relative;display:flex}
+.body{flex:1;min-width:0;min-height:0;overflow:auto;padding:20px max(16px,env(safe-area-inset-right,0px)) calc(20px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;align-items:safe center;gap:14px}
 .body img,.body canvas{max-width:100%;height:auto;background:#fff;box-shadow:0 8px 30px rgba(0,0,0,.4)}
+.fileNav{position:absolute;top:50%;z-index:3;transform:translateY(-50%);display:grid;place-items:center;width:44px;height:44px;padding:0;border-radius:50%;border:1px solid rgba(255,255,255,.16);background:rgba(20,24,28,.72);color:#fff;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+.fileNav:hover{background:rgba(40,46,52,.92)}
+.fileNav:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.fileNavPrev{left:14px}
+.fileNavNext{right:24px}
+@media (pointer:coarse){.fileNav{display:none}}
+
+/* thanh nổi dưới tệp (như thanh phát video, tự ẩn): − 100% +, Xoay, Lật; theo màu giao diện như thanh trên */
+.viewBar{position:absolute;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:4;transform:translateX(-50%);display:flex;align-items:center;gap:4px;max-width:calc(100% - 24px);box-sizing:border-box;padding:4px;border-radius:999px;background:var(--surface);color:var(--fg);box-shadow:0 8px 26px rgba(0,0,0,.4);transition:opacity .2s ease}
+.viewBar .viewGroup{border-color:transparent}
+.viewGroup+.viewGroup{border-left:1px solid var(--line);border-radius:0 999px 999px 0;padding-left:4px}
+/* con trỏ bàn phím đang ở trong thanh thì vẫn hiện */
+.viewBarHidden:not(:focus-within){opacity:0;pointer-events:none}
+@media (prefers-reduced-motion:reduce){.viewBar{transition:none}}
+
 .message{display:grid;justify-items:center;gap:8px;text-align:center;color:#C6CFCB;max-width:420px;margin:auto;padding:24px}
 .message strong{color:#fff;font-size:15px;font-weight:600}
 
+/* PDF: trang = hình + lớp chữ của pdf.js (chữ trong suốt, để bôi đen, chép chữ); cỡ nhân với --zoom */
+.pdfPages{display:flex;flex-direction:column;align-items:safe center;gap:14px;width:100%}
+.pdfPage{position:relative;flex:none;background:#fff;box-shadow:0 8px 30px rgba(0,0,0,.4);--scale-round-x:1px;--scale-round-y:1px}
+.body .pdfPage canvas{display:block;width:100%;height:100%;box-shadow:none}
+.textLayer{position:absolute;inset:0;overflow:clip;opacity:1;line-height:1;text-align:initial;transform-origin:0 0;z-index:1;--min-font-size:1;--text-scale-factor:calc(var(--total-scale-factor) * var(--min-font-size));--min-font-size-inv:calc(1 / var(--min-font-size))}
+.textLayer :global(span),.textLayer :global(br){color:transparent;position:absolute;white-space:pre;cursor:text;transform-origin:0% 0%}
+.textLayer > :global(:not(.markedContent)),.textLayer :global(.markedContent span:not(.markedContent)){--font-height:0;font-size:calc(var(--text-scale-factor) * var(--font-height));--scale-x:1;--rotate:0deg;transform:rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv))}
+.textLayer :global(.markedContent){display:contents}
+.textLayer :global(.endOfContent){display:block;position:absolute;inset:100% 0 0;z-index:0;cursor:default;user-select:none}
+
+/* Ảnh: khung ngoài cỡ như người xem thấy (đã tính xoay); khung trong là ảnh chưa xoay, đặt giữa rồi xoay, lật (style của ImageView) */
+.imageTurn{position:relative;flex:none;max-width:none}
+.imageFrame{position:absolute;left:50%;top:50%;line-height:0}
+.imageFrame img{display:block;width:100%}
+
 /* Word */
-.word{width:100%;display:flex;justify-content:center}
+.word{width:100%;display:flex;justify-content:safe center}
 .word :global(.docx-wrapper){background:transparent!important;padding:0!important}
 .word :global(section.docx){box-shadow:0 8px 30px rgba(0,0,0,.4);margin-bottom:16px!important}
 /* Bảng giữ đúng độ rộng đặt trong file (vừa khổ giấy); chữ dài không có khoảng trắng (vd mã {cac_mon_..._ten_mon}) tự xuống dòng như Word, không kéo giãn bảng ra ngoài trang */
@@ -24,7 +76,9 @@
 /* Excel: giống bảng tính, tiêu đề cột và số dòng dính khi cuộn, thẻ sheet ở đáy */
 .excel{width:100%;flex:1;min-height:0;display:flex;flex-direction:column;background:#fff;box-shadow:0 8px 30px rgba(0,0,0,.4);color:#1b1f1d}
 .sheetScroll{flex:1;min-height:0;overflow:auto}
-.sheetTable{border-collapse:separate;border-spacing:0;font-size:13px;font-family:Arial,"Be Vietnam Pro",sans-serif}
+/* bề ngang khung nhân theo cỡ xem, để bảng phóng to không bị ép cột vào khung */
+.sheetZoom{width:calc(100% * var(--zoom,1))}
+.sheetTable{zoom:var(--zoom,1);border-collapse:separate;border-spacing:0;font-size:13px;font-family:Arial,"Be Vietnam Pro",sans-serif}
 .sheetTable td{border-right:1px solid #E1E3E6;border-bottom:1px solid #E1E3E6;padding:3px 8px;white-space:pre-wrap;vertical-align:top;min-width:88px;max-width:320px;background:#fff}
 .sheetColumnHead,.sheetRowHead,.sheetCorner{background:#F8F9FA;color:#5F6368;font-weight:400;font-size:12px;text-align:center;border-right:1px solid #C0C4C8;border-bottom:1px solid #C0C4C8;user-select:none}
 .sheetColumnHead{position:sticky;top:0;z-index:1;padding:3px 8px}
@@ -38,3 +92,11 @@
 .sheetTab[aria-selected="true"]{background:#fff;color:#137333;font-weight:500;border-bottom-color:#137333}
 .sheetTab:focus-visible{outline:2px solid #1A73E8;outline-offset:-2px}
 .sheetNote{font-size:12.5px;color:#5F6368}
+
+/* Màn hình hẹp: thanh trên vẫn một hàng, gọn hơn */
+@media (max-width:720px){
+  .bar{gap:4px;min-height:52px;padding-block:calc(8px + env(safe-area-inset-top,0px)) 8px;padding-left:max(10px,env(safe-area-inset-left,0px));padding-right:max(6px,env(safe-area-inset-right,0px))}
+  .kind{min-width:38px;height:28px;font-size:10.5px}
+  .name{font-size:14.5px;padding-inline:8px}
+  .body{padding:16px 12px 24px}
+}

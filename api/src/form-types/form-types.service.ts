@@ -1,10 +1,13 @@
 /* Quản lí loại đơn: danh sách, loại đơn đang mở, phiên bản (xem, tạo loại đơn, thêm phiên bản, lưu Nháp,
-   mở / đóng, xóa Nháp), cấu hình thời gian (thời gian xử lí, giờ tự mở / đóng, chạy hẹn giờ), thống kê câu trả lời (thẻ Thống kê).
+   mở / đóng, xóa Nháp, xóa loại đơn kèm các đơn đã có kết quả), cấu hình thời gian (thời gian xử lí, giờ tự mở / đóng, chạy hẹn giờ), thống kê câu trả lời (thẻ Thống kê).
    Chỉ làm việc với database, việc kiểm tra quyền nằm ở controller. */
 import { Injectable, Logger } from '@nestjs/common';
 import {
+  FINISHED,
   FORM_TYPE_DRAFT_MESSAGES,
   FORM_TYPE_MESSAGES,
+  REVERT_TO_DRAFT_BLOCK_MESSAGE,
+  revertToDraftBlock,
   computeFormTypeAnswerStats,
   dueScheduleSteps,
   issueMessages,
@@ -35,6 +38,8 @@ import { ApiException } from '../common/api-exception';
 import { isUniqueViolation } from '../common/prisma-errors';
 import { PrismaService } from '../common/prisma.service';
 import { fromVietnamTime, toVietnamTime } from '../common/vietnam-time';
+import { FileStorageService } from '../files/file-storage.service';
+import { deleteFormRows } from '../form/delete-forms';
 import { countOptionUsage } from './option-usage';
 import type { FormType as FormTypeRow, FormTypeVersion as VersionRow, Prisma, User } from '../generated/prisma/client';
 
@@ -88,7 +93,14 @@ export class FormTypesService {
   private readonly logger = new Logger(FormTypesService.name);
 
   /** @param prisma  kết nối database */
-  constructor(private readonly prisma: PrismaService) {}
+  /**
+   * @param prisma   kết nối database
+   * @param storage  xóa tệp của các đơn trên ổ đĩa khi xóa loại đơn
+   */
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly storage: FileStorageService,
+  ) {}
 
   /**
    * Đổi một phiên bản trong database sang dạng gửi cho trình soạn.
@@ -119,8 +131,21 @@ export class FormTypesService {
       prefix: row.prefix,
       prefixLocked: row.versions.some((version) => version.status !== 'draft'),
       formCount: await this.prisma.form.count({ where: { formTypeId: row.id } }),
+      unfinishedFormCount: await this.prisma.form.count({ where: { formTypeId: row.id, status: { notIn: [...FINISHED] } } }),
+      versionsWithForms: await this.versionsWithForms(this.prisma, row.id),
       versions: [first!, ...rest],
     };
+  }
+
+  /**
+   * Các phiên bản đã có đơn nộp theo.
+   * @param client      PrismaService hoặc client của transaction đang chạy
+   * @param formTypeId  mã loại đơn
+   * @returns           số phiên bản, nhỏ trước
+   */
+  private async versionsWithForms(client: Prisma.TransactionClient | PrismaService, formTypeId: string): Promise<number[]> {
+    const groups = await client.form.groupBy({ by: ['formTypeVersion'], where: { formTypeId }, orderBy: { formTypeVersion: 'asc' } });
+    return groups.map((group) => group.formTypeVersion);
   }
 
   /**
@@ -404,18 +429,24 @@ export class FormTypesService {
   }
 
   /**
-   * Mở / đóng phiên bản đã khóa (lưu lại lúc đổi và người đổi).
+   * Mở / đóng phiên bản đã khóa, hoặc đưa về Nháp (lưu lại lúc đổi và người đổi).
    * @param formTypeId  mã loại đơn
    * @param version     số phiên bản
-   * @param status      Đang mở hoặc Đã đóng
+   * @param status      Đang mở, Đã đóng, hoặc Nháp (chỉ phiên bản mới nhất chưa có đơn nộp theo, xem revertToDraftBlock)
    * @param staffId     cán bộ đổi
    * @returns           loại đơn sau khi đổi
-   * @throws            404 không có loại đơn hoặc phiên bản · 409 phiên bản còn là Nháp
+   * @throws            404 không có loại đơn hoặc phiên bản · 409 phiên bản còn là Nháp, hoặc không đưa về Nháp được
    */
-  async setVersionStatus(formTypeId: string, version: number, status: 'open' | 'closed', staffId: string): Promise<ManagedFormType> {
+  async setVersionStatus(formTypeId: string, version: number, status: FormTypeStatus, staffId: string): Promise<ManagedFormType> {
     await this.prisma.$transaction(async (transaction) => {
       const formType = await this.loadFormType(transaction, formTypeId);
       if (this.findVersion(formType, version).status === 'draft') throw new ApiException(409, FORM_TYPE_MESSAGES.draftNotLocked);
+
+      // Đưa về Nháp: đếm lại đơn ngay trong lần lưu, lỡ có người vừa nộp
+      if (status === 'draft') {
+        const block = revertToDraftBlock(formType.versions, version, await this.versionsWithForms(transaction, formTypeId));
+        if (block) throw new ApiException(409, REVERT_TO_DRAFT_BLOCK_MESSAGE[block]);
+      }
 
       await this.applyStatus(transaction, formTypeId, version, status);
       await transaction.formTypeVersion.update({
@@ -446,6 +477,23 @@ export class FormTypesService {
       return false;
     });
     return deletedWholeFormType ? null : this.findManaged(formTypeId);
+  }
+
+  /**
+   * Xóa loại đơn, mọi phiên bản và mọi đơn đã nộp theo loại đó (kèm tệp trên ổ đĩa).
+   * @param formTypeId  mã loại đơn
+   * @throws            404 không có loại đơn · 409 còn đơn chưa Duyệt / Từ chối
+   */
+  async remove(formTypeId: string): Promise<void> {
+    const storagePaths = await this.prisma.$transaction(async (transaction) => {
+      await this.loadFormType(transaction, formTypeId);
+      const unfinished = await transaction.form.count({ where: { formTypeId, status: { notIn: [...FINISHED] } } });
+      if (unfinished > 0) throw new ApiException(409, FORM_TYPE_MESSAGES.hasUnfinishedForms);
+      const paths = await deleteFormRows(transaction, { formTypeId });
+      await transaction.formType.delete({ where: { id: formTypeId } });
+      return paths;
+    });
+    await this.storage.removeQuietly(storagePaths);
   }
 
   /**

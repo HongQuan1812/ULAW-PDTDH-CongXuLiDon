@@ -1,8 +1,7 @@
-/* Hook gọi API một lá đơn: chi tiết, nộp, sửa, tiếp nhận, ra quyết định, chuyển giao. */
+/* Hook gọi API một lá đơn: chi tiết, nộp, sửa, xóa, tiếp nhận, ra quyết định, chuyển giao. */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ENDPOINTS,
-  SUBMIT_FORM_FIELDS,
   formDecisionPath,
   formDetailPath,
   formReceivePath,
@@ -112,35 +111,38 @@ export function useTransferForm(code: string) {
 }
 
 /**
- * Gửi đơn mới lên máy chủ: câu trả lời và mọi tệp trong một lần; máy chủ sai một chỗ thì không lưu gì.
- * @param request        loại đơn, câu trả lời (tệp mang id tạm), ô cam đoan
- * @param filesByTempId  nội dung các tệp theo id tạm trong câu trả lời
- * @returns              dòng tóm tắt của đơn mới, có mã đơn; lỗi thì ném ApiError kèm câu báo
+ * Xóa một lá đơn đã Duyệt / Từ chối. Xong thì bỏ nội dung đơn đã lưu tạm; các bảng đơn, thống kê, loại đơn (số đơn) tải lại.
+ * @param code  mã đơn
+ * @returns     kết quả useMutation; gọi mutateAsync()
  */
-export function submitForm(request: SubmitFormRequest, filesByTempId: ReadonlyMap<string, File>): Promise<FormSummary> {
-  return apiFetch<FormSummary>(ENDPOINTS.form.submit, { method: 'POST', body: multipartBody(request, filesByTempId) });
+export function useDeleteForm(code: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => apiFetch<void>(formDetailPath(code), { method: 'DELETE' }),
+    onSuccess: () => {
+      queryClient.removeQueries({ queryKey: formDetailKey(code) });
+      for (const listKey of [MY_FORMS_KEY, HANDLED_FORMS_KEY, ALL_FORMS_KEY, FORM_STATS_KEY, ['formTypes']]) {
+        void queryClient.invalidateQueries({ queryKey: listKey });
+      }
+    },
+  });
 }
 
 /**
- * Lưu nội dung đã sửa của một lá đơn: câu trả lời và tệp mới trong một lần; máy chủ sai một chỗ thì không lưu gì.
- * @param code           mã đơn
- * @param request        câu trả lời (tệp giữ lại mang id ở máy chủ, tệp mới mang id tạm), ô cam đoan
- * @param filesByTempId  nội dung các tệp mới theo id tạm
- * @returns              lá đơn sau khi lưu; lỗi thì ném ApiError kèm câu báo
+ * Gửi đơn mới lên máy chủ: câu trả lời kèm mã tệp tạm (tệp đã tải lên chỗ tạm trước); máy chủ sai một chỗ thì không lưu gì.
+ * @param request  loại đơn, câu trả lời (tệp mới mang id tạm), ô cam đoan, mã tệp tạm theo id tạm
+ * @returns        dòng tóm tắt của đơn mới, có mã đơn; lỗi thì ném ApiError kèm câu báo
  */
-export function updateForm(code: string, request: UpdateFormRequest, filesByTempId: ReadonlyMap<string, File>): Promise<FormDetail> {
-  return apiFetch<FormDetail>(formDetailPath(code), { method: 'PUT', body: multipartBody(request, filesByTempId) });
+export function submitForm(request: SubmitFormRequest): Promise<FormSummary> {
+  return apiFetch<FormSummary>(ENDPOINTS.form.submit, { method: 'POST', body: JSON.stringify(request) });
 }
 
 /**
- * Body multipart của POST /forms và PUT /forms/:code: phần chữ (JSON) và mỗi tệp một trường tên bằng id tạm.
- * @param request        phần chữ
- * @param filesByTempId  nội dung tệp theo id tạm
- * @returns              FormData để gửi
+ * Lưu nội dung đã sửa của một lá đơn (tệp mới gửi như nộp đơn); máy chủ sai một chỗ thì không lưu gì.
+ * @param code     mã đơn
+ * @param request  câu trả lời (tệp giữ lại mang id ở máy chủ, tệp mới mang id tạm), ô cam đoan, mã tệp tạm theo id tạm
+ * @returns        lá đơn sau khi lưu; lỗi thì ném ApiError kèm câu báo
  */
-function multipartBody(request: SubmitFormRequest | UpdateFormRequest, filesByTempId: ReadonlyMap<string, File>): FormData {
-  const body = new FormData();
-  body.append(SUBMIT_FORM_FIELDS.request, JSON.stringify(request));
-  filesByTempId.forEach((file, tempId) => body.append(tempId, file, file.name));
-  return body;
+export function updateForm(code: string, request: UpdateFormRequest): Promise<FormDetail> {
+  return apiFetch<FormDetail>(formDetailPath(code), { method: 'PUT', body: JSON.stringify(request) });
 }

@@ -1,7 +1,7 @@
 /* HỢP ĐỒNG nhóm API Ngày nghỉ (chỉ vai trò có quyền manageHolidays: Admin): các ngày nghỉ ngoài Thứ Bảy, Chủ nhật (lễ, Tết, nghỉ bù).
    Mỗi ngày nghỉ là một ngày hoặc một khoảng ngày liền nhau, kèm tên. Hạn xử lí đơn không tính các ngày này (business-rules/forms--deadlines.ts).
    Không có ngày làm bù: Thứ Bảy, Chủ nhật luôn nghỉ, nên chỉ nhập ngày được nghỉ.
-   API giả (MSW), frontend và backend cùng theo file này. */
+   Frontend và backend cùng theo file này. */
 import { z } from 'zod';
 import { holidayDayCount } from '../business-rules/holidays';
 

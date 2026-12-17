@@ -17,6 +17,7 @@ import { Button } from '../../components/Button';
 import { Modal } from '../../components/Modal';
 import { Switch } from '../../components/Switch';
 import { useToast } from '../../components/Toast';
+import { IconButton } from '../../components/IconButton';
 import { errorText, isTargetUsable } from './BackupTargetsCard';
 import { PanelSection } from '../form/FormInfoPanel';
 import styles from './BackupsPage.module.css';
@@ -60,9 +61,7 @@ export function BackupScheduleCard({ overview }: { overview: BackupsResponse }) 
                   </span>
                   <span className={styles.targetMeta}>{names.length ? `Vào ${names.join(', ')}` : 'Chưa chọn nơi lưu'}</span>
                 </div>
-                <button type="button" className={styles.linkButton} onClick={() => setEditing(schedule)} aria-label={`Sửa lịch ${scheduleText(schedule)}`}>
-                  Sửa
-                </button>
+                <IconButton icon="edit" label={`Sửa lịch ${scheduleText(schedule)}`} onClick={() => setEditing(schedule)} />
               </li>
             );
           })}

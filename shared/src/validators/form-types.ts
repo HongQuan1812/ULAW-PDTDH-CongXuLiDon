@@ -1,15 +1,19 @@
 /* Kiểm tra bản soạn loại đơn trước khi lưu.
-   Trình soạn dùng để báo lỗi và tô đỏ ô sai; API giả và backend dùng lại để kiểm tra lần cuối, nên câu báo giống nhau. */
+   Trình soạn dùng để báo lỗi và tô đỏ ô sai; backend dùng lại để kiểm tra lần cuối, nên câu báo giống nhau. */
 import { FORM_TYPE_TIME_MESSAGES, type FormTypeTimeSettings, type SaveFormTypeTimeSettingsRequest } from '../api-contract/form-types';
 import type { FormSection } from '../aux-schema/form-types--sections';
 import { MaxProcessingDaysSchema } from '../aux-schema/forms--deadlines';
 import type { FormTypeStatus } from '../aux-schema/form-types--statuses';
 import { COMMON_EXPORT_TAGS, EXPORT_TAG_PATTERN, FORM_COUNT_TAG, FORM_NUMBER_TAG, columnTag, questionTag, rowNumberTag } from '../business-rules/exports--tags';
 
+/** Số chữ ít nhất, nhiều nhất của mã đơn (tiền tố). */
+export const FORM_TYPE_PREFIX_MIN = 2;
+export const FORM_TYPE_PREFIX_MAX = 10;
+
 /** Câu báo lỗi của bản soạn loại đơn. "Phần 1, câu 2" đếm như trình soạn: câu hỏi đếm cả khối thông báo. */
 export const FORM_TYPE_DRAFT_MESSAGES = {
   nameRequired: 'Nhập tên loại đơn.',
-  prefixFormat: 'Mã đơn gồm 2–5 chữ in hoa.',
+  prefixFormat: `Mã đơn gồm ${FORM_TYPE_PREFIX_MIN}–${FORM_TYPE_PREFIX_MAX} chữ in hoa.`,
   /** Mã đơn trùng loại đơn khác (máy chủ trả 409 với câu này) */
   prefixTaken: (prefix: string) => `Mã ${prefix} đã được loại đơn khác dùng.`,
   sectionTitleRequired: (sectionNumber: number) => `Phần ${sectionNumber}: nhập tiêu đề phần.`,
@@ -32,8 +36,8 @@ export const FORM_TYPE_DRAFT_MESSAGES = {
     `Phần ${sectionNumber}, câu ${questionNumber}: mã {${tag}} trùng với ${usedAt}. Đặt mã trường khác${isColumn ? ' hoặc đổi tên cột' : ''}.`,
 } as const;
 
-/** Mã đơn hợp lệ: 2–5 chữ in hoa không dấu. */
-export const FORM_TYPE_PREFIX_PATTERN = /^[A-Z]{2,5}$/;
+/** Mã đơn hợp lệ: FORM_TYPE_PREFIX_MIN–FORM_TYPE_PREFIX_MAX chữ in hoa không dấu. */
+export const FORM_TYPE_PREFIX_PATTERN = new RegExp(`^[A-Z]{${FORM_TYPE_PREFIX_MIN},${FORM_TYPE_PREFIX_MAX}}$`);
 
 /**
  * Chỗ bị lỗi trong trình soạn, để tô đỏ đúng ô. Mỗi hàm trả một chuỗi riêng cho một ô.
@@ -163,7 +167,7 @@ export const FORM_TYPE_TIME_ISSUE_TARGET = {
 } as const;
 
 /**
- * Kiểm tra cấu hình thời gian trước khi lưu (khung Cấu hình thời gian, API giả, backend cùng dùng).
+ * Kiểm tra cấu hình thời gian trước khi lưu (khung Cấu hình thời gian và backend cùng dùng).
  * Giờ hẹn mới hoặc vừa sửa phải sau phút hiện tại (gõ nhầm ngày đã qua thì loại đơn tự mở / đóng ngay mà không ai hay);
  * giờ giữ nguyên thì không xét (vd giờ đã chạy, có dấu ✓).
  * @param settings  cấu hình gửi lên (dạng đã đúng theo SaveFormTypeTimeSettingsRequestSchema)

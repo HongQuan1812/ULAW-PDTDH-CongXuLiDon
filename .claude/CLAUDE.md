@@ -43,8 +43,7 @@ Như vậy luật nghiệp vụ chỉ viết một lần.
 | Bảng | **TanStack Table** | Tìm kiếm, sắp xếp nhiều cột, lọc, phân trang |
 | Giao diện | **CSS Modules** + biến CSS (`web/src/styles/tokens.css`) | Font Be Vietnam Pro |
 | Xem tệp | pdf.js, docx-preview | Tải khi cần |
-| Mock API | **MSW (Mock Service Worker)** | Chặn `fetch` ngay trong trình duyệt và trả dữ liệu giả |
-| Kiểm thử | Vitest + Testing Library, Playwright (E2E) | Dùng lại handler MSW cho test |
+| Kiểm thử | Vitest, Playwright (E2E) | |
 
 ### Backend: `api/`
 
@@ -64,7 +63,7 @@ Như vậy luật nghiệp vụ chỉ viết một lần.
 
 - **Docker Compose**: dev `docker-compose.dev.yml` (postgres + api `pnpm dev` + web Vite, mã nguồn gắn từ máy vào), bản thật `docker-compose.prod.yml` (postgres + api + nginx).
 - Biến môi trường: mỗi môi trường một tệp ở thư mục gốc, gồm biến PostgreSQL, backend, giao diện: `.env.dev` (dev), `.env.prod` (bản thật). Không commit, mẫu ở `.env.dev.example`, `.env.prod.example`. Backend, Prisma, Vite đọc `.env.dev` khi chạy trên máy; container nhận biến do compose truyền vào (`--env-file`), biến đã có không bị tệp ghi đè.
-- Mỗi biến một việc: `VITE_USE_MOCK_BACKEND` (+ `VITE_REAL_BACKEND_GROUPS`) chỉ chọn backend giả hay thật; `VITE_APP_ENV` chỉ bật phần thử nghiệm của giao diện; `APP_ENV` chỉ chọn môi trường backend (dev / bản thật); `ENABLE_DEMO_APIS` (+ `ALWAYS_REAL_APIS`) chỉ chọn bản giả hay bản thật của API backend (vd đăng nhập thử hay Google). Một cách làm cho mọi API có bản giả: bản giả `dev-<tên>` bọc `JUST FOR DEMO`, bản thật chưa phát triển thì `throw realApiNotBuilt('dev-<tên>')` (501), không chặn backend chạy. Tên `dev-<tên>` chỉ có ở backend: frontend và API giả (MSW) chỉ biết endpoint bình thường (vd `POST /auth/login`), backend tự chọn bản. Mọi biến nằm trong `.env.dev` / `.env.prod` (mỗi máy đặt riêng, không lên git). Xem README, mục Biến môi trường.
+- Mỗi biến một việc: `VITE_APP_ENV` chỉ bật phần thử nghiệm của giao diện; `APP_ENV` chỉ chọn môi trường backend (dev / bản thật); `ENABLE_DEMO_APIS` (+ `ALWAYS_REAL_APIS`) chỉ chọn bản giả hay bản thật của API backend (vd đăng nhập thử hay Google). Một cách làm cho mọi API có bản giả: bản giả `dev-<tên>` bọc `JUST FOR DEMO`, bản thật chưa phát triển thì `throw realApiNotBuilt('dev-<tên>')` (501), không chặn backend chạy. Tên `dev-<tên>` chỉ có ở backend: frontend chỉ biết endpoint bình thường (vd `POST /auth/login`), backend tự chọn bản. Mọi biến nằm trong `.env.dev` / `.env.prod` (mỗi máy đặt riêng, không lên git). Xem README, mục Biến môi trường.
 
 ### Nguyên tắc thiết kế
 
@@ -99,7 +98,6 @@ Cổng xử lí đơn/
 │       │                         #   file-preview · export · transfer · receive (nút Tiếp nhận) · submit-link (hộp Link nộp đơn)
 │       ├── components/           # UI chung: DataTable, Sort/FilterPopover, Modal, MoreMenu (nút ⋯), Toast, StatusPill, Avatar, Switch, CloseIcon, SelectPlaceholder…
 │       ├── api/                  # client gọi API, các hook TanStack Query
-│       ├── mocks/                # MSW: browser.ts · db.ts (dữ liệu giả trong bộ nhớ) · handlers/ (auth, forms, form-types, users, files…)
 │       ├── lib/                  # định dạng ngày giờ, SĐT, che CCCD…
 │       └── styles/               # tokens.css (biến màu, cỡ chữ), global.css
 │
@@ -123,7 +121,7 @@ Cổng xử lí đơn/
 │
 ├── shared/                       # ===== DÙNG CHUNG FE + BE =====
 │   └── src/
-│       ├── api-contract/         # SCHEMA CHÍNH, mỗi nhóm một file (auth.ts, form.ts, forms.ts…): endpoint + schema request/response + câu thông báo (MSW, FE, BE cùng theo)
+│       ├── api-contract/         # SCHEMA CHÍNH, mỗi nhóm một file (auth.ts, form.ts, forms.ts…): endpoint + schema request/response + câu thông báo (FE, BE cùng theo)
 │       ├── aux-schema/           # SCHEMA PHỤ dựng nên schema chính: ví dụ, vai trò, trạng thái, câu hỏi, các phần, câu trả lời
 │       ├── business-rules/       # LUẬT NGHIỆP VỤ: ví dụ, ROLES + can(), trạng thái nào sửa / tiếp nhận / chuyển giao / ra quyết định được
 │       └── validators/           # KIỂM TRA DỮ LIỆU: ví dụ, CCCD, SĐT, email trường, câu trả lời của lá đơn
@@ -139,8 +137,6 @@ Cổng xử lí đơn/
 
 ```bash
 pnpm install
-pnpm --filter web dev                   # chỉ chạy frontend: đặt VITE_USE_MOCK_BACKEND=true (backend giả)
-
 # dev bằng container: postgres + api + web, bật / restart api là seed lại
 pnpm dev:up                             # = docker compose -f docker-compose.dev.yml --env-file .env.dev up -d --build
 pnpm dev:reset                          # restart api + web, về dữ liệu mẫu · dev:logs · dev:test · dev:down · dev:wipe (down -v, xóa volume) · prod:up · prod:logs · prod:down · prod:wipe (xóa volume, chỉ thử trên máy mình)
@@ -169,7 +165,6 @@ pnpm --filter web test
   Chỉ riêng biến đếm vòng lặp ngắn (`i`) hoặc tham số của hàm một dòng quá rõ nghĩa mới được viết tắt.
 - **Comment cho hàm**: mỗi hàm có comment ngắn gọn, đủ ý, ghi rõ **mục đích**, **đầu vào**, **đầu ra**.
   Trong thân hàm, gom các dòng code liên quan thành nhóm; mỗi nhóm có một dòng comment ở trên, các nhóm cách nhau 1 dòng trống.
-- **API giả**: mọi handler chờ 2 giây trước khi trả kết quả (`await delay(MOCK_DELAY_MS)`), để thấy giao diện lúc đang tải.
 - Khi nghiệp vụ thay đổi: cập nhật `shared/` trước, sau đó sửa backend và frontend, rồi sửa `docs/business-rules.md`.
 - Code chỉ dùng để thử khi phát triển (đăng nhập theo vai trò, đổi vai trò…) bọc trong `JUST FOR DEMO: START · <làm gì, bản thật thay bằng gì>` … `JUST FOR DEMO: END`
   (comment `/* */`, trong JSX `{/* */}`). Tìm tất cả: `grep -rn "JUST FOR DEMO" web/src`.

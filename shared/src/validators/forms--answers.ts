@@ -1,8 +1,9 @@
 /* Kiểm tra câu trả lời của lá đơn theo cấu trúc loại đơn.
-   Trang nộp đơn, API giả và backend cùng dùng validateAnswers(), nên câu báo lỗi giống nhau ở mọi nơi. */
+   Trang nộp đơn và backend cùng dùng validateAnswers(), nên câu báo lỗi giống nhau ở mọi nơi. */
 import type { AnswerableQuestion, QuestionOf, TableColumn } from '../aux-schema/form-types--question-types';
 import type { FormSection } from '../aux-schema/form-types--sections';
 import { RichTextDocSchema, isRichTextEmpty, type RichTextDoc } from '../aux-schema/rich-text';
+import { fileExtension } from './files';
 import { isAnswerable, type AnswerValue, type FileRef, type FormAnswers, type TableCell } from '../aux-schema/forms--answers';
 
 /** Câu báo lỗi khi kiểm tra câu trả lời (hiện ngay dưới câu hỏi, hoặc dưới nút Gửi đơn). */
@@ -121,8 +122,7 @@ export function formatFileSize(sizeBytes: number): string {
  * @returns          "" nếu nhận được, ngược lại là câu báo lỗi có tên tệp
  */
 export function validateFile(question: QuestionOf<'file'>, fileName: string, sizeBytes: number): string {
-  const extension = fileName.includes('.') ? fileName.split('.').pop()!.toLowerCase() : '';
-  if (!acceptedExtensions(question).includes(extension)) {
+  if (!acceptedExtensions(question).includes(fileExtension(fileName))) {
     return ANSWER_MESSAGES.fileType(fileName, acceptedExtensionsText(question));
   }
   if (sizeBytes > question.maxMB * 1024 * 1024) {

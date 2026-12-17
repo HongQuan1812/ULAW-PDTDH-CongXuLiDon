@@ -1,4 +1,4 @@
-/* Bắt mọi lỗi và trả về đúng dạng ApiErrorBody { message } như API giả, để giao diện báo lỗi giống nhau. */
+/* Bắt mọi lỗi và trả về đúng dạng ApiErrorBody { message }, để giao diện báo lỗi giống nhau. */
 import { Catch, HttpException, Logger, type ArgumentsHost, type ExceptionFilter } from '@nestjs/common';
 import type { Response } from 'express';
 import { COMMON_MESSAGES, type ApiErrorBody } from '@ulaw/shared';
@@ -8,7 +8,7 @@ import { ApiException } from './api-exception';
 const FRAMEWORK_MESSAGES: Record<number, string> = {
   400: 'Dữ liệu gửi lên không đọc được.',
   404: 'Không có API này.',
-  413: 'Dữ liệu gửi lên quá lớn.',
+  413: COMMON_MESSAGES[413],
 };
 
 /** Câu báo cho lỗi 4xx khác do NestJS / Express tự sinh. */

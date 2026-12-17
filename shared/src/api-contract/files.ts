@@ -1,6 +1,6 @@
 /* HỢP ĐỒNG nhóm API tệp đính kèm: lấy nội dung một tệp đã lưu ở máy chủ (để xem trước, tải về).
    Tải tệp lên đi chung với đơn (form.ts), không có API riêng.
-   API giả (MSW), frontend và backend cùng theo file này. */
+   Frontend và backend cùng theo file này. */
 
 /* ---------- Đường dẫn (phần sau /api) ---------- */
 

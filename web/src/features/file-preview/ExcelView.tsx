@@ -1,5 +1,6 @@
 /* Xem Excel (.xlsx): giống Excel / Google Sheets: tiêu đề cột A, B, C, số dòng bên trái, thẻ sheet ở đáy.
-   Bản xem là gần đúng: có chữ trong ô và ô gộp, không giữ màu, công thức; file lớn bị cắt bớt. */
+   Bản xem là gần đúng: có chữ trong ô và ô gộp, không giữ màu, công thức; file lớn bị cắt bớt.
+   Cỡ xem (nút − 100% +): cả bảng to nhỏ theo biến CSS --zoom của khung, cột và chỗ xuống dòng giữ như lúc 100%. */
 import { useEffect, useState } from 'react';
 import { columnLabel } from './columnLabel';
 import { MAX_PREVIEW_COLUMNS, MAX_PREVIEW_ROWS, readWorkbookSheets, type PreviewMerge, type PreviewSheet } from './readWorkbookSheets';
@@ -68,37 +69,39 @@ export function ExcelView({ blob }: { blob: Blob }) {
         {sheet.rows.length === 0 ? (
           <p className={styles.sheetEmpty}>Sheet này không có dữ liệu.</p>
         ) : (
-          <table className={styles.sheetTable}>
-            <thead>
-              <tr>
-                <th className={styles.sheetCorner} aria-hidden="true" />
-                {Array.from({ length: columnCount }, (_, columnIndex) => (
-                  <th key={columnIndex} scope="col" className={styles.sheetColumnHead}>
-                    {columnLabel(columnIndex)}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {sheet.rows.map((row, rowIndex) => (
-                <tr key={rowIndex}>
-                  <th scope="row" className={styles.sheetRowHead}>
-                    {rowIndex + 1}
-                  </th>
-                  {row.map((cellText, columnIndex) => {
-                    const cellKey = `${rowIndex},${columnIndex}`;
-                    if (covered.has(cellKey)) return null;
-                    const merge = masters.get(cellKey);
-                    return (
-                      <td key={columnIndex} rowSpan={merge?.rowSpan} colSpan={merge?.columnSpan}>
-                        {cellText}
-                      </td>
-                    );
-                  })}
+          <div className={styles.sheetZoom}>
+            <table className={styles.sheetTable}>
+              <thead>
+                <tr>
+                  <th className={styles.sheetCorner} aria-hidden="true" />
+                  {Array.from({ length: columnCount }, (_, columnIndex) => (
+                    <th key={columnIndex} scope="col" className={styles.sheetColumnHead}>
+                      {columnLabel(columnIndex)}
+                    </th>
+                  ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {sheet.rows.map((row, rowIndex) => (
+                  <tr key={rowIndex}>
+                    <th scope="row" className={styles.sheetRowHead}>
+                      {rowIndex + 1}
+                    </th>
+                    {row.map((cellText, columnIndex) => {
+                      const cellKey = `${rowIndex},${columnIndex}`;
+                      if (covered.has(cellKey)) return null;
+                      const merge = masters.get(cellKey);
+                      return (
+                        <td key={columnIndex} rowSpan={merge?.rowSpan} colSpan={merge?.columnSpan}>
+                          {cellText}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
       <div className={styles.sheetBar}>

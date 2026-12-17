@@ -4,7 +4,7 @@
 
 /* máy tính: dính ngay dưới thanh menu khi cuộn, để các nút ở đầu trang luôn bấm được.
    Nền mờ như thanh menu, tràn ra hết lề trang (margin âm bằng padding 16px của trang) để chữ cuộn qua không lộ ở hai bên. */
-.stickyHead{position:sticky;top:var(--nav-h);z-index:20;margin-left:-16px;margin-right:-16px;padding:10px 16px;
+.stickyHead{position:sticky;top:var(--nav-h);z-index:20;min-width:0;margin-left:-16px;margin-right:-16px;padding:10px 16px;
   background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:saturate(1.4) blur(10px)}
 /* menu trượt: thanh trên cùng thấp hơn thanh menu ngang (58px, xem AppLayout.module.css) */
 :global([data-menu="drawer"]) .stickyHead{top:58px}
@@ -23,6 +23,8 @@
 
 /* khối tên đứng trái, đẩy khối nút sang phải */
 .stickyHeadTitle{margin-right:auto}
+/* tên dài: chữ lấp đầy dòng rồi mới xuống, không chia đều các dòng (bỏ text-wrap:balance của h1 ở global.css) */
+.stickyHeadTitle,.stickyHeadTitle :is(h1,h2){text-wrap:wrap}
 .stickyHeadActions{/* chỉ để trang composes; kiểu khi thu gọn ở dưới */}
 
 /* nút thu gọn / mở rộng: góc phải hàng nhãn; mũi tên lật khi đã thu gọn; chỉ hiện khi đã cuộn xuống (đầu trang đang dính) */

@@ -36,6 +36,20 @@ describe('bộ hẹn giờ cho phép hoàn tác', () => {
     expect(scheduler.isPending('don-1')).toBe(false);
   });
 
+  test('hoàn tác thì gọi onUndo một lần; làm xong (hết giờ) thì không gọi', () => {
+    const scheduler = createUndoScheduler();
+    const onUndo = vi.fn();
+    const undoneId = scheduler.schedule({ key: 'tai-khoan-1', message: 'Lưu tài khoản 1', perform: vi.fn(), onUndo })!;
+    scheduler.undo(undoneId);
+    scheduler.undo(undoneId);
+    expect(onUndo).toHaveBeenCalledTimes(1);
+
+    const otherOnUndo = vi.fn();
+    scheduler.schedule({ key: 'tai-khoan-2', message: 'Lưu tài khoản 2', perform: vi.fn(), onUndo: otherOnUndo });
+    vi.advanceTimersByTime(UNDO_WINDOW_MS);
+    expect(otherOnUndo).not.toHaveBeenCalled();
+  });
+
   test('cùng một đơn đang chờ thì không nhận thêm việc khác', () => {
     const scheduler = createUndoScheduler();
     const first = vi.fn();

@@ -11,6 +11,7 @@ import styles from './Modal.module.css';
  * @param open      đang mở hay không
  * @param onClose   gọi khi người dùng muốn đóng
  * @param title            tiêu đề hộp thoại
+ * @param keep             đang đóng thì ẩn đi, giữ nguyên nội dung (FormModalHost); không có: bỏ hẳn
  * @param showCloseButton  true thì có nút × cạnh tiêu đề (cho hộp thoại không có nút Hủy / Đóng ở dưới)
  * @param className        class thêm cho khung hộp thoại, vd để rộng hơn
  * @param children         nội dung hộp thoại
@@ -20,6 +21,7 @@ export function Modal({
   open,
   onClose,
   title,
+  keep = false,
   showCloseButton = false,
   className = '',
   children,
@@ -27,6 +29,7 @@ export function Modal({
   open: boolean;
   onClose: () => void;
   title: string;
+  keep?: boolean;
   showCloseButton?: boolean;
   className?: string;
   children: ReactNode;
@@ -50,12 +53,13 @@ export function Modal({
   // Đang mở: bấm Esc thì đóng
   useCloseOnEscape(open, onClose);
 
-  if (!open) return null;
+  if (!open && !keep) return null;
 
   // Vẽ thẳng vào <body>: đặt trong thanh có backdrop-filter / transform thì khung `fixed` bị cắt theo thanh đó
   return createPortal(
     <div
       className={styles.backdrop}
+      style={open ? undefined : { display: 'none' }}
       onMouseDown={(event) => (pressedOnBackdropRef.current = event.target === event.currentTarget)}
       onClick={(event) => {
         if (event.target === event.currentTarget && pressedOnBackdropRef.current) onClose();

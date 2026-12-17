@@ -3,15 +3,16 @@
    (trạng thái, ngày nộp, hạn xử lí nếu loại đơn có hạn, người nộp đơn, người tiếp nhận, người xử lí, lịch sử).
    Nội dung đơn sửa được khi canEditForm (đơn của mình hoặc Admin, đơn Đã nộp / Cần bổ sung / Đã bổ sung), còn lại chỉ xem.
    Cán bộ có quyền receive thấy nút "Tiếp nhận" ở đầu trang khi đơn Đã nộp / Đã bổ sung.
+   Đơn Đã duyệt / Từ chối mà mình được xóa (canDeleteForm) thì có nút "Xóa đơn" ở đầu trang.
    Đơn Đang xét mà mình được ra quyết định (canDecideOn) thì có hàng nút Yêu cầu bổ sung / Từ chối / Duyệt ở đáy trang.
    Loại đơn có mẫu xuất đơn thì có nút "Xuất đơn" ở đầu trang (điền đơn vào mẫu Word, xem trước rồi tải về).
    Cán bộ có quyền internalNotes thấy nút tròn Ghi chú nội bộ ở góc phải dưới (người nộp đơn không thấy).
    Các mục thông tin chung, người nộp đơn, người tiếp nhận, người xử lí, lịch sử thu gọn được (trình duyệt nhớ). Lịch sử cũ nhất ở trên. */
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
-import { FORM_MESSAGES, can, canDecideOn, canEditForm, canReceiveForm, canTransferForm, deadlineDetailText, type FormDeadline, type FormDetail, type FormStatus } from '@ulaw/shared';
+import { FORM_MESSAGES, can, canDecideOn, canDeleteForm, canEditForm, canReceiveForm, canTransferForm, deadlineDetailText, type FormDeadline, type FormDetail, type FormStatus } from '@ulaw/shared';
 import { useFormDetail } from '../../api/form';
-import { PAGE_PATH, personProfilePath, readOpenNotes, type ReturnState } from '../../app/paths';
+import { PAGE_PATH, formFlashKey, personProfilePath, readOpenNotes, type ReturnState } from '../../app/paths';
 import { Button } from '../../components/Button';
 import { LoadError, loadErrorMessage } from '../../components/LoadError';
 import { RefreshButton } from '../../components/RefreshButton';
@@ -23,11 +24,17 @@ import { FormExportButton } from '../../features/export/FormExportButton';
 import { FormNotes } from '../../features/form-notes/FormNotes';
 import { FormSections } from '../../features/form-renderer/FormSections';
 import { answersChanged } from '../../features/form-renderer/formAnswers';
+import { localFilesIn } from '../../features/form-renderer/localFiles';
 import { useFormAnswers } from '../../features/form-renderer/useFormAnswers';
 import { useSaveFormChanges } from '../../features/form-renderer/useSaveFormChanges';
 import { ReceiveFormButton } from '../../features/receive/ReceiveFormButton';
+import { useUndoable } from '../../features/undo/UndoProvider';
+import { cancelUploads, startUploads, useReleaseDroppedUploads } from '../../features/uploads/tempUploads';
+import { flash } from '../../lib/flash';
+import { useMountedRef } from '../../lib/useMountedRef';
 import { EMPTY_TEXT, formatDateTime } from '../../lib/format';
 import { DecideBar } from './DecideBar';
+import { DeleteFormButton } from './DeleteFormButton';
 import { FormHistory } from './FormHistory';
 import { FormInfoPanel, FormInfoPanelToggle, FormInfoSection, INFO_SECTION_STORAGE_KEY, useFormInfoPanel } from './FormInfoPanel';
 import styles from './FormPage.module.css';
@@ -38,9 +45,6 @@ import { BackButton } from '../../components/BackButton';
 
 /** Câu báo khi không tải được đơn mà máy chủ không gửi kèm câu báo lỗi (vd mất mạng). */
 const LOAD_FAILED_TEXT = 'Không tải được đơn.';
-
-/** Câu báo khi lưu thay đổi lỗi mà không có câu báo nào (vd mất mạng). */
-const SAVE_FAILED_TEXT = 'Chưa lưu được thay đổi. Kiểm tra kết nối mạng rồi bấm Lưu thay đổi lại.';
 
 /* Câu thông báo theo trạng thái.
    Giống nhau với mọi vai trò, không đổi theo người xem. */
@@ -123,6 +127,8 @@ export function FormDetailPage() {
   const { code = '' } = useParams();
   const formQuery = useFormDetail(code);
   const { backLabel, goBack } = useLeavePage();
+  // Ở trang này không chớp; rời trang thì bảng đơn cuộn tới dòng của đơn vừa mở và chớp dòng đó (như QLCV)
+  useEffect(() => () => flash([formFlashKey(code)], true), [code]);
 
   return (
     <div className={styles.page}>
@@ -166,6 +172,7 @@ function FormDetailView({ form }: { form: FormDetail }) {
           <FormInfoPanelToggle panel={infoPanel} />
           <FormExportButton form={form} />
           {canReceiveForm(role, form.status) && <ReceiveFormButton code={form.code} className={styles.headButton} />}
+          {canDeleteForm({ email: user.email, role }, form) && <DeleteFormButton code={form.code} className={styles.headButton} />}
         </div>
       </StickyHead>
 
@@ -227,7 +234,7 @@ function FormDetailView({ form }: { form: FormDetail }) {
 /**
  * Nội dung đơn sửa được: các phần câu hỏi, và khi đã sửa câu trả lời
  * thì hiện hàng nút có ô cam đoan, "Bỏ thay đổi" và "Lưu thay đổi" (chưa sửa gì thì không hiện, để khỏi nhầm là phải bấm Lưu).
- * Bấm Lưu thay đổi: còn lỗi thì báo như lúc nộp đơn; hợp lệ thì gửi câu trả lời và tệp mới lên máy chủ trong một lần.
+ * Bấm Lưu thay đổi: còn lỗi thì báo như lúc nộp đơn; hợp lệ thì chờ 10 giây (Hoàn tác được, hai nút khóa) rồi gửi câu trả lời và tệp mới lên máy chủ trong một lần.
  * Lưu xong: đơn Cần bổ sung chuyển sang Đã bổ sung; toast ghi giờ lưu.
  * @param form     lá đơn đang sửa
  * @param onReset  vẽ lại khung sửa từ lá đơn đã lưu (sau khi lưu xong, lá đơn mới đã có trong cache; hoặc khi bỏ thay đổi)
@@ -236,17 +243,24 @@ function FormDetailView({ form }: { form: FormDetail }) {
 function FormEditor({ form, onReset }: { form: FormDetail; onReset: () => void }) {
   const toast = useToast();
   const saveChanges = useSaveFormChanges(form);
+  const undoable = useUndoable();
+  const busy = saveChanges.isPending || undoable.isPending(form.code);
+  const mountedRef = useMountedRef();
   const { answers, setAnswer, questionErrors, validate } = useFormAnswers(form.sections, form.answers);
   const commitment = useCommitment();
   const changed = answersChanged(form.sections, form.answers, answers);
+  const localFiles = useMemo(() => localFilesIn(form.sections, answers), [form.sections, answers]);
+
+  // Gửi lỗi rồi gỡ tệp, Bỏ thay đổi, rời trang (mất phần đang sửa): máy chủ xóa tệp tạm ngay
+  useReleaseDroppedUploads(localFiles, busy, true);
 
   /**
-   * Bấm Lưu thay đổi (đang lưu thì bỏ qua lần bấm thêm).
+   * Bấm Lưu thay đổi (đang chờ / đang lưu thì bỏ qua lần bấm thêm).
    * @param event  sự kiện gửi form (chặn để trang không tải lại)
    */
   const save = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (saveChanges.isPending) return;
+    if (busy) return;
 
     // Chưa sửa gì: không gửi
     if (!changed) {
@@ -255,19 +269,25 @@ function FormEditor({ form, onReset }: { form: FormDetail; onReset: () => void }
     }
     if (!checkBeforeSending(validate, commitment, toast)) return;
 
-    // Gửi lên máy chủ; xong thì báo giờ lưu (đơn Cần bổ sung báo đã chuyển sang Đã bổ sung)
-    saveChanges.mutate(
-      { answers, committed: commitment.committed },
-      {
-        onSuccess: (savedForm) => {
-          const timeText = formatDateTime(savedForm.updatedAt);
-          const supplemented = form.status === 'bs' && savedForm.status === 'bsg';
-          toast(supplemented ? FORM_MESSAGES.supplemented(timeText) : FORM_MESSAGES.saved(timeText), 'success');
-          onReset();
-        },
-        onError: (error) => toast(error.message || SAVE_FAILED_TEXT, 'error'),
+    // Tệp mới tải lên chỗ tạm ngay, song song 10 giây chờ; hết giờ gửi lên máy chủ, xong thì báo giờ lưu (đơn Cần bổ sung báo đã chuyển sang Đã bổ sung).
+    // Hoàn tác, hoặc gửi lỗi khi đã rời trang (phần đang sửa đã mất): bỏ tệp đang tải, đã tải
+    const committed = commitment.committed;
+    undoable.run({
+      key: form.code,
+      message: `Lưu thay đổi đơn ${form.code}`,
+      perform: async () => {
+        const savedForm = await saveChanges.mutateAsync({ answers, committed }).catch((error: unknown) => {
+          if (!mountedRef.current) cancelUploads(localFiles);
+          throw error;
+        });
+        const timeText = formatDateTime(savedForm.updatedAt);
+        const supplemented = form.status === 'bs' && savedForm.status === 'bsg';
+        toast(supplemented ? FORM_MESSAGES.supplemented(timeText) : FORM_MESSAGES.saved(timeText), 'success');
+        if (mountedRef.current) onReset();
       },
-    );
+      onUndo: () => cancelUploads(localFiles),
+    });
+    startUploads(localFiles);
   };
 
   /** Bỏ thay đổi: câu trả lời về như đã lưu (vẽ lại khung sửa), báo bằng toast. */
@@ -283,11 +303,11 @@ function FormEditor({ form, onReset }: { form: FormDetail; onReset: () => void }
       {/* Cam đoan · Bỏ thay đổi · Lưu thay đổi: chỉ hiện khi đã sửa câu trả lời */}
       {changed && (
         <SubmitBar commitment={commitment}>
-          <Button variant="ghost" onClick={discardChanges} disabled={saveChanges.isPending}>
+          <Button variant="ghost" onClick={discardChanges} disabled={busy}>
             Bỏ thay đổi
           </Button>
-          <Button variant="primary" type="submit" disabled={saveChanges.isPending}>
-            {saveChanges.isPending ? 'Đang lưu…' : 'Lưu thay đổi'}
+          <Button variant="primary" type="submit" disabled={busy}>
+            {busy ? 'Đang lưu…' : 'Lưu thay đổi'}
           </Button>
         </SubmitBar>
       )}

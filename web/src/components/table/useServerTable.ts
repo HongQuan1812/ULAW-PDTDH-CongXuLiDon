@@ -91,6 +91,16 @@ function criteriaKeyOf(searchText: string, sorting: SortRules, filters: FilterGr
 }
 
 /**
+ * Điều kiện lọc của bảng do trang giữ (để ô thống kê bấm được là lọc bảng), bắt đầu từ cách xem đã nhớ.
+ * Truyền cặp này vào useServerTable({ filters, onFiltersChange }).
+ * @param tableId  tên bảng
+ * @returns        [điều kiện lọc, hàm đổi]
+ */
+export function useTableFilters(tableId: string) {
+  return useState<FilterGroup>(() => readTableState(tableId)?.filters ?? createFilterGroup());
+}
+
+/**
  * Trạng thái và dữ liệu của một bảng phân trang ở máy chủ.
  * Đổi chữ tìm kiếm, sắp xếp hoặc lọc thì bảng quay về trang 1. Cách xem được nhớ theo tableId.
  * @param options  tên bảng, nguồn, số dòng mỗi trang, (tùy chọn) điều kiện lọc do nơi khác giữ

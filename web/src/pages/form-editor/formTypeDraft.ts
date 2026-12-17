@@ -1,5 +1,5 @@
 /* Bản đang soạn của một loại đơn và các phép sửa trên đó. Mọi hàm đều thuần: nhận bản cũ, trả bản mới, không sửa bản cũ. */
-import { EMPTY_RICH_TEXT_DOC, PLACEHOLDER_QUESTION_TYPES, type FormSection, type OptionLimits, type TableColumn, FormTypeStatus, FormTypeVersion, Question, QuestionType } from '@ulaw/shared';
+import { EMPTY_RICH_TEXT_DOC, FORM_TYPE_PREFIX_MAX, PLACEHOLDER_QUESTION_TYPES, type FormSection, type OptionLimits, type TableColumn, FormTypeStatus, FormTypeVersion, Question, QuestionType } from '@ulaw/shared';
 
 /** Phần thông tin chung và nội dung của loại đơn mà trình soạn sửa được. */
 export interface FormTypeDraft {
@@ -267,7 +267,7 @@ export function pasteOptions(
 }
 
 /**
- * Mã đơn người soạn gõ: bỏ dấu, chỉ giữ chữ in hoa A–Z, tối đa 5 chữ.
+ * Mã đơn người soạn gõ: bỏ dấu, chỉ giữ chữ in hoa A–Z, tối đa FORM_TYPE_PREFIX_MAX chữ.
  * @param typed  chữ vừa gõ
  * @returns      mã đơn đã làm sạch, vd 'bl1' → 'BL', 'đơn' → 'DON'
  */
@@ -278,5 +278,5 @@ export function cleanPrefix(typed: string): string {
     .replace(/đ/gi, 'D')
     .toUpperCase()
     .replace(/[^A-Z]/g, '')
-    .slice(0, 5);
+    .slice(0, FORM_TYPE_PREFIX_MAX);
 }

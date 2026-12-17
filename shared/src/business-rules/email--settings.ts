@@ -1,4 +1,4 @@
-/* Đọc cấu hình email đã lưu (JSON trong database / bộ nhớ của API giả) thành cấu hình đủ bảy lúc gửi.
+/* Đọc cấu hình email đã lưu (JSON trong database) thành cấu hình đủ bảy lúc gửi.
    Cấu hình lưu trước khi có thư cho cán bộ chỉ có bốn lúc gửi, mỗi lúc ghi `status` thay cho `kind`:
    giữ nguyên bốn thư đó, thêm các lúc gửi còn thiếu theo cấu hình mặc định. */
 import type { EmailEventSetting, EmailSettings } from '../api-contract/email';

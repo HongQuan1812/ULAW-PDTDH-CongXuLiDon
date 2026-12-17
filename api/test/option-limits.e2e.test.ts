@@ -19,6 +19,7 @@ import {
 import type { Prisma } from '../src/generated/prisma/client';
 import { PrismaService } from '../src/common/prisma.service';
 import { createTestApp } from './create-test-app';
+import { removeTestTempUploads, uploadTempFiles } from './temp-uploads';
 
 const QUESTION_ID = 'hinh-thuc-dao-tao';
 const LABEL = 'Hình thức đào tạo tại cơ sở đó';
@@ -49,13 +50,27 @@ describe('số lượng tối đa của lựa chọn', () => {
     'minh-chung': [{ id: tempFileId, name: `${tempFileId}.pdf`, sizeBytes: 1 }],
   });
 
-  /** Gửi nộp đơn xmr chọn một hình thức đào tạo. */
-  function submit(cookie: string, choice: string) {
-    return request(server())
-      .post('/api/forms')
-      .set('Cookie', cookie)
-      .field('request', JSON.stringify({ formTypeId: 'xmr', answers: answersOf(choice, 'local-1'), committed: true }))
-      .attach('local-1', Buffer.from('X'), 'local-1.pdf');
+  /**
+   * Gửi nộp đơn xmr chọn một hình thức đào tạo (tệp tải lên chỗ tạm trước).
+   * @param cookie  phiên người nộp
+   * @param choice  lựa chọn hình thức đào tạo
+   * @returns       phản hồi của POST /forms
+   */
+  async function submit(cookie: string, choice: string): Promise<request.Response> {
+    const uploadIds = await uploadTempFiles(app, cookie, { 'local-1': ['local-1.pdf', 'X'] });
+    return request(server()).post('/api/forms').set('Cookie', cookie).send({ formTypeId: 'xmr', answers: answersOf(choice, 'local-1'), committed: true, uploadIds });
+  }
+
+  /**
+   * Nộp đơn phải được nhận (201).
+   * @param cookie  phiên người nộp
+   * @param choice  lựa chọn hình thức đào tạo
+   * @returns       dòng tóm tắt đơn mới
+   */
+  async function submitOk(cookie: string, choice: string) {
+    const response = await submit(cookie, choice);
+    expect(response.status, JSON.stringify(response.body)).toBe(201);
+    return FormSummarySchema.parse(response.body);
   }
 
   /** Đặt câu hỏi thành Chọn một với số lượng tối đa của lựa chọn LIMITED. */
@@ -90,6 +105,7 @@ describe('số lượng tối đa của lựa chọn', () => {
   });
 
   afterAll(async () => {
+    await removeTestTempUploads(prisma);
     await prisma.formTypeVersion.update({ where: { formTypeId_version: versionId }, data: { sections: sectionsBackup } });
     await prisma.form.deleteMany({ where: { code: { in: createdCodes } } });
     await prisma.formCodeCounter.deleteMany();
@@ -119,13 +135,13 @@ describe('số lượng tối đa của lựa chọn', () => {
     expect(await usedSlots(cookie)).toBe(used + 1);
 
     // Lựa chọn không giới hạn vẫn nộp được
-    const other = FormSummarySchema.parse((await submit(cookie, OTHER).expect(201)).body);
+    const other = await submitOk(cookie, OTHER);
     createdCodes.push(other.code);
 
     // Đơn bị Từ chối trả chỗ lại
     await prisma.form.update({ where: { code: accepted.code }, data: { status: 'tc' } });
     expect(await usedSlots(cookie)).toBe(used);
-    const again = FormSummarySchema.parse((await submit(cookie, LIMITED).expect(201)).body);
+    const again = await submitOk(cookie, LIMITED);
     createdCodes.push(again.code);
   });
 
@@ -136,19 +152,19 @@ describe('số lượng tối đa của lựa chọn', () => {
 
     // Đơn này lấy chỗ cuối, rồi sửa mà vẫn giữ lựa chọn đó: không tính chính nó
     await setLimit(used + 1);
-    const own = FormSummarySchema.parse((await submit(cookie, LIMITED).expect(201)).body);
+    const own = await submitOk(cookie, LIMITED);
     createdCodes.push(own.code);
     const detail = FormDetailSchema.parse((await request(server()).get(`/api/forms/${own.code}`).set('Cookie', cookie).expect(200)).body);
     expect(detail.optionUsage[QUESTION_ID]?.[LIMITED]).toBe(used);
     const keep = { answers: { ...detail.answers, 'co-so-dao-tao': 'ĐH Bách khoa' }, committed: true };
-    await request(server()).put(`/api/forms/${own.code}`).set('Cookie', cookie).field('request', JSON.stringify(keep)).expect(200);
+    await request(server()).put(`/api/forms/${own.code}`).set('Cookie', cookie).send(keep).expect(200);
 
     // Đơn khác đang chọn lựa chọn không giới hạn, đổi sang lựa chọn đã đủ: 409, không lưu
-    const other = FormSummarySchema.parse((await submit(cookie, OTHER).expect(201)).body);
+    const other = await submitOk(cookie, OTHER);
     createdCodes.push(other.code);
     const otherDetail = FormDetailSchema.parse((await request(server()).get(`/api/forms/${other.code}`).set('Cookie', cookie).expect(200)).body);
     const change = { answers: { ...otherDetail.answers, [QUESTION_ID]: LIMITED }, committed: true };
-    const response = await request(server()).put(`/api/forms/${other.code}`).set('Cookie', cookie).field('request', JSON.stringify(change)).expect(409);
+    const response = await request(server()).put(`/api/forms/${other.code}`).set('Cookie', cookie).send(change).expect(409);
     expect(ApiErrorBodySchema.parse(response.body).message).toBe(ANSWER_MESSAGES.optionFull(LABEL, LIMITED));
     const unchanged = FormDetailSchema.parse((await request(server()).get(`/api/forms/${other.code}`).set('Cookie', cookie).expect(200)).body);
     expect(unchanged.answers[QUESTION_ID]).toBe(OTHER);

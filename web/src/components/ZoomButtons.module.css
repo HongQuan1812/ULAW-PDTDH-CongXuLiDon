@@ -1,0 +1,9 @@
+/* Nhóm nút − chữ + (ZoomButtons). */
+.zoom{flex:none;display:inline-flex;align-items:center;height:36px;box-sizing:border-box;padding:0 2px;border-radius:999px;border:1px solid var(--line-2)}
+.zoomButton,.zoomValue{display:inline-grid;place-items:center;height:30px;border:0;border-radius:999px;background:transparent;color:var(--fg);font:inherit;cursor:pointer}
+.zoomButton{width:30px}
+.zoomValue{min-width:50px;padding:0 4px;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+.zoomButton:hover:not(:disabled),.zoomValue:hover:not(:disabled){background:var(--hover)}
+.zoomButton:disabled{opacity:.4;cursor:default}
+.zoomValue:disabled{cursor:default}
+.zoomButton:focus-visible,.zoomValue:focus-visible{outline:2px solid var(--focus);outline-offset:1px}

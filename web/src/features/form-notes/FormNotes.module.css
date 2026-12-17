@@ -32,6 +32,8 @@
 .loadError{margin:auto;display:flex;align-items:center;gap:8px;padding:16px}
 
 .note{padding:10px 12px;border-radius:var(--r)}
+/* đang chờ xóa (10 giây Hoàn tác) */
+.deleting{opacity:.45}
 .note:hover{background:var(--surface-2)}
 .noteHead{display:flex;align-items:center;gap:8px;min-width:0}
 .authorBlock{display:grid;min-width:0}
@@ -40,16 +42,11 @@
 .email{color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .time{color:var(--faint);font-size:12px;white-space:nowrap}
 /* Sửa / Xóa: hiện khi rê chuột vào ghi chú, hoặc khi dùng bàn phím; màn hình cảm ứng thì luôn hiện */
-.noteActions{margin-left:auto;display:flex;gap:2px;opacity:0;transition:opacity .12s}
+.noteActions{margin-left:auto;display:flex;gap:0;opacity:0;transition:opacity .12s}
 .note:hover .noteActions,.noteActions:focus-within{opacity:1}
 @media (hover:none){.noteActions{opacity:1}}
-.noteActions button{border:0;background:transparent;color:var(--muted);font:inherit;font-size:12.5px;font-weight:500;padding:3px 7px;border-radius:6px;cursor:pointer}
-.noteActions button:hover{background:var(--hover);color:var(--fg)}
-.noteActions button.dangerText:hover{color:var(--danger)}
 .noteBody{margin:6px 0 0 34px;display:grid;gap:8px;font-size:14px}
 .rowButtons{display:flex;justify-content:flex-end;gap:6px}
-.confirm{margin:8px 0 0 34px;display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;font-size:13.5px}
-.confirm>span{margin-right:auto;color:var(--muted)}
 .error{margin:6px 0 0 34px;color:var(--danger);font-size:13px}
 
 /* Ô soạn ở đáy */

@@ -1,10 +1,10 @@
-/* Lưu nội dung đã sửa của một lá đơn: câu trả lời và mọi tệp vừa chọn đi cùng một lần. */
+/* Lưu nội dung đã sửa của một lá đơn: đợi tệp vừa chọn tải lên chỗ tạm xong rồi gửi câu trả lời kèm mã tệp tạm. */
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { FormAnswers, FormDetail } from '@ulaw/shared';
 import { formDetailKey, updateForm } from '../../api/form';
 import { HANDLED_FORMS_KEY, MY_FORMS_KEY } from '../../api/forms';
 import { ApiError } from '../../api/client';
-import { collectLocalFiles } from './localFiles';
+import { sendWithLocalFiles } from './localFiles';
 
 /**
  * Lưu thay đổi của một lá đơn. Thành công thì trang chi tiết dùng ngay lá đơn máy chủ trả về,
@@ -16,7 +16,7 @@ export function useSaveFormChanges(form: Pick<FormDetail, 'code' | 'sections'>) 
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({ answers, committed }: { answers: FormAnswers; committed: boolean }): Promise<FormDetail> =>
-      updateForm(form.code, { answers, committed }, collectLocalFiles(form.sections, answers)),
+      sendWithLocalFiles(form.sections, answers, (uploadIds) => updateForm(form.code, { answers, committed, uploadIds })),
     onSuccess: (savedForm) => {
       queryClient.setQueryData(formDetailKey(form.code), savedForm);
       void queryClient.invalidateQueries({ queryKey: MY_FORMS_KEY });

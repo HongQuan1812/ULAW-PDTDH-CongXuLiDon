@@ -16,6 +16,7 @@ import { ScrollToTopButton } from '../components/ScrollToTopButton';
 import { AccountMenu } from './AccountMenu';
 import { DemoRoleSwitch } from '../features/auth/DemoRoleSwitch';
 import { useLogoutAction } from '../features/auth/useLogoutAction';
+import { FormModalHost } from '../features/undo/FormModal';
 import { SHOW_DEMO } from '../lib/env';
 import { useCloseOnEscape } from '../lib/useCloseOnEscape';
 import { Icon, PAGE_ICON } from './pageIcons';
@@ -240,6 +241,7 @@ export function AppLayout() {
       </div>
       {/* cuộn xuống sâu thì hiện nút lên đầu trang, mọi trang */}
       <ScrollToTopButton />
+      <FormModalHost />
 
     </div>
   );

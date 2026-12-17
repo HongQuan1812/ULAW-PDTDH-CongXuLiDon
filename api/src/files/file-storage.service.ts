@@ -60,4 +60,12 @@ export class FileStorageService {
     const absolutePath = this.resolveInUploadDir(storagePath);
     if (absolutePath) await rm(absolutePath, { force: true });
   }
+
+  /**
+   * Xóa nhiều tệp trên ổ đĩa, bỏ qua tệp không xóa được (dọn dẹp không được làm hỏng kết quả chính).
+   * @param storagePaths  đường dẫn lưu của các tệp
+   */
+  async removeQuietly(storagePaths: readonly string[]): Promise<void> {
+    await Promise.all(storagePaths.map((storagePath) => this.remove(storagePath).catch(() => undefined)));
+  }
 }

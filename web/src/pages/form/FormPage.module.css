@@ -12,7 +12,7 @@
 .head{composes:stickyHead from '../../styles/stickyHead.module.css';
   display:flex;align-items:center;justify-content:space-between;gap:16px 24px;flex-wrap:wrap;margin-top:-10px;margin-bottom:6px}
 .headText{composes:stickyHeadTitle from '../../styles/stickyHead.module.css';
-  display:grid;gap:6px;min-width:0;max-width:68ch}
+  display:grid;gap:6px;min-width:0}
 .headActions{composes:stickyHeadActions from '../../styles/stickyHead.module.css';
   display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .title{font-size:clamp(24px,2.6vw,30px);line-height:1.2;font-weight:600;letter-spacing:-.03em}
@@ -55,3 +55,5 @@
   .buttons{width:100%}
   .buttons>*{flex:1}
 }
+/* điện thoại rất hẹp (360): nút đầu trang đệm ngang ít hơn để Thông tin đơn · Xuất đơn · nút xóa (icon) vừa một hàng */
+@media (max-width:380px){.headActions>button{padding:0 12px}}

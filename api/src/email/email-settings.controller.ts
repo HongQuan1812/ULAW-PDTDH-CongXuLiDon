@@ -19,7 +19,7 @@ import type { User } from '../generated/prisma/client';
 import { EmailSettingsService } from './email-settings.service';
 
 /**
- * Kiểm tra body theo schema, giống API giả.
+ * Kiểm tra body theo schema.
  * @param requestBody  body chưa kiểm tra
  * @param schema       schema cần khớp
  * @returns            body đã kiểm tra

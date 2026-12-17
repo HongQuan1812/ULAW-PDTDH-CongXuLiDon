@@ -1,0 +1,215 @@
+/* Tệp đang tải lên chỗ tạm (docs/business-rules.md, mục Lưu tất cả hoặc không lưu gì), dùng chung cho mọi form gửi tệp. Làm như Quản lí công việc.
+   Bấm gửi là tải ngay, song song với 10 giây Hoàn tác; hết giờ thì sendWithUploads đợi tải xong rồi gửi nội dung kèm mã tệp tạm.
+   Giữ theo từng tệp (đối tượng File) ngoài React: rời trang rồi vẫn tải tiếp, gửi lỗi rồi gửi lại thì tệp đã tải không tải lại.
+   Mỗi lần tải tối đa 2 tệp, tệp sau ghi Đang chờ.
+   Gửi lỗi rồi người dùng bỏ tệp (gỡ tệp, Bỏ thay đổi, rời trang) thì máy chủ xóa tệp tạm ngay (useReleaseDroppedUploads), không đợi dọn sau 1 giờ. */
+import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { UPLOAD_MESSAGES } from '@ulaw/shared';
+import { ApiError } from '../../api/client';
+import { removeTempUpload, uploadTempFile } from '../../api/uploads';
+
+/** Tình trạng một tệp để hiện trên dòng tệp: chưa tới lượt, đang tải (phần trăm). Tải xong, lỗi: không hiện. */
+export type UploadProgress = { status: 'waiting' } | { status: 'uploading'; percent: number };
+
+/** Một tệp đang giữ. */
+interface UploadEntry {
+  file: File;
+  /** hiện trên dòng tệp; xong, lỗi: null */
+  progress: UploadProgress | null;
+  /** xong: mã tệp tạm */
+  uploadId: string | null;
+  /** tải lỗi (gửi lại thì tải lại) */
+  failed: boolean;
+  /** đợi mã tệp tạm */
+  ready: Promise<string>;
+  resolve: (uploadId: string) => void;
+  reject: (error: unknown) => void;
+  /** hủy lần tải đang chạy */
+  abort: (() => void) | null;
+}
+
+/** Số tệp tải cùng lúc. */
+const PARALLEL_UPLOADS = 2;
+
+const entries = new Map<File, UploadEntry>();
+const listeners = new Set<() => void>();
+
+/** Báo các dòng tệp đang nghe. */
+const notify = () => listeners.forEach((listener) => listener());
+
+/**
+ * Nghe thay đổi (useSyncExternalStore).
+ * @param listener  gọi khi đổi
+ * @returns         thôi nghe
+ */
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+};
+
+/**
+ * Đổi tình trạng một tệp rồi báo.
+ * @param entry     tệp
+ * @param progress  tình trạng mới
+ */
+function setProgress(entry: UploadEntry, progress: UploadProgress | null) {
+  entry.progress = progress;
+  notify();
+}
+
+/** Bắt đầu tải các tệp đang chờ, theo thứ tự bấm gửi, tới khi đủ số tệp tải cùng lúc. */
+function startWaiting() {
+  const all = [...entries.values()];
+  let running = all.filter((entry) => entry.progress?.status === 'uploading').length;
+  for (const entry of all) {
+    if (running >= PARALLEL_UPLOADS) return;
+    if (entry.progress?.status !== 'waiting') continue;
+    running++;
+    start(entry);
+  }
+}
+
+/**
+ * Tải một tệp: xong thì giữ mã, lỗi thì ghi lỗi (gửi lại thì tải lại); rồi tải tệp chờ tiếp theo.
+ * @param entry  tệp
+ */
+function start(entry: UploadEntry) {
+  const request = uploadTempFile(entry.file, (percent) => {
+    if (entries.get(entry.file) === entry) setProgress(entry, { status: 'uploading', percent });
+  });
+  entry.abort = request.abort;
+  setProgress(entry, { status: 'uploading', percent: 0 });
+  request.done
+    .then(
+      (upload) => {
+        entry.uploadId = upload.id;
+        entry.resolve(upload.id);
+      },
+      (error: unknown) => {
+        entry.failed = true;
+        entry.reject(error);
+      },
+    )
+    .finally(() => {
+      entry.abort = null;
+      if (entries.get(entry.file) === entry) setProgress(entry, null);
+      startWaiting();
+    });
+}
+
+/**
+ * Giữ một tệp mới (Đang chờ).
+ * @param file  tệp
+ * @returns     tệp đang giữ
+ */
+function createEntry(file: File): UploadEntry {
+  let resolve!: (uploadId: string) => void;
+  let reject!: (error: unknown) => void;
+  const ready = new Promise<string>((onResolve, onReject) => {
+    resolve = onResolve;
+    reject = onReject;
+  });
+  ready.catch(() => undefined);
+  return { file, progress: { status: 'waiting' }, uploadId: null, failed: false, ready, resolve, reject, abort: null };
+}
+
+/**
+ * Tải các tệp lên chỗ tạm ngay (gọi lúc bấm gửi). Tệp đang tải, đã tải thì dùng lại; tệp tải lỗi thì tải lại.
+ * @param files  tệp theo thứ tự gửi
+ */
+export function startUploads(files: readonly File[]): void {
+  for (const file of files) {
+    const entry = entries.get(file);
+    if (!entry || entry.failed) entries.set(file, createEntry(file));
+  }
+  notify();
+  startWaiting();
+}
+
+/**
+ * Bỏ các tệp (Hoàn tác): hủy lần tải đang chạy, máy chủ xóa tệp tạm đã tải.
+ * @param files  tệp
+ */
+export function cancelUploads(files: readonly File[]): void {
+  for (const file of files) {
+    const entry = entries.get(file);
+    if (!entry) continue;
+    entries.delete(file);
+    entry.abort?.();
+    if (entry.uploadId) removeTempUpload(entry.uploadId);
+  }
+  notify();
+  startWaiting();
+}
+
+/**
+ * Thôi giữ các tệp (đã gắn vào đơn, hoặc tệp tạm đã hết hạn): lần gửi sau tải lại.
+ * @param files  tệp
+ */
+function forgetUploads(files: readonly File[]) {
+  for (const file of files) entries.delete(file);
+  notify();
+}
+
+/**
+ * Đợi các tệp tải xong rồi gửi nội dung kèm mã tệp tạm (hết 10 giây, hoặc Ngay và luôn). Gửi xong thì thôi giữ tệp;
+ * máy chủ báo tệp tạm đã hết hạn thì cũng thôi giữ, lần gửi lại tải lại.
+ * @param files  tệp theo thứ tự gửi (đã startUploads; chưa thì tải luôn)
+ * @param send   gửi nội dung, nhận mã tệp tạm theo thứ tự files
+ * @returns      giá trị send trả về
+ * @throws       lỗi tải lên (ApiError, câu của máy chủ), lỗi của send
+ */
+export async function sendWithUploads<Result>(files: readonly File[], send: (uploadIds: string[]) => Promise<Result>): Promise<Result> {
+  startUploads(files);
+  const uploadIds = await Promise.all(files.map((file) => entries.get(file)!.ready));
+  try {
+    const result = await send(uploadIds);
+    forgetUploads(files);
+    return result;
+  } catch (error) {
+    if (error instanceof ApiError && error.message === UPLOAD_MESSAGES.gone) forgetUploads(files);
+    throw error;
+  }
+}
+
+/**
+ * Tình trạng tải của một tệp, để hiện trên dòng tệp.
+ * @param file  tệp; không có (tệp đã ở máy chủ): null
+ * @returns     Đang chờ / Đang tải (phần trăm); không tải, xong, lỗi: null
+ */
+export function useUploadProgress(file: File | undefined): UploadProgress | null {
+  return useSyncExternalStore(subscribe, () => (file ? (entries.get(file)?.progress ?? null) : null));
+}
+
+/**
+ * Bỏ tệp tạm của các tệp người dùng đã bỏ khỏi form (gửi lỗi rồi gỡ tệp, Bỏ thay đổi, rời trang): máy chủ xóa ngay.
+ * Đang chờ 10 giây hoặc đang gửi thì không động tới (lần gửi đó vẫn dùng tệp); xong lượt đó thì bỏ các tệp đã gỡ trong lúc chờ.
+ * Tệp chưa tải lên lần nào thì không có gì để bỏ.
+ * @param files           tệp vừa chọn đang có trên form (giữ cùng mảng khi không đổi, vd useMemo)
+ * @param busy            đang chờ 10 giây hoặc đang gửi
+ * @param releaseOnLeave  rời form (unmount) thì bỏ luôn các tệp đang có: true khi rời là mất phần đang soạn (sửa đơn); false khi nháp còn giữ tệp (đơn mới)
+ */
+export function useReleaseDroppedUploads(files: readonly File[], busy: boolean, releaseOnLeave: boolean): void {
+  const seenRef = useRef(new Set<File>());
+  const busyRef = useRef(busy);
+
+  // Nhớ mọi tệp từng có trên form; không bận thì bỏ tệp đã gỡ
+  useEffect(() => {
+    busyRef.current = busy;
+    files.forEach((file) => seenRef.current.add(file));
+    if (busy) return;
+    const dropped = [...seenRef.current].filter((file) => !files.includes(file));
+    dropped.forEach((file) => seenRef.current.delete(file));
+    if (dropped.length) cancelUploads(dropped);
+  }, [files, busy]);
+
+  // Rời form lúc không bận: bỏ hết
+  useEffect(() => {
+    const seen = seenRef.current;
+    return () => {
+      if (releaseOnLeave && !busyRef.current && seen.size) cancelUploads([...seen]);
+    };
+  }, [releaseOnLeave]);
+}

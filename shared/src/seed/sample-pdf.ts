@@ -1,5 +1,5 @@
 /* PDF mẫu: tệp trong dữ liệu mẫu chỉ có tên, không có nội dung thật, nên khi xem trước thì
-   API giả (web) và backend cùng dựng một trang PDF đơn giản, ghi tên tệp. */
+   backend dựng một trang PDF đơn giản, ghi tên tệp. */
 
 /**
  * Dựng nội dung một tệp PDF một trang có hai dòng chữ (chỉ chữ không dấu, vì PDF dùng phông Helvetica chuẩn).

@@ -2,13 +2,13 @@
    - đơn của mình: #/nop-don/<mã loại đơn>, mở từ trang Thông tin cá nhân;
    - nộp thay (Admin): #/ho-so/<id người nộp đơn>/nop-don/<mã loại đơn>, mở từ trang thông tin người đó.
    Gồm: nội dung đơn theo cấu trúc loại đơn, khung "Thông tin đơn" bên phải, hàng nút dính đáy có ô cam đoan.
-   Gửi đơn: gửi câu trả lời và mọi tệp trong một lần; xong thì về trang thông tin của người nộp đơn, đơn mới nằm trong "Đơn đã nộp". */
-import { useEffect, useState, type FormEvent } from 'react';
+   Gửi đơn: gửi câu trả lời và mọi tệp trong một lần; xong thì về trang "Đơn đã nộp" của người nộp đơn. */
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useNavigationType, useParams } from 'react-router';
 import { FORM_MESSAGES, type FormTypeForSubmit } from '@ulaw/shared';
 import { useFormType } from '../../api/form-types';
 import { useMyProfile, usePersonProfile } from '../../api/profile';
-import { PAGE_LABEL, PAGE_PATH, PERSON_PROFILE_LABEL, personProfilePath, type ReturnState } from '../../app/paths';
+import { PAGE_PATH, PROFILE_SUBPAGE_LABEL, personProfilePath, profileSubpagePath, type ReturnState } from '../../app/paths';
 import { Button } from '../../components/Button';
 import { LoadError, loadErrorMessage } from '../../components/LoadError';
 import { RefreshButton } from '../../components/RefreshButton';
@@ -16,9 +16,13 @@ import { StickyHead } from '../../components/StickyHead';
 import { useToast } from '../../components/Toast';
 import { useAuth } from '../../features/auth/useAuth';
 import { FormSections } from '../../features/form-renderer/FormSections';
+import { localFilesIn } from '../../features/form-renderer/localFiles';
 import { discardNewFormDraft, keepNewFormDraft, readNewFormDraft } from '../../features/form-renderer/newFormDrafts';
 import { useFormAnswers } from '../../features/form-renderer/useFormAnswers';
 import { useSubmitNewForm } from '../../features/form-renderer/useSubmitNewForm';
+import { useUndoable } from '../../features/undo/UndoProvider';
+import { cancelUploads, startUploads, useReleaseDroppedUploads } from '../../features/uploads/tempUploads';
+import { useMountedRef } from '../../lib/useMountedRef';
 import { SHOW_DEMO } from '../../lib/env';
 import { FormInfoPanel, FormInfoPanelToggle, FormInfoSection, INFO_SECTION_STORAGE_KEY, useFormInfoPanel } from './FormInfoPanel';
 import styles from './FormPage.module.css';
@@ -28,9 +32,6 @@ import { BackButton } from '../../components/BackButton';
 
 /** Câu báo khi không tải được loại đơn mà máy chủ không gửi kèm câu báo lỗi (vd mất mạng). */
 const LOAD_FAILED_TEXT = 'Không tải được loại đơn.';
-
-/** Câu báo khi gửi đơn lỗi mà không có câu báo nào (vd mất mạng). */
-const SUBMIT_FAILED_TEXT = 'Chưa gửi được đơn. Kiểm tra kết nối mạng rồi bấm Gửi đơn lại.';
 
 /**
  * Tải cấu trúc loại đơn rồi vẽ trang nộp đơn. Đường dẫn có id người dùng thì là nộp thay cho người đó.
@@ -42,13 +43,12 @@ export function NewFormPage() {
   const navigate = useNavigate();
   const { backLabel, goBack, previousPageLabel } = useLeavePage();
 
-  // Gửi đơn xong: về trang thông tin của người nộp đơn (của mình: Thông tin cá nhân; nộp thay: trang người đó).
+  // Gửi đơn xong: về trang "Đơn đã nộp" của người nộp đơn (của mình: trong Thông tin cá nhân; nộp thay: trong trang người đó).
   // Trang trước chính là trang đó thì lùi lại như nút Back, không thì thay trang nộp đơn trong lịch sử,
   // để bấm Back không mở lại lá đơn đã gửi
-  const [ownerPageLabel, ownerPagePath] = applicantId
-    ? [PERSON_PROFILE_LABEL, personProfilePath(applicantId)]
-    : [PAGE_LABEL.profile, PAGE_PATH.profile];
-  const leaveAfterSubmit = () => (previousPageLabel === ownerPageLabel ? navigate(-1) : navigate(ownerPagePath, { replace: true }));
+  const ownerPagePath = profileSubpagePath(applicantId ? personProfilePath(applicantId) : PAGE_PATH.profile, 'submitted');
+  const leaveAfterSubmit = () =>
+    previousPageLabel === PROFILE_SUBPAGE_LABEL.submitted ? navigate(-1) : navigate(ownerPagePath, { replace: true });
 
   return (
     <div className={styles.page}>
@@ -76,7 +76,8 @@ export function NewFormPage() {
 /**
  * Lá đơn mới: tiêu đề, các phần câu hỏi, khung "Thông tin đơn", hàng nút có ô cam đoan.
  * Bấm Gửi đơn: kiểm tra mọi câu và ô cam đoan; lỗi thì báo dưới từng câu và bằng toast, đưa con trỏ tới chỗ lỗi đầu tiên.
- * Hợp lệ thì gửi lên máy chủ; xong thì bỏ nháp, báo mã đơn mới và rời trang.
+ * Hợp lệ thì chờ 10 giây (Hoàn tác được, hai nút khóa) rồi gửi lên máy chủ; xong thì bỏ nháp, báo mã đơn mới và rời trang
+ * (đã sang trang khác trong lúc chờ thì chỉ báo).
  * Quay lại trang này bằng nút Quay lại / Back (vd từ "Xem hồ sơ ›") thì giữ câu đã điền; mở bằng "Nộp đơn mới" thì đơn trống.
  * Nháp giữ riêng theo loại đơn và người nộp đơn (nộp thay cho hai người khác nhau không lẫn nháp).
  * @param formType     loại đơn đủ cấu trúc
@@ -98,6 +99,7 @@ function NewForm({
 }) {
   const toast = useToast();
   const submitNewForm = useSubmitNewForm(formType, applicantId);
+  const undoable = useUndoable();
   const applicantQuery = usePersonProfile(applicantId ?? '', !!applicantId);
   const infoPanel = useFormInfoPanel();
   const navigationType = useNavigationType();
@@ -107,31 +109,40 @@ function NewForm({
   const commitment = useCommitment(savedDraft?.committed ?? false);
   const { committed } = commitment;
   const [previewReadOnly, setPreviewReadOnly] = useState(false);
+  const undoKey = `nop-don:${draftKey}`;
+  const busy = submitNewForm.isPending || undoable.isPending(undoKey);
+  const mountedRef = useMountedRef();
+  const localFiles = useMemo(() => localFilesIn(formType.sections, answers), [formType.sections, answers]);
+
+  // Gửi lỗi rồi gỡ tệp: máy chủ xóa tệp tạm ngay. Rời trang thì giữ, vì nháp còn tệp (quay lại bằng Back gửi tiếp được)
+  useReleaseDroppedUploads(localFiles, busy, false);
 
   // Giữ nháp mỗi khi đổi câu trả lời hoặc ô cam đoan, để rời trang rồi quay lại vẫn còn
   useEffect(() => keepNewFormDraft(draftKey, { answers, committed }), [draftKey, answers, committed]);
 
   /**
-   * Bấm Gửi đơn. Còn lỗi thì báo (xem checkBeforeSending); hợp lệ thì gửi lên máy chủ (đang gửi thì bỏ qua lần bấm thêm).
+   * Bấm Gửi đơn. Còn lỗi thì báo (xem checkBeforeSending); hợp lệ thì chờ 10 giây rồi gửi (đang chờ / đang gửi thì bỏ qua lần bấm thêm).
    * @param event  sự kiện gửi form (chặn để trang không tải lại)
    */
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (submitNewForm.isPending || !checkBeforeSending(validate, commitment, toast)) return;
+    if (busy || !checkBeforeSending(validate, commitment, toast)) return;
 
-    // Hợp lệ: gửi lên máy chủ; xong thì bỏ nháp, rời trang, báo mã đơn (nộp thay thì kèm tên người nộp đơn)
-    submitNewForm.mutate(
-      { answers, committed },
-      {
-        onSuccess: (newForm) => {
-          discardNewFormDraft(draftKey);
-          onSubmitted();
-          const applicantName = applicantQuery.data?.name;
-          toast(applicantName ? FORM_MESSAGES.submittedFor(newForm.code, applicantName) : FORM_MESSAGES.submitted(newForm.code), 'success');
-        },
-        onError: (error) => toast(error.message || SUBMIT_FAILED_TEXT, 'error'),
+    // Hợp lệ: tệp vừa chọn tải lên chỗ tạm ngay, song song 10 giây chờ; hết giờ gửi đơn, xong thì bỏ nháp, rời trang, báo mã đơn (nộp thay thì kèm tên người nộp đơn).
+    // Hoàn tác: bỏ tệp đang tải, đã tải
+    const applicantName = applicantQuery.data?.name;
+    undoable.run({
+      key: undoKey,
+      message: `Gửi đơn ${formType.name}`,
+      perform: async () => {
+        const newForm = await submitNewForm.mutateAsync({ answers, committed });
+        discardNewFormDraft(draftKey);
+        if (mountedRef.current) onSubmitted();
+        toast(applicantName ? FORM_MESSAGES.submittedFor(newForm.code, applicantName) : FORM_MESSAGES.submitted(newForm.code), 'success');
       },
-    );
+      onUndo: () => cancelUploads(localFiles),
+    });
+    startUploads(localFiles);
   };
 
   return (
@@ -169,11 +180,11 @@ function NewForm({
 
           {!previewReadOnly && (
             <SubmitBar commitment={commitment}>
-              <Button variant="ghost" onClick={onCancel} disabled={submitNewForm.isPending}>
+              <Button variant="ghost" onClick={onCancel} disabled={busy}>
                 Hủy
               </Button>
-              <Button variant="primary" type="submit" disabled={submitNewForm.isPending}>
-                {submitNewForm.isPending ? 'Đang gửi…' : 'Gửi đơn'}
+              <Button variant="primary" type="submit" disabled={busy}>
+                {busy ? 'Đang gửi…' : 'Gửi đơn'}
               </Button>
             </SubmitBar>
           )}

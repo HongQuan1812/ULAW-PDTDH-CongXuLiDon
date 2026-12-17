@@ -18,7 +18,7 @@
 
 /* danh sách mẫu */
 .list{display:grid;gap:8px}
-.template{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r)}
+.template{position:relative;overflow:hidden;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r)}
 .fileType{font-size:11px;font-weight:600;letter-spacing:.04em;color:var(--accent);background:var(--accent-soft);border-radius:6px;padding:3px 7px;flex:none}
 .templateName{flex:1 1 200px;min-width:0;display:grid;text-align:left;border:0;background:none;cursor:pointer;padding:0;color:inherit;font:inherit}
 .templateName b{font-weight:600;font-size:14px}.templateName:hover b{color:var(--accent)}

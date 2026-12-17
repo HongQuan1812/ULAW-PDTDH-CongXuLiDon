@@ -1,5 +1,5 @@
 /* Ô trả lời một giá trị: trả lời ngắn, đoạn văn (soạn như Notion), số, ngày, danh sách thả xuống. */
-import { isRichTextEmpty, plainTextToRichText, type RichTextDoc } from '@ulaw/shared';
+import { EMPTY_RICH_TEXT_DOC, RichTextDocSchema, isRichTextEmpty, plainTextToRichText, type RichTextDoc } from '@ulaw/shared';
 import { DateInput } from '../../components/DateInput';
 import { RichTextEditor } from '../../components/rich-text/RichTextEditor';
 import { RichTextView } from '../../components/rich-text/RichTextView';
@@ -18,8 +18,8 @@ type SimpleType = 'text' | 'para' | 'number' | 'date' | 'select';
  */
 function paragraphDoc(answerValue: unknown): RichTextDoc {
   if (typeof answerValue === 'string') return plainTextToRichText(answerValue);
-  if (typeof answerValue === 'object' && answerValue !== null && !Array.isArray(answerValue)) return answerValue as RichTextDoc;
-  return plainTextToRichText('');
+  const parsed = RichTextDocSchema.safeParse(answerValue);
+  return parsed.success ? parsed.data : EMPTY_RICH_TEXT_DOC;
 }
 
 /**

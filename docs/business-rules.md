@@ -53,8 +53,10 @@ Giao diện ẩn / hiện nút theo quyền; **máy chủ kiểm tra lại mọi
 | Sửa thông tin người nộp đơn khác | `editApplicant` | ✗ | ✗ | ✓ |
 | Nộp đơn thay người nộp đơn khác | `submitForApplicant` | ✗ | ✗ | ✓ |
 | Sửa nội dung đơn của người khác (khi còn sửa được) | `editAnyForm` | ✗ | ✗ | ✓ |
+| Xóa đơn đã Duyệt / Từ chối **mình phụ trách** | `deleteForm` | ✗ | ✓ | ✓ |
+| Xóa đơn đã Duyệt / Từ chối **người khác phụ trách** | `deleteAnyForm` | ✗ | ✗ | ✓ |
 | Quản lí tài khoản: tạo, sửa thông tin và vai trò | `manageAccounts` | ✗ | ✗ | ✓ |
-| Quản lí loại đơn: tạo, sửa, mở / đóng | `manageFormTypes` | ✗ | ✓ | ✓ |
+| Quản lí loại đơn: tạo, sửa, mở / đóng, xóa | `manageFormTypes` | ✗ | ✓ | ✓ |
 | Cấu hình email | `manageEmail` | ✗ | ✓ | ✓ |
 | Nguồn dữ liệu: xem cấu hình (không có mật khẩu) và tình trạng kết nối database trường | `manageDataSources` | ✗ | ✗ | ✓ |
 | Sao lưu: nơi lưu, sao lưu ngay, lịch định kì, lịch sử, tải bản sao lưu về | `manageBackups` | ✗ | ✗ | ✓ |
@@ -88,13 +90,22 @@ nop Đã nộp ──Tiếp nhận──▶ xet Đang xét ──▶ duyet Đã 
 | Tiếp nhận | `nop`, `bsg` | `RECEIVABLE`, `canReceiveForm` |
 | Chuyển giao | `xet`, `bs`, `bsg` | `TRANSFERABLE`, `canTransferForm` |
 | Yêu cầu bổ sung / Duyệt / Từ chối | `xet` | `DECIDABLE`, `canDecideOn` |
+| Xóa đơn | `duyet`, `tc` | `FINISHED`, `canDeleteForm` |
 
 - Người tiếp nhận trở thành người xử lí của đơn. Chuyển giao đổi người xử lí.
 - **Lí do** khi Yêu cầu bổ sung hoặc Từ chối là không bắt buộc. Lí do bị xóa khi đơn được tiếp nhận lại và khi Duyệt.
-- **Hoàn tác trong 10 giây** (để tránh bấm nhầm): Yêu cầu bổ sung, Duyệt, Từ chối không gửi lên máy chủ ngay mà chờ **10 giây**;
-  trong lúc chờ có thanh "có hiệu lực sau N giây · Hoàn tác" ở góc trái dưới. Bấm Hoàn tác thì không có gì được gửi đi (đơn, thư gửi người nộp đều không đổi); bấm Ngay và luôn thì làm liền, không chờ hết giờ. Nền hộp rút dần theo số giây còn lại.
-  Hết 10 giây mới gửi, trạng thái đổi và thư tự động mới đi. Mỗi đơn chỉ chờ một thao tác một lúc. Việc chờ nằm ở trình duyệt (`web/src/lib/undoScheduler.ts`),
-  máy chủ không đổi; đóng hẳn trang trong lúc chờ thì thao tác mất (trình duyệt hỏi lại trước khi đóng). Tiếp nhận, Chuyển giao, Nộp đơn, sửa đơn của người nộp không chờ.
+- **Xóa đơn**: đơn Đã duyệt / Từ chối coi như xong, xóa được bằng nút "Xóa đơn" ở đầu trang chi tiết đơn. Xóa thì mất luôn tệp (cả trên ổ đĩa), ghi chú nội bộ, lịch sử.
+- **Hoàn tác trong 10 giây** (để tránh bấm nhầm, thay cho hộp hỏi lại; giống Quản lí công việc): mọi thao tác đổi dữ liệu không gửi lên máy chủ ngay mà chờ **10 giây**:
+  Nộp đơn mới, Lưu thay đổi đơn, Tiếp nhận, Chuyển giao, Yêu cầu bổ sung, Duyệt, Từ chối, Xóa đơn, xóa ghi chú nội bộ, Lưu / xóa phiên bản loại đơn, Xóa loại đơn,
+  thêm / sửa / xóa ngày nghỉ, tạo / sửa tài khoản (kể cả sửa thông tin của chính mình), Lưu cấu hình email.
+  Trong lúc chờ có thanh "có hiệu lực sau N giây · Hoàn tác" ở góc trái dưới. Bấm Hoàn tác thì không có gì được gửi đi; bấm Ngay và luôn thì làm liền. Nền hộp rút dần theo số giây còn lại.
+  Mỗi mục (đơn, loại đơn, ngày nghỉ, tài khoản…) chỉ chờ một thao tác một lúc; bấm thêm thì báo đang chờ. Việc chờ nằm ở trình duyệt (`web/src/lib/undoScheduler.ts`, `features/undo/`),
+  máy chủ không đổi; còn việc chờ mà đóng hẳn trang thì trình duyệt hỏi lại. Sang trang khác thì việc vẫn chờ, vẫn gửi.
+  Hộp thoại bấm lưu thì đóng ngay; gửi lỗi (vd trùng, mất mạng) thì báo đỏ và hộp hiện lại đúng như lúc bấm, đầu hộp ghi lí do.
+  **Lưu ngay, không chờ**: gửi / sửa ghi chú nội bộ (như bình luận), điền thông tin lần đầu, gửi thư thử, trang Sao lưu (như Quản lí công việc).
+- **Nháy dòng đơn vừa mở** (giống Quản lí công việc): rời trang chi tiết đơn thì bảng đơn (Quản lí đơn, Đơn đã nộp, Đơn phụ trách, bảng đơn ở trang thông tin một người)
+  cuộn tới dòng của đơn vừa mở, dòng đó sáng lên rồi mờ dần trong 1,6 giây, để biết đơn vừa xem nằm ở đâu. Đơn không có ở trang bảng đang hiện thì không nháy.
+  Ở trang chi tiết đơn không nháy gì (`web/src/lib/flash.ts`).
 - Mọi bước chuyển trạng thái đi qua **một chỗ duy nhất** ở máy chủ (`forms/workflow.service.ts`).
 - **Lịch sử đơn**: mỗi lần nộp đơn, sửa đơn, bổ sung đơn (sửa đơn Cần bổ sung), tiếp nhận, yêu cầu bổ sung, duyệt, từ chối, chuyển giao ghi một dòng:
   ai làm, lúc nào, đơn sang trạng thái nào, lí do (yêu cầu bổ sung, từ chối), cán bộ nhận (chuyển giao). Ghi trong cùng transaction với việc đó; việc bị từ chối (403, 409…) không ghi.
@@ -102,7 +113,7 @@ nop Đã nộp ──Tiếp nhận──▶ xet Đang xét ──▶ duyet Đã 
   cũ nhất ở trên, chấm màu theo trạng thái sau việc đó (sửa đơn, chuyển giao không đổi trạng thái thì chấm xám).
 - **Mã đơn** `<TIỀN TỐ>-<NĂM>-<PHIÊN BẢN>-<STT>`, vd `XMR-2026-001-00001` (`shared/src/business-rules/forms--codes.ts`).
   Số thứ tự tăng theo từng tiền tố và từng năm, đếm tiếp qua các phiên bản. Máy chủ sinh mã trong transaction.
-- **Nộp đơn gửi câu trả lời và mọi tệp trong một lần.** Máy chủ kiểm tra hết; sai một chỗ thì không lưu gì.
+- **Nộp đơn lưu câu trả lời và mọi tệp trong một lần** (tệp đã tải lên chỗ tạm từ lúc bấm gửi, mục Lưu tất cả hoặc không lưu gì). Máy chủ kiểm tra hết; sai một chỗ thì không lưu gì.
   Đơn lưu kèm **bản chụp cấu trúc loại đơn lúc nộp**, nên sửa loại đơn sau này không làm hỏng đơn cũ.
 
 ### Câu thông báo trên trang chi tiết đơn
@@ -123,7 +134,7 @@ Cần bổ sung / Đã duyệt / Từ chối thì câu thông báo ghi kèm lúc
 
 ## Hạn xử lí đơn
 
-Luật tính hạn: `shared/src/business-rules/forms--deadlines.ts` (hàm thuần, API giả và backend cùng gọi). Tình trạng hạn tính ở máy chủ mỗi lần trả đơn, từ lịch sử đơn (`FormEvent`), không lưu riêng.
+Luật tính hạn: `shared/src/business-rules/forms--deadlines.ts` (hàm thuần, backend gọi). Tình trạng hạn tính ở máy chủ mỗi lần trả đơn, từ lịch sử đơn (`FormEvent`), không lưu riêng.
 
 - **Ngày làm việc** = trọn 24 giờ của Thứ Hai đến Thứ Sáu, theo giờ Việt Nam, **trừ ngày nghỉ** do Admin nhập. Không có ngày làm bù: Thứ Bảy, Chủ nhật luôn nghỉ.
 - **Hạn** = đồng hồ chạy từ đúng lúc nộp, chỉ chạy trong ngày làm việc, đủ N × 24 giờ là hết hạn (N = thời gian xử lí tối đa trong bản chụp loại đơn lúc nộp).
@@ -143,14 +154,17 @@ Luật tính hạn: `shared/src/business-rules/forms--deadlines.ts` (hàm thuầ
 ## Loại đơn
 
 - Mỗi **loại đơn** là một form: các **phần**, trong phần là các **câu hỏi**. Loại đơn ban đầu là 32 mẫu đơn Word của Phòng Đào tạo Đại học (`shared/src/seed/school-form-types.ts`), sửa được như mọi loại khác; seed bản thật thêm cả 32 ở dạng Nháp, chừa mã nào thì khai ở `shared/src/seed/production-form-types.ts`.
-- **Mã đơn (tiền tố)**: 2–5 chữ in hoa, không trùng; khóa khi phiên bản đầu tiên được mở.
+- **Mã đơn (tiền tố)**: 2–10 chữ in hoa, không trùng; khóa khi phiên bản đầu tiên được mở.
 - **Phiên bản** (`shared/src/api-contract/form-types.ts`): mỗi loại đơn có nhiều phiên bản; tên, mô tả, các phần, câu hỏi thuộc từng phiên bản.
   - **Nháp**: sửa được, xóa được. Nhiều nhất một phiên bản Nháp, luôn là phiên bản mới nhất. Người nộp đơn không thấy.
   - **Đang mở**: nhận đơn; nội dung khóa cứng. Mỗi lúc chỉ một phiên bản mở; mở phiên bản khác thì phiên bản đang mở tự chuyển sang Đã đóng.
-  - **Đã đóng**: không nhận đơn mới; đơn đã nộp vẫn xử lí bình thường. Phiên bản đã khóa chỉ đổi qua lại Đang mở / Đã đóng.
-  - Muốn sửa nội dung đã khóa thì tạo phiên bản mới.
+  - **Đã đóng**: không nhận đơn mới; đơn đã nộp vẫn xử lí bình thường. Phiên bản đã khóa đổi qua lại Đang mở / Đã đóng.
+  - **Đưa về Nháp** (`shared/src/business-rules/form-types--revert-draft.ts`): phiên bản Đang mở hoặc Đã đóng về lại Nháp được khi là phiên bản mới nhất và **chưa có đơn nào nộp theo** (máy chủ đếm lại lúc lưu). Về Nháp thì ngừng nhận đơn, nội dung sửa lại được; mã đơn mở khóa lại nếu không còn phiên bản nào từng mở.
+  - Muốn sửa nội dung đã khóa (đã có đơn nộp theo) thì tạo phiên bản mới.
+- **Xóa loại đơn** (menu ⋯ của trình soạn, `canDeleteFormType`): được khi mọi đơn đã nộp theo loại đơn đều Đã duyệt / Từ chối (hoặc chưa có đơn).
+  Xóa thì mất luôn mọi phiên bản, mẫu xuất file và mọi đơn của loại đó (kèm tệp). Còn đơn chưa có kết quả thì mục bị khóa, máy chủ trả 409.
   - Đổi trạng thái: mục **Chuyển sang …** trong menu ⋯ ở đầu trình soạn, rồi bấm Lưu. Thẻ Thông tin loại đơn chỉ hiện trạng thái (đủ Nháp / Đang mở / Đã đóng, tô trạng thái đang chọn), không bấm đổi được.
-- **Cấu hình thời gian** (nút tròn đồng hồ ở góc phải dưới trình soạn, khung **Cấu hình thời gian**; hợp đồng `GET/PUT /form-types/:id/time-settings`, luật ở `shared/src/business-rules/form-types--schedule.ts`):
+- **Cấu hình thời gian** (ô đồng hồ của nút menu ở góc phải dưới trình soạn, khung **Cấu hình thời gian**; hợp đồng `GET/PUT /form-types/:id/time-settings`, luật ở `shared/src/business-rules/form-types--schedule.ts`):
   thuộc **loại đơn**, áp dụng cho mọi phiên bản; sửa không tạo phiên bản mới, bấm Lưu ở hàng nút cuối như mẫu xuất file.
   - **Thời gian xử lí tối đa** (số ngày làm việc, 1–365, để trống = không giới hạn). Đơn lưu kèm bản chụp lúc nộp, nên sửa chỉ áp dụng cho đơn nộp sau đó, đơn đã nộp giữ hạn cũ (mục **Hạn xử lí đơn**). Seed dev đặt sẵn cho mọi loại đơn; bản thật để trống, Phòng tự đặt.
   - **Thời gian đóng mở**: mỗi loại đơn **một** giờ tự mở và **một** giờ tự đóng (giờ Việt Nam, tới phút), đều không bắt buộc; giờ đóng phải sau giờ mở. Hẹn đợt mới thì sửa giờ cũ; xóa trống là bỏ hẹn.
@@ -161,7 +175,6 @@ Luật tính hạn: `shared/src/business-rules/forms--deadlines.ts` (hàm thuầ
     Chạy xong chỉ **đánh dấu đã chạy** ("✓ đã mở" / "✓ đã đóng"), giờ vẫn hiện trong khung; restart không chạy lại. Sửa sang giờ khác thì bỏ dấu, tới giờ mới lại chạy; đổi phiên bản tự mở, sửa thời gian xử lí không ảnh hưởng dấu.
     Hệ thống đổi trạng thái không ghi vào lần lưu của phiên bản (người lưu gần nhất giữ nguyên).
   - **Bấm tay** mở / đóng ở thẻ Thông tin loại đơn vẫn làm được bất cứ lúc nào, giờ hẹn giữ nguyên; tới giờ hẹn mà trạng thái đã đúng thì không đổi gì (vd đã đóng sớm thì tới giờ đóng không làm gì).
-  - API giả không có bộ hẹn giờ chạy nền: mỗi lần đọc loại đơn thì chạy các giờ đã tới.
   - Mọi thời điểm trong database lưu theo giờ chuẩn UTC (phiên kết nối đặt múi giờ UTC, `api/src/common/database-adapter.ts`); API và giao diện dùng giờ Việt Nam.
 - Mỗi phần có công tắc **Nội dung chính**: chỉ các phần này hiện ở xem nhanh (dòng xổ ra trong các bảng đơn).
 - **Các loại câu hỏi** (`shared/src/aux-schema/form-types--question-types.ts`): trả lời ngắn, đoạn văn, số, ngày, chọn một, chọn nhiều,
@@ -188,9 +201,30 @@ Luật tính hạn: `shared/src/business-rules/forms--deadlines.ts` (hàm thuầ
   Bấm link là mở thẳng trang soạn đơn của loại đơn đó. Chưa đăng nhập thì đăng nhập; lần đầu thì bổ sung thông tin; xong quay lại đúng trang soạn đơn.
   Link không có mã, không có hạn, không tắt riêng: nộp được khi loại đơn có phiên bản Đang mở; đóng phiên bản thì link báo "Loại đơn này không có hoặc đã ngừng nhận đơn."
 
+## Lưu tất cả hoặc không lưu gì
+
+Như Quản lí công việc. Nói về **cách người dùng thao tác**: bấm nút lưu **một lần** thì mọi thứ trong form được lưu; còn đang soạn thì **chưa lưu gì cả**.
+
+```
+Form nộp đơn
+  chọn tệp ở câu Tệp        chỉ ghi trong form, chưa tải lên
+  sửa tiếp câu trả lời…     vẫn chưa lưu gì
+  [Nộp đơn]                 lúc này mới lưu: tệp, rồi đơn
+  [Hủy] / Hoàn tác          không lưu gì, kể cả tệp
+```
+
+- Áp dụng cho mọi thứ **đi kèm một form**: tệp của đơn (nộp, sửa đơn), mẫu Word / Excel ở trình soạn loại đơn. Không được để thứ đi kèm lưu hẳn trước, rồi form chính mới lưu theo sau.
+- **Không phải quy định về code**: không bắt buộc một API lưu hết tất cả. Bên trong vẫn gửi từng thứ bằng API riêng của nó (tệp lên chỗ tạm trước, form chính sau cùng, chỉ trỏ tới mã tệp tạm), để mạng yếu thì thử lại được từng phần.
+  Tệp tạm chưa gắn vào đâu thì không phải là đã lưu: Hoàn tác, hoặc gửi lỗi rồi người dùng bỏ tệp, thì máy chủ xóa ngay; bỏ quên thì quá 1 giờ tự xóa.
+- **Lỗi lúc gửi** (mất mạng, máy chủ từ chối…), áp dụng **mọi form**: báo lỗi, hộp hiện lại đúng như lúc bấm lưu, đầu hộp ghi lí do (chữ đỏ), kể cả khi đã sang trang khác.
+  Thứ nào đã lưu (vd tệp đã tải lên) thì bấm lưu lại không lưu lần nữa, không tạo trùng. Đóng hộp là bỏ.
+
 ## Tệp đính kèm
 
-- Tệp lưu ở ổ đĩa máy chủ, tải lên cùng lúc nộp / sửa đơn.
+- Tệp lưu ở ổ đĩa máy chủ. Bấm Nộp đơn / Lưu thay đổi là tệp mới tải lên chỗ tạm ngay (tối đa 2 tệp cùng lúc, dòng tệp ghi Đang chờ / Đang tải lên 45%), song song với 10 giây Hoàn tác; hết giờ chỉ gửi câu trả lời kèm mã tệp tạm, máy chủ gắn tệp tạm vào đơn, không chép tệp.
+  Hoàn tác thì máy chủ xóa ngay tệp đã tải; gửi lỗi rồi gửi lại thì tệp đã tải không tải lại.
+  Gửi lỗi rồi người dùng bỏ tệp thì máy chủ xóa ngay tệp tạm đó: gỡ tệp; sửa đơn thì cả Bỏ thay đổi, rời trang (rời trang là mất phần đang sửa).
+  Đơn mới rời trang thì giữ, vì nháp còn tệp, quay lại bằng nút Back vẫn gửi tiếp được. Tệp tạm quá 1 giờ chưa gắn thì máy chủ tự xóa.
 - Xem được tệp: người nộp đơn có tệp đó, hoặc cán bộ có quyền `viewAll`. Không có tệp hoặc không được xem đều trả 404.
 - Xem trước: ảnh (JPG, PNG), PDF, Word (.docx), Excel (.xlsx, hiện chữ từng sheet, tối đa 500 dòng × 40 cột); tệp khác (vd .doc, .xls cũ) thì tải về (`shared/src/validators/files.ts`).
 
@@ -199,6 +233,9 @@ Luật tính hạn: `shared/src/business-rules/forms--deadlines.ts` (hàm thuầ
 Mỗi loại đơn có hai nhóm mẫu, lưu ở máy chủ theo loại đơn, dùng chung mọi phiên bản, cùng một bộ mã trường:
 - **Mẫu xuất đơn** (Word `.docx`): điền dữ liệu của một lá đơn.
 - **Mẫu xuất danh sách đơn** (Excel `.xlsx`): điền các lá đơn của loại đơn theo phiên bản và ngày nộp, mỗi đơn một hàng.
+
+Thêm, đổi tên, xóa mẫu ở trình soạn loại đơn chỉ là thay đổi chưa lưu. Bấm Lưu thì file mẫu mới tải lên chỗ tạm ngay như tệp của đơn (dòng mẫu ghi Đang chờ / Đang tải lên 45%), song song với 10 giây Hoàn tác; hết giờ gửi mọi thay đổi kèm mã tệp tạm trong một lần, máy chủ chép nội dung file vào mẫu rồi xóa tệp tạm. File mẫu tối đa 20 MB.
+Hoàn tác, gửi lỗi rồi gỡ mẫu mới hoặc Bỏ thay đổi thì máy chủ xóa ngay tệp tạm. Rời trình soạn thì giữ, vì thay đổi chưa lưu còn giữ file.
 
 ### Mẫu xuất đơn (Word)
 
@@ -252,7 +289,7 @@ Mỗi loại đơn có hai nhóm mẫu, lưu ở máy chủ theo loại đơn, d
 ## Thống kê câu trả lời của loại đơn
 
 Thẻ **Thống kê** ở trình soạn loại đơn (cạnh Soạn, Xem trước; chỉ loại đơn đã lưu), kiểu Google Form. Cần quyền `manageFormTypes`.
-API `GET /form-types/:formTypeId/stats`; máy chủ đếm và chia nhóm bằng `computeFormTypeAnswerStats` (`shared/src/business-rules/form-types--answer-stats.ts`), API giả dùng cùng hàm.
+API `GET /form-types/:formTypeId/stats`; máy chủ đếm và chia nhóm bằng `computeFormTypeAnswerStats` (`shared/src/business-rules/form-types--answer-stats.ts`).
 
 - **Điều kiện** chỉ quyết định đơn nào được đếm: phiên bản (Tất cả hoặc một phiên bản đã phát hành), khoảng ngày nộp (tính cả hai đầu), trạng thái (bấm nhiều nút được; không chọn = mọi trạng thái).
   Số trên các nút trạng thái đếm theo phiên bản và ngày nộp, chưa lọc trạng thái.
@@ -338,6 +375,24 @@ API `GET /form-types/:formTypeId/stats`; máy chủ đếm và chia nhóm bằng
   và tạo API key `GOOGLE_PICKER_API_KEY` (README, mục Đăng nhập Google).
 - Khôi phục từ bản sao lưu: chưa làm.
 - Backend: bảng `BackupTarget`, `BackupSchedule` (một dòng), `BackupRun`, module `api/src/backups/`. Image api cài sẵn `pg_dump` 18 (khớp PostgreSQL).
+
+## Văn bản có định dạng
+
+Khối thông báo của loại đơn, câu trả lời Đoạn văn, ghi chú nội bộ, nội dung thư (Cấu hình email) dùng chung **ô soạn theo khối như Notion** (thư viện BlockNote, `web/src/components/rich-text/`; cùng cơ chế với app Quản lý công việc).
+
+- **Mỗi dòng một khối.** Enter tạo khối mới; Shift+Enter xuống dòng trong khối. **Tab** thụt khối vào thành khối con của khối trên, Shift+Tab đưa ra.
+- Loại khối: đoạn, tiêu đề **H1–H4**, gạch đầu dòng, danh sách số, **khối thu gọn ▸** (bấm ▸ để mở / đóng khối con), **đường kẻ**, **bảng**. Gõ tắt: `- ` hoặc `* ` gạch đầu dòng, `1. ` danh sách số, `# ` đến `#### ` tiêu đề, `> ` khối thu gọn, `---` đường kẻ; gõ `/` mở menu chọn loại khối (tìm được bằng cả từ khóa tiếng Anh).
+- Tô chữ thì hiện thanh định dạng nổi: đậm (Ctrl+B), nghiêng (Ctrl+I), gạch chân (Ctrl+U), gạch ngang, **màu chữ, màu nền**. Không có ảnh, tệp, code, trích dẫn, checklist.
+- **Di chuyển khối**: rê chuột vào khối thì hiện nút ＋ ⋮⋮ bên trái; kéo ⋮⋮ để đổi chỗ (khối con đi theo), bấm ⋮⋮ mở thanh nút: loại khối, màu, xóa (thụt ra / vào trên máy cảm ứng). Điện thoại: chạm vào khối thì hiện nút.
+- **Đường dẫn** `http://`, `https://` trong chữ thành liên kết mở thẻ mới khi xem; không lưu link, trong ô soạn đường dẫn có màu liên kết nhưng bấm là để sửa.
+- Ô chỉ xem hiện cùng kiểu với ô soạn; khối thu gọn mặc định đóng.
+- Lưu dạng **danh sách khối** (`RichTextDocSchema`, `shared/src/aux-schema/rich-text.ts`): máy chủ chỉ nhận các loại khối, định dạng ở trên. Dữ liệu cũ (JSON của Tiptap) đã đổi sang khối bằng migration `20261217090000_van_ban_khoi`.
+- **Thư**: máy chủ đổi khối sang HTML, mọi kiểu ghi thẳng vào thẻ (trình đọc thư bỏ CSS ngoài); khối thu gọn hiện mở sẵn, màu theo bảng màu sáng. Mã `{…}` trong ô soạn thư tô xanh (mã có) / đỏ (mã lạ).
+- Xuất Word, xuất Excel, thống kê dùng **chữ thường** của văn bản: mỗi khối một dòng, danh sách có `- ` / `1. ` đầu dòng, khối con thụt vào, hàng bảng nối ô bằng ` | `.
+
+## Cuộn lồng nhau
+
+Một cơ chế cho mọi khung cuộn (giống Quản lí công việc, `web/src/lib/wheelPassThrough.ts`, bật một lần ở `main.tsx`): lăn chuột trong khung cuộn tới đáy / đỉnh thì phần còn lại cuộn tiếp ra khung ngoài (cuối cùng là cả trang) ngay trong cùng một nấc lăn, không kẹt; điện thoại vuốt tới cuối khung thì trang cuộn tiếp. Khung nổi (hộp thoại, khung Ghi chú nội bộ, khung trượt) là điểm dừng: cơ chế không chuyển phần lăn dư ra trang phía sau.
 
 ## Quy ước màu
 

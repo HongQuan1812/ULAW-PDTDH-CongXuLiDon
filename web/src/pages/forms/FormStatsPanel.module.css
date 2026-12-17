@@ -52,7 +52,21 @@
 .otherRow{font-size:12.5px;padding:4px 8px}
 .otherRow .legendPercent{font-weight:500;color:var(--muted)}
 
+/* một khung rộng hết trang (Đơn đã nộp, Đơn phụ trách): màn hình rộng thì 6 ô trạng thái một hàng */
+.oneColumn{grid-template-columns:minmax(0,1fr)}
+@media (min-width:961px){.oneColumn .tiles{grid-template-columns:repeat(6,minmax(0,1fr))}}
 @media (max-width:960px){.stats{grid-template-columns:minmax(0,1fr)}.typeCard{grid-column:auto;grid-row:auto}}
+
+/* khung trượt Thống kê (màn hình hẹp): ba khung xếp dọc, mỗi khung rộng hết khung trượt */
+.sheet{gap:16px;padding:20px}
+.sheet>section{padding:18px}
+@media (max-width:600px){
+  .sheet{padding:16px}
+  .sheet>section{padding:16px 14px}
+}
+/* nút Thống kê: chấm xanh khi đang lọc theo thống kê */
+.statsButton{position:relative}
+.dot{position:absolute;top:4px;right:6px;width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px var(--surface)}
 @media (max-width:520px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 /* Theo tình trạng hạn: mỗi tình trạng một hàng thanh ngang (tên · thanh · số đơn · phần trăm), bấm để lọc */

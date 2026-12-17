@@ -14,7 +14,7 @@
 .popWrap{position:relative}
 .toolButton{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--muted);font-weight:500;font-size:14px;cursor:pointer;white-space:nowrap;transition:background .15s,border-color .15s,color .15s}
 .toolButton:hover{color:var(--fg);background:var(--hover)}
-.toolButtonOn,.toolButtonOn:hover{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 40%,var(--line));background:var(--accent-soft)}
+.toolButtonOn.toolButtonOn,.toolButtonOn.toolButtonOn:hover{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 40%,var(--line));background:var(--accent-soft)}
 .count{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--accent);color:var(--on-accent);font-size:11px;font-weight:600}
 
 /* ---------- bảng nổi ---------- */
@@ -106,6 +106,8 @@
 /* chữ tự do (tên loại đơn, họ tên, người xử lí, email…): cột rộng theo chữ nhưng có giới hạn,
    tới 320px thì xuống dòng (chữ liền dài cũng ngắt); không hẹp hơn 120px để bảng chật thì cuộn ngang chứ không bóp cột */
 .wrapText{display:block;min-width:120px;max-width:320px;white-space:normal;overflow-wrap:break-word}
+/* cột Loại đơn, Họ và tên: rộng hơn để chữ ít phải xuống dòng */
+.wrapText.wideText{min-width:200px}
 .dash{color:var(--faint)}
 /* đường kẻ dọc mở đầu nhóm cột bên phải (vd Người tiếp nhận / Người xử lí) */
 .table .groupStart{border-left:1px solid var(--line)}
@@ -114,6 +116,8 @@
 /* cột Ghi chú của bảng đơn: hẹp, căn giữa */
 .noteHead{text-align:center;width:1%;white-space:nowrap}
 .noteCell{text-align:center;width:1%}
+/* nút riêng của dòng (vd Xóa đơn) đứng cạnh chữ Chi tiết */
+.goGroup{display:inline-flex;align-items:center;gap:10px}
 .goLabel{display:inline-flex;align-items:center;color:var(--faint);font-weight:500;font-size:13px}
 .rowLink:hover .goLabel{color:var(--accent)}
 .table td.messageCell{text-align:center;color:var(--muted);padding:56px 20px;white-space:normal}
@@ -130,11 +134,13 @@
 /* đang tải: trang vừa bấm vẫn tô rõ */
 .pageButton[aria-current="page"]:disabled{opacity:1;cursor:progress}
 
-/* màn hình hẹp: nút công cụ chia đều chiều ngang; bảng nổi nằm sát đáy màn hình */
+/* màn hình hẹp: nút Sắp xếp / Lọc chỉ còn icon, nằm cùng hàng với ô tìm (không đủ chỗ thì xuống hàng, dồn phải); bảng nổi nằm sát đáy màn hình */
 @media (max-width:620px){
   .toolbar,.pager{padding-left:16px;padding-right:16px}
-  .toolButtons{width:100%}
-  .toolButtons>*{flex:1}
+  .search{flex-basis:120px}
+  .toolButtons{margin-left:auto}
   .toolButton{width:100%;padding:0 10px}
+  .toolButtons .toolButton{padding:0 12px}
+  .toolLabel{display:none}
   .popover{position:fixed;left:16px;right:16px;top:auto;bottom:calc(16px + env(safe-area-inset-bottom,0px));width:auto;max-height:70vh;overflow-y:auto}
 }

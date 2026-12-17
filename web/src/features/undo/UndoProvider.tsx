@@ -1,22 +1,30 @@
-/* Cho các thao tác xử lí đơn (Duyệt, Yêu cầu bổ sung, Từ chối) chờ 10 giây rồi mới gửi lên máy chủ.
+/* Cho mọi thao tác đổi dữ liệu (docs/business-rules.md) chờ 10 giây rồi mới gửi lên máy chủ.
    Trong lúc chờ hiện một thanh nhỏ ở góc trái dưới với nút Hoàn tác. Đặt một lần ở gốc để việc đang chờ vẫn chạy khi người dùng sang trang khác;
    đóng hẳn trang trong lúc chờ thì trình duyệt hỏi lại, vì việc chưa được gửi. */
-import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
 import { UNDO_WINDOW_MS, createUndoScheduler, type PendingTask, type UndoScheduler, type UndoableTask } from '../../lib/undoScheduler';
 import { useToast } from '../../components/Toast';
+import { ApiError } from '../../api/client';
+import { AVOID_FLOATING_BUTTON_ATTRIBUTE } from '../../lib/useFloatingButtonBottom';
+import { claimSubmittingForm, dropForm, failForm } from './keptForms';
 import styles from './UndoProvider.module.css';
 
-/** Câu báo khi đơn đang chờ một thao tác khác. */
-const BUSY_TEXT = 'Đơn này đang chờ một thao tác khác. Hoàn tác hoặc đợi thao tác đó xong rồi làm tiếp.';
+/** Câu báo khi mục đó đang chờ một thao tác khác. */
+const BUSY_TEXT = 'Mục này đang chờ một thao tác khác. Hoàn tác hoặc đợi thao tác đó xong rồi làm tiếp.';
 
 /** Câu báo sau khi hoàn tác. */
 const UNDONE_TEXT = 'Đã hoàn tác, chưa có gì được gửi đi.';
 
+/** Câu báo khi máy chủ không trả lời (trình duyệt báo bằng câu tiếng Anh). */
+const OFFLINE_TEXT = 'Không gửi được, kiểm tra lại mạng.';
+
 interface UndoContextValue {
-  /** Hẹn giờ một việc; đơn đang chờ việc khác thì báo và không nhận. */
+  /** Hẹn giờ một việc; mục đó đang chờ việc khác thì báo và không nhận. perform ném lỗi thì báo đỏ câu của máy chủ, hộp form đã bấm lưu (nếu có) hiện lại. */
   run: (task: UndoableTask) => void;
-  /** Khóa (mã đơn) đang có việc chờ không. */
+  /** Khóa (vd mã việc) đang có việc chờ không. */
   isPending: (key: string) => boolean;
+  /** Hoàn tác việc đang chờ của khóa (vd bấm lại ô tích ở danh sách việc). */
+  undo: (key: string) => void;
 }
 
 const UndoContext = createContext<UndoContextValue | null>(null);
@@ -38,31 +46,65 @@ export function UndoProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('beforeunload', warn);
   }, [pending.length]);
 
-  const value = useMemo<UndoContextValue>(
-    () => ({
-      run: (task) => {
-        if (scheduler.schedule(task) === null) toast(BUSY_TEXT, 'error');
-      },
-      isPending: scheduler.isPending,
-    }),
-    // pending có trong danh sách phụ thuộc để mọi nơi dùng isPending vẽ lại khi việc chờ thay đổi
-    [scheduler, toast, pending],
+  /**
+   * Hoàn tác một việc đang chờ rồi báo.
+   * @param id  mã việc chờ
+   */
+  const undoTask = useCallback(
+    (id: number) => {
+      scheduler.undo(id);
+      toast(UNDONE_TEXT, 'info');
+    },
+    [scheduler, toast],
   );
 
+  const value = useMemo<UndoContextValue>(
+    () => ({
+      run: ({ perform, onUndo, ...task }) => {
+        // Bấm từ một hộp form (useSendForm): hộp ẩn chờ kết quả, gửi lỗi thì hiện lại
+        let formId: number | null = null;
+        const scheduled = scheduler.schedule({
+          ...task,
+          perform: async () => {
+            try {
+              await perform();
+              if (formId !== null) dropForm(formId);
+            } catch (error) {
+              const problem = error instanceof ApiError ? error.message : OFFLINE_TEXT;
+              toast(problem, 'error');
+              if (formId !== null) failForm(formId, problem);
+            }
+          },
+          onUndo: () => {
+            if (formId !== null) dropForm(formId);
+            onUndo?.();
+          },
+        });
+        formId = claimSubmittingForm(scheduled !== null);
+        if (scheduled === null) toast(BUSY_TEXT, 'error');
+      },
+      isPending: scheduler.isPending,
+      undo: (key) => {
+        const task = pending.find((waiting) => waiting.key === key);
+        if (task) undoTask(task.id);
+      },
+    }),
+    // pending có trong danh sách phụ thuộc để mọi nơi dùng isPending vẽ lại khi việc chờ thay đổi
+    [scheduler, toast, pending, undoTask],
+  );
+
+  // Điện thoại: hàng chờ dài tới mép phải, nút tròn nổi ở góc phải dưới đứng lên trên hàng chờ
   return (
     <UndoContext value={value}>
       {children}
       {pending.length > 0 && (
-        <div className={styles.stack}>
+        <div className={styles.stack} {...{ [AVOID_FLOATING_BUTTON_ATTRIBUTE]: true }}>
           {pending.map((task) => (
             <PendingRow
               key={task.id}
               task={task}
               onSendNow={() => scheduler.performNow(task.id)}
-              onUndo={() => {
-                scheduler.undo(task.id);
-                toast(UNDONE_TEXT, 'info');
-              }}
+              onUndo={() => undoTask(task.id)}
             />
           ))}
         </div>
@@ -111,7 +153,7 @@ function PendingRow({ task, onUndo, onSendNow }: { task: PendingTask; onUndo: ()
 
 /**
  * Lấy hàm hẹn giờ.
- * @returns  run(task) hẹn giờ · isPending(key) hỏi đơn đang chờ không
+ * @returns  run(task) hẹn giờ · isPending(key) hỏi mục đó đang chờ không · undo(key) hoàn tác việc chờ của mục đó
  */
 export function useUndoable(): UndoContextValue {
   const context = useContext(UndoContext);

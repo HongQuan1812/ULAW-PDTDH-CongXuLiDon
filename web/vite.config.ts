@@ -2,7 +2,6 @@ import { existsSync } from 'node:fs';
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import basicSsl from '@vitejs/plugin-basic-ssl';
-import { msw } from 'msw/vite';
 
 /** Giá trị dùng khi .env.dev không đặt biến. */
 const DEFAULT_WEB_PORT = 5173;
@@ -29,10 +28,9 @@ export default defineConfig(({ command, mode }) => {
   const apiProxyTarget = env['API_PROXY_TARGET'] || DEFAULT_API_PROXY_TARGET;
 
   return {
-    // msw: phục vụ tệp mockServiceWorker.js khi chạy dev (không cần chép vào public/)
     // basicSsl: chạy dev bằng HTTPS (chứng chỉ tự tạo), để máy khác cùng mạng LAN mở được như thật;
     // bản thật không dùng Vite, HTTPS cài ở web server của máy chủ bằng chứng chỉ của trường
-    plugins: [react(), msw({ mode: 'worker-only' }), basicSsl()],
+    plugins: [react(), basicSsl()],
     server: {
       port: webPort,
       // Nghe trên mọi địa chỉ của máy: máy khác cùng mạng LAN mở được bằng https://<IP máy này>:<WEB_PORT>
@@ -40,7 +38,7 @@ export default defineConfig(({ command, mode }) => {
       // Tên miền được mở ngoài localhost / IP: *.nip.io (vd https://192.168.32.93.nip.io:5173, trỏ về IP trong tên),
       // để đăng nhập Google từ máy khác trong LAN (Google không nhận IP làm redirect URI)
       allowedHosts: ['.nip.io'],
-      // Request /api tới backend thật (tắt backend giả, hoặc nhóm trong VITE_REAL_BACKEND_GROUPS khi bật) được chuyển sang đây
+      // Request /api được chuyển sang backend
       proxy: { '/api': apiProxyTarget },
     },
   };

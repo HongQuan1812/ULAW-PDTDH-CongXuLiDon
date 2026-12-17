@@ -1,16 +1,15 @@
 /* Hộp thoại Chuyển giao đơn cho cán bộ khác.
+   Bấm Chuyển giao thì hộp đóng, chờ 10 giây (Hoàn tác được) rồi mới gửi; gửi lỗi thì hộp hiện lại, ghi lí do.
    Ô "Chuyển cho" là combobox: bấm vào để mở danh sách cán bộ, gõ để lọc theo tên / email, ↑ ↓ Enter để chọn. */
-import { useEffect, useId, useState } from 'react';
+import { useId, useState } from 'react';
 import { FORM_MESSAGES, type FormDetail, type StaffRef } from '@ulaw/shared';
 import { useTransferForm, useTransferTargets } from '../../api/form';
 import { Button } from '../../components/Button';
-import { Modal } from '../../components/Modal';
 import { useToast } from '../../components/Toast';
+import { FormModal, useSendForm } from '../../features/undo/FormModal';
+import { useUndoable } from '../../features/undo/UndoProvider';
 import { normalizeText } from '../../lib/search';
 import styles from './TransferDialog.module.css';
-
-/** Câu báo khi chuyển giao lỗi mà máy chủ không gửi kèm câu báo (vd mất mạng). */
-const TRANSFER_FAILED_TEXT = 'Chưa chuyển giao được. Kiểm tra kết nối mạng rồi thử lại.';
 
 /**
  * Lọc danh sách cán bộ theo từ khóa, không phân biệt hoa thường và dấu.
@@ -27,16 +26,32 @@ function filterStaff(staffList: readonly StaffRef[], keyword: string): StaffRef[
 }
 
 /**
- * Hộp thoại chọn cán bộ nhận đơn. Chuyển giao xong thì đóng, trang vẽ lại theo lá đơn mới và toast báo kết quả.
+ * Hộp thoại chọn cán bộ nhận đơn. Chuyển giao xong thì trang vẽ lại theo lá đơn mới và toast báo kết quả.
  * @param form     lá đơn cần chuyển giao (đã có người xử lí)
  * @param open     đang mở hay không
  * @param onClose  gọi khi đóng hộp thoại
  * @returns        hộp thoại
  */
 export function TransferDialog({ form, open, onClose }: { form: FormDetail; open: boolean; onClose: () => void }) {
+  return (
+    <FormModal open={open} onClose={onClose} title={`Chuyển giao đơn ${form.code}`}>
+      {(close) => open && <TransferForm form={form} onClose={close} />}
+    </FormModal>
+  );
+}
+
+/**
+ * Nội dung hộp Chuyển giao: mỗi lần mở là một form mới (chưa chọn ai, danh sách mở sẵn).
+ * @param form     lá đơn cần chuyển giao
+ * @param onClose  đóng hộp (nút Hủy)
+ * @returns        ô chọn cán bộ và hàng nút
+ */
+function TransferForm({ form, onClose }: { form: FormDetail; onClose: () => void }) {
   const toast = useToast();
+  const send = useSendForm();
+  const undoable = useUndoable();
   const listId = useId();
-  const targets = useTransferTargets(form.code, open);
+  const targets = useTransferTargets(form.code, true);
   const transferForm = useTransferForm(form.code);
   // Chữ trong ô tìm, cán bộ đã chọn (null = chưa chọn), danh sách đang mở, dòng đang tô sáng
   const [searchText, setSearchText] = useState('');
@@ -45,15 +60,6 @@ export function TransferDialog({ form, open, onClose }: { form: FormDetail; open
   const [activeIndex, setActiveIndex] = useState(0);
   const matches = filterStaff(targets.data ?? [], searchText);
   const activeStaff = matches[Math.min(activeIndex, matches.length - 1)];
-
-  // Mỗi lần mở: xóa lựa chọn cũ, mở sẵn danh sách
-  useEffect(() => {
-    if (!open) return;
-    setSearchText('');
-    setPickedStaff(null);
-    setListOpen(true);
-    setActiveIndex(0);
-  }, [open]);
 
   /** Chọn một cán bộ: điền tên vào ô, đóng danh sách. */
   const pickStaff = (staff: StaffRef) => {
@@ -87,24 +93,20 @@ export function TransferDialog({ form, open, onClose }: { form: FormDetail; open
     }
   };
 
-  /** Gửi chuyển giao; xong thì đóng và báo kết quả, lỗi thì báo câu máy chủ gửi (hộp thoại giữ nguyên để thử lại). */
+  /** Chuyển giao: hộp đóng, chờ 10 giây rồi gửi; xong thì báo kết quả. */
   const confirmTransfer = () => {
     if (!pickedStaff) return;
-    transferForm.mutate(
-      { toStaffId: pickedStaff.id },
-      {
-        onSuccess: (transferredForm) => {
-          onClose();
-          toast(FORM_MESSAGES.transferred(transferredForm.code, pickedStaff.name), 'success');
+    const staff = pickedStaff;
+    send(() =>
+      undoable.run({
+        key: form.code,
+        message: `Chuyển giao đơn ${form.code} cho ${staff.name}`,
+        perform: async () => {
+          const transferredForm = await transferForm.mutateAsync({ toStaffId: staff.id });
+          toast(FORM_MESSAGES.transferred(transferredForm.code, staff.name), 'success');
         },
-        onError: (error) => toast(error.message || TRANSFER_FAILED_TEXT, 'error'),
-      },
+      }),
     );
-  };
-
-  /** Đóng hộp thoại (đang gửi thì bỏ qua để không mất kết quả). */
-  const closeDialog = () => {
-    if (!transferForm.isPending) onClose();
   };
 
   const emptyText = targets.isPending
@@ -116,7 +118,7 @@ export function TransferDialog({ form, open, onClose }: { form: FormDetail; open
         : 'Không tìm thấy cán bộ phù hợp.';
 
   return (
-    <Modal open={open} onClose={closeDialog} title={`Chuyển giao đơn ${form.code}`}>
+    <>
       <p className={styles.subtitle}>
         Người xử lí hiện tại: <b>{form.handler?.name}</b>
       </p>
@@ -136,7 +138,6 @@ export function TransferDialog({ form, open, onClose }: { form: FormDetail; open
             onChange={(event) => changeSearch(event.target.value)}
             onClick={() => setListOpen(true)}
             onKeyDown={handleKey}
-            disabled={transferForm.isPending}
           />
           <svg className={styles.caret} width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="m6 9 6 6 6-6" />
@@ -168,13 +169,13 @@ export function TransferDialog({ form, open, onClose }: { form: FormDetail; open
         </div>
       </div>
       <div className={styles.buttons}>
-        <Button variant="ghost" onClick={closeDialog} disabled={transferForm.isPending}>
+        <Button variant="ghost" onClick={onClose}>
           Hủy
         </Button>
-        <Button variant="primary" onClick={confirmTransfer} disabled={!pickedStaff || transferForm.isPending}>
-          {transferForm.isPending ? 'Đang chuyển…' : 'Chuyển giao'}
+        <Button variant="primary" onClick={confirmTransfer} disabled={!pickedStaff}>
+          Chuyển giao
         </Button>
       </div>
-    </Modal>
+    </>
   );
 }

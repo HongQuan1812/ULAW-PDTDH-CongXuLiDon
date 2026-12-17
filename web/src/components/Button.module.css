@@ -8,3 +8,8 @@
 .ghost:hover{background:var(--hover);color:var(--fg)}
 .danger{color:var(--danger)}
 .danger:hover{background:var(--danger-soft);border-color:color-mix(in srgb,var(--danger) 35%,var(--line-2))}
+/* chữ của nút có icon: điện thoại chỉ còn icon (ButtonLabel narrowHidden); nút chỉ còn icon thì không giãn theo hàng nút */
+@media (max-width:620px){
+.narrowHidden{display:none}
+.btn:has(> .narrowHidden){padding:0 12px;flex:none}
+}

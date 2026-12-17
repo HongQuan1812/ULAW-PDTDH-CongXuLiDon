@@ -350,14 +350,12 @@ function starterFileName(formTypeName: string, prefix: string, extension: 'xlsx'
 }
 
 /**
- * Hai nút của file mẫu có sẵn: "Tải" về máy và "Xem" ngay trong trình duyệt (xem file Word / Excel dựng sẵn, còn nguyên các mã).
- * @param purpose       mẫu Word hay Excel
- * @param sections      các phần của loại đơn đang soạn
- * @param formTypeName  tên loại đơn (đặt tên file)
- * @param version       số phiên bản đang xem (ghi trên nút và tên file)
- * @returns             hai nút và trình xem
+ * Các nút của file mẫu có sẵn: "Sử dụng" (đưa thẳng vào danh sách mẫu chờ lưu, khỏi tải về rồi tải lên), "Tải" về máy
+ * và "Xem" ngay trong trình duyệt (xem file Word / Excel dựng sẵn, còn nguyên các mã).
+ * @param props  xem StarterProps
+ * @returns      các nút và trình xem
  */
-function StarterButtons({ purpose, sections, formTypeName, version }: { purpose: ExportTemplatePurpose; sections: readonly FormSection[]; formTypeName: string; version: number }) {
+function StarterButtons({ purpose, sections, formTypeName, version, onUseFile }: StarterProps & { purpose: ExportTemplatePurpose }) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [previewedFile, setPreviewedFile] = useState<PreviewFile | null>(null);
@@ -370,12 +368,13 @@ function StarterButtons({ purpose, sections, formTypeName, version }: { purpose:
     return { blob: new Blob([await createFormListStarterXlsx(sections)], { type: XLSX_CONTENT_TYPE }), fileName: starterFileName(formTypeName, 'Mẫu danh sách đơn', 'xlsx', version) };
   };
 
-  /** Dựng file rồi tải về máy hoặc mở xem. */
-  const run = async (action: 'download' | 'view') => {
+  /** Dựng file rồi dùng làm mẫu, tải về máy hoặc mở xem. */
+  const run = async (action: 'use' | 'download' | 'view') => {
     setBusy(true);
     try {
       const { blob, fileName } = await buildStarter();
-      if (action === 'download') saveToDevice(blob, fileName);
+      if (action === 'use') onUseFile?.(new File([blob], fileName, { type: blob.type }));
+      else if (action === 'download') saveToDevice(blob, fileName);
       else {
         setPreviewedFile({
           id: `starter-${purpose}-${Date.now()}`,
@@ -396,6 +395,11 @@ function StarterButtons({ purpose, sections, formTypeName, version }: { purpose:
 
   return (
     <div className={styles.starterButtons}>
+      {onUseFile && (
+        <Button variant="primary" className={styles.smallButton} disabled={busy} onClick={() => void run('use')}>
+          Sử dụng file mẫu
+        </Button>
+      )}
       <Button className={styles.smallButton} disabled={busy} onClick={() => void run('download')}>
         {busy ? 'Đang tạo…' : `Tải file mẫu có sẵn (phiên bản ${version})`}
       </Button>
@@ -407,6 +411,18 @@ function StarterButtons({ purpose, sections, formTypeName, version }: { purpose:
   );
 }
 
+/** Thông tin để dựng file mẫu có sẵn. */
+interface StarterProps {
+  /** Các phần của loại đơn đang soạn */
+  sections: readonly FormSection[];
+  /** Tên loại đơn (đặt tên file) */
+  formTypeName: string;
+  /** Số phiên bản đang xem (ghi trên nút và tên file) */
+  version: number;
+  /** Đưa file mẫu có sẵn vào danh sách mẫu chờ lưu; không có thì ẩn nút "Sử dụng file mẫu" (vd đang lưu) */
+  onUseFile?: (file: File) => void;
+}
+
 /**
  * Nội dung "Cách tạo một mẫu" của mẫu Excel (luôn hiện): nút tải file mẫu có sẵn, 3 dòng hướng dẫn, ví dụ file mẫu → file xuất ra.
  * @param sections      các phần của loại đơn đang soạn (để dựng file mẫu có sẵn)
@@ -414,7 +430,7 @@ function StarterButtons({ purpose, sections, formTypeName, version }: { purpose:
  * @param version       số phiên bản đang xem (ghi trên nút và tên file)
  * @returns             nội dung mục
  */
-function FormListHowTo({ sections, formTypeName, version }: { sections: readonly FormSection[]; formTypeName: string; version: number }) {
+function FormListHowTo(starter: StarterProps) {
   const headers = FORM_LIST_EXAMPLE.columns.map((column) => column.header);
 
   return (
@@ -422,7 +438,7 @@ function FormListHowTo({ sections, formTypeName, version }: { sections: readonly
       <ol className={styles.steps}>
         <li>
           <b>Soạn file Excel</b>
-          <span>Bấm “Tải file mẫu có sẵn” bên dưới, mở bằng Excel. Xóa cột không cần, đổi màu, cỡ chữ tùy ý.</span>
+          <span>Bấm “Sử dụng file mẫu” bên dưới để dùng luôn, hoặc tải về mở bằng Excel: xóa cột không cần, đổi màu, cỡ chữ tùy ý.</span>
         </li>
         <li>
           <b>Tải lên</b>
@@ -447,7 +463,7 @@ function FormListHowTo({ sections, formTypeName, version }: { sections: readonly
         1, 2, 3… của hàng, không phải mã đơn.
       </p>
       {/* File mẫu dựng sẵn: đầu cột và mã mọi câu hỏi của loại đơn đang soạn */}
-      <StarterButtons purpose="list" sections={sections} formTypeName={formTypeName} version={version} />
+      <StarterButtons purpose="list" {...starter} />
     </div>
   );
 }
@@ -456,13 +472,13 @@ function FormListHowTo({ sections, formTypeName, version }: { sections: readonly
  * Nội dung "Cách tạo một mẫu" của mẫu Word: 3 bước, ví dụ trước / sau theo kiểu định dạng.
  * @returns  nội dung mục
  */
-function FormHowTo({ sections, formTypeName, version }: { sections: readonly FormSection[]; formTypeName: string; version: number }) {
+function FormHowTo(starter: StarterProps) {
   return (
     <div className={styles.guideBody}>
       <ol className={styles.steps}>
         <li>
           <b>Soạn file Word</b>
-          <span>Bấm “Tải file mẫu có sẵn” bên dưới rồi sửa tùy ý, hoặc tự gõ mã vào chỗ cần điền (lấy mã ở Bảng mã).</span>
+          <span>Bấm “Sử dụng file mẫu” bên dưới để dùng luôn, hoặc tải về sửa tùy ý, hoặc tự gõ mã vào chỗ cần điền (lấy mã ở Bảng mã).</span>
         </li>
         <li>
           <b>Tải lên</b>
@@ -498,7 +514,7 @@ function FormHowTo({ sections, formTypeName, version }: { sections: readonly For
       {/* giá trị điền vào lấy định dạng của chỗ gõ mã, không tự in đậm */}
       <p className={styles.hint}>Chữ điền vào giữ đúng định dạng của mã trong file mẫu: mã in đậm thì chữ điền vào in đậm, mã cỡ 13 thì chữ cỡ 13.</p>
       {/* File mẫu dựng sẵn: thông tin người nộp, mã mọi câu hỏi của loại đơn đang soạn */}
-      <StarterButtons purpose="form" sections={sections} formTypeName={formTypeName} version={version} />
+      <StarterButtons purpose="form" {...starter} />
     </div>
   );
 }
@@ -526,16 +542,15 @@ function TagGroup({ title, purpose, children }: { title: string; purpose: Export
 
 /**
  * Mục "Cách tạo một mẫu" (thu gọn được, mặc định đóng); đặt ngay trên khung chọn file.
- * @param purpose       mẫu xuất đơn hay danh sách đơn
- * @param sections      các phần của loại đơn đang soạn (mẫu Excel dựng file mẫu có sẵn)
- * @param formTypeName  tên loại đơn đang soạn (tên file mẫu có sẵn)
- * @returns             mục thu gọn
+ * @param purpose  mẫu xuất đơn hay danh sách đơn
+ * @param starter  xem StarterProps (dựng file mẫu có sẵn, nút Sử dụng)
+ * @returns        mục thu gọn
  */
-export function ExportHowTo({ purpose, sections, formTypeName, version }: { purpose: ExportTemplatePurpose; sections: readonly FormSection[]; formTypeName: string; version: number }) {
+export function ExportHowTo({ purpose, ...starter }: StarterProps & { purpose: ExportTemplatePurpose }) {
   return (
     <details className={styles.guide}>
       <summary>Cách tạo một mẫu</summary>
-      {purpose === 'form' ? <FormHowTo sections={sections} formTypeName={formTypeName} version={version} /> : <FormListHowTo sections={sections} formTypeName={formTypeName} version={version} />}
+      {purpose === 'form' ? <FormHowTo {...starter} /> : <FormListHowTo {...starter} />}
     </details>
   );
 }

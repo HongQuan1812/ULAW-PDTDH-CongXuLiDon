@@ -11,24 +11,29 @@ describe('buildEmailContent', () => {
     const content = buildEmailContent('[{ma_don}] {la}', plainTextToRichText('Chào {ho_ten},\n{chu_ki}'), VALUES);
     expect(content.subject).toBe(`[${VALUES.ma_don}] {la}`);
     expect(content.text).toBe(`Chào ${VALUES.ho_ten},\nPhòng Đào tạo`);
-    expect(content.html).toContain(`<p style="margin:0 0 12px">Chào ${VALUES.ho_ten},</p>`);
+    expect(content.html).toContain(`<p style="margin:0;padding:3px 0;">Chào ${VALUES.ho_ten},</p>`);
   });
 
-  it('định dạng chữ, tiêu đề, danh sách, xuống dòng thành thẻ HTML', () => {
-    const body: RichTextDoc = {
-      type: 'doc',
-      content: [
-        { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Kết quả' }] },
-        { type: 'paragraph', content: [{ type: 'text', text: 'Mã', marks: [{ type: 'bold' }, { type: 'italic' }] }, { type: 'hardBreak' }, { type: 'text', text: '{ma_don}' }] },
-        { type: 'orderedList', attrs: { start: 3 }, content: [{ type: 'listItem', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Một' }] }] }] },
-        { type: 'paragraph' },
-      ],
-    };
-    const { html } = buildEmailContent('x', body, VALUES);
-    expect(html).toContain('<h2 style="margin:16px 0 8px">Kết quả</h2>');
-    expect(html).toContain(`<em><strong>Mã</strong></em><br>${VALUES.ma_don}`);
-    expect(html).toContain('<ol style="margin:0 0 12px;padding-left:24px" start="3"><li><p style="margin:0">Một</p></li></ol>');
-    expect(html).toContain('<p style="margin:0 0 12px"><br></p>');
+  it('định dạng chữ, màu, tiêu đề, danh sách, khối con, đường kẻ, bảng thành thẻ HTML', () => {
+    const body: RichTextDoc = [
+      { type: 'heading', props: { level: 2 }, content: [{ type: 'text', text: 'Kết quả' }] },
+      { type: 'paragraph', content: [{ type: 'text', text: 'Mã', styles: { bold: true, italic: true } }, { type: 'text', text: '\n{ma_don}', styles: { textColor: 'red' } }] },
+      { type: 'numberedListItem', props: { start: 3 }, content: [{ type: 'text', text: 'Một' }], children: [{ type: 'bulletListItem', content: [{ type: 'text', text: 'Con' }] }] },
+      { type: 'numberedListItem', content: [{ type: 'text', text: 'Hai' }] },
+      { type: 'divider' },
+      { type: 'table', content: { type: 'tableContent', columnWidths: [null], rows: [{ cells: [[{ type: 'text', text: '{ho_ten}' }]] }] } },
+      { type: 'paragraph', content: [] },
+    ];
+    const { html, text } = buildEmailContent('x', body, VALUES);
+    expect(html).toContain('<h2 style="margin:0;padding:12px 0 3px;font-size:1.3em;line-height:1.35;font-weight:700;">Kết quả</h2>');
+    expect(html).toContain(`<em><strong>Mã</strong></em><span style="color:#e03e3e;"><br>${VALUES.ma_don}</span>`);
+    expect(html).toContain('>3.</td>');
+    expect(html).toContain('>4.</td>');
+    expect(html).toContain('<div style="margin-left:22px"><table role="presentation"');
+    expect(html).toContain('<hr ');
+    expect(html).toContain(`>${VALUES.ho_ten}</td></tr></tbody></table>`);
+    expect(html).toContain('<p style="margin:0;padding:3px 0;"><br></p>');
+    expect(text).toContain('3. Một\n   - Con\n4. Hai');
   });
 
   it('chữ có kí tự HTML (kể cả dữ liệu thay vào mã) không thành thẻ', () => {

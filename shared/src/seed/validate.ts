@@ -1,11 +1,11 @@
 /* Kiểm tra dữ liệu mẫu theo đúng luật của hệ thống (trình soạn loại đơn, trang nộp đơn, mã đơn).
    Test và code nạp seed (api/prisma/seed.ts) cùng gọi, nên dữ liệu mẫu sai luật thì không nạp được. */
-import { validateAnswers, validateFile, validateFormTypeDraft } from '../validators';
+import { FORM_TYPE_PREFIX_PATTERN, validateAnswers, validateFile, validateFormTypeDraft } from '../validators';
 import { seedFormTypes } from './form-types';
 import { seedForms } from './forms';
 
-/** Dạng mã đơn: <TIỀN TỐ 2–5 chữ in hoa>-<NĂM>-<PHIÊN BẢN 3 số>-<STT 5 số>. */
-const FORM_CODE_FORMAT = /^[A-Z]{2,5}-\d{4}-\d{3}-\d{5}$/;
+/** Dạng mã đơn: <TIỀN TỐ>-<NĂM>-<PHIÊN BẢN 3 số>-<STT 5 số>, tiền tố theo FORM_TYPE_PREFIX_PATTERN. */
+const FORM_CODE_FORMAT = new RegExp(`^${FORM_TYPE_PREFIX_PATTERN.source.slice(1, -1)}-\\d{4}-\\d{3}-\\d{5}$`);
 
 /**
  * Kiểm tra mọi loại đơn mẫu (mọi phiên bản) và mọi đơn mẫu.

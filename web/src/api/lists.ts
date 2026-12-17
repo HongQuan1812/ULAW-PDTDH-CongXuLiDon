@@ -1,6 +1,7 @@
 /* Gọi API danh sách phân trang ở máy chủ (bảng đơn, bảng tài khoản): mỗi lần lấy đúng một trang.
    Mỗi danh sách khai báo một ListSource (khóa lưu tạm + cách lấy một trang); useServerTable() dùng nó để tải, lưu tạm, tải trước trang sau. */
-import { listQueryParams, type FieldOption, type ListPageMeta, type ListQuery } from '@ulaw/shared';
+import { useQuery, type UseQueryResult } from '@tanstack/react-query';
+import { listQueryParams, type FieldOption, type ListFilter, type ListPageMeta, type ListQuery } from '@ulaw/shared';
 
 /** Một trang đã tải: các dòng, tổng số dòng khớp, trang thật sự, lựa chọn lọc. */
 export interface ListPage<Row> {
@@ -39,4 +40,25 @@ export function listPath(path: string, listQuery: ListQuery): string {
  */
 export function toListPage<Row>(rows: Row[], { total, page, filterOptions }: ListPageMeta): ListPage<Row> {
   return { rows, total, page, filterOptions };
+}
+
+/**
+ * Đếm số dòng của một danh sách theo từng điều kiện lọc (vd số đơn theo từng trạng thái ở thẻ trang Thông tin cá nhân,
+ * khung thống kê trang Đơn đã nộp): mỗi điều kiện hỏi trang 1 với 1 dòng rồi lấy total, gộp chung một query (một nút ↻ tải lại cả).
+ * Lưu tạm dưới queryKey của nguồn, nên làm mới bảng (invalidateQueries) thì số đếm cũng được làm mới.
+ * @param source   nguồn danh sách
+ * @param filters  các điều kiện lọc, mỗi điều kiện một số đếm
+ * @returns        kết quả useQuery; data = số đếm theo thứ tự filters
+ */
+export function useListCounts<Row>(source: ListSource<Row>, filters: readonly ListFilter[]): UseQueryResult<number[]> {
+  return useQuery({
+    queryKey: [...source.queryKey, 'counts', filters],
+    queryFn: () =>
+      Promise.all(
+        filters.map(async (filter) => {
+          const listQuery: ListQuery = { page: 1, pageSize: 1, search: '', sort: [], filters: { join: 'and', children: [filter] } };
+          return (await source.fetchPage(listQuery)).total;
+        }),
+      ),
+  });
 }
