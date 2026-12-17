@@ -26,6 +26,8 @@ import { answersChanged } from '../../features/form-renderer/formAnswers';
 import { useFormAnswers } from '../../features/form-renderer/useFormAnswers';
 import { useSaveFormChanges } from '../../features/form-renderer/useSaveFormChanges';
 import { ReceiveFormButton } from '../../features/receive/ReceiveFormButton';
+import { useUndoable } from '../../features/undo/UndoProvider';
+import { useMountedRef } from '../../lib/useMountedRef';
 import { EMPTY_TEXT, formatDateTime } from '../../lib/format';
 import { DecideBar } from './DecideBar';
 import { FormHistory } from './FormHistory';
@@ -38,9 +40,6 @@ import { BackButton } from '../../components/BackButton';
 
 /** Câu báo khi không tải được đơn mà máy chủ không gửi kèm câu báo lỗi (vd mất mạng). */
 const LOAD_FAILED_TEXT = 'Không tải được đơn.';
-
-/** Câu báo khi lưu thay đổi lỗi mà không có câu báo nào (vd mất mạng). */
-const SAVE_FAILED_TEXT = 'Chưa lưu được thay đổi. Kiểm tra kết nối mạng rồi bấm Lưu thay đổi lại.';
 
 /* Câu thông báo theo trạng thái.
    Giống nhau với mọi vai trò, không đổi theo người xem. */
@@ -227,7 +226,7 @@ function FormDetailView({ form }: { form: FormDetail }) {
 /**
  * Nội dung đơn sửa được: các phần câu hỏi, và khi đã sửa câu trả lời
  * thì hiện hàng nút có ô cam đoan, "Bỏ thay đổi" và "Lưu thay đổi" (chưa sửa gì thì không hiện, để khỏi nhầm là phải bấm Lưu).
- * Bấm Lưu thay đổi: còn lỗi thì báo như lúc nộp đơn; hợp lệ thì gửi câu trả lời và tệp mới lên máy chủ trong một lần.
+ * Bấm Lưu thay đổi: còn lỗi thì báo như lúc nộp đơn; hợp lệ thì chờ 10 giây (Hoàn tác được, hai nút khóa) rồi gửi câu trả lời và tệp mới lên máy chủ trong một lần.
  * Lưu xong: đơn Cần bổ sung chuyển sang Đã bổ sung; toast ghi giờ lưu.
  * @param form     lá đơn đang sửa
  * @param onReset  vẽ lại khung sửa từ lá đơn đã lưu (sau khi lưu xong, lá đơn mới đã có trong cache; hoặc khi bỏ thay đổi)
@@ -236,17 +235,20 @@ function FormDetailView({ form }: { form: FormDetail }) {
 function FormEditor({ form, onReset }: { form: FormDetail; onReset: () => void }) {
   const toast = useToast();
   const saveChanges = useSaveFormChanges(form);
+  const undoable = useUndoable();
+  const busy = saveChanges.isPending || undoable.isPending(form.code);
+  const mountedRef = useMountedRef();
   const { answers, setAnswer, questionErrors, validate } = useFormAnswers(form.sections, form.answers);
   const commitment = useCommitment();
   const changed = answersChanged(form.sections, form.answers, answers);
 
   /**
-   * Bấm Lưu thay đổi (đang lưu thì bỏ qua lần bấm thêm).
+   * Bấm Lưu thay đổi (đang chờ / đang lưu thì bỏ qua lần bấm thêm).
    * @param event  sự kiện gửi form (chặn để trang không tải lại)
    */
   const save = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (saveChanges.isPending) return;
+    if (busy) return;
 
     // Chưa sửa gì: không gửi
     if (!changed) {
@@ -255,19 +257,19 @@ function FormEditor({ form, onReset }: { form: FormDetail; onReset: () => void }
     }
     if (!checkBeforeSending(validate, commitment, toast)) return;
 
-    // Gửi lên máy chủ; xong thì báo giờ lưu (đơn Cần bổ sung báo đã chuyển sang Đã bổ sung)
-    saveChanges.mutate(
-      { answers, committed: commitment.committed },
-      {
-        onSuccess: (savedForm) => {
-          const timeText = formatDateTime(savedForm.updatedAt);
-          const supplemented = form.status === 'bs' && savedForm.status === 'bsg';
-          toast(supplemented ? FORM_MESSAGES.supplemented(timeText) : FORM_MESSAGES.saved(timeText), 'success');
-          onReset();
-        },
-        onError: (error) => toast(error.message || SAVE_FAILED_TEXT, 'error'),
+    // Chờ 10 giây rồi gửi lên máy chủ; xong thì báo giờ lưu (đơn Cần bổ sung báo đã chuyển sang Đã bổ sung)
+    const committed = commitment.committed;
+    undoable.run({
+      key: form.code,
+      message: `Lưu thay đổi đơn ${form.code}`,
+      perform: async () => {
+        const savedForm = await saveChanges.mutateAsync({ answers, committed });
+        const timeText = formatDateTime(savedForm.updatedAt);
+        const supplemented = form.status === 'bs' && savedForm.status === 'bsg';
+        toast(supplemented ? FORM_MESSAGES.supplemented(timeText) : FORM_MESSAGES.saved(timeText), 'success');
+        if (mountedRef.current) onReset();
       },
-    );
+    });
   };
 
   /** Bỏ thay đổi: câu trả lời về như đã lưu (vẽ lại khung sửa), báo bằng toast. */
@@ -283,11 +285,11 @@ function FormEditor({ form, onReset }: { form: FormDetail; onReset: () => void }
       {/* Cam đoan · Bỏ thay đổi · Lưu thay đổi: chỉ hiện khi đã sửa câu trả lời */}
       {changed && (
         <SubmitBar commitment={commitment}>
-          <Button variant="ghost" onClick={discardChanges} disabled={saveChanges.isPending}>
+          <Button variant="ghost" onClick={discardChanges} disabled={busy}>
             Bỏ thay đổi
           </Button>
-          <Button variant="primary" type="submit" disabled={saveChanges.isPending}>
-            {saveChanges.isPending ? 'Đang lưu…' : 'Lưu thay đổi'}
+          <Button variant="primary" type="submit" disabled={busy}>
+            {busy ? 'Đang lưu…' : 'Lưu thay đổi'}
           </Button>
         </SubmitBar>
       )}

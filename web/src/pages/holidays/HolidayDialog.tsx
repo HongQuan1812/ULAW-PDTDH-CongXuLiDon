@@ -1,7 +1,7 @@
 /* Hộp thoại "Thêm ngày nghỉ" / "Sửa ngày nghỉ": tên, từ ngày, đến ngày (nghỉ một ngày thì hai ô trùng nhau).
    Chọn Từ ngày mà Đến ngày còn trống hoặc đứng trước thì Đến ngày tự lấy theo Từ ngày.
    Dưới hai ô ngày: nghỉ bao nhiêu ngày, mấy ngày trong đó là Thứ Hai đến Thứ Sáu (hạn xử lí đơn chỉ lùi theo những ngày này).
-   Trùng ngày với ngày nghỉ khác (409) thì báo dưới ô Đến ngày. Đang sửa thì có nút "Xóa ngày nghỉ" (hỏi lại ở hộp khác). */
+   Bấm Lưu / Xóa ngày nghỉ thì hộp đóng, thao tác chờ 10 giây (Hoàn tác được) rồi mới gửi; gửi lỗi (vd trùng ngày nghỉ khác) thì hộp hiện lại, ghi lí do. */
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useEffect } from 'react';
 import { Controller, useForm } from 'react-hook-form';
@@ -15,13 +15,13 @@ import {
   type Holiday,
   type HolidayInput,
 } from '@ulaw/shared';
-import { useSaveHoliday } from '../../api/holidays';
-import { ApiError } from '../../api/client';
+import { useRemoveHoliday, useSaveHoliday } from '../../api/holidays';
 import { Button } from '../../components/Button';
 import { DateInput } from '../../components/DateInput';
 import { Field } from '../../components/Field';
-import { Modal } from '../../components/Modal';
 import { useToast } from '../../components/Toast';
+import { FormModal, useSendForm } from '../../features/undo/FormModal';
+import { useUndoable } from '../../features/undo/UndoProvider';
 import styles from './HolidaysPage.module.css';
 
 /** Không có ngày nghỉ nào: để đếm Thứ Hai đến Thứ Sáu trong khoảng đang nhập. */
@@ -36,8 +36,6 @@ interface HolidayDialogProps {
   onClose: () => void;
   /** Gọi sau khi lưu xong, kèm ngày nghỉ vừa lưu (để bảng hiện dòng đó) */
   onSaved: (holiday: Holiday) => void;
-  /** Bấm "Xóa ngày nghỉ" (chỉ khi đang sửa): nơi gọi đóng hộp này rồi hỏi lại */
-  onRemove: (holiday: Holiday) => void;
 }
 
 /**
@@ -45,11 +43,13 @@ interface HolidayDialogProps {
  * @param props  xem HolidayDialogProps
  * @returns      hộp thoại
  */
-export function HolidayDialog({ open, holiday, initialRange, onClose, onSaved, onRemove }: HolidayDialogProps) {
+export function HolidayDialog({ open, holiday, initialRange, onClose, onSaved }: HolidayDialogProps) {
   return (
-    <Modal open={open} onClose={onClose} title={holiday ? 'Sửa ngày nghỉ' : 'Thêm ngày nghỉ'}>
-      {open && <HolidayForm key={holiday?.id ?? `new-${initialRange?.startDate ?? ''}-${initialRange?.endDate ?? ''}`} holiday={holiday} initialRange={initialRange} onClose={onClose} onSaved={onSaved} onRemove={onRemove} />}
-    </Modal>
+    <FormModal open={open} onClose={onClose} title={holiday ? 'Sửa ngày nghỉ' : 'Thêm ngày nghỉ'}>
+      {(close) =>
+        open && <HolidayForm key={holiday?.id ?? `new-${initialRange?.startDate ?? ''}-${initialRange?.endDate ?? ''}`} holiday={holiday} initialRange={initialRange} onClose={close} onSaved={onSaved} />
+      }
+    </FormModal>
   );
 }
 
@@ -72,21 +72,23 @@ function durationNote(startDate: string, endDate: string): string | null {
  * Form ngày nghỉ.
  * @param holiday      ngày nghỉ cần sửa; null = thêm mới
  * @param initialRange thêm mới từ lịch: khoảng ngày điền sẵn
- * @param onClose   gọi khi bấm Hủy hoặc lưu xong
+ * @param onClose   gọi khi bấm Hủy
  * @param onSaved   gọi sau khi lưu xong
- * @param onRemove  gọi khi bấm Xóa ngày nghỉ
  * @returns         form
  */
-function HolidayForm({ holiday, initialRange, onClose, onSaved, onRemove }: Omit<HolidayDialogProps, 'open'>) {
+function HolidayForm({ holiday, initialRange, onClose, onSaved }: Omit<HolidayDialogProps, 'open'>) {
   const toast = useToast();
+  const send = useSendForm();
+  const undoable = useUndoable();
   const saveHoliday = useSaveHoliday();
+  const removeHoliday = useRemoveHoliday();
+  const undoKey = `ngay-nghi:${holiday?.id ?? 'moi'}`;
   const {
     register,
     control,
     handleSubmit,
     watch,
     setValue,
-    setError,
     setFocus,
     formState: { errors },
   } = useForm<HolidayInput>({
@@ -112,22 +114,33 @@ function HolidayForm({ holiday, initialRange, onClose, onSaved, onRemove }: Omit
     if (isCalendarDate(nextStartDate) && (!isCalendarDate(endDate) || endDate < nextStartDate)) setValue('endDate', nextStartDate, { shouldValidate: !!errors.endDate });
   };
 
-  // Lưu: trùng ngày nghỉ khác (409) thì báo dưới ô Đến ngày; lỗi khác hiện toast
-  const onSubmit = handleSubmit(async (holidayInput) => {
-    try {
-      const saved = await saveHoliday.mutateAsync({ holidayId: holiday?.id ?? null, holidayInput });
-      toast(holiday ? HOLIDAY_MESSAGES.saved(saved.name) : HOLIDAY_MESSAGES.created(saved.name), 'success');
-      onSaved(saved);
-      onClose();
-    } catch (error) {
-      const message = error instanceof Error ? error.message : HOLIDAY_MESSAGES[422];
-      if (error instanceof ApiError && error.status === 409) {
-        setError('endDate', { message });
-        return;
-      }
-      toast(message, 'error');
-    }
-  });
+  // Lưu: hộp đóng, chờ 10 giây rồi gửi; lỗi (vd trùng ngày nghỉ khác) thì hộp hiện lại, ghi lí do
+  const onSubmit = handleSubmit((holidayInput) =>
+    send(() =>
+      undoable.run({
+        key: undoKey,
+        message: holiday ? `Sửa ngày nghỉ “${holiday.name}”` : `Thêm ngày nghỉ “${holidayInput.name}”`,
+        perform: async () => {
+          const saved = await saveHoliday.mutateAsync({ holidayId: holiday?.id ?? null, holidayInput });
+          toast(holiday ? HOLIDAY_MESSAGES.saved(saved.name) : HOLIDAY_MESSAGES.created(saved.name), 'success');
+          onSaved(saved);
+        },
+      }),
+    ),
+  );
+
+  /** Xóa ngày nghỉ đang sửa: hộp đóng, chờ 10 giây rồi xóa. */
+  const remove = (target: Holiday) =>
+    send(() =>
+      undoable.run({
+        key: undoKey,
+        message: `Xóa ngày nghỉ “${target.name}”`,
+        perform: async () => {
+          await removeHoliday.mutateAsync(target.id);
+          toast(HOLIDAY_MESSAGES.removed(target.name), 'success');
+        },
+      }),
+    );
 
   return (
     <form className={styles.dialogBody} onSubmit={onSubmit} noValidate>
@@ -173,7 +186,7 @@ function HolidayForm({ holiday, initialRange, onClose, onSaved, onRemove }: Omit
 
       <div className={styles.dialogButtons}>
         {holiday && (
-          <Button variant="danger" onClick={() => onRemove(holiday)}>
+          <Button variant="danger" onClick={() => remove(holiday)}>
             Xóa ngày nghỉ
           </Button>
         )}
@@ -181,8 +194,8 @@ function HolidayForm({ holiday, initialRange, onClose, onSaved, onRemove }: Omit
         <Button variant="ghost" onClick={onClose}>
           Hủy
         </Button>
-        <Button type="submit" variant="primary" disabled={saveHoliday.isPending}>
-          {saveHoliday.isPending ? 'Đang lưu…' : 'Lưu'}
+        <Button type="submit" variant="primary">
+          Lưu
         </Button>
       </div>
     </form>

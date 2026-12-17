@@ -91,10 +91,14 @@ nop Đã nộp ──Tiếp nhận──▶ xet Đang xét ──▶ duyet Đã 
 
 - Người tiếp nhận trở thành người xử lí của đơn. Chuyển giao đổi người xử lí.
 - **Lí do** khi Yêu cầu bổ sung hoặc Từ chối là không bắt buộc. Lí do bị xóa khi đơn được tiếp nhận lại và khi Duyệt.
-- **Hoàn tác trong 10 giây** (để tránh bấm nhầm): Yêu cầu bổ sung, Duyệt, Từ chối không gửi lên máy chủ ngay mà chờ **10 giây**;
-  trong lúc chờ có thanh "có hiệu lực sau N giây · Hoàn tác" ở góc trái dưới. Bấm Hoàn tác thì không có gì được gửi đi (đơn, thư gửi người nộp đều không đổi); bấm Ngay và luôn thì làm liền, không chờ hết giờ. Nền hộp rút dần theo số giây còn lại.
-  Hết 10 giây mới gửi, trạng thái đổi và thư tự động mới đi. Mỗi đơn chỉ chờ một thao tác một lúc. Việc chờ nằm ở trình duyệt (`web/src/lib/undoScheduler.ts`),
-  máy chủ không đổi; đóng hẳn trang trong lúc chờ thì thao tác mất (trình duyệt hỏi lại trước khi đóng). Tiếp nhận, Chuyển giao, Nộp đơn, sửa đơn của người nộp không chờ.
+- **Hoàn tác trong 10 giây** (để tránh bấm nhầm, thay cho hộp hỏi lại; giống Quản lí công việc): mọi thao tác đổi dữ liệu không gửi lên máy chủ ngay mà chờ **10 giây**:
+  Nộp đơn mới, Lưu thay đổi đơn, Tiếp nhận, Chuyển giao, Yêu cầu bổ sung, Duyệt, Từ chối, xóa ghi chú nội bộ, Lưu / xóa phiên bản loại đơn,
+  thêm / sửa / xóa ngày nghỉ, tạo / sửa tài khoản (kể cả sửa thông tin của chính mình), Lưu cấu hình email.
+  Trong lúc chờ có thanh "có hiệu lực sau N giây · Hoàn tác" ở góc trái dưới. Bấm Hoàn tác thì không có gì được gửi đi; bấm Ngay và luôn thì làm liền. Nền hộp rút dần theo số giây còn lại.
+  Mỗi mục (đơn, loại đơn, ngày nghỉ, tài khoản…) chỉ chờ một thao tác một lúc; bấm thêm thì báo đang chờ. Việc chờ nằm ở trình duyệt (`web/src/lib/undoScheduler.ts`, `features/undo/`),
+  máy chủ không đổi; còn việc chờ mà đóng hẳn trang thì trình duyệt hỏi lại. Sang trang khác thì việc vẫn chờ, vẫn gửi.
+  Hộp thoại bấm lưu thì đóng ngay; gửi lỗi (vd trùng, mất mạng) thì báo đỏ và hộp hiện lại đúng như lúc bấm, đầu hộp ghi lí do.
+  **Lưu ngay, không chờ**: gửi / sửa ghi chú nội bộ (như bình luận), điền thông tin lần đầu, gửi thư thử, trang Sao lưu (như Quản lí công việc).
 - Mọi bước chuyển trạng thái đi qua **một chỗ duy nhất** ở máy chủ (`forms/workflow.service.ts`).
 - **Lịch sử đơn**: mỗi lần nộp đơn, sửa đơn, bổ sung đơn (sửa đơn Cần bổ sung), tiếp nhận, yêu cầu bổ sung, duyệt, từ chối, chuyển giao ghi một dòng:
   ai làm, lúc nào, đơn sang trạng thái nào, lí do (yêu cầu bổ sung, từ chối), cán bộ nhận (chuyển giao). Ghi trong cùng transaction với việc đó; việc bị từ chối (403, 409…) không ghi.

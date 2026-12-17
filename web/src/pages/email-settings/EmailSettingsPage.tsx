@@ -3,7 +3,7 @@
    ba thư cho cán bộ (Nhắc sắp tới hạn · Nhắc quá hạn · Được chuyển giao);
    mỗi lúc bật / tắt riêng, soạn tiêu đề + nội dung có mã {...}, xem trước bằng dữ liệu mẫu, gửi thư thử.
    Người nhận không cấu hình (EMAIL_EVENT_RECIPIENT): ghi rõ ở từng tab.
-   Mọi thay đổi sửa trên bản nháp trong trình duyệt; bấm Lưu mới gửi lên máy chủ, Bỏ thay đổi trả về bản đã lưu. */
+   Mọi thay đổi sửa trên bản nháp trong trình duyệt; bấm Lưu thì chờ 10 giây (Hoàn tác được) rồi mới gửi lên máy chủ, Bỏ thay đổi trả về bản đã lưu. */
 import { useState, type KeyboardEvent } from 'react';
 import {
   EMAIL_EVENT_KINDS,
@@ -23,11 +23,16 @@ import { Field } from '../../components/Field';
 import { LoadError, loadErrorMessage } from '../../components/LoadError';
 import { RefreshButton } from '../../components/RefreshButton';
 import { useToast } from '../../components/Toast';
+import { useUndoable } from '../../features/undo/UndoProvider';
+import { useMountedRef } from '../../lib/useMountedRef';
 import { formatDateTime } from '../../lib/format';
 import { EmailEventEditor } from './EmailEventEditor';
 import { BackToSettings } from '../settings/BackToSettings';
 import profileStyles from '../profile/ProfilePage.module.css';
 import styles from './EmailSettingsPage.module.css';
+
+/** Khóa chờ 10 giây của Lưu cấu hình email (cả hệ thống chỉ có một bản cấu hình). */
+const EMAIL_UNDO_KEY = 'cau-hinh-email';
 
 /** Câu báo lỗi theo ô, khóa là đường dẫn của ô trong cấu hình, vd 'sender.name', 'events.1.subject'. */
 export type FieldErrors = Record<string, string>;
@@ -116,6 +121,9 @@ function EmailSettingsEditor({
 }) {
   const toast = useToast();
   const saveSettings = useSaveEmailSettings();
+  const undoable = useUndoable();
+  const busy = saveSettings.isPending || undoable.isPending(EMAIL_UNDO_KEY);
+  const mountedRef = useMountedRef();
   const [draft, setDraft] = useState<EmailSettings>(saved);
   const [selectedKind, setSelectedKind] = useState<EmailEventKind>(EMAIL_EVENT_KINDS[0]);
   // Chỉ báo lỗi từng ô sau lần bấm Lưu đầu tiên; từ đó lỗi cập nhật ngay khi sửa
@@ -133,8 +141,8 @@ function EmailSettingsEditor({
       events: current.events.map((event, index) => (index === selectedIndex ? { ...event, ...changes } : event)),
     }));
 
-  // Lưu: còn lỗi thì báo dưới từng ô (và mở tab lúc gửi đầu tiên có lỗi nếu Người gửi không lỗi); lỗi máy chủ hiện toast
-  const save = async () => {
+  // Lưu: còn lỗi thì báo dưới từng ô (và mở tab lúc gửi đầu tiên có lỗi nếu Người gửi không lỗi); hợp lệ thì chờ 10 giây rồi gửi
+  const save = () => {
     const errors = validateSettings(draft);
     if (Object.keys(errors).length > 0) {
       setShowErrors(true);
@@ -143,14 +151,17 @@ function EmailSettingsEditor({
       if (!senderHasError && firstEventIndex >= 0) setSelectedKind(EMAIL_EVENT_KINDS[firstEventIndex]!);
       return;
     }
-    try {
-      const response = await saveSettings.mutateAsync(draft);
-      setDraft(response.settings);
-      setShowErrors(false);
-      toast(EMAIL_MESSAGES.saved, 'success');
-    } catch (error) {
-      toast(error instanceof Error ? error.message : EMAIL_MESSAGES[422], 'error');
-    }
+    undoable.run({
+      key: EMAIL_UNDO_KEY,
+      message: 'Lưu cấu hình email',
+      perform: async () => {
+        const response = await saveSettings.mutateAsync(draft);
+        toast(EMAIL_MESSAGES.saved, 'success');
+        if (!mountedRef.current) return;
+        setDraft(response.settings);
+        setShowErrors(false);
+      },
+    });
   };
 
   // Bỏ thay đổi: trả về bản đã lưu, bỏ mọi câu báo lỗi
@@ -280,11 +291,11 @@ function EmailSettingsEditor({
       {/* Cuối trang: Bỏ thay đổi · Lưu, chỉ hiện khi có thay đổi */}
       {dirty && (
         <div className={styles.bottomActions}>
-          <Button variant="ghost" onClick={discardChanges} disabled={saveSettings.isPending}>
+          <Button variant="ghost" onClick={discardChanges} disabled={busy}>
             Bỏ thay đổi
           </Button>
-          <Button variant="primary" onClick={save} disabled={saveSettings.isPending}>
-            {saveSettings.isPending ? 'Đang lưu…' : 'Lưu'}
+          <Button variant="primary" onClick={save} disabled={busy}>
+            {busy ? 'Đang lưu…' : 'Lưu'}
           </Button>
         </div>
       )}

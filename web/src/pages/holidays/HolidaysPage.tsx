@@ -1,18 +1,16 @@
 /* Trang Ngày nghỉ (#/cau-hinh/ngay-nghi, vai trò có quyền manageHolidays: Admin).
    Lịch cả năm, 12 tháng: ngày nghỉ (lễ, Tết, nghỉ bù do Admin nhập) tô màu xanh, Thứ Bảy, Chủ nhật tô xám (luôn nghỉ, không nhập),
    hôm nay có viền. Hạn xử lí đơn không tính cả hai loại ngày này. Không có ngày làm bù.
-   Đầu thẻ: ‹ năm › để đổi năm, chú thích màu. Bấm một ngày nghỉ để sửa (Xóa nằm trong hộp sửa, hỏi lại trước khi xóa);
+   Đầu thẻ: ‹ năm › để đổi năm, chú thích màu. Bấm một ngày nghỉ để sửa (Xóa nằm trong hộp sửa, chờ 10 giây Hoàn tác được);
    bấm một ngày khác để thêm ngày nghỉ một ngày. Nhấn giữ một ngày rồi kéo (chuột: nhấn rồi kéo; màn hình cảm ứng: giữ một lúc rồi kéo)
    để chọn nhiều ngày, qua được nhiều tháng; thả ra thì mở hộp thêm, điền sẵn từ ngày nào đến ngày nào.
    Dưới lịch: các ngày nghỉ trong năm, kèm tên (lịch chỉ có màu). */
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import { HOLIDAY_MESSAGES, WEEKDAY_LABEL, holidayDatesOf, holidayDayCount, isWorkingDay, vietnamTimeOf, type Holiday } from '@ulaw/shared';
-import { useHolidays, useRemoveHoliday } from '../../api/holidays';
+import { WEEKDAY_LABEL, holidayDatesOf, holidayDayCount, isWorkingDay, vietnamTimeOf, type Holiday } from '@ulaw/shared';
+import { useHolidays } from '../../api/holidays';
 import { Button } from '../../components/Button';
 import { LoadError, loadErrorMessage } from '../../components/LoadError';
-import { Modal } from '../../components/Modal';
 import { RefreshButton } from '../../components/RefreshButton';
-import { useToast } from '../../components/Toast';
 import { formatDate } from '../../lib/format';
 import { BackToSettings } from '../settings/BackToSettings';
 import settingsStyles from '../settings/SettingsPage.module.css';
@@ -86,17 +84,14 @@ function holidaySpanLines(holiday: Holiday): [string, string] {
 
 /**
  * Trang Ngày nghỉ.
- * @returns  đầu trang, thẻ lịch năm, các ngày nghỉ trong năm, hộp thêm / sửa, hộp hỏi lại khi xóa
+ * @returns  đầu trang, thẻ lịch năm, các ngày nghỉ trong năm, hộp thêm / sửa
  */
 export function HolidaysPage() {
-  const toast = useToast();
   const holidaysQuery = useHolidays();
-  const removeHoliday = useRemoveHoliday();
   const errorMessage = loadErrorMessage(holidaysQuery);
   const today = vietnamTimeOf(new Date()).slice(0, 10);
   const [year, setYear] = useState(() => Number(today.slice(0, 4)));
   const [editing, setEditing] = useState<Editing | null>(null);
-  const [removing, setRemoving] = useState<Holiday | null>(null);
 
   // Ngày nghỉ của từng ngày, và các ngày nghỉ chạm vào năm đang xem (sớm trước)
   const holidays = holidaysQuery.data;
@@ -118,18 +113,6 @@ export function HolidaysPage() {
 
   // Giữ rồi kéo: thả ra trên cùng một ô thì như bấm ô đó, kéo qua nhiều ô thì thêm ngày nghỉ cho cả khoảng
   const rangeDrag = useDateRangeDrag((range) => (range.startDate === range.endDate ? openDate(range.startDate) : setEditing({ holiday: null, range })));
-
-  /** Xóa ngày nghỉ đang hỏi. */
-  const confirmRemove = async () => {
-    if (!removing) return;
-    try {
-      await removeHoliday.mutateAsync(removing.id);
-      toast(HOLIDAY_MESSAGES.removed(removing.name), 'success');
-      setRemoving(null);
-    } catch (error) {
-      toast(error instanceof Error ? error.message : HOLIDAY_MESSAGES[422], 'error');
-    }
-  };
 
   return (
     <div className={profileStyles.page}>
@@ -243,25 +226,8 @@ export function HolidaysPage() {
         initialRange={editing && !editing.holiday ? editing.range : undefined}
         onClose={() => setEditing(null)}
         onSaved={(saved) => setYear(Number(saved.startDate.slice(0, 4)))}
-        onRemove={(holiday) => {
-          setEditing(null);
-          setRemoving(holiday);
-        }}
       />
 
-      <Modal open={removing !== null} onClose={() => setRemoving(null)} title={`Xóa ngày nghỉ “${removing?.name ?? ''}”?`}>
-        <div className={styles.dialogBody}>
-          <p className={styles.dialogText}>Hạn xử lí của các đơn sẽ tính lại, coi những ngày này là ngày làm việc.</p>
-          <div className={styles.dialogButtons}>
-            <Button variant="ghost" onClick={() => setRemoving(null)}>
-              Hủy
-            </Button>
-            <Button variant="danger" onClick={() => void confirmRemove()} disabled={removeHoliday.isPending}>
-              {removeHoliday.isPending ? 'Đang xóa…' : 'Xóa ngày nghỉ'}
-            </Button>
-          </div>
-        </div>
-      </Modal>
     </div>
   );
 }

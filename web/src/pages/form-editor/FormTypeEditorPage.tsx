@@ -43,10 +43,11 @@ import { useSaveExportTemplates } from '../../api/exports';
 import { FORM_TYPE_VERSION_PARAM, NEW_FORM_TYPE_ID, PAGE_LABEL, PAGE_PATH, formTypeEditorPath, readPreviousPageLabel } from '../../app/paths';
 import { Button } from '../../components/Button';
 import { LoadError, loadErrorMessage } from '../../components/LoadError';
-import { Modal } from '../../components/Modal';
 import { StickyHead } from '../../components/StickyHead';
 import { RefreshButton } from '../../components/RefreshButton';
 import { useToast } from '../../components/Toast';
+import { useUndoable } from '../../features/undo/UndoProvider';
+import { useMountedRef } from '../../lib/useMountedRef';
 import { DraftIssuesContext } from './draftIssues';
 import { EditorMoreMenu } from './EditorMoreMenu';
 import { EditorDock, type EditorDockPanel } from './EditorDock';
@@ -198,7 +199,7 @@ interface FormTypeEditorProps {
 /**
  * Trình soạn một loại đơn theo phiên bản.
  * @param props  xem FormTypeEditorProps
- * @returns      tiêu đề, tab, khung báo lỗi, thẻ thông tin, các phần, hàng nút cuối, khung Phiên bản, hộp xác nhận xóa
+ * @returns      tiêu đề, tab, khung báo lỗi, thẻ thông tin, các phần, hàng nút cuối, khung Phiên bản
  */
 function FormTypeEditor({ managed, requestedVersion }: FormTypeEditorProps) {
   const isNew = managed === null;
@@ -215,6 +216,10 @@ function FormTypeEditor({ managed, requestedVersion }: FormTypeEditorProps) {
   const timeSettingsQuery = useFormTypeTimeSettings(formTypeId, !isNew);
   const saveTimeSettings = useSaveFormTypeTimeSettings();
   const versionPanel = useFormInfoPanel(VERSION_PANEL_STORAGE_KEY);
+  const undoable = useUndoable();
+  // Lưu, xóa chờ 10 giây (Hoàn tác được); mỗi loại đơn chỉ chờ một thao tác một lúc
+  const undoKey = `loai-don:${formTypeId}`;
+  const mountedRef = useMountedRef();
 
   // Thay đổi chưa lưu (giữ lại từ lần trước nếu có), phiên bản đang xem, trạng thái mới chọn cho phiên bản đã khóa
   const [edit, setEdit] = useState<UnsavedEdit | null>(() => readUnsavedEdit(formTypeId) ?? null);
@@ -243,7 +248,6 @@ function FormTypeEditor({ managed, requestedVersion }: FormTypeEditorProps) {
   }>({ sectionId: null, questionId: null });
   // Đã bấm Lưu mà còn lỗi: từ đó kiểm tra lại mỗi lần sửa, sửa hết lỗi thì khung báo lỗi tự ẩn
   const [showIssues, setShowIssues] = useState(false);
-  const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   // Mở trình soạn ở phiên bản khác qua đường dẫn (vd bấm dòng phiên bản cũ trong bảng)
   useEffect(() => {
@@ -431,7 +435,8 @@ function FormTypeEditor({ managed, requestedVersion }: FormTypeEditorProps) {
   };
 
   /**
-   * Lưu (về tab Soạn), lần lượt từng phần có thay đổi; một phần lỗi thì báo và dừng, các thay đổi chưa lưu vẫn giữ:
+   * Lưu (về tab Soạn): kiểm tra xong thì chờ 10 giây (Hoàn tác được) rồi gửi lần lượt từng phần có thay đổi;
+   * một phần lỗi thì báo và dừng, các thay đổi chưa lưu vẫn giữ:
    * 1. Phiên bản đã khóa: đổi trạng thái (mở thì phiên bản đang mở khác tự đóng).
    * 2. Phiên bản Nháp / loại đơn mới: kiểm tra bản soạn (còn lỗi: tô đỏ, liệt kê, đưa con trỏ tới ô lỗi đầu tiên, không lưu gì)
    *    rồi tạo loại đơn, thêm phiên bản mới, hoặc lưu đè phiên bản Nháp.
@@ -473,6 +478,13 @@ function FormTypeEditor({ managed, requestedVersion }: FormTypeEditorProps) {
         return;
       }
     }
+
+    undoable.run({ key: undoKey, message: isNew ? `Tạo loại đơn ${shownDraft.name.trim()}` : `Lưu loại đơn ${versions[0]!.name}`, perform: send });
+  };
+
+  /** Gửi các phần có thay đổi (hết 10 giây chờ của save). */
+  const send = async () => {
+    const contentChanged = !isLockedVersion && (editingSelected || isNew);
 
     // 1. Trạng thái của phiên bản đã khóa
     if (statusChanged && statusChange && selectedSaved) {
@@ -557,6 +569,7 @@ function FormTypeEditor({ managed, requestedVersion }: FormTypeEditorProps) {
     }
 
     // Loại đơn mới: mở trình soạn của loại đơn vừa tạo; còn lại xem phiên bản vừa lưu
+    if (!mountedRef.current) return;
     if (isNew) navigate(formTypeEditorPath(savedFormTypeId), { replace: true, state: location.state });
     else if (savedVersion !== null) setSelectedVersion(savedVersion);
   };
@@ -576,28 +589,27 @@ function FormTypeEditor({ managed, requestedVersion }: FormTypeEditorProps) {
     toast(FORM_TYPE_MESSAGES.discarded, 'info');
   };
 
-  /** Xóa phiên bản Nháp đang xem (đã xác nhận); phiên bản duy nhất thì xóa luôn loại đơn và về trang Quản lí loại đơn. */
+  /** Xóa phiên bản Nháp đang xem: chờ 10 giây rồi xóa; phiên bản duy nhất thì xóa luôn loại đơn và về trang Quản lí loại đơn. */
   const removeDraftVersion = () => {
     if (!selectedSaved) return;
     const { version, name } = selectedSaved;
-    deleteVersion.mutate(version, {
-      onSuccess: (remaining) => {
+    const wholeFormType = versions.length === 1;
+    undoable.run({
+      key: undoKey,
+      message: wholeFormType ? `Xóa loại đơn ${name}` : `Xóa phiên bản nháp ${version} của ${name}`,
+      perform: async () => {
+        const remaining = await deleteVersion.mutateAsync(version);
         discardUnsavedEdit(formTypeId);
-        setEdit(null);
-        setConfirmingDelete(false);
         if (!remaining) {
           discardTemplateChanges(formTypeId);
           keepTimeChanges(formTypeId, null);
           toast(FORM_TYPE_MESSAGES.deleted(name), 'success');
-          navigate(PAGE_PATH.formTypes, { replace: true });
+          if (mountedRef.current) navigate(PAGE_PATH.formTypes, { replace: true });
           return;
         }
         toast(FORM_TYPE_MESSAGES.draftDeleted(version), 'success');
+        setEdit(null);
         setSelectedVersion(remaining.versions[0]!.version);
-      },
-      onError: (error) => {
-        setConfirmingDelete(false);
-        toast(error.message, 'error');
       },
     });
   };
@@ -668,7 +680,8 @@ function FormTypeEditor({ managed, requestedVersion }: FormTypeEditorProps) {
     );
   }
   const deletesWholeFormType = versions.length === 1;
-  const isSaving = saveVersion.isPending || setVersionStatus.isPending || saveTemplates.isPending || saveTimeSettings.isPending;
+  const isSaving =
+    undoable.isPending(undoKey) || saveVersion.isPending || setVersionStatus.isPending || saveTemplates.isPending || saveTimeSettings.isPending || deleteVersion.isPending;
 
   return (
     <DraftIssuesContext.Provider value={invalidTargets}>
@@ -786,7 +799,7 @@ function FormTypeEditor({ managed, requestedVersion }: FormTypeEditorProps) {
             {(selectedSaved?.status === 'draft' || dirty) && (
               <div className={styles.bottom} data-avoid-floating-button>
                 {selectedSaved?.status === 'draft' && (
-                  <Button variant="danger" onClick={() => setConfirmingDelete(true)}>
+                  <Button variant="danger" onClick={removeDraftVersion} disabled={isSaving}>
                     {deletesWholeFormType ? 'Xóa loại đơn' : 'Xóa bản nháp'}
                   </Button>
                 )}
@@ -811,26 +824,6 @@ function FormTypeEditor({ managed, requestedVersion }: FormTypeEditorProps) {
         )}
       </div>
 
-      {/* Xác nhận xóa phiên bản Nháp (phiên bản duy nhất thì xóa luôn loại đơn) */}
-      <Modal
-        open={confirmingDelete}
-        onClose={() => !deleteVersion.isPending && setConfirmingDelete(false)}
-        title={deletesWholeFormType ? `Xóa loại đơn ${selectedSaved?.name ?? ''}?` : `Xóa phiên bản nháp ${selectedVersion}?`}
-      >
-        <p className={styles.hint}>
-          {deletesWholeFormType
-            ? 'Loại đơn này chưa phát hành lần nào. Xóa rồi thì không lấy lại được.'
-            : `Các phiên bản đã phát hành giữ nguyên. Xóa rồi thì không lấy lại được phiên bản ${selectedVersion}.`}
-        </p>
-        <div className={styles.dialogButtons}>
-          <Button variant="ghost" onClick={() => setConfirmingDelete(false)} disabled={deleteVersion.isPending}>
-            Hủy
-          </Button>
-          <Button variant="danger" onClick={removeDraftVersion} disabled={deleteVersion.isPending}>
-            {deleteVersion.isPending ? 'Đang xóa…' : deletesWholeFormType ? 'Xóa loại đơn' : 'Xóa bản nháp'}
-          </Button>
-        </div>
-      </Modal>
     </DraftIssuesContext.Provider>
   );
 }

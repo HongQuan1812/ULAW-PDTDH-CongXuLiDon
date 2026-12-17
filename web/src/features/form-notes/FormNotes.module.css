@@ -32,6 +32,8 @@
 .loadError{margin:auto;display:flex;align-items:center;gap:8px;padding:16px}
 
 .note{padding:10px 12px;border-radius:var(--r)}
+/* đang chờ xóa (10 giây Hoàn tác) */
+.deleting{opacity:.45}
 .note:hover{background:var(--surface-2)}
 .noteHead{display:flex;align-items:center;gap:8px;min-width:0}
 .authorBlock{display:grid;min-width:0}
@@ -48,8 +50,6 @@
 .noteActions button.dangerText:hover{color:var(--danger)}
 .noteBody{margin:6px 0 0 34px;display:grid;gap:8px;font-size:14px}
 .rowButtons{display:flex;justify-content:flex-end;gap:6px}
-.confirm{margin:8px 0 0 34px;display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;font-size:13.5px}
-.confirm>span{margin-right:auto;color:var(--muted)}
 .error{margin:6px 0 0 34px;color:var(--danger);font-size:13px}
 
 /* Ô soạn ở đáy */

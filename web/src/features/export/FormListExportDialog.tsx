@@ -62,7 +62,7 @@ export function useFormListExport(formTypeId: string | null, versions: readonly 
   const exportableVersions = versions.filter((version) => version.status !== 'draft').sort((first, second) => first.version - second.version);
 
   let unavailableReason: string | undefined;
-  if (!templates.length) unavailableReason = 'Chưa có mẫu danh sách đơn. Bấm nút tròn “Mẫu xuất danh sách đơn” ở cạnh phải, thêm file Excel rồi bấm Lưu.';
+  if (!templates.length) unavailableReason = 'Chưa có mẫu danh sách đơn. Mở nút menu ở góc phải dưới, chọn ô Danh sách, thêm file Excel rồi bấm Lưu.';
   else if (!exportableVersions.length) unavailableReason = 'Chưa có phiên bản nào được mở nên chưa có đơn để xuất.';
   return { templates, exportableVersions, unavailableReason };
 }

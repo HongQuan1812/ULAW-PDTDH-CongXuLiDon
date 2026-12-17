@@ -19,6 +19,8 @@ import { FormSections } from '../../features/form-renderer/FormSections';
 import { discardNewFormDraft, keepNewFormDraft, readNewFormDraft } from '../../features/form-renderer/newFormDrafts';
 import { useFormAnswers } from '../../features/form-renderer/useFormAnswers';
 import { useSubmitNewForm } from '../../features/form-renderer/useSubmitNewForm';
+import { useUndoable } from '../../features/undo/UndoProvider';
+import { useMountedRef } from '../../lib/useMountedRef';
 import { SHOW_DEMO } from '../../lib/env';
 import { FormInfoPanel, FormInfoPanelToggle, FormInfoSection, INFO_SECTION_STORAGE_KEY, useFormInfoPanel } from './FormInfoPanel';
 import styles from './FormPage.module.css';
@@ -28,9 +30,6 @@ import { BackButton } from '../../components/BackButton';
 
 /** Câu báo khi không tải được loại đơn mà máy chủ không gửi kèm câu báo lỗi (vd mất mạng). */
 const LOAD_FAILED_TEXT = 'Không tải được loại đơn.';
-
-/** Câu báo khi gửi đơn lỗi mà không có câu báo nào (vd mất mạng). */
-const SUBMIT_FAILED_TEXT = 'Chưa gửi được đơn. Kiểm tra kết nối mạng rồi bấm Gửi đơn lại.';
 
 /**
  * Tải cấu trúc loại đơn rồi vẽ trang nộp đơn. Đường dẫn có id người dùng thì là nộp thay cho người đó.
@@ -76,7 +75,8 @@ export function NewFormPage() {
 /**
  * Lá đơn mới: tiêu đề, các phần câu hỏi, khung "Thông tin đơn", hàng nút có ô cam đoan.
  * Bấm Gửi đơn: kiểm tra mọi câu và ô cam đoan; lỗi thì báo dưới từng câu và bằng toast, đưa con trỏ tới chỗ lỗi đầu tiên.
- * Hợp lệ thì gửi lên máy chủ; xong thì bỏ nháp, báo mã đơn mới và rời trang.
+ * Hợp lệ thì chờ 10 giây (Hoàn tác được, hai nút khóa) rồi gửi lên máy chủ; xong thì bỏ nháp, báo mã đơn mới và rời trang
+ * (đã sang trang khác trong lúc chờ thì chỉ báo).
  * Quay lại trang này bằng nút Quay lại / Back (vd từ "Xem hồ sơ ›") thì giữ câu đã điền; mở bằng "Nộp đơn mới" thì đơn trống.
  * Nháp giữ riêng theo loại đơn và người nộp đơn (nộp thay cho hai người khác nhau không lẫn nháp).
  * @param formType     loại đơn đủ cấu trúc
@@ -98,6 +98,7 @@ function NewForm({
 }) {
   const toast = useToast();
   const submitNewForm = useSubmitNewForm(formType, applicantId);
+  const undoable = useUndoable();
   const applicantQuery = usePersonProfile(applicantId ?? '', !!applicantId);
   const infoPanel = useFormInfoPanel();
   const navigationType = useNavigationType();
@@ -107,31 +108,33 @@ function NewForm({
   const commitment = useCommitment(savedDraft?.committed ?? false);
   const { committed } = commitment;
   const [previewReadOnly, setPreviewReadOnly] = useState(false);
+  const undoKey = `nop-don:${draftKey}`;
+  const busy = submitNewForm.isPending || undoable.isPending(undoKey);
+  const mountedRef = useMountedRef();
 
   // Giữ nháp mỗi khi đổi câu trả lời hoặc ô cam đoan, để rời trang rồi quay lại vẫn còn
   useEffect(() => keepNewFormDraft(draftKey, { answers, committed }), [draftKey, answers, committed]);
 
   /**
-   * Bấm Gửi đơn. Còn lỗi thì báo (xem checkBeforeSending); hợp lệ thì gửi lên máy chủ (đang gửi thì bỏ qua lần bấm thêm).
+   * Bấm Gửi đơn. Còn lỗi thì báo (xem checkBeforeSending); hợp lệ thì chờ 10 giây rồi gửi (đang chờ / đang gửi thì bỏ qua lần bấm thêm).
    * @param event  sự kiện gửi form (chặn để trang không tải lại)
    */
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (submitNewForm.isPending || !checkBeforeSending(validate, commitment, toast)) return;
+    if (busy || !checkBeforeSending(validate, commitment, toast)) return;
 
-    // Hợp lệ: gửi lên máy chủ; xong thì bỏ nháp, rời trang, báo mã đơn (nộp thay thì kèm tên người nộp đơn)
-    submitNewForm.mutate(
-      { answers, committed },
-      {
-        onSuccess: (newForm) => {
-          discardNewFormDraft(draftKey);
-          onSubmitted();
-          const applicantName = applicantQuery.data?.name;
-          toast(applicantName ? FORM_MESSAGES.submittedFor(newForm.code, applicantName) : FORM_MESSAGES.submitted(newForm.code), 'success');
-        },
-        onError: (error) => toast(error.message || SUBMIT_FAILED_TEXT, 'error'),
+    // Hợp lệ: chờ 10 giây rồi gửi; xong thì bỏ nháp, rời trang, báo mã đơn (nộp thay thì kèm tên người nộp đơn)
+    const applicantName = applicantQuery.data?.name;
+    undoable.run({
+      key: undoKey,
+      message: `Gửi đơn ${formType.name}`,
+      perform: async () => {
+        const newForm = await submitNewForm.mutateAsync({ answers, committed });
+        discardNewFormDraft(draftKey);
+        if (mountedRef.current) onSubmitted();
+        toast(applicantName ? FORM_MESSAGES.submittedFor(newForm.code, applicantName) : FORM_MESSAGES.submitted(newForm.code), 'success');
       },
-    );
+    });
   };
 
   return (
@@ -169,11 +172,11 @@ function NewForm({
 
           {!previewReadOnly && (
             <SubmitBar commitment={commitment}>
-              <Button variant="ghost" onClick={onCancel} disabled={submitNewForm.isPending}>
+              <Button variant="ghost" onClick={onCancel} disabled={busy}>
                 Hủy
               </Button>
-              <Button variant="primary" type="submit" disabled={submitNewForm.isPending}>
-                {submitNewForm.isPending ? 'Đang gửi…' : 'Gửi đơn'}
+              <Button variant="primary" type="submit" disabled={busy}>
+                {busy ? 'Đang gửi…' : 'Gửi đơn'}
               </Button>
             </SubmitBar>
           )}

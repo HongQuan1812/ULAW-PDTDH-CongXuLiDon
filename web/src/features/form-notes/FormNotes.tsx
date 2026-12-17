@@ -1,6 +1,7 @@
 /* Ghi chú nội bộ trên lá đơn (chỉ cán bộ có quyền internalNotes; người nộp đơn không thấy).
    Nút tròn ở góc phải dưới, có số ghi chú; bấm thì mở khung nhỏ kiểu Notion: chuỗi ghi chú cũ trước mới sau, ô soạn ở đáy.
-   Khung kéo góc trên bên trái để co giãn; cỡ khung nhớ trong trình duyệt. Ghi chú của mình thì sửa, xóa được. */
+   Khung kéo góc trên bên trái để co giãn; cỡ khung nhớ trong trình duyệt. Ghi chú của mình thì sửa, xóa được.
+   Gửi, sửa lưu ngay (như bình luận); xóa chờ 10 giây, Hoàn tác được, trong lúc chờ ghi chú mờ đi. */
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
 import { EMPTY_RICH_TEXT_DOC, canEditFormNote, isRichTextEmpty, type FormNote, type RichTextDoc } from '@ulaw/shared';
 import { useFormNoteActions, useFormNotes } from '../../api/form-notes';
@@ -12,6 +13,7 @@ import { RichTextEditor } from '../../components/rich-text/RichTextEditor';
 import { RichTextView } from '../../components/rich-text/RichTextView';
 import { useToast } from '../../components/Toast';
 import { useAuth } from '../auth/useAuth';
+import { useUndoable } from '../undo/UndoProvider';
 import { formatDateTime } from '../../lib/format';
 import { useCloseOnEscape } from '../../lib/useCloseOnEscape';
 import { useFloatingButtonBottom } from '../../lib/useFloatingButtonBottom';
@@ -256,7 +258,7 @@ function NoteList({ code, notesQuery }: { code: string; notesQuery: ReturnType<t
 }
 
 /**
- * Một ghi chú: người viết, lúc viết, nội dung. Ghi chú của mình có nút Sửa (soạn ngay tại chỗ) và Xóa (hỏi lại trước khi xóa).
+ * Một ghi chú: người viết, lúc viết, nội dung. Ghi chú của mình có nút Sửa (soạn ngay tại chỗ) và Xóa (chờ 10 giây, Hoàn tác được).
  * @param code  mã đơn
  * @param note  ghi chú
  * @returns     khối ghi chú
@@ -264,7 +266,10 @@ function NoteList({ code, notesQuery }: { code: string; notesQuery: ReturnType<t
 function NoteItem({ code, note }: { code: string; note: FormNote }) {
   const { user, role } = useAuth();
   const { editNote, deleteNote } = useFormNoteActions(code);
-  const [mode, setMode] = useState<'view' | 'edit' | 'confirmDelete'>('view');
+  const undoable = useUndoable();
+  const deleteKey = `ghi-chu:${note.id}`;
+  const deleting = undoable.isPending(deleteKey);
+  const [mode, setMode] = useState<'view' | 'edit'>('view');
   const [draft, setDraft] = useState<RichTextDoc>(note.content);
   const toast = useToast();
   const [errorText, setErrorText] = useState<string | null>(null);
@@ -290,12 +295,14 @@ function NoteItem({ code, note }: { code: string; note: FormNote }) {
     );
   };
 
-  /** Xóa sau khi đã hỏi lại. */
-  const confirmDelete = () =>
-    deleteNote.mutate(note.id, { onError: (error) => toast(error.message || SEND_FAILED_TEXT, 'error') });
+  /** Xóa: chờ 10 giây rồi mới gửi. */
+  const remove = () => {
+    setErrorText(null);
+    undoable.run({ key: deleteKey, message: 'Xóa ghi chú', perform: () => deleteNote.mutateAsync(note.id) });
+  };
 
   return (
-    <article className={styles.note}>
+    <article className={`${styles.note} ${deleting ? styles.deleting : ''}`}>
       <div className={styles.noteHead}>
         <Avatar name={note.author.name} size="sm" />
         {/* Dòng trên: họ tên, lúc viết · dòng dưới: email */}
@@ -309,10 +316,10 @@ function NoteItem({ code, note }: { code: string; note: FormNote }) {
           </div>
           <span className={styles.email}>{note.author.email}</span>
         </div>
-        {editable && mode === 'view' && (
+        {editable && mode === 'view' && !deleting && (
           <span className={styles.noteActions}>
             <button type="button" onClick={startEdit}>Sửa</button>
-            <button type="button" className={styles.dangerText} onClick={() => { setErrorText(null); setMode('confirmDelete'); }}>Xóa</button>
+            <button type="button" className={styles.dangerText} onClick={remove}>Xóa</button>
           </span>
         )}
       </div>
@@ -332,14 +339,6 @@ function NoteItem({ code, note }: { code: string; note: FormNote }) {
         </div>
       )}
 
-      {/* Hỏi lại trước khi xóa */}
-      {mode === 'confirmDelete' && (
-        <div className={styles.confirm} role="group" aria-label="Xác nhận xóa ghi chú">
-          <span>Xóa ghi chú này?</span>
-          <Button variant="ghost" onClick={() => setMode('view')} disabled={deleteNote.isPending}>Hủy</Button>
-          <Button variant="danger" onClick={confirmDelete} disabled={deleteNote.isPending}>{deleteNote.isPending ? 'Đang xóa…' : 'Xóa'}</Button>
-        </div>
-      )}
       {errorText && <p className={styles.error} role="alert">{errorText}</p>}
     </article>
   );
