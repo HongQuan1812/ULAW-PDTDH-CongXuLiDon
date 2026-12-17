@@ -41,6 +41,7 @@ import type {
   StatsFormSource,
   StatsVersionSource,
   StudentInfo,
+  TempUpload,
   UpdateAccountRequest,
   UpdateProfileRequest,
 } from '@ulaw/shared';
@@ -1161,12 +1162,45 @@ export function getFileContent(fileId: string, viewer: { id: string; role: RoleI
   return sampleRef ? buildSamplePdf(sampleRef.name) : null;
 }
 
+/* ---------- Tệp tạm ---------- */
+
+/** Tệp tạm trong API giả: người tải, nội dung. Chưa gắn vào đâu; tải lại trang là mất. */
+interface MockTempUpload {
+  userId: string;
+  content: File;
+}
+
+/** Các tệp tạm, theo mã tệp tạm. */
+const TEMP_UPLOADS = new Map<string, MockTempUpload>();
+
+/**
+ * Lưu một tệp tạm.
+ * @param userId   người tải
+ * @param content  nội dung tệp
+ * @returns        tệp tạm (mã, tên, cỡ)
+ */
+export function saveTempUpload(userId: string, content: File): TempUpload {
+  const id = crypto.randomUUID();
+  TEMP_UPLOADS.set(id, { userId, content });
+  return { id, name: content.name, size: content.size };
+}
+
+/**
+ * Bỏ một tệp tạm của mình. Không có, của người khác: bỏ qua.
+ * @param userId    người tải
+ * @param uploadId  mã tệp tạm
+ */
+export function removeTempUpload(userId: string, uploadId: string): void {
+  if (TEMP_UPLOADS.get(uploadId)?.userId === userId) TEMP_UPLOADS.delete(uploadId);
+}
+
 /** Đưa tài khoản, lá đơn, tệp về ban đầu (dùng trong test). */
 export function resetMockDb(): void {
   accounts = cloneSeed();
   FORMS = seedForms();
   FORM_TYPES = seedMockFormTypes();
   FILES.clear();
+  TEMP_UPLOADS.clear();
   EXPORT_TEMPLATES = seedExportTemplates();
   FORM_NOTES.clear();
   resetBackups();

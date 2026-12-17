@@ -199,6 +199,24 @@ Luật tính hạn: `shared/src/business-rules/forms--deadlines.ts` (hàm thuầ
   Bấm link là mở thẳng trang soạn đơn của loại đơn đó. Chưa đăng nhập thì đăng nhập; lần đầu thì bổ sung thông tin; xong quay lại đúng trang soạn đơn.
   Link không có mã, không có hạn, không tắt riêng: nộp được khi loại đơn có phiên bản Đang mở; đóng phiên bản thì link báo "Loại đơn này không có hoặc đã ngừng nhận đơn."
 
+## Lưu tất cả hoặc không lưu gì
+
+Như Quản lí công việc. Nói về **cách người dùng thao tác**: bấm nút lưu **một lần** thì mọi thứ trong form được lưu; còn đang soạn thì **chưa lưu gì cả**.
+
+```
+Form nộp đơn
+  chọn tệp ở câu Tệp        chỉ ghi trong form, chưa tải lên
+  sửa tiếp câu trả lời…     vẫn chưa lưu gì
+  [Nộp đơn]                 lúc này mới lưu: tệp, rồi đơn
+  [Hủy] / Hoàn tác          không lưu gì, kể cả tệp
+```
+
+- Áp dụng cho mọi thứ **đi kèm một form**: tệp của đơn (nộp, sửa đơn), mẫu Word / Excel ở trình soạn loại đơn. Không được để thứ đi kèm lưu hẳn trước, rồi form chính mới lưu theo sau.
+- **Không phải quy định về code**: không bắt buộc một API lưu hết tất cả. Bên trong vẫn gửi từng thứ bằng API riêng của nó (tệp lên chỗ tạm trước, form chính sau cùng, chỉ trỏ tới mã tệp tạm), để mạng yếu thì thử lại được từng phần.
+  Tệp tạm chưa gắn vào đâu thì không phải là đã lưu: Hoàn tác thì máy chủ xóa ngay, bỏ quên thì quá 1 giờ tự xóa.
+- **Lỗi lúc gửi** (mất mạng, máy chủ từ chối…), áp dụng **mọi form**: báo lỗi, hộp hiện lại đúng như lúc bấm lưu, đầu hộp ghi lí do (chữ đỏ), kể cả khi đã sang trang khác.
+  Thứ nào đã lưu (vd tệp đã tải lên) thì bấm lưu lại không lưu lần nữa, không tạo trùng. Đóng hộp là bỏ.
+
 ## Tệp đính kèm
 
 - Tệp lưu ở ổ đĩa máy chủ, tải lên cùng lúc nộp / sửa đơn.

@@ -15,6 +15,7 @@ import { healthHandlers } from './health';
 import { holidayHandlers } from './holidays';
 import { profileHandlers } from './profile';
 import { createRandomFailureHandler } from './random-failure';
+import { uploadHandlers } from './uploads';
 
 /** Handler của từng nhóm, đúng thứ tự MSW xét (nhóm đứng trước được xét trước). */
 const HANDLER_GROUPS: readonly (readonly [ApiGroup, readonly HttpHandler[]])[] = [
@@ -35,6 +36,7 @@ const HANDLER_GROUPS: readonly (readonly [ApiGroup, readonly HttpHandler[]])[] =
   ['health', healthHandlers],
   ['holidays', holidayHandlers],
   ['profile', profileHandlers],
+  ['uploads', uploadHandlers],
 ];
 
 /**

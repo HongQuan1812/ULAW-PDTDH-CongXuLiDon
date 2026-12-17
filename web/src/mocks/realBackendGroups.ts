@@ -18,6 +18,7 @@ export const API_GROUPS = [
   'health',
   'holidays',
   'profile',
+  'uploads',
 ] as const;
 export type ApiGroup = (typeof API_GROUPS)[number];
 

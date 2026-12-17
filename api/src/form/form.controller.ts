@@ -22,24 +22,17 @@ import type { Request } from 'express';
 import type { ZodType } from 'zod';
 import { CurrentUser, RequireLogin } from '../auth/require-permission.decorator';
 import { ApiException } from '../common/api-exception';
+import { uploadedNameOf, type MulterFile } from '../common/multer-file';
 import { openApiSchemaOf } from '../common/swagger';
 import type { User } from '../generated/prisma/client';
 import { FormService, type UploadedPart } from './form.service';
 import { WorkflowService } from './workflow.service';
-
-/** Tệp multer đưa vào bộ nhớ (chỉ các trường dùng tới; tránh phụ thuộc @types/multer). */
-interface MulterFile {
-  fieldname: string;
-  originalname: string;
-  buffer: Buffer;
-}
 
 /** Dung lượng tối đa của mọi tệp trong một lần gửi, chặn sớm trước khi kiểm tra theo từng câu hỏi (maxMB). */
 const MAX_UPLOAD_BYTES = 200 * 1024 * 1024;
 
 /**
  * Tách phần chữ (chuỗi JSON) và các tệp của body multipart.
- * Multer đọc tên tệp theo latin1; trình duyệt gửi UTF-8, nên đổi lại để chữ có dấu không bị vỡ.
  * @param request  request gốc (trường request chứa chuỗi JSON)
  * @param files    các tệp multer đã nhận
  * @param schema   schema của phần chữ
@@ -56,7 +49,7 @@ function readSubmission<Body>(request: Request, files: MulterFile[], schema: Zod
   }
   const parsed = schema.safeParse(jsonValue);
   if (!parsed.success) throw new ApiException(422, FORM_MESSAGES.invalidBody);
-  const uploads = new Map(files.map((file) => [file.fieldname, { name: Buffer.from(file.originalname, 'latin1').toString('utf8'), content: file.buffer }]));
+  const uploads = new Map(files.map((file) => [file.fieldname, { name: uploadedNameOf(file), content: file.buffer }]));
   return { body: parsed.data, uploads };
 }
 

@@ -8,7 +8,7 @@ import { ApiException } from './api-exception';
 const FRAMEWORK_MESSAGES: Record<number, string> = {
   400: 'Dữ liệu gửi lên không đọc được.',
   404: 'Không có API này.',
-  413: 'Dữ liệu gửi lên quá lớn.',
+  413: COMMON_MESSAGES[413],
 };
 
 /** Câu báo cho lỗi 4xx khác do NestJS / Express tự sinh. */

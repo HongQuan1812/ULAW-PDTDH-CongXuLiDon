@@ -23,16 +23,10 @@ import type { Request, Response } from 'express';
 import type { ZodType } from 'zod';
 import { CurrentUser, RequireLogin, RequirePermission } from '../auth/require-permission.decorator';
 import { ApiException } from '../common/api-exception';
+import { uploadedNameOf, type MulterFile } from '../common/multer-file';
 import { openApiSchemaOf } from '../common/swagger';
 import type { User } from '../generated/prisma/client';
 import { ExportsService, type DownloadFile, type UploadedTemplateFile } from './exports.service';
-
-/** File multer đưa vào bộ nhớ (chỉ các trường dùng tới; tránh phụ thuộc @types/multer). */
-interface MulterFile {
-  fieldname: string;
-  originalname: string;
-  buffer: Buffer;
-}
 
 /** Dung lượng tối đa của một file mẫu. */
 const MAX_TEMPLATE_BYTES = 20 * 1024 * 1024;
@@ -78,12 +72,11 @@ function jsonFieldOf(request: Request, fieldName: string): unknown {
 
 /**
  * Gom các file multer theo tên trường.
- * Multer đọc tên file theo latin1; trình duyệt gửi UTF-8, nên đổi lại để chữ có dấu không bị vỡ.
  * @param files  các file multer đã nhận
  * @returns      file theo tên trường
  */
 function uploadsByField(files: readonly MulterFile[]): Map<string, UploadedTemplateFile> {
-  return new Map(files.map((file) => [file.fieldname, { fileName: Buffer.from(file.originalname, 'latin1').toString('utf8'), content: file.buffer }]));
+  return new Map(files.map((file) => [file.fieldname, { fileName: uploadedNameOf(file), content: file.buffer }]));
 }
 
 /**

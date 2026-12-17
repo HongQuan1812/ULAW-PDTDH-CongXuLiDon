@@ -59,6 +59,7 @@ async function clearAll(prisma: PrismaClient): Promise<void> {
     prisma.backupTarget.deleteMany(),
     prisma.backupSchedule.deleteMany(),
     prisma.holiday.deleteMany(),
+    prisma.tempUpload.deleteMany(),
     prisma.fileObject.deleteMany(),
     prisma.formEvent.deleteMany(),
     prisma.form.deleteMany(),
