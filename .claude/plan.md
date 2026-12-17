@@ -40,7 +40,7 @@ Mỗi bước xong thì cậu xem, cậu cho phép mới commit, rồi làm bư�
 | 3 | Mẫu Word / Excel | trình soạn loại đơn: bấm Lưu là tải mẫu mới lên chỗ tạm ngay, dòng mẫu hiện Đang chờ / % (`features/uploads/UploadState.tsx` dùng chung với ô tệp của đơn) · `PUT` mẫu xuất nhận JSON kèm mã tệp tạm (`uploadIds`), bỏ luôn multipart của lệnh lưu mẫu (máy chủ đọc nội dung tệp tạm ghi vào `ExportTemplate.content` rồi xóa tệp tạm; mẫu tối đa 20 MB) · gỡ mẫu mới, Bỏ thay đổi thì xóa tệp tạm ngay; rời trang thì giữ (thay đổi chưa lưu còn giữ file) · test | ✓ |
 | 4 | Bỏ gửi kèm tệp kiểu cũ | nộp / sửa đơn đã bỏ multipart ở bước 2, lưu mẫu xuất ở bước 3 (giữ `fileCheck`: kiểm file mẫu chưa lưu, không lưu gì) · dọn hàm không còn dùng: đã rà, không còn hàm, test, tài liệu nào của cách cũ; multipart chỉ còn `POST /uploads` và `fileCheck`; sửa chú thích `api/src/common/multer-file.ts` | ✓ |
 | 5 | Nháy | `web/src/lib/flash.ts` + `keyStore.ts` + CSS `isFlash` (như QLCV) · ở trang chi tiết đơn: **không** nháy · rời trang chi tiết đơn: bảng danh sách cuộn tới dòng đơn vừa mở và nháy dòng đó · các bảng: Quản lí đơn, Đơn đã nộp, Đơn phụ trách, bảng đơn ở trang thông tin một người (cả bốn dùng chung `FormTable`: dòng `FormRow`, khóa `formFlashKey` ở `app/paths.ts`) · kiểm 390 / 360 / desktop | ✓ |
-| 6 | Tài liệu | README / `docs/business-rules.md`: mục gửi tệp, tệp tạm, nháy | |
+| 6 | Tài liệu | README / `docs/business-rules.md`: mục gửi tệp, tệp tạm, nháy · gửi tệp, tệp tạm đã ghi ở bước 2, 3 (mục Lưu tất cả hoặc không lưu gì, Tệp đính kèm, Xuất file theo mẫu); thêm mục nháy dòng đơn vào Vòng đời lá đơn; README không cần đổi | ✓ |
 
 ## Giai đoạn 3: Container hóa, triển khai (đang làm)
 

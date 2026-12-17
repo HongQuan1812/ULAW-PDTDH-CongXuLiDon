@@ -103,6 +103,9 @@ nop Đã nộp ──Tiếp nhận──▶ xet Đang xét ──▶ duyet Đã 
   máy chủ không đổi; còn việc chờ mà đóng hẳn trang thì trình duyệt hỏi lại. Sang trang khác thì việc vẫn chờ, vẫn gửi.
   Hộp thoại bấm lưu thì đóng ngay; gửi lỗi (vd trùng, mất mạng) thì báo đỏ và hộp hiện lại đúng như lúc bấm, đầu hộp ghi lí do.
   **Lưu ngay, không chờ**: gửi / sửa ghi chú nội bộ (như bình luận), điền thông tin lần đầu, gửi thư thử, trang Sao lưu (như Quản lí công việc).
+- **Nháy dòng đơn vừa mở** (giống Quản lí công việc): rời trang chi tiết đơn thì bảng đơn (Quản lí đơn, Đơn đã nộp, Đơn phụ trách, bảng đơn ở trang thông tin một người)
+  cuộn tới dòng của đơn vừa mở, dòng đó sáng lên rồi mờ dần trong 1,6 giây, để biết đơn vừa xem nằm ở đâu. Đơn không có ở trang bảng đang hiện thì không nháy.
+  Ở trang chi tiết đơn không nháy gì (`web/src/lib/flash.ts`).
 - Mọi bước chuyển trạng thái đi qua **một chỗ duy nhất** ở máy chủ (`forms/workflow.service.ts`).
 - **Lịch sử đơn**: mỗi lần nộp đơn, sửa đơn, bổ sung đơn (sửa đơn Cần bổ sung), tiếp nhận, yêu cầu bổ sung, duyệt, từ chối, chuyển giao ghi một dòng:
   ai làm, lúc nào, đơn sang trạng thái nào, lí do (yêu cầu bổ sung, từ chối), cán bộ nhận (chuyển giao). Ghi trong cùng transaction với việc đó; việc bị từ chối (403, 409…) không ghi.
