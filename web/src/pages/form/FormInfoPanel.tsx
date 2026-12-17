@@ -10,7 +10,6 @@ import { useCallback, useId, useLayoutEffect, useRef, useState, type ReactNode }
 import { Button } from '../../components/Button';
 import { Sheet } from '../../components/Sheet';
 import { useMediaQuery } from '../../lib/useMediaQuery';
-import { useWheelPassThrough } from '../../lib/useWheelPassThrough';
 import styles from './FormInfoPanel.module.css';
 
 /** Điều kiện màn hình hẹp: khung chuyển sang dạng trượt ra. */
@@ -128,8 +127,6 @@ export function canOpenPanel(panel: FormInfoPanelState): boolean {
 export function FormInfoPanel({ panel, title = DEFAULT_PANEL_TITLE, children }: { panel: FormInfoPanelState; title?: string; children: ReactNode }) {
   const titleId = useId();
   const sideRef = useRef<HTMLElement>(null);
-  // Màn hình rộng: mục cuộn riêng (vd Lịch sử) cuộn tới đáy / đỉnh thì lăn tiếp cuộn luôn trang, không phải rê chuột
-  useWheelPassThrough(sideRef, !panel.isNarrow && panel.isOpen);
 
   // Màn hình rộng: thẻ dài hơn phần màn hình dưới chỗ dính thì đặt data-tall (CSS bỏ dính, thẻ cuộn theo trang)
   useLayoutEffect(() => {

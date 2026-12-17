@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './app/App';
 import { applyThemeChoice, readThemeChoice } from './lib/theme';
+import { installWheelPassThrough } from './lib/wheelPassThrough';
 import './styles/tokens.css';
 import './styles/global.css';
 
@@ -21,6 +22,9 @@ async function enableMocking(): Promise<void> {
 
 // Áp giao diện sáng / tối đã chọn trên trình duyệt này ngay, trước khi vẽ trang
 applyThemeChoice(readThemeChoice());
+
+// Mọi khung cuộn: lăn tới đáy / đỉnh thì cuộn tiếp ra ngoài, không kẹt
+installWheelPassThrough();
 
 // Bật API giả xong mới vẽ ứng dụng vào <div id="root">
 enableMocking().then(() => {

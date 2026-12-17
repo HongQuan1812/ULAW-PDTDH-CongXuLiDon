@@ -358,6 +358,10 @@ Khối thông báo của loại đơn, câu trả lời Đoạn văn, ghi chú n
 - **Thư**: máy chủ đổi khối sang HTML, mọi kiểu ghi thẳng vào thẻ (trình đọc thư bỏ CSS ngoài); khối thu gọn hiện mở sẵn, màu theo bảng màu sáng. Mã `{…}` trong ô soạn thư tô xanh (mã có) / đỏ (mã lạ).
 - Xuất Word, xuất Excel, thống kê dùng **chữ thường** của văn bản: mỗi khối một dòng, danh sách có `- ` / `1. ` đầu dòng, khối con thụt vào, hàng bảng nối ô bằng ` | `.
 
+## Cuộn lồng nhau
+
+Một cơ chế cho mọi khung cuộn (giống Quản lí công việc, `web/src/lib/wheelPassThrough.ts`, bật một lần ở `main.tsx`): lăn chuột trong khung cuộn tới đáy / đỉnh thì phần còn lại cuộn tiếp ra khung ngoài (cuối cùng là cả trang) ngay trong cùng một nấc lăn, không kẹt; điện thoại vuốt tới cuối khung thì trang cuộn tiếp. Khung nổi (hộp thoại, khung Ghi chú nội bộ, khung trượt) là điểm dừng: cơ chế không chuyển phần lăn dư ra trang phía sau.
+
 ## Quy ước màu
 
 Biến màu ở `web/src/styles/tokens.css`. Màu chủ đạo là **xanh da trời** (`--accent`); xanh lá chỉ dùng cho trạng thái Đã duyệt.
