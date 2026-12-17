@@ -2,6 +2,8 @@
    Kiểu của từng thành phần (nút, bảng, thẻ…) viết riêng bằng CSS Modules cạnh thành phần đó. */
 *,*::before,*::after{box-sizing:border-box}
 html,body{margin:0;padding:0}
+/* Chỉ cuộn, không phóng to trang bằng hai ngón hay chạm hai lần (iPhone bỏ qua user-scalable ở index.html) */
+html{touch-action:pan-x pan-y}
 body{background:var(--bg);color:var(--fg);font:400 14.5px/1.6 var(--font);-webkit-font-smoothing:antialiased}
 h1,h2,h3,p{margin:0}
 h1,h2,h3{text-wrap:balance;letter-spacing:-.02em;font-weight:600}
