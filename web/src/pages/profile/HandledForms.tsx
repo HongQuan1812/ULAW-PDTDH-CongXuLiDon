@@ -1,5 +1,6 @@
 /* Khung "Đơn phụ trách": mọi đơn một cán bộ là người tiếp nhận hoặc người xử lí,
    tải từng trang. Bên phải bảng có 2 cột Người tiếp nhận / Người xử lí, ngăn bằng đường kẻ dọc.
+   Đơn mình được xóa (Đã duyệt / Từ chối) có icon xóa ở hàng như Quản lí đơn.
    Trên bảng: khung thống kê Theo tình trạng hạn (như Quản lí đơn, nhưng chỉ đếm đơn phụ trách của cán bộ này), bấm hàng để lọc bảng;
    Là trang con "Đơn phụ trách" của trang Thông tin cá nhân (vai trò có quyền decide),
    và của trang thông tin một cán bộ khác khi người xem có quyền viewAll. */
@@ -12,6 +13,7 @@ import { PROFILE_SUBPAGE_LABEL } from '../../app/paths';
 import { RefreshButton } from '../../components/RefreshButton';
 import { equalsFilterValue, toggleEqualsFilter } from '../../components/table/tableTools';
 import { useServerTable, useTableFilters } from '../../components/table/useServerTable';
+import { useDeleteFormRowAction } from '../form/DeleteFormButton';
 import { DeadlineStatsCard, StatsPanel } from '../forms/FormStatsPanel';
 import { FORM_PAGE_SIZE, FormTable } from './FormTable';
 import styles from './ProfilePage.module.css';
@@ -69,6 +71,7 @@ function HandledFormsSection({
   // Thống kê theo tình trạng hạn trên các đơn của danh sách này
   const { query: countsQuery, counts: byDeadline } = useDeadlineStateCounts(source);
   const activeDeadlineState = equalsFilterValue(filters, DEADLINE_STATE_FIELD_KEY);
+  const deleteRowAction = useDeleteFormRowAction();
 
   return (
     <>
@@ -96,6 +99,7 @@ function HandledFormsSection({
           emptyText={emptyText}
           groupStartKey="receiver"
           pageLabel={PROFILE_SUBPAGE_LABEL.handled}
+          renderRowActions={deleteRowAction}
         />
       </section>
     </>

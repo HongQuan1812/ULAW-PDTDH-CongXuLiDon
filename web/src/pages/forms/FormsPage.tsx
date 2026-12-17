@@ -4,7 +4,7 @@
    Cột "Thời gian tiếp nhận" có nút Tiếp nhận cho đơn đang chờ; cột cuối có nút xóa (icon) cho đơn mình được xóa.
    Không có cột CCCD, SĐT (vẫn tìm được theo hai số này). Màn hình hẹp: nút Thống kê ở đầu khung mở các khung thống kê (FormStatsPanel). */
 import { type ReactElement } from 'react';
-import { DEADLINE_STATE_FIELD_KEY, MANAGED_FORM_LIST_FIELDS, canDeleteForm, canReceiveForm, type ManagedFormSummary } from '@ulaw/shared';
+import { DEADLINE_STATE_FIELD_KEY, MANAGED_FORM_LIST_FIELDS, canReceiveForm, type ManagedFormSummary } from '@ulaw/shared';
 import { ALL_FORMS_SOURCE, useFormStats } from '../../api/forms';
 import { RefreshButton } from '../../components/RefreshButton';
 import { Highlight } from '../../components/table/Highlight';
@@ -12,7 +12,7 @@ import { equalsFilterValue, toggleEqualsFilter, type TableField } from '../../co
 import { useServerTable, useTableFilters } from '../../components/table/useServerTable';
 import { useAuth } from '../../features/auth/useAuth';
 import { ReceiveFormButton } from '../../features/receive/ReceiveFormButton';
-import { DeleteFormButton } from '../form/DeleteFormButton';
+import { useDeleteFormRowAction } from '../form/DeleteFormButton';
 import { EMPTY_TEXT, formatDateTime } from '../../lib/format';
 import tableStyles from '../../components/table/table.module.css';
 import profileStyles from '../profile/ProfilePage.module.css';
@@ -28,7 +28,8 @@ const TABLE_ID = 'forms.all';
  * @returns  tiêu đề và bảng mọi đơn (đầu thẻ: nút Thống kê khi màn hình hẹp)
  */
 export function FormsPage() {
-  const { user, role } = useAuth();
+  const { role } = useAuth();
+  const deleteRowAction = useDeleteFormRowAction();
   const statsQuery = useFormStats();
   const statsLayout = useFormStatsLayout();
 
@@ -104,9 +105,7 @@ export function FormsPage() {
           groupStartKey="name"
           pageLabel="Quản lí đơn"
           renderCell={renderCell}
-          renderRowActions={(form) =>
-            canDeleteForm({ email: user.email, role }, form) ? <DeleteFormButton code={form.code} className={styles.rowDeleteButton} inRow /> : null
-          }
+          renderRowActions={deleteRowAction}
         />
       </section>
     </div>

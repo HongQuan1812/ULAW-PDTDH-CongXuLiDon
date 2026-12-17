@@ -1,13 +1,25 @@
 /* Nút "Xóa đơn", hiện khi canDeleteForm (đơn Đã duyệt / Từ chối, mình là người xử lí hoặc Admin); dùng ở đầu trang chi tiết đơn (điện thoại chỉ còn icon)
-   và trong bảng Quản lí đơn (chỉ icon). Bấm thì chờ 10 giây (Hoàn tác được) rồi xóa đơn kèm tệp, ghi chú, lịch sử;
+   và ở hàng của bảng Quản lí đơn, Đơn phụ trách (chỉ icon, useDeleteFormRowAction). Bấm thì chờ 10 giây (Hoàn tác được) rồi xóa đơn kèm tệp, ghi chú, lịch sử;
    xong thì trang chi tiết rời trang như nút Quay lại, còn bảng tự cập nhật (useDeleteForm). */
-import { FORM_MESSAGES } from '@ulaw/shared';
+import type { ReactNode } from 'react';
+import { FORM_MESSAGES, canDeleteForm, type FormStatus } from '@ulaw/shared';
 import { useDeleteForm } from '../../api/form';
 import { Button, ButtonLabel, DeleteIcon } from '../../components/Button';
 import { useToast } from '../../components/Toast';
+import { useAuth } from '../../features/auth/useAuth';
 import { useUndoable } from '../../features/undo/UndoProvider';
 import { useMountedRef } from '../../lib/useMountedRef';
 import { useLeavePage } from './useLeavePage';
+import styles from './DeleteFormButton.module.css';
+
+/**
+ * Icon xóa ở hàng của bảng đơn (renderRowActions của FormTable), cho đơn mình được xóa (canDeleteForm).
+ * @returns  hàm nhận đơn của hàng (mã, trạng thái, người xử lí), trả nút; không được xóa: null
+ */
+export function useDeleteFormRowAction(): (form: { code: string; status: FormStatus; handler?: { email: string } | null }) => ReactNode {
+  const { user, role } = useAuth();
+  return (form) => (canDeleteForm({ email: user.email, role }, form) ? <DeleteFormButton code={form.code} className={styles.rowButton} inRow /> : null);
+}
 
 /**
  * Nút Xóa đơn.
