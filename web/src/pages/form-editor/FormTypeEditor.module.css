@@ -7,8 +7,10 @@
    Dính ngay dưới thanh menu khi cuộn (stickyHead), để soạn câu hỏi ở dưới vẫn bấm được Soạn / Xem trước */
 .head{composes:stickyHead from '../../styles/stickyHead.module.css';
   display:flex;align-items:center;justify-content:space-between;gap:16px 24px;flex-wrap:wrap;margin-top:-10px;margin-bottom:-10px}
-.title{font-size:clamp(24px,2.6vw,30px);line-height:1.2;font-weight:600;letter-spacing:-.03em;min-width:0}
-.headActions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.title{composes:stickyHeadTitle from '../../styles/stickyHead.module.css';
+  font-size:clamp(24px,2.6vw,30px);line-height:1.2;font-weight:600;letter-spacing:-.03em;min-width:0}
+.headActions{composes:stickyHeadActions from '../../styles/stickyHead.module.css';
+  display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .dirty{font-size:12.5px;font-weight:500;color:var(--s-bs-fg);background:var(--s-bs-bg);padding:3px 11px;border-radius:999px}
 
 /* tab Soạn / Xem trước */
@@ -149,9 +151,11 @@
 .formats{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;min-height:43px}
 .check{display:inline-flex;align-items:center;gap:8px;font-size:13.5px;cursor:pointer}
 
-/* hàng nút cuối trình soạn: Xóa, Bỏ thay đổi, Lưu nằm bên phải */
+/* hàng nút cuối trình soạn: Xóa, Bỏ thay đổi, Lưu nằm bên phải; dính đáy màn hình khi cuộn (máy tính) */
 .bottom{position:sticky;bottom:0;z-index:20;display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:color-mix(in srgb,var(--surface) 94%,transparent);backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:999px;padding:10px;margin-bottom:calc(env(safe-area-inset-bottom,0px) + 12px);box-shadow:var(--shadow)}
 .spacer{flex:1}
+/* điện thoại (hẹp, hoặc xoay ngang nên thấp; như đầu trang dính): hàng nút cuộn theo trang, không dính đáy che nội dung */
+@media (max-width:760px),(max-height:500px){.bottom{position:static}}
 .dialogButtons{display:flex;justify-content:flex-end;gap:8px}
 
 /* khung báo lỗi khi Lưu; câu lưu ý khi loại đơn đã có đơn */

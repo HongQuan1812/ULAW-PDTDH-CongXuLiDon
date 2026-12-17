@@ -91,16 +91,30 @@ export function useFormInfoPanel(storageKey: string = HIDDEN_STORAGE_KEY): FormI
  * @returns      nút, hoặc không gì khi khung đang nằm bên phải
  */
 export function FormInfoPanelToggle({ panel, label = DEFAULT_PANEL_TITLE }: { panel: FormInfoPanelState; label?: string }) {
-  if (!panel.isNarrow && panel.isOpen) return null;
+  if (!canOpenPanel(panel)) return null;
   return (
     <Button className={styles.toggle} aria-haspopup={panel.isNarrow ? 'dialog' : undefined} onClick={panel.openPanel}>
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <rect x="3" y="4" width="18" height="16" rx="2" />
-        <path d="M15 4v16" />
-      </svg>
+      {PANEL_TOGGLE_ICON}
       {label}
     </Button>
   );
+}
+
+/** Biểu tượng khung bên phải của nút hiện khung (cũng dùng ở mục menu hiện khung, vd khung Phiên bản của trình soạn). */
+export const PANEL_TOGGLE_ICON = (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect x="3" y="4" width="18" height="16" rx="2" />
+    <path d="M15 4v16" />
+  </svg>
+);
+
+/**
+ * Nút hiện khung có cần không: màn hình rộng mà khung đang nằm bên phải thì không.
+ * @param panel  trạng thái khung (useFormInfoPanel)
+ * @returns      true nếu nên cho người dùng mở khung
+ */
+export function canOpenPanel(panel: FormInfoPanelState): boolean {
+  return panel.isNarrow || !panel.isOpen;
 }
 
 /**

@@ -1,0 +1,16 @@
+/* Nút "⋯" và menu thả xuống (MoreMenu.tsx). */
+.root{position:relative;flex:none}
+/* nút tròn cùng cỡ nút thường (theo --control-h nếu chỗ chứa đặt, vd đầu trang dính thu gọn), viền mảnh như nút mặc định */
+.trigger{display:grid;place-items:center;width:var(--control-h,38px);height:var(--control-h,38px);padding:0;border:1px solid var(--line-2);border-radius:50%;background:var(--surface);color:var(--fg);cursor:pointer}
+.trigger:hover,.trigger[aria-expanded="true"]{background:var(--hover)}
+.trigger:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+
+/* menu thả xuống, canh phải theo nút */
+.menu{position:absolute;top:calc(100% + 6px);right:0;z-index:45;min-width:220px;display:grid;padding:6px;
+  background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--shadow-lg)}
+/* mỗi mục: biểu tượng + chữ, cả dòng bấm được */
+.item{display:flex;align-items:center;gap:10px;width:100%;padding:9px 12px;border:0;border-radius:8px;background:transparent;color:var(--fg);font:inherit;font-size:14px;text-align:left;white-space:nowrap;cursor:pointer}
+.item svg{flex:none;color:var(--muted)}
+.item:hover:not(:disabled){background:var(--hover)}
+.item:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.item:disabled{opacity:.5;cursor:not-allowed}

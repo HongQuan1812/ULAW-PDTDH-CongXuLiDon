@@ -136,12 +136,14 @@ function NewForm({
 
   return (
     <form className={styles.form} onSubmit={submit} noValidate>
-      <StickyHead className={styles.head}>
+      <StickyHead kind="form" className={styles.head}>
         <div className={styles.headText}>
           <h1 className={styles.title}>{formType.name}</h1>
           {formType.description && <p className={styles.muted}>{formType.description}</p>}
         </div>
-        <FormInfoPanelToggle panel={infoPanel} />
+        <div className={styles.headActions}>
+          <FormInfoPanelToggle panel={infoPanel} />
+        </div>
       </StickyHead>
 
       {/* JUST FOR DEMO: START · xem thử dạng chỉ xem của lá đơn (như ở trang chi tiết đơn đã khóa), chỉ hiện khi VITE_APP_ENV = "dev" */}

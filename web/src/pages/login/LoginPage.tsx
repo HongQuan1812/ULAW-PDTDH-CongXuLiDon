@@ -13,7 +13,7 @@ import {
   type RoleId,
 } from '@ulaw/shared';
 import { useLogin, useSession } from '../../api/auth';
-import { homePath } from '../../app/paths';
+import { homePath, readReturnPath } from '../../app/paths';
 import { useToast } from '../../components/Toast';
 import { SHOW_DEMO } from '../../lib/env';
 import styles from './LoginPage.module.css';
@@ -56,7 +56,7 @@ export function LoginPage() {
   const googleErrorShown = useRef(false);
 
   // Trang cần mở sau khi đăng nhập (AppLayout gửi kèm khi chuyển về đây)
-  const from = (location.state as { from?: string } | null)?.from;
+  const from = readReturnPath(location.state);
 
   // Máy chủ chuyển về kèm mã lỗi đăng nhập Google: báo một lần rồi xóa khỏi đường dẫn
   useEffect(() => {

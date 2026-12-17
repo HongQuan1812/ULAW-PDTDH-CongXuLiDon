@@ -19,7 +19,7 @@ import { useLogoutAction } from '../features/auth/useLogoutAction';
 import { SHOW_DEMO } from '../lib/env';
 import { useCloseOnEscape } from '../lib/useCloseOnEscape';
 import { Icon, PAGE_ICON } from './pageIcons';
-import { LOGIN_PATH, ONBOARDING_PATH, PAGE_LABEL, PAGE_PATH } from './paths';
+import { LOGIN_PATH, ONBOARDING_PATH, PAGE_LABEL, PAGE_PATH, type ReturnPathState } from './paths';
 import styles from './AppLayout.module.css';
 
 /**
@@ -71,10 +71,13 @@ export function AppLayout() {
   // Chưa đăng nhập: về trang Đăng nhập, gửi kèm trang đang mở (vừa bấm Đăng xuất thì không nhớ trang cũ)
   if (!session.data) {
     const from = logout.isIdle ? location.pathname : undefined;
-    return <Navigate to={LOGIN_PATH} replace state={from ? { from } : null} />;
+    return <Navigate to={LOGIN_PATH} replace state={from ? ({ from } satisfies ReturnPathState) : null} />;
   }
   // Lần đầu đăng nhập, chưa xác nhận họ tên: sang màn Bổ sung thông tin
-  if (!session.data.profileCompleted) return <Navigate to={ONBOARDING_PATH} replace />;
+  // (gửi kèm trang đang mở, vd link nộp đơn, để xác nhận xong thì mở đúng trang đó)
+  if (!session.data.profileCompleted) {
+    return <Navigate to={ONBOARDING_PATH} replace state={{ from: location.pathname } satisfies ReturnPathState} />;
+  }
   const { user, role } = session.data;
   // Các trang trong Cấu hình không có mục riêng, mở từ trang Cấu hình; chính mục Cấu hình chỉ có trong menu trượt
   const settingsPages: readonly Page[] = SETTINGS_PAGES;

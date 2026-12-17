@@ -1,4 +1,4 @@
-/* Nút "Xuất danh sách đơn" ở đầu trình soạn loại đơn. Bấm nút thì mở hộp "Xuất danh sách đơn" để chọn điều kiện:
+/* Hộp "Xuất danh sách đơn" của trình soạn loại đơn, mở từ menu ⋯ ở đầu trình soạn. Hộp để chọn điều kiện:
    - Phiên bản: một phiên bản (mặc định là phiên bản đang xem) hoặc Tất cả (mỗi phiên bản một sheet, đều là bản sao cấu trúc của mẫu)
    - Ngày nộp: từ ngày nào đến ngày nào (bỏ trống = không giới hạn)
    Dưới đó là các mẫu danh sách đơn ĐÃ LƯU, mỗi mẫu một dòng tự so mã trong mẫu với câu hỏi của phiên bản được chọn (đỏ khi có mã không khớp,
@@ -33,38 +33,77 @@ function dayOf(typedDay: string): string | null | undefined {
   return isIsoDate(typedDay) ? typedDay : undefined;
 }
 
+/** Chữ trên mục mở hộp và tiêu đề hộp. */
+export const FORM_LIST_EXPORT_TITLE = 'Xuất danh sách đơn';
+
+/** Biểu tượng bảng tính của mục "Xuất danh sách đơn". */
+export const FORM_LIST_EXPORT_ICON = (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect x="3" y="3" width="18" height="18" rx="2" />
+    <path d="M3 9h18M3 15h18M9 3v18" />
+  </svg>
+);
+
+/** Giải thích khi rê chuột vào mục mở hộp (lúc xuất được). */
+export const FORM_LIST_EXPORT_HINT = 'Chọn phiên bản, ngày nộp và mẫu để xem, tải file Excel danh sách đơn';
+
 /**
- * Nút Xuất danh sách đơn của một loại đơn.
- * @param formTypeId     mã loại đơn (đã lưu)
- * @param prefix         tiền tố mã đơn (để gửi kèm lúc kiểm tra mã)
- * @param versions       các phiên bản đã lưu của loại đơn
- * @param viewedVersion  phiên bản đang xem ở trình soạn: mặc định của ô chọn phiên bản
- * @param className      lớp CSS thêm cho nút
- * @returns              nút, hộp chọn điều kiện và mẫu, trình xem file đã điền
+ * Mẫu danh sách đơn đã lưu và các phiên bản xuất được của một loại đơn (hộp xuất và mục mở hộp cùng dùng).
+ * @param formTypeId  mã loại đơn (đã lưu)
+ * @param versions    các phiên bản đã lưu của loại đơn
+ * @returns           templates: mẫu danh sách đơn · exportableVersions: phiên bản không phải Nháp, cũ trước ·
+ *                    unavailableReason: lí do chưa xuất được (chưa có mẫu, hoặc chỉ có bản Nháp), xuất được thì undefined
  */
-export function FormListExportButton({
-  formTypeId,
-  prefix,
-  versions,
-  viewedVersion,
-  className,
-}: {
-  formTypeId: string;
-  prefix: string;
-  versions: readonly FormTypeVersion[];
-  viewedVersion: number;
-  className?: string;
-}) {
-  const toast = useToast();
+export function useFormListExport(formTypeId: string, versions: readonly FormTypeVersion[]) {
   const templatesQuery = useExportTemplates(formTypeId);
   const templates = (templatesQuery.data ?? []).filter((template) => template.purpose === 'list');
 
   // Bản nháp chưa có đơn nào nên không xuất được; các phiên bản còn lại, cũ trước
   const exportableVersions = versions.filter((version) => version.status !== 'draft').sort((first, second) => first.version - second.version);
+
+  let unavailableReason: string | undefined;
+  if (!templates.length) unavailableReason = 'Chưa có mẫu danh sách đơn. Bấm nút tròn “Mẫu xuất danh sách đơn” ở cạnh phải, thêm file Excel rồi bấm Lưu.';
+  else if (!exportableVersions.length) unavailableReason = 'Chưa có phiên bản nào được mở nên chưa có đơn để xuất.';
+  return { templates, exportableVersions, unavailableReason };
+}
+
+/**
+ * Hộp Xuất danh sách đơn của một loại đơn. Mở hộp thì ô phiên bản đặt lại theo phiên bản đang xem.
+ * @param open           đang mở hay không
+ * @param onClose        gọi khi đóng hộp
+ * @param formTypeId     mã loại đơn (đã lưu)
+ * @param prefix         tiền tố mã đơn (để gửi kèm lúc kiểm tra mã)
+ * @param versions       các phiên bản đã lưu của loại đơn
+ * @param viewedVersion  phiên bản đang xem ở trình soạn: mặc định của ô chọn phiên bản
+ * @returns              hộp chọn điều kiện và mẫu, trình xem file đã điền
+ */
+export function FormListExportDialog({
+  open,
+  onClose,
+  formTypeId,
+  prefix,
+  versions,
+  viewedVersion,
+}: {
+  open: boolean;
+  onClose: () => void;
+  formTypeId: string;
+  prefix: string;
+  versions: readonly FormTypeVersion[];
+  viewedVersion: number;
+}) {
+  const toast = useToast();
+  const { templates, exportableVersions } = useFormListExport(formTypeId, versions);
   const defaultChoice = exportableVersions.some((version) => version.version === viewedVersion) ? String(viewedVersion) : ALL_VERSIONS;
 
-  const [dialogOpen, setDialogOpen] = useState(false);
   const [versionChoice, setVersionChoice] = useState(defaultChoice);
+
+  // Vừa mở hộp: đặt lại ô phiên bản theo phiên bản đang xem lúc bấm
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setVersionChoice(defaultChoice);
+  }
   const [typedFrom, setTypedFrom] = useState('');
   const [typedTo, setTypedTo] = useState('');
   const [exportingId, setExportingId] = useState<string | null>(null);
@@ -94,16 +133,10 @@ export function FormListExportButton({
           return checkFailureOf(error);
         }
       },
-      enabled: dialogOpen,
+      enabled: open,
       staleTime: 0,
     })),
   });
-
-  /** Mở hộp: đặt lại ô phiên bản theo phiên bản đang xem lúc bấm. */
-  const openDialog = () => {
-    setVersionChoice(defaultChoice);
-    setDialogOpen(true);
-  };
 
   /**
    * Xuất theo một mẫu danh sách đơn: xong thì đóng hộp, mở trình xem file Excel đã điền; lỗi thì báo câu máy chủ gửi.
@@ -118,7 +151,7 @@ export function FormListExportButton({
         submittedFrom,
         submittedTo,
       });
-      setDialogOpen(false);
+      onClose();
       setExportedFile({
         id: `export-form-list-${formTypeId}-${template.id}-${Date.now()}`,
         name: exported.fileName,
@@ -135,29 +168,9 @@ export function FormListExportButton({
     }
   };
 
-  const cannotOpen = !templates.length || !exportableVersions.length;
   return (
     <>
-      <Button
-        className={className}
-        aria-haspopup="dialog"
-        disabled={cannotOpen}
-        title={
-          cannotOpen
-            ? 'Chưa có mẫu danh sách đơn. Bấm nút tròn “Mẫu xuất danh sách đơn” ở cạnh phải, thêm file Excel rồi bấm Lưu.'
-            : 'Chọn phiên bản, ngày nộp và mẫu để xem, tải file Excel danh sách đơn'
-        }
-        onClick={openDialog}
-      >
-        {/* biểu tượng bảng tính */}
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <rect x="3" y="3" width="18" height="18" rx="2" />
-          <path d="M3 9h18M3 15h18M9 3v18" />
-        </svg>
-        Xuất danh sách đơn
-      </Button>
-
-      <Modal open={dialogOpen} onClose={() => setDialogOpen(false)} title="Xuất danh sách đơn" showCloseButton className={styles.dialog}>
+      <Modal open={open} onClose={onClose} title={FORM_LIST_EXPORT_TITLE} showCloseButton className={styles.dialog}>
         <div className={styles.filters}>
           <label className={styles.filterField}>
             <span>Phiên bản</span>
