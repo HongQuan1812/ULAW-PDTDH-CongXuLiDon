@@ -149,6 +149,7 @@ Luật tính hạn: `shared/src/business-rules/forms--deadlines.ts` (hàm thuầ
   - **Đang mở**: nhận đơn; nội dung khóa cứng. Mỗi lúc chỉ một phiên bản mở; mở phiên bản khác thì phiên bản đang mở tự chuyển sang Đã đóng.
   - **Đã đóng**: không nhận đơn mới; đơn đã nộp vẫn xử lí bình thường. Phiên bản đã khóa chỉ đổi qua lại Đang mở / Đã đóng.
   - Muốn sửa nội dung đã khóa thì tạo phiên bản mới.
+  - Đổi trạng thái: mục **Chuyển sang …** trong menu ⋯ ở đầu trình soạn, rồi bấm Lưu. Thẻ Thông tin loại đơn chỉ hiện trạng thái (đủ Nháp / Đang mở / Đã đóng, tô trạng thái đang chọn), không bấm đổi được.
 - **Cấu hình thời gian** (nút tròn đồng hồ ở góc phải dưới trình soạn, khung **Cấu hình thời gian**; hợp đồng `GET/PUT /form-types/:id/time-settings`, luật ở `shared/src/business-rules/form-types--schedule.ts`):
   thuộc **loại đơn**, áp dụng cho mọi phiên bản; sửa không tạo phiên bản mới, bấm Lưu ở hàng nút cuối như mẫu xuất file.
   - **Thời gian xử lí tối đa** (số ngày làm việc, 1–365, để trống = không giới hạn). Đơn lưu kèm bản chụp lúc nộp, nên sửa chỉ áp dụng cho đơn nộp sau đó, đơn đã nộp giữ hạn cũ (mục **Hạn xử lí đơn**). Seed dev đặt sẵn cho mọi loại đơn; bản thật để trống, Phòng tự đặt.
@@ -183,6 +184,9 @@ Luật tính hạn: `shared/src/business-rules/forms--deadlines.ts` (hàm thuầ
 - Nộp đơn: nút **+ Nộp đơn mới** luôn mở hộp chọn loại đơn (kể cả khi chỉ có một loại), liệt kê các loại đang mở.
   Loại đơn có giờ tự đóng chưa chạy thì ghi hạn nhận đơn, vd "Nhận đơn đến 17:00 05/12/2026".
   Quy trình xử lí dùng chung cho mọi loại đơn.
+- **Link nộp đơn** (như link Google Form): mỗi loại đơn một link cố định `<trang web>/#/nop-don/<mã loại đơn>`, lấy ở mục **Link nộp đơn** trong menu ⋯ trên đầu trình soạn loại đơn (loại đơn đã lưu).
+  Bấm link là mở thẳng trang soạn đơn của loại đơn đó. Chưa đăng nhập thì đăng nhập; lần đầu thì bổ sung thông tin; xong quay lại đúng trang soạn đơn.
+  Link không có mã, không có hạn, không tắt riêng: nộp được khi loại đơn có phiên bản Đang mở; đóng phiên bản thì link báo "Loại đơn này không có hoặc đã ngừng nhận đơn."
 
 ## Tệp đính kèm
 
@@ -216,7 +220,7 @@ Mỗi loại đơn có hai nhóm mẫu, lưu ở máy chủ theo loại đơn, d
 ### Mẫu xuất danh sách đơn (Excel)
 
 - Cán bộ soạn mẫu bằng Excel, dùng cùng các mã như mẫu Word, rồi tải file `.xlsx` lên ở khung "Mẫu xuất danh sách đơn" của trình soạn loại đơn.
-  **Xuất danh sách đơn** ở đầu trình soạn mở hộp "Xuất danh sách đơn" (máy chủ dùng ExcelJS, `shared/src/business-rules/exports--xlsx.ts`). Cần quyền `manageFormTypes`.
+  Mục **Xuất danh sách đơn** trong menu ⋯ ở đầu trình soạn mở hộp "Xuất danh sách đơn" (máy chủ dùng ExcelJS, `shared/src/business-rules/exports--xlsx.ts`). Cần quyền `manageFormTypes`.
 - Hộp có hai điều kiện, rồi các mẫu danh sách đơn đã lưu:
   - **Phiên bản**: một phiên bản (mặc định là phiên bản đang xem ở trình soạn) hoặc **Tất cả**. Bản nháp chưa có đơn nên không có trong danh sách.
   - **Ngày nộp**: từ ngày nào đến ngày nào, tính cả hai đầu, theo giờ Việt Nam; bỏ trống = không giới hạn.

@@ -1,5 +1,5 @@
 /* Trình soạn loại đơn (#/soan-don/<mã loại đơn>[?phien-ban=<số>], tạo mới: #/soan-don/moi).
-   Gồm: nút quay lại, tiêu đề, nút Xuất danh sách đơn, tab Soạn / Xem trước / Thống kê (loại đơn đã lưu; FormTypeStatsPanel.tsx), khung Phiên bản bên phải (màn hình hẹp: trượt ra), nhãn "Chưa lưu", khung báo lỗi, câu nhắc về phiên bản,
+   Gồm: nút quay lại, tiêu đề, menu ⋯ (Phiên bản · Xuất danh sách đơn · Link nộp đơn · đổi trạng thái; EditorMoreMenu.tsx), tab Soạn / Xem trước / Thống kê (loại đơn đã lưu; FormTypeStatsPanel.tsx), khung Phiên bản bên phải (màn hình hẹp: trượt ra), nhãn "Chưa lưu", khung báo lỗi, câu nhắc về phiên bản,
    thẻ Thông tin loại đơn, các phần và câu hỏi, nút + Thêm phần, hàng nút cuối dính đáy màn hình (Xóa · Bỏ thay đổi · Lưu; hai nút cuối chỉ hiện khi có thay đổi).
 
    Phiên bản (xem shared/src/api-contract/form-types.ts):
@@ -46,14 +46,14 @@ import { StickyHead } from '../../components/StickyHead';
 import { RefreshButton } from '../../components/RefreshButton';
 import { useToast } from '../../components/Toast';
 import { DraftIssuesContext } from './draftIssues';
-import { FormListExportButton } from '../../features/export/FormListExportButton';
+import { EditorMoreMenu } from './EditorMoreMenu';
 import { EditorDock, type EditorDockPanel } from './EditorDock';
 import { NO_TEMPLATE_CHANGES, hasTemplateChanges, toSaveTemplatesRequest } from './exportTemplateChanges';
 import { FormTypeInfoCard } from './FormTypeInfoCard';
-import { FormInfoPanelToggle, useFormInfoPanel } from '../form/FormInfoPanel';
+import { useFormInfoPanel } from '../form/FormInfoPanel';
 import { FormTypePreview } from './FormTypePreview';
 import { FormTypeStatsPanel } from './FormTypeStatsPanel';
-import { FormTypeVersionPanel, VERSION_PANEL_STORAGE_KEY, VERSION_PANEL_TITLE, type VersionChoice } from './FormTypeVersionPanel';
+import { FormTypeVersionPanel, VERSION_PANEL_STORAGE_KEY, type VersionChoice } from './FormTypeVersionPanel';
 import { draftFromVersion, moveItem, sameDraft, newFormTypeDraft, newSection, removeAt, replaceAt, type FormTypeDraft } from './formTypeDraft';
 import {
   discardTemplateChanges,
@@ -659,12 +659,9 @@ function FormTypeEditor({ managed, requestedVersion }: FormTypeEditorProps) {
 
   return (
     <DraftIssuesContext.Provider value={invalidTargets}>
-      <StickyHead className={styles.head}>
+      <StickyHead kind="formType" className={styles.head}>
         <h1 className={styles.title}>{isNew ? 'Tạo loại đơn' : `Soạn loại đơn ${versions[0]!.name}`}</h1>
         <div className={styles.headActions}>
-          {showsVersionPanel && <FormInfoPanelToggle panel={versionPanel} label={`${VERSION_PANEL_TITLE} ${selectedVersion}`} />}
-          {/* Xuất danh sách đơn theo mẫu danh sách đơn đã lưu (loại đơn mới chưa lưu thì chưa có) */}
-          {managed && <FormListExportButton formTypeId={managed.id} prefix={managed.prefix} versions={managed.versions} viewedVersion={selectedVersion} />}
           <div className={styles.tabs} role="tablist" aria-label="Chế độ">
             {EDITOR_MODES.filter(([mode]) => mode !== 'stats' || managed).map(([mode, label]) => (
               <button
@@ -681,6 +678,15 @@ function FormTypeEditor({ managed, requestedVersion }: FormTypeEditorProps) {
               </button>
             ))}
           </div>
+          {/* Menu ⋯: Phiên bản · Xuất danh sách đơn · Link nộp đơn · đổi trạng thái (loại đơn mới chưa lưu chỉ có đổi trạng thái) */}
+          <EditorMoreMenu
+            managed={managed}
+            versionPanel={versionPanel}
+            selectedVersion={selectedVersion}
+            status={shownStatus}
+            statusChoices={isLockedVersion ? LOCKED_VERSION_STATUSES : DRAFT_SAVE_STATUSES}
+            onStatusChange={changeStatus}
+          />
           {dirty && <span className={styles.dirty}>Chưa lưu</span>}
         </div>
       </StickyHead>
@@ -712,10 +718,8 @@ function FormTypeEditor({ managed, requestedVersion }: FormTypeEditorProps) {
               prefixLocked={managed?.prefixLocked ?? false}
               contentLocked={contentLocked}
               status={shownStatus}
-              statusChoices={isLockedVersion ? LOCKED_VERSION_STATUSES : DRAFT_SAVE_STATUSES}
               statusHint={statusHintOf(shownStatus, isLockedVersion, selectedSaved?.status ?? null, otherOpenVersion)}
               onChange={(changes) => editDraft((current) => ({ ...current, ...changes }))}
-              onStatusChange={changeStatus}
             />
 
             {/* Các phần: phiên bản chỉ xem được thì khóa mọi ô và nút bên trong */}

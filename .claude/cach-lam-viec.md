@@ -24,6 +24,8 @@ Rút ra từ những lần người dùng nhắc. Áp dụng cho mọi phiên, m
 
 - **Thẻ ngay hàng thẳng lối.** Thẻ cùng loại xếp cạnh nhau thì tiêu đề thẳng tiêu đề, mô tả thẳng mô tả dù có thẻ xuống dòng: mỗi thẻ `grid-row:span N; grid-template-rows:subgrid` trong lưới cha. Chỉ cho thẻ cao bằng nhau là chưa đủ.
 - **Mỗi kiểu biểu đồ một loại số liệu**, không dùng lại cùng kiểu cho thứ khác (vd app Quản lý công việc: tròn = theo trạng thái, thanh ngang vàng = số việc theo thành viên, thanh chia đoạn = dung lượng nguồn, cột đứng = theo nhóm). Buộc phải trùng thì hỏi trước.
+- **Mọi giao diện phải chạy tốt trên điện thoại.** Làm xong một màn hình (trang, khung, hộp thoại, menu) thì tự kiểm ở khổ điện thoại (390px, 360px) và máy tính trước khi báo xong: không tràn ngang, menu / hộp thoại nằm trong màn hình, nút xuống hàng gọn. Kiểm bằng cách mở trang thật và chụp lại (Chrome có sẵn trên máy, điều khiển bằng `playwright-core` cài ở thư mục tạm, không cài vào dự án), xem ảnh rồi mới nói. Từng làm xong menu ⋯ của trình soạn loại đơn mà chưa kiểm điện thoại, người dùng phải hỏi lại.
+  **Chỉ kiểm khi giao diện đổi** (bố cục, màn hình, hộp thoại mới hoặc sửa dáng). Sửa chức năng mà giao diện không đổi (thêm API, sửa luật, thêm một nút vào chỗ có sẵn) thì kiểm chức năng chạy đúng một lần là đủ, không chụp từng khổ.
 - **Artifact mô phỏng giống app thật**: đọc `tokens.css` và CSS trang gần nhất, dùng đúng màu, font Be Vietnam Pro, bo góc, khoảng cách; không chế giao diện mới.
 
 ## Máy

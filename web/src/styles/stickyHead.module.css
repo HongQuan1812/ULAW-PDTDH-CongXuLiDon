@@ -1,6 +1,9 @@
-/* Đầu trang dính ngay dưới thanh menu khi cuộn (trang đơn, trình soạn loại đơn), để các nút ở đầu trang luôn bấm được.
-   Nền mờ như thanh menu, tràn ra hết lề trang (margin âm bằng padding 16px của trang) để chữ cuộn qua không lộ ở hai bên.
-   Dùng: .head{composes:stickyHead from '../../styles/stickyHead.module.css'; …} */
+/* Đầu trang dính (components/StickyHead.tsx, theo Quản lí công việc): trang đơn, trình soạn loại đơn.
+   Dùng: .head{composes:stickyHead from '../../styles/stickyHead.module.css'; …} (flex, xuống dòng: hàng nhãn chiếm trọn một hàng)
+         khối tên composes stickyHeadTitle, khối nút composes stickyHeadActions (để thu gọn biết thu gì) */
+
+/* máy tính: dính ngay dưới thanh menu khi cuộn, để các nút ở đầu trang luôn bấm được.
+   Nền mờ như thanh menu, tràn ra hết lề trang (margin âm bằng padding 16px của trang) để chữ cuộn qua không lộ ở hai bên. */
 .stickyHead{position:sticky;top:var(--nav-h);z-index:20;margin-left:-16px;margin-right:-16px;padding:10px 16px;
   background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:saturate(1.4) blur(10px)}
 /* menu trượt: thanh trên cùng thấp hơn thanh menu ngang (58px, xem AppLayout.module.css) */
@@ -10,3 +13,48 @@
   .stickyHead{animation:headStuck linear both;animation-timeline:scroll(root);animation-range:0 48px}
 }
 @keyframes headStuck{to{box-shadow:0 1px 0 var(--line)}}
+
+/* hàng nhãn trên tên: nhãn loại trang bên trái, nút thu gọn bên phải */
+.kindRow{flex-basis:100%;margin-bottom:-10px;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:30px}
+.kind{margin:0;width:fit-content;display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;border-radius:999px;padding:3px 10px 3px 8px}
+.kind svg{width:14px;height:14px}
+.form{background:var(--accent-soft);color:var(--accent-ink)}
+.formType{background:var(--s-duyet-bg);color:var(--s-duyet-fg)}
+
+/* khối tên đứng trái, đẩy khối nút sang phải */
+.stickyHeadTitle{margin-right:auto}
+.stickyHeadActions{/* chỉ để trang composes; kiểu khi thu gọn ở dưới */}
+
+/* nút thu gọn / mở rộng: góc phải hàng nhãn; mũi tên lật khi đã thu gọn; chỉ hiện khi đã cuộn xuống (đầu trang đang dính) */
+.min{flex:none;display:inline-grid;place-items:center;width:30px;height:30px;margin:-4px -6px -4px 0;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--muted);cursor:pointer}
+.min:hover{background:var(--hover);color:var(--fg)}
+.min:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.min svg{transition:transform .15s}
+:global(html[data-headmin]) .min svg{transform:rotate(180deg)}
+:global(html:not([data-scrolled])) .min{display:none}
+
+/* điện thoại (hẹp, hoặc xoay ngang nên thấp; khớp STICKY_HEAD_OFF_QUERY ở lib/stickyHead.ts): đầu trang cuộn theo trang, không dính, không nút */
+@media (max-width:760px),(max-height:500px){
+  .stickyHead{position:static;background:none;backdrop-filter:none;animation:none}
+  .min{display:none}
+}
+
+/* đầu trang thu gọn (chỉ máy tính, chỉ khi đã cuộn xuống; về đầu trang thì hiện đủ):
+   một dòng tên nhỏ rút gọn bằng …, ẩn mô tả, các nút nhỏ lại (--control-h: Button, nút ⋯) */
+@media (min-width:761px) and (min-height:501px){
+  .stickyHead{transition:padding .18s ease}
+  h1.stickyHeadTitle,.stickyHeadTitle h1{transition:font-size .18s ease}
+  :global(html[data-headmin][data-scrolled]) .stickyHead{flex-wrap:nowrap;gap:8px 16px;padding-top:6px;padding-bottom:6px}
+  :global(html[data-headmin][data-scrolled]) .kindRow{display:contents}
+  :global(html[data-headmin][data-scrolled]) .kind{display:none}
+  :global(html[data-headmin][data-scrolled]) .min{order:3;margin:0}
+  :global(html[data-headmin][data-scrolled]) .stickyHeadTitle{order:1;flex:1 1 0;min-width:0}
+  :global(html[data-headmin][data-scrolled]) :is(h1.stickyHeadTitle,.stickyHeadTitle h1){font-size:17px;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  :global(html[data-headmin][data-scrolled]) .stickyHeadTitle p{display:none}
+  :global(html[data-headmin][data-scrolled]) .stickyHeadActions{order:2;flex:none;flex-wrap:nowrap;gap:8px;--control-h:32px}
+  :global(html[data-headmin][data-scrolled]) .stickyHeadActions [role="tablist"]{padding:2px}
+  :global(html[data-headmin][data-scrolled]) .stickyHeadActions [role="tab"]{padding-top:4px;padding-bottom:4px;font-size:13px}
+  @media (prefers-reduced-motion:reduce){
+    .stickyHead,h1.stickyHeadTitle,.stickyHeadTitle h1{transition:none}
+  }
+}

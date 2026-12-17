@@ -158,7 +158,7 @@ function FormDetailView({ form }: { form: FormDetail }) {
 
   return (
     <div className={styles.form}>
-      <StickyHead className={styles.head}>
+      <StickyHead kind="form" className={styles.head}>
         <div className={styles.headText}>
           <h1 className={styles.title}>Chi tiết đơn {form.code}</h1>
         </div>

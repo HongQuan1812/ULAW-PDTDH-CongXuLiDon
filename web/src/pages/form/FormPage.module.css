@@ -11,8 +11,10 @@
 /* Dính ngay dưới thanh menu khi cuộn, để nút Tiếp nhận · Xuất đơn luôn bấm được (giống đầu trang soạn loại đơn) */
 .head{composes:stickyHead from '../../styles/stickyHead.module.css';
   display:flex;align-items:center;justify-content:space-between;gap:16px 24px;flex-wrap:wrap;margin-top:-10px;margin-bottom:6px}
-.headText{display:grid;gap:6px;min-width:0;max-width:68ch}
-.headActions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.headText{composes:stickyHeadTitle from '../../styles/stickyHead.module.css';
+  display:grid;gap:6px;min-width:0;max-width:68ch}
+.headActions{composes:stickyHeadActions from '../../styles/stickyHead.module.css';
+  display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .title{font-size:clamp(24px,2.6vw,30px);line-height:1.2;font-weight:600;letter-spacing:-.03em}
 
 /* nội dung đơn; khung Thông tin đơn đang nằm bên phải thì chia 2 cột */
@@ -35,8 +37,10 @@
 .demoToggle{display:inline-flex;align-items:center;gap:10px;justify-self:start;padding:8px 14px;border:1px dashed var(--line-2);border-radius:999px;color:var(--muted);font-size:13px;cursor:pointer}
 /* JUST FOR DEMO: END */
 
-/* hàng dính ở đáy màn hình khi cuộn: ô cam đoan bên trái, nút bên phải */
+/* hàng dính ở đáy màn hình khi cuộn (máy tính): ô cam đoan bên trái, nút bên phải */
 .submitRow{position:sticky;bottom:0;z-index:20;display:flex;align-items:center;gap:10px 18px;flex-wrap:wrap;justify-content:flex-end;background:color-mix(in srgb,var(--surface) 94%,transparent);backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:999px;padding:10px 10px 10px 24px;margin-bottom:calc(env(safe-area-inset-bottom,0px) + 12px);box-shadow:var(--shadow)}
+/* điện thoại (hẹp, hoặc xoay ngang nên thấp; như đầu trang dính): hàng nút cuộn theo trang, không dính đáy che nội dung */
+@media (max-width:760px),(max-height:500px){.submitRow{position:static}}
 .commitment{display:flex;align-items:flex-start;gap:10px;flex:1 1 300px;font-size:13.5px;cursor:pointer}
 .commitment input{margin-top:3px;flex:none}
 /* bấm Gửi đơn khi chưa đánh dấu: chữ và ô đỏ */

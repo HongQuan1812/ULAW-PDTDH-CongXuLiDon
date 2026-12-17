@@ -1,12 +1,12 @@
 /* Màn Bổ sung thông tin lần đầu: xác nhận họ tên, CCCD và SĐT không bắt buộc. */
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
-import { Navigate } from 'react-router';
+import { Navigate, useLocation } from 'react-router';
 import { PROFILE_MESSAGES, UpdateProfileRequestSchema, type Session, type UpdateProfileRequest } from '@ulaw/shared';
 import { useSession } from '../../api/auth';
 import { ApiError } from '../../api/client';
 import { useUpdateProfile } from '../../api/profile';
-import { LOGIN_PATH, homePath } from '../../app/paths';
+import { LOGIN_PATH, homePath, readReturnPath, type ReturnPathState } from '../../app/paths';
 import { Button } from '../../components/Button';
 import { Field } from '../../components/Field';
 import { useLogoutAction } from '../../features/auth/useLogoutAction';
@@ -19,12 +19,15 @@ import styles from './OnboardingPage.module.css';
  */
 export function OnboardingPage() {
   const session = useSession();
+  // Trang trong link đang mở trước khi phải bổ sung thông tin (vd link nộp đơn); AppLayout gửi kèm
+  const from = readReturnPath(useLocation().state);
 
   // Đang kiểm tra phiên: chưa vẽ gì
   if (session.isPending) return null;
 
-  if (!session.data) return <Navigate to={LOGIN_PATH} replace />;
-  if (session.data.profileCompleted) return <Navigate to={homePath(session.data.role)} replace />;
+  if (!session.data) return <Navigate to={LOGIN_PATH} replace state={from ? ({ from } satisfies ReturnPathState) : null} />;
+  // Đã bổ sung xong: mở trang trong link nếu có, không thì trang chính của vai trò
+  if (session.data.profileCompleted) return <Navigate to={from ?? homePath(session.data.role)} replace />;
   return <OnboardingForm session={session.data} />;
 }
 

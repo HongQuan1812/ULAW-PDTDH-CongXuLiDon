@@ -7,8 +7,10 @@
    Dính ngay dưới thanh menu khi cuộn (stickyHead), để soạn câu hỏi ở dưới vẫn bấm được Soạn / Xem trước */
 .head{composes:stickyHead from '../../styles/stickyHead.module.css';
   display:flex;align-items:center;justify-content:space-between;gap:16px 24px;flex-wrap:wrap;margin-top:-10px;margin-bottom:-10px}
-.title{font-size:clamp(24px,2.6vw,30px);line-height:1.2;font-weight:600;letter-spacing:-.03em;min-width:0}
-.headActions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.title{composes:stickyHeadTitle from '../../styles/stickyHead.module.css';
+  font-size:clamp(24px,2.6vw,30px);line-height:1.2;font-weight:600;letter-spacing:-.03em;min-width:0}
+.headActions{composes:stickyHeadActions from '../../styles/stickyHead.module.css';
+  display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .dirty{font-size:12.5px;font-weight:500;color:var(--s-bs-fg);background:var(--s-bs-bg);padding:3px 11px;border-radius:999px}
 
 /* tab Soạn / Xem trước */
@@ -52,13 +54,10 @@
 .linkButton:hover{text-decoration:underline;text-underline-offset:3px}
 
 /* chọn trạng thái: các nút tròn dài, chọn một */
-.segment{border:0;padding:0;margin:0;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.segment legend{font-weight:500;font-size:13.5px;margin-bottom:10px;padding:0}
-.segment label{position:relative;cursor:pointer}
-.segment label input{position:absolute;opacity:0}
-.segment label span{display:inline-flex;align-items:center;min-height:34px;padding:0 14px;border:1px solid var(--line-2);border-radius:999px;font-size:13.5px;font-weight:500;color:var(--muted)}
-.segment label input:checked+span{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
-.segment label input:focus-visible+span{outline:2px solid var(--focus);outline-offset:2px}
+.segment{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.segmentTitle{flex-basis:100%;font-weight:500;font-size:13.5px;margin:0 0 2px}
+.segmentItem{display:inline-flex;align-items:center;min-height:34px;padding:0 14px;border:1px solid var(--line-2);border-radius:999px;font-size:13.5px;font-weight:500;color:var(--muted)}
+.segmentItem[aria-current]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
 .segmentHint{flex-basis:100%}
 
 /* một câu hỏi: thanh tiêu đề nền nhạt, thân có các ô */
@@ -149,9 +148,11 @@
 .formats{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;min-height:43px}
 .check{display:inline-flex;align-items:center;gap:8px;font-size:13.5px;cursor:pointer}
 
-/* hàng nút cuối trình soạn: Xóa, Bỏ thay đổi, Lưu nằm bên phải */
+/* hàng nút cuối trình soạn: Xóa, Bỏ thay đổi, Lưu nằm bên phải; dính đáy màn hình khi cuộn (máy tính) */
 .bottom{position:sticky;bottom:0;z-index:20;display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:color-mix(in srgb,var(--surface) 94%,transparent);backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:999px;padding:10px;margin-bottom:calc(env(safe-area-inset-bottom,0px) + 12px);box-shadow:var(--shadow)}
 .spacer{flex:1}
+/* điện thoại (hẹp, hoặc xoay ngang nên thấp; như đầu trang dính): hàng nút cuộn theo trang, không dính đáy che nội dung */
+@media (max-width:760px),(max-height:500px){.bottom{position:static}}
 .dialogButtons{display:flex;justify-content:flex-end;gap:8px}
 
 /* khung báo lỗi khi Lưu; câu lưu ý khi loại đơn đã có đơn */

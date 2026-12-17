@@ -4,6 +4,22 @@ import { ROLES, type Page, type RoleId } from '@ulaw/shared';
 export const LOGIN_PATH = '/dang-nhap';
 export const ONBOARDING_PATH = '/bo-sung-thong-tin';
 
+/** state gửi kèm khi chuyển sang trang Đăng nhập / Bổ sung thông tin, để xong thì mở lại trang trong link (vd link nộp đơn). */
+export interface ReturnPathState {
+  /** đường dẫn trang cần mở sau đó, vd '/nop-don/xmr' */
+  from: string;
+}
+
+/**
+ * Đọc trang cần mở sau khi đăng nhập / bổ sung thông tin.
+ * @param locationState  location.state của React Router
+ * @returns              đường dẫn trang, hoặc undefined nếu trang trước không gửi kèm
+ */
+export function readReturnPath(locationState: unknown): string | undefined {
+  const from = (locationState as Partial<ReturnPathState> | null)?.from;
+  return typeof from === 'string' ? from : undefined;
+}
+
 export const PAGE_PATH: Record<Page, string> = {
   profile: '/thong-tin-ca-nhan',
   forms: '/quan-li-don',
@@ -28,6 +44,16 @@ export const NEW_FORM_ROUTE = '/nop-don/:formTypeId';
  */
 export function newFormPath(formTypeId: string): string {
   return `/nop-don/${encodeURIComponent(formTypeId)}`;
+}
+
+/**
+ * Link nộp đơn đầy đủ của một loại đơn, để gửi cho người nộp đơn (như link Google Form).
+ * App dùng đường dẫn sau dấu # (createHashRouter) nên link là <trang web>/#/nop-don/<mã loại đơn>.
+ * @param formTypeId  mã loại đơn, vd 'xmr'
+ * @returns           vd 'https://don.hcmulaw.edu.vn/#/nop-don/xmr'
+ */
+export function submitLinkUrl(formTypeId: string): string {
+  return `${location.origin}/#${newFormPath(formTypeId)}`;
 }
 
 /**
