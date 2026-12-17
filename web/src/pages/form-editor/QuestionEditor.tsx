@@ -32,8 +32,10 @@ interface QuestionEditorProps {
   question: Question;
   /** Vị trí trong phần, đếm từ 0 */
   index: number;
-  /** Số câu hỏi của phần, để khóa nút đưa xuống ở câu cuối */
-  questionCount: number;
+  /** Đưa lên được (không phải câu đầu tiên của phần đầu tiên) */
+  canMoveUp: boolean;
+  /** Đưa xuống được (không phải câu cuối cùng của phần cuối cùng) */
+  canMoveDown: boolean;
   /** Đưa con trỏ vào ô nội dung ngay khi hiện (câu hỏi vừa thêm) */
   autoFocus: boolean;
   onChange: (nextQuestion: Question) => void;
@@ -45,7 +47,7 @@ interface QuestionEditorProps {
  * @param props  xem QuestionEditorProps
  * @returns      khung câu hỏi
  */
-export function QuestionEditor({ question, index, questionCount, autoFocus, onChange, onAction }: QuestionEditorProps) {
+export function QuestionEditor({ question, index, canMoveUp, canMoveDown, autoFocus, onChange, onAction }: QuestionEditorProps) {
   const isInfo = question.type === 'info';
   const required = 'required' in question && question.required;
   const invalidTargets = useDraftIssues();
@@ -57,8 +59,8 @@ export function QuestionEditor({ question, index, questionCount, autoFocus, onCh
         {!isInfo && <span className={styles.badge}>{QUESTION_TYPE_LABEL[question.type]}</span>}
         {required && <span className={styles.requiredBadge}>Bắt buộc</span>}
         <div className={styles.iconActions}>
-          <IconButton icon="up" label="Đưa câu hỏi lên" disabled={index === 0} onClick={() => onAction('moveUp')} />
-          <IconButton icon="down" label="Đưa câu hỏi xuống" disabled={index === questionCount - 1} onClick={() => onAction('moveDown')} />
+          <IconButton icon="up" label="Đưa câu hỏi lên" disabled={!canMoveUp} onClick={() => onAction('moveUp')} />
+          <IconButton icon="down" label="Đưa câu hỏi xuống" disabled={!canMoveDown} onClick={() => onAction('moveDown')} />
           <IconButton icon="copy" label="Nhân bản câu hỏi" onClick={() => onAction('duplicate')} />
           <IconButton icon="delete" label="Xóa câu hỏi" onClick={() => onAction('delete')} />
         </div>

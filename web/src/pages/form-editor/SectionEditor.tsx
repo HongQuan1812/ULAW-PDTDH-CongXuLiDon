@@ -7,7 +7,7 @@ import { Switch } from '../../components/Switch';
 import { GrowingTextarea } from '../../features/form-renderer/GrowingTextarea';
 import { useDraftIssues } from './draftIssues';
 import { IconButton } from '../../components/IconButton';
-import { duplicateQuestion, moveItem, newQuestion, removeAt, replaceAt } from './formTypeDraft';
+import { duplicateQuestion, newQuestion, removeAt, replaceAt } from './formTypeDraft';
 import { QuestionEditor, type QuestionAction } from './QuestionEditor';
 import styles from './FormTypeEditor.module.css';
 
@@ -25,6 +25,8 @@ interface SectionEditorProps {
   autoFocus: boolean;
   onChange: (nextSection: FormSection) => void;
   onAction: (action: SectionAction) => void;
+  /** Đưa câu hỏi lên (-1) / xuống (1); câu đầu, câu cuối phần thì sang phần trên, phần dưới (trình soạn thực hiện) */
+  onMoveQuestion: (questionIndex: number, step: -1 | 1) => void;
   /** Báo câu hỏi vừa thêm, để đưa con trỏ vào */
   onQuestionAdded: (questionId: string) => void;
 }
@@ -34,19 +36,19 @@ interface SectionEditorProps {
  * @param props  xem SectionEditorProps
  * @returns      thẻ <section>
  */
-export function SectionEditor({ section, index, sectionCount, focusQuestionId, autoFocus, onChange, onAction, onQuestionAdded }: SectionEditorProps) {
+export function SectionEditor({ section, index, sectionCount, focusQuestionId, autoFocus, onChange, onAction, onMoveQuestion, onQuestionAdded }: SectionEditorProps) {
   const setQuestions = (questions: Question[]) => onChange({ ...section, questions });
   const invalidTargets = useDraftIssues();
 
   /**
    * Làm một việc với câu hỏi ở vị trí questionIndex.
    * @param questionIndex  vị trí câu hỏi
-   * @param action         đưa lên, đưa xuống, nhân bản, xóa
+   * @param action         đưa lên, đưa xuống (có thể sang phần khác), nhân bản, xóa
    */
   const actOnQuestion = (questionIndex: number, action: QuestionAction) => {
     const { questions } = section;
-    if (action === 'moveUp') setQuestions(moveItem(questions, questionIndex, questionIndex - 1));
-    else if (action === 'moveDown') setQuestions(moveItem(questions, questionIndex, questionIndex + 1));
+    if (action === 'moveUp') onMoveQuestion(questionIndex, -1);
+    else if (action === 'moveDown') onMoveQuestion(questionIndex, 1);
     else if (action === 'duplicate') setQuestions(duplicateQuestion(questions, questionIndex));
     else setQuestions(removeAt(questions, questionIndex));
   };
@@ -103,7 +105,8 @@ export function SectionEditor({ section, index, sectionCount, focusQuestionId, a
               key={question.id}
               question={question}
               index={questionIndex}
-              questionCount={section.questions.length}
+              canMoveUp={questionIndex > 0 || index > 0}
+              canMoveDown={questionIndex < section.questions.length - 1 || index < sectionCount - 1}
               autoFocus={question.id === focusQuestionId}
               onChange={(nextQuestion) => setQuestions(replaceAt(section.questions, questionIndex, nextQuestion))}
               onAction={(action) => actOnQuestion(questionIndex, action)}

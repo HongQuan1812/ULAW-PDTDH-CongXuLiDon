@@ -147,6 +147,34 @@ export function moveItem<Item>(items: readonly Item[], from: number, to: number)
 }
 
 /**
+ * Đưa câu hỏi lên / xuống một bậc. Câu đầu phần đi lên thì sang cuối phần trên; câu cuối phần đi xuống thì sang đầu phần dưới.
+ * @param sections       các phần
+ * @param sectionIndex   vị trí phần chứa câu hỏi
+ * @param questionIndex  vị trí câu hỏi trong phần
+ * @param step           -1 đưa lên, 1 đưa xuống
+ * @returns              các phần mới; câu đầu của phần đầu đi lên, câu cuối của phần cuối đi xuống thì trả bản sao không đổi
+ */
+export function moveQuestion(sections: readonly FormSection[], sectionIndex: number, questionIndex: number, step: -1 | 1): FormSection[] {
+  const section = sections[sectionIndex]!;
+  const to = questionIndex + step;
+
+  // Còn trong phần: đổi chỗ trong phần
+  if (to >= 0 && to < section.questions.length) return replaceAt(sections, sectionIndex, { ...section, questions: moveItem(section.questions, questionIndex, to) });
+
+  // Ra khỏi phần: sang cuối phần trên hoặc đầu phần dưới
+  const targetIndex = sectionIndex + step;
+  const target = sections[targetIndex];
+  if (!target) return [...sections];
+  const question = section.questions[questionIndex]!;
+  const targetQuestions = step < 0 ? [...target.questions, question] : [question, ...target.questions];
+  return sections.map((current, i) => {
+    if (i === sectionIndex) return { ...current, questions: removeAt(current.questions, questionIndex) };
+    if (i === targetIndex) return { ...current, questions: targetQuestions };
+    return current;
+  });
+}
+
+/**
  * Nhân bản câu hỏi: bản sao có id mới, đứng ngay sau câu gốc.
  * @param questions  các câu hỏi của phần
  * @param index      vị trí câu gốc

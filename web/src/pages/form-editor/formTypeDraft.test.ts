@@ -6,6 +6,7 @@ import {
   duplicateQuestion,
   insertEmptyOption,
   moveItem,
+  moveQuestion,
   newFormTypeDraft,
   newQuestion,
   optionLimitList,
@@ -66,6 +67,29 @@ describe('bản soạn loại đơn', () => {
     expect(cleanPrefix('đơn')).toBe('DON');
     expect(cleanPrefix('abcdefg')).toBe('ABCDEFG');
     expect(cleanPrefix('Xét miễn học phần')).toBe('XETMIENHOC');
+  });
+});
+
+describe('đưa câu hỏi lên / xuống', () => {
+  const question = (id: string) => ({ ...newQuestion(), id });
+  const sections = [
+    { ...newFormTypeDraft().sections[0]!, id: 's1', questions: [question('a'), question('b')] },
+    { ...newFormTypeDraft().sections[0]!, id: 's2', questions: [question('c')] },
+  ];
+  const ids = (next: typeof sections) => next.map((section) => section.questions.map((q) => q.id));
+
+  it('trong phần thì đổi chỗ trong phần', () => {
+    expect(ids(moveQuestion(sections, 0, 0, 1))).toEqual([['b', 'a'], ['c']]);
+  });
+
+  it('câu cuối phần đi xuống thì sang đầu phần dưới, câu đầu phần đi lên thì sang cuối phần trên', () => {
+    expect(ids(moveQuestion(sections, 0, 1, 1))).toEqual([['a'], ['b', 'c']]);
+    expect(ids(moveQuestion(sections, 1, 0, -1))).toEqual([['a', 'b', 'c'], []]);
+  });
+
+  it('câu đầu của phần đầu, câu cuối của phần cuối thì không đổi', () => {
+    expect(ids(moveQuestion(sections, 0, 0, -1))).toEqual([['a', 'b'], ['c']]);
+    expect(ids(moveQuestion(sections, 1, 0, 1))).toEqual([['a', 'b'], ['c']]);
   });
 });
 

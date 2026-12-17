@@ -59,7 +59,7 @@ import { useFormInfoPanel } from '../form/FormInfoPanel';
 import { FormTypePreview } from './FormTypePreview';
 import { FormTypeStatsPanel } from './FormTypeStatsPanel';
 import { FormTypeVersionPanel, VERSION_PANEL_STORAGE_KEY, type VersionChoice } from './FormTypeVersionPanel';
-import { draftFromVersion, moveItem, sameDraft, newFormTypeDraft, newSection, removeAt, replaceAt, type FormTypeDraft } from './formTypeDraft';
+import { draftFromVersion, moveItem, moveQuestion, sameDraft, newFormTypeDraft, newSection, removeAt, replaceAt, type FormTypeDraft } from './formTypeDraft';
 import {
   discardTemplateChanges,
   discardUnsavedEdit,
@@ -788,6 +788,7 @@ function FormTypeEditor({ managed, requestedVersion }: FormTypeEditorProps) {
                   autoFocus={section.id === focusTarget.sectionId}
                   onChange={(nextSection) => setSections((sections) => replaceAt(sections, index, nextSection))}
                   onAction={(action) => actOnSection(index, action)}
+                  onMoveQuestion={(questionIndex, step) => setSections((sections) => moveQuestion(sections, index, questionIndex, step))}
                   onQuestionAdded={(questionId) => setFocusTarget({ sectionId: null, questionId })}
                 />
               ))}
