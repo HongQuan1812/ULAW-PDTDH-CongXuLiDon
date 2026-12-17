@@ -1,4 +1,4 @@
-/* Trang Thông tin cá nhân (bước 3): thẻ ảnh đại diện + họ tên (thông tin khác trong khung "Thông tin"),
+/* Trang Thông tin cá nhân (bước 3): ảnh đại diện + họ tên (thông tin khác trong khung "Thông tin": màn hình rộng là thẻ bên phải),
    dưới là lưới thẻ dẫn tới trang con "Đơn đã nộp" và "Đơn phụ trách" (chỉ vai trò được xử lí đơn). */
 import { useCallback, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router';
@@ -23,7 +23,7 @@ import { AccountDialog } from '../../features/accounts/AccountDialog';
 import { useAuth, useCan } from '../../features/auth/useAuth';
 import { PAGE_LABEL, PAGE_PATH, readPreviousPageLabel } from '../../app/paths';
 import { HANDLED_FORMS_SOURCE, MY_FORMS_SOURCE } from '../../api/forms';
-import { FormInfoSection, PanelSection, PanelSheet } from '../form/FormInfoPanel';
+import { FormInfoPanel, FormInfoSection, PANEL_TOGGLE_ICON, PanelSection, canOpenPanel, useFormInfoPanel, type FormInfoPanelState } from '../form/FormInfoPanel';
 import { DEADLINE_STATE_PARTS, FORM_STATUS_PARTS, FormBreakdown, FormTotal, ProfileGallery } from './ProfileGallery';
 import { NewFormButton } from './NewFormButton';
 import styles from './ProfilePage.module.css';
@@ -41,10 +41,17 @@ const LOAD_FAILED_TEXT = 'Không tải được thông tin cá nhân.';
  */
 export function ProfilePage() {
   const profileQuery = useMyProfile();
+  const studentsQuery = useMyStudents();
+  const setMainStudent = useSetMainStudent();
+  const { user } = useAuth();
+  const infoPanel = useProfileInfoPanel();
+  const [editOpen, setEditOpen] = useState(false);
+  const closeEdit = useCallback(() => setEditOpen(false), []);
   const canHandleForms = useCan('decide');
   const canSubmit = useCan('submit');
   const navigate = useNavigate();
   const previousPageLabel = readPreviousPageLabel(useLocation().state);
+  const profile = profileQuery.data;
 
   return (
     <div className={styles.page}>
@@ -56,55 +63,93 @@ export function ProfilePage() {
         <section className={styles.card}>
           <p className={styles.muted}>Đang tải thông tin…</p>
         </section>
-      ) : profileQuery.data ? (
-        <IdentityCard profile={profileQuery.data} />
+      ) : profile ? (
+        <IdentityHeader profile={profile} panel={infoPanel} onEdit={() => setEditOpen(true)} />
       ) : (
         <section className={`${styles.card} ${styles.errorCard}`}>
           <LoadError message={loadErrorMessage(profileQuery) ?? LOAD_FAILED_TEXT} />
           <RefreshButton query={profileQuery} label="thông tin cá nhân" />
         </section>
       )}
-      <ProfileGallery
-        profilePath={PAGE_PATH.profile}
-        profileLabel={PAGE_LABEL.profile}
-        tiles={[
-          {
-            subpage: 'submitted',
-            total: <FormTotal source={MY_FORMS_SOURCE} parts={FORM_STATUS_PARTS} />,
-            body: <FormBreakdown source={MY_FORMS_SOURCE} parts={FORM_STATUS_PARTS} />,
-            action: canSubmit && <NewFormButton previousPageLabel={PAGE_LABEL.profile} iconOnly />,
-          },
-          ...(canHandleForms
-            ? [
-                {
-                  subpage: 'handled' as const,
-                  total: <FormTotal source={HANDLED_FORMS_SOURCE} parts={DEADLINE_STATE_PARTS} />,
-                  body: <FormBreakdown source={HANDLED_FORMS_SOURCE} parts={DEADLINE_STATE_PARTS} />,
-                },
-              ]
-            : []),
-        ]}
-      />
+
+      <ProfileColumns
+        panel={infoPanel}
+        side={profile && (
+          <ProfileInfoPanel
+            panel={infoPanel}
+            profile={profile}
+            studentsQuery={studentsQuery}
+            setMainStudent={setMainStudent}
+            onEdit={() => setEditOpen(true)}
+            refreshButton={<RefreshButton query={profileQuery} label="thông tin cá nhân" size="small" onRefresh={() => studentsQuery.refetch()} />}
+          />
+        )}
+      >
+        <ProfileGallery
+          profilePath={PAGE_PATH.profile}
+          profileLabel={PAGE_LABEL.profile}
+          tiles={[
+            {
+              subpage: 'submitted',
+              total: <FormTotal source={MY_FORMS_SOURCE} parts={FORM_STATUS_PARTS} />,
+              body: <FormBreakdown source={MY_FORMS_SOURCE} parts={FORM_STATUS_PARTS} />,
+              action: canSubmit && <NewFormButton previousPageLabel={PAGE_LABEL.profile} iconOnly />,
+            },
+            ...(canHandleForms
+              ? [
+                  {
+                    subpage: 'handled' as const,
+                    total: <FormTotal source={HANDLED_FORMS_SOURCE} parts={DEADLINE_STATE_PARTS} />,
+                    body: <FormBreakdown source={HANDLED_FORMS_SOURCE} parts={DEADLINE_STATE_PARTS} />,
+                  },
+                ]
+              : []),
+          ]}
+        />
+      </ProfileColumns>
+
+      {profile && <AccountDialog open={editOpen} onClose={closeEdit} account={myAccount(user.id, profile)} />}
+    </div>
+  );
+}
+
+/** Khóa localStorage nhớ việc người dùng đã ẩn thẻ "Thông tin" (màn hình rộng); trang của mình và trang người khác dùng chung. */
+const PROFILE_PANEL_STORAGE_KEY = 'profileInfoPanel.hidden';
+
+/**
+ * Trạng thái ẩn / hiện khung "Thông tin" của trang thông tin (của mình hoặc người khác), cùng kiểu khung "Thông tin đơn".
+ * @returns  trạng thái và lệnh ẩn / hiện khung
+ */
+export function useProfileInfoPanel(): FormInfoPanelState {
+  return useFormInfoPanel(PROFILE_PANEL_STORAGE_KEY);
+}
+
+/**
+ * Bố cục dưới phần ảnh + họ tên: màn hình rộng có thẻ "Thông tin" ở cột bên phải (đang hiện); còn lại một cột.
+ * @param panel     trạng thái khung "Thông tin" (useFormInfoPanel)
+ * @param side      khung "Thông tin" (ProfileInfoPanel); chưa có hồ sơ thì bỏ trống
+ * @param children  nội dung cột chính: lưới thẻ
+ * @returns         khối hai cột (hoặc một cột)
+ */
+export function ProfileColumns({ panel, side, children }: { panel: FormInfoPanelState; side: ReactNode; children: ReactNode }) {
+  const withSide = !!side && !panel.isNarrow && panel.isOpen;
+  return (
+    <div className={`${styles.columns} ${withSide ? styles.withSide : ''}`}>
+      {children}
+      {side}
     </div>
   );
 }
 
 /**
- * Thẻ thông tin cá nhân: chỉ ảnh đại diện và họ tên.
- * Nút "Thông tin" mở khung gồm thông tin tài khoản và thông tin sinh viên (chọn MSSV chính);
- * nút "Sửa thông tin" mở hộp sửa tài khoản dùng chung (họ tên, CCCD, SĐT; Admin thấy thêm Vai trò, bị khóa).
- * @param profile  hồ sơ của mình
- * @returns        thẻ thông tin
+ * Phần đầu trang thông tin: ảnh đại diện, họ tên, cạnh tên là nút "Thông tin" (chỉ khi khung đang ẩn hoặc màn hình hẹp)
+ * và nút "Sửa thông tin" (mở hộp sửa tài khoản dùng chung: họ tên, CCCD, SĐT; Admin thấy thêm Vai trò, bị khóa).
+ * @param profile  hồ sơ đang xem
+ * @param panel    trạng thái khung "Thông tin" (useFormInfoPanel)
+ * @param onEdit   mở hộp sửa; bỏ trống = không được sửa, không có nút
+ * @returns        phần đầu trang
  */
-function IdentityCard({ profile }: { profile: Profile }) {
-  const [infoOpen, setInfoOpen] = useState(false);
-  const [editOpen, setEditOpen] = useState(false);
-  const closeEdit = useCallback(() => setEditOpen(false), []);
-  const profileQuery = useMyProfile();
-  const studentsQuery = useMyStudents();
-  const setMainStudent = useSetMainStudent();
-  const { user } = useAuth();
-
+export function IdentityHeader({ profile, panel, onEdit }: { profile: Profile; panel: FormInfoPanelState; onEdit?: () => void }) {
   return (
     <section className={styles.idCard}>
       <div className={styles.idHead}>
@@ -112,23 +157,11 @@ function IdentityCard({ profile }: { profile: Profile }) {
           <Avatar name={profile.name} size="xl" />
           <div className={styles.titleGroup}>
             <p className={styles.idName}>{profile.name}</p>
-            <InfoButton onClick={() => setInfoOpen(true)} />
-            <EditInfoButton onClick={() => setEditOpen(true)} />
+            {canOpenPanel(panel) && <InfoButton panel={panel} />}
+            {onEdit && <EditInfoButton onClick={onEdit} />}
           </div>
         </div>
       </div>
-
-      <ProfileInfoSheet
-        open={infoOpen}
-        onClose={() => setInfoOpen(false)}
-        profile={profile}
-        studentsQuery={studentsQuery}
-        setMainStudent={setMainStudent}
-        onEdit={() => setEditOpen(true)}
-        refreshButton={<RefreshButton query={profileQuery} label="thông tin cá nhân" size="small" onRefresh={() => studentsQuery.refetch()} />}
-      />
-
-      <AccountDialog open={editOpen} onClose={closeEdit} account={myAccount(user.id, profile)} />
     </section>
   );
 }
@@ -182,23 +215,22 @@ const PROFILE_SECTION_STORAGE_KEY = {
 } as const;
 
 /**
- * Khung "Thông tin" mở từ nút cùng tên ở thẻ thông tin, gồm các mục thu gọn được như khung "Thông tin đơn":
+ * Khung "Thông tin", cùng kiểu khung "Thông tin đơn" (FormInfoPanel): màn hình rộng là thẻ cột bên phải (› để ẩn, nút Thông tin
+ * cạnh họ tên để hiện lại); màn hình hẹp trượt ra khi bấm nút Thông tin. Gồm các mục thu gọn được:
  * Thông tin tài khoản (email, SĐT, CCCD che, bấm Hiện để xem đủ) và Thông tin sinh viên (các MSSV, chọn MSSV chính; dài thì cuộn riêng).
  * Thông tin sinh viên tải riêng: database trường lỗi thì chỉ mục đó báo lỗi (tải lại bằng nút ↻ cạnh tiêu đề khung);
  * tải xong mà không có MSSV nào (vd cán bộ) thì không có mục này.
- * @param open            đang mở hay không
- * @param onClose         đóng khung
+ * @param panel           trạng thái khung (useFormInfoPanel)
  * @param profile         hồ sơ đang xem: của mình hoặc của người khác
  * @param userId          id người được xem; bỏ trống = của chính mình (để lấy CCCD đầy đủ đúng người)
  * @param studentsQuery   kết quả useMyStudents / usePersonStudents
  * @param setMainStudent  lệnh lưu MSSV chính; null = chỉ xem
  * @param onEdit          mở hộp "Sửa thông tin" (nút Sửa ở mục Thông tin tài khoản); bỏ trống = không được sửa, không có nút
  * @param refreshButton   nút ↻ tải lại cả hồ sơ lẫn thông tin sinh viên, ngay bên phải tiêu đề khung
- * @returns               khung trượt
+ * @returns               khung (thẻ bên phải hoặc khung trượt), hoặc không gì khi đang ẩn ở màn hình rộng
  */
-export function ProfileInfoSheet({
-  open,
-  onClose,
+export function ProfileInfoPanel({
+  panel,
   profile,
   userId,
   studentsQuery,
@@ -206,8 +238,7 @@ export function ProfileInfoSheet({
   onEdit,
   refreshButton,
 }: {
-  open: boolean;
-  onClose: () => void;
+  panel: FormInfoPanelState;
   profile: Profile;
   userId?: string;
   studentsQuery: UseQueryResult<StudentsResponse>;
@@ -218,7 +249,7 @@ export function ProfileInfoSheet({
   const studentCount = studentsQuery.data?.students.length;
 
   return (
-    <PanelSheet open={open} onClose={onClose} title="Thông tin" titleAction={refreshButton}>
+    <FormInfoPanel panel={panel} title="Thông tin" titleAction={refreshButton}>
       <FormInfoSection
         title="Thông tin tài khoản"
         action={onEdit && (
@@ -239,11 +270,12 @@ export function ProfileInfoSheet({
         <PanelSection title="Thông tin sinh viên" count={studentCount} storageKey={PROFILE_SECTION_STORAGE_KEY.students} limitHeight>
           <StudentsLoadState studentsQuery={studentsQuery} />
           {studentsQuery.data && (
-            <StudentPicker studentsResponse={studentsQuery.data} setMainStudent={setMainStudent} onPicked={onClose} />
+            // màn hình hẹp: chọn xong thì đóng khung trượt; màn hình rộng: thẻ giữ nguyên
+            <StudentPicker studentsResponse={studentsQuery.data} setMainStudent={setMainStudent} onPicked={panel.isNarrow ? panel.closePanel : undefined} />
           )}
         </PanelSection>
       )}
-    </PanelSheet>
+    </FormInfoPanel>
   );
 }
 
@@ -270,17 +302,21 @@ function studentValue(student: StudentInfo, key: keyof StudentInfo): string {
 }
 
 /**
- * Nút "Thông tin" (chỉ icon) cạnh họ tên, mở khung thông tin tài khoản và thông tin sinh viên.
- * @param onClick  mở khung
- * @returns        nút
+ * Nút "Thông tin" (chỉ icon) cạnh họ tên: hiện khung thông tin tài khoản và thông tin sinh viên
+ * (màn hình rộng: hiện lại thẻ bên phải đã ẩn; màn hình hẹp: trượt khung ra).
+ * @param panel  trạng thái khung (useFormInfoPanel)
+ * @returns      nút
  */
-export function InfoButton({ onClick }: { onClick: () => void }) {
+function InfoButton({ panel }: { panel: FormInfoPanelState }) {
   return (
-    <Button className={styles.idIconButton} aria-haspopup="dialog" aria-label="Thông tin" title="Thông tin" onClick={onClick}>
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <rect x="3" y="4" width="18" height="16" rx="2" />
-        <path d="M15 4v16" />
-      </svg>
+    <Button
+      className={styles.idIconButton}
+      aria-haspopup={panel.isNarrow ? 'dialog' : undefined}
+      aria-label="Thông tin"
+      title="Thông tin"
+      onClick={panel.openPanel}
+    >
+      {PANEL_TOGGLE_ICON}
     </Button>
   );
 }
@@ -290,7 +326,7 @@ export function InfoButton({ onClick }: { onClick: () => void }) {
  * @param onClick  mở hộp sửa
  * @returns        nút
  */
-export function EditInfoButton({ onClick }: { onClick: () => void }) {
+function EditInfoButton({ onClick }: { onClick: () => void }) {
   return (
     <Button className={styles.idIconButton} aria-haspopup="dialog" aria-label="Sửa thông tin" title="Sửa thông tin" onClick={onClick}>
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -302,11 +338,11 @@ export function EditInfoButton({ onClick }: { onClick: () => void }) {
 
 /**
  * Danh sách mọi MSSV trong phần "Thông tin sinh viên" của khung Thông tin. MSSV chính có nhãn "Đang dùng";
- * bấm MSSV khác thì lưu làm MSSV chính, báo thành công rồi đóng khung.
+ * bấm MSSV khác thì lưu làm MSSV chính, báo thành công rồi đóng khung (khung trượt ở màn hình hẹp).
  * Không có lệnh lưu (người xem không được đổi MSSV chính của người khác) thì chỉ xem, các thẻ không bấm được.
  * @param studentsResponse  thông tin sinh viên đang xem (các MSSV và MSSV chính): của mình hoặc của người khác
  * @param setMainStudent    lệnh lưu MSSV chính (useSetMainStudent / useSetPersonMainStudent); null = chỉ xem
- * @param onPicked        gọi sau khi đã chọn xong (để đóng khung)
+ * @param onPicked        gọi sau khi đã chọn xong (để đóng khung trượt); bỏ trống = không làm gì
  * @returns               đoạn giới thiệu + danh sách MSSV
  */
 function StudentPicker({
@@ -316,22 +352,22 @@ function StudentPicker({
 }: {
   studentsResponse: StudentsResponse;
   setMainStudent: UseMutationResult<StudentsResponse, Error, SetMainStudentRequest> | null;
-  onPicked: () => void;
+  onPicked?: () => void;
 }) {
   const toast = useToast();
   const savingStudentId = setMainStudent?.isPending ? setMainStudent.variables?.studentId : undefined;
 
-  // Bấm MSSV đang dùng thì chỉ đóng khung; MSSV khác thì lưu lên máy chủ
+  // Bấm MSSV đang dùng thì chỉ đóng khung (khung trượt); MSSV khác thì lưu lên máy chủ
   const pick = async (studentId: string) => {
     if (!setMainStudent) return;
     if (studentId === studentsResponse.mainStudentId) {
-      onPicked();
+      onPicked?.();
       return;
     }
     try {
       await setMainStudent.mutateAsync({ studentId });
       toast(MAIN_STUDENT_MESSAGES[200](studentId), 'success');
-      onPicked();
+      onPicked?.();
     } catch (error) {
       toast(error instanceof Error ? error.message : MAIN_STUDENT_MESSAGES[422], 'error');
     }
