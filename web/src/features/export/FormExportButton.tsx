@@ -87,7 +87,7 @@ export function FormExportButton({ form, className }: { form: FormDetail; classN
         Xuất đơn
       </Button>
 
-      <Modal open={dialogOpen} onClose={() => setDialogOpen(false)} title="Chọn mẫu xuất đơn" showCloseButton className={styles.dialog}>
+      <Modal open={dialogOpen} onClose={() => setDialogOpen(false)} title="Chọn mẫu xuất đơn" className={styles.dialog}>
         <p className={styles.dialogHint}>
           Hệ thống đối chiếu mã trong mỗi mẫu với các câu hỏi của đơn <b>{form.code}</b>. Mã nào đơn không có sẽ để trống trong file.
         </p>

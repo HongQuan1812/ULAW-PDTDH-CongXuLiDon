@@ -8,6 +8,8 @@ export interface KeptForm {
   id: number;
   title: string;
   className: string | undefined;
+  /** true: không có nút × (hộp bắt buộc điền) */
+  hideCloseButton: boolean;
   children: ReactNode;
   /** nơi mở hộp đóng hộp */
   onClose: () => void;
@@ -52,7 +54,7 @@ export const nextFormId = () => (lastId += 1);
  * @param id       id hộp
  * @param content  tiêu đề, nội dung, cách đóng
  */
-export function showForm(id: number, content: Pick<KeptForm, 'title' | 'className' | 'children' | 'onClose'>) {
+export function showForm(id: number, content: Pick<KeptForm, 'title' | 'className' | 'hideCloseButton' | 'children' | 'onClose'>) {
   if (forms.some((form) => form.id === id)) change(id, content);
   else setForms([...forms, { id, ...content, attached: true, state: 'editing', problem: null }]);
 }

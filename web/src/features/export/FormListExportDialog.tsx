@@ -170,7 +170,7 @@ export function FormListExportDialog({
 
   return (
     <>
-      <Modal open={open} onClose={onClose} title={FORM_LIST_EXPORT_TITLE} showCloseButton className={styles.dialog}>
+      <Modal open={open} onClose={onClose} title={FORM_LIST_EXPORT_TITLE} className={styles.dialog}>
         <div className={styles.filters}>
           <label className={styles.filterField}>
             <span>Phiên bản</span>

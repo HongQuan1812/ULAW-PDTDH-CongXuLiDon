@@ -53,7 +53,7 @@ export function SubmitLinkDialog({
   };
 
   return (
-    <Modal open={open} onClose={onClose} title={SUBMIT_LINK_TITLE} showCloseButton className={styles.dialog}>
+    <Modal open={open} onClose={onClose} title={SUBMIT_LINK_TITLE} className={styles.dialog}>
       <p className={styles.hint}>
         Gửi link này cho người nộp đơn. Bấm vào là mở thẳng trang soạn đơn; chưa đăng nhập thì đăng nhập xong sẽ quay lại đúng trang này.
       </p>

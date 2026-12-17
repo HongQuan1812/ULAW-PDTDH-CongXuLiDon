@@ -14,6 +14,8 @@ interface FormModalProps {
   onClose: () => void;
   title: string;
   className?: string;
+  /** true: không có nút × (hộp bắt buộc điền) */
+  hideCloseButton?: boolean;
   /** nội dung khi đang mở; close: đóng hộp (nút Hủy) */
   children: (close: () => void) => ReactNode;
 }
@@ -23,14 +25,14 @@ interface FormModalProps {
  * @param props  xem FormModalProps
  * @returns      không vẽ gì ở đây (FormModalHost vẽ)
  */
-export function FormModal({ open, onClose, title, className, children }: FormModalProps) {
+export function FormModal({ open, onClose, title, className, hideCloseButton = false, children }: FormModalProps) {
   const idRef = useRef<number | null>(null);
 
   // Mở, vẽ lại: đưa nội dung mới nhất cho nơi vẽ; đóng: bỏ (đang gửi thì nơi vẽ giữ)
   useLayoutEffect(() => {
     if (open) {
       const id = (idRef.current ??= nextFormId());
-      showForm(id, { title, className, children: children(() => closeForm(id)), onClose });
+      showForm(id, { title, className, hideCloseButton, children: children(() => closeForm(id)), onClose });
     } else if (idRef.current !== null) {
       detachForm(idRef.current);
       idRef.current = null;
@@ -65,9 +67,9 @@ export function useSendForm(): (submit: () => void) => void {
 export function FormModalHost() {
   const forms = useKeptForms();
   useEffect(() => dropAllForms, []);
-  return forms.map(({ id, title, className, children, state, problem }) => (
+  return forms.map(({ id, title, className, hideCloseButton, children, state, problem }) => (
     <FormIdContext key={id} value={id}>
-      <Modal open={state !== 'sending'} keep onClose={() => closeForm(id)} title={title} className={className}>
+      <Modal open={state !== 'sending'} keep onClose={() => closeForm(id)} title={title} className={className} hideCloseButton={hideCloseButton}>
         {problem && (
           <p className={styles.problem} role="alert">
             Chưa lưu được: {problem} Nội dung đã soạn vẫn còn, bấm lưu để gửi lại.

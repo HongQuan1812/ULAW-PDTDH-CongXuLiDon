@@ -12,7 +12,7 @@ import styles from './Modal.module.css';
  * @param onClose   gọi khi người dùng muốn đóng
  * @param title            tiêu đề hộp thoại
  * @param keep             đang đóng thì ẩn đi, giữ nguyên nội dung (FormModalHost); không có: bỏ hẳn
- * @param showCloseButton  true thì có nút × cạnh tiêu đề (cho hộp thoại không có nút Hủy / Đóng ở dưới)
+ * @param hideCloseButton  true thì không có nút × cạnh tiêu đề (hộp bắt buộc điền, không cho đóng)
  * @param className        class thêm cho khung hộp thoại, vd để rộng hơn
  * @param children         nội dung hộp thoại
  * @returns         hộp thoại, hoặc không gì cả khi đang đóng
@@ -22,7 +22,7 @@ export function Modal({
   onClose,
   title,
   keep = false,
-  showCloseButton = false,
+  hideCloseButton = false,
   className = '',
   children,
 }: {
@@ -30,7 +30,7 @@ export function Modal({
   onClose: () => void;
   title: string;
   keep?: boolean;
-  showCloseButton?: boolean;
+  hideCloseButton?: boolean;
   className?: string;
   children: ReactNode;
 }) {
@@ -72,15 +72,15 @@ export function Modal({
         aria-modal="true"
         aria-labelledby={titleId}
       >
-        {showCloseButton ? (
+        {hideCloseButton ? (
+          <h2 id={titleId}>{title}</h2>
+        ) : (
           <div className={styles.head}>
             <h2 id={titleId}>{title}</h2>
             <button type="button" className={styles.closeButton} aria-label="Đóng" onClick={onClose}>
               <CloseIcon />
             </button>
           </div>
-        ) : (
-          <h2 id={titleId}>{title}</h2>
         )}
         {children}
       </div>

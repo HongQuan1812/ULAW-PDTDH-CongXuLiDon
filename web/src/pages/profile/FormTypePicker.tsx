@@ -33,7 +33,7 @@ interface FormTypePickerProps {
  */
 export function FormTypePicker({ open, onClose, formTypes, loadError, applicantId, previousPageLabel }: FormTypePickerProps) {
   return (
-    <Modal open={open} onClose={onClose} title="Chọn loại đơn" showCloseButton className={styles.modal}>
+    <Modal open={open} onClose={onClose} title="Chọn loại đơn" className={styles.modal}>
       {formTypes ? (
         <FormTypeList formTypes={formTypes} applicantId={applicantId} previousPageLabel={previousPageLabel} />
       ) : loadError ? (

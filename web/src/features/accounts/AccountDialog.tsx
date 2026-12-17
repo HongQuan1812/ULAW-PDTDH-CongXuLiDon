@@ -2,7 +2,7 @@
    - nút "Sửa thông tin" ở trang Thông tin cá nhân (tài khoản của mình)
    - nút "+ Tạo tài khoản" và nút Sửa ở trang Quản lí tài khoản
    - nút "Sửa thông tin" ở trang thông tin người khác (quyền editApplicant)
-   - hộp "Bổ sung thông tin" tự hiện khi hồ sơ của mình thiếu ô bắt buộc (RequiredProfilePrompt): không có nút Đóng, có nút Đăng xuất
+   - hộp "Bổ sung thông tin" tự hiện khi hồ sơ của mình thiếu ô bắt buộc (RequiredProfilePrompt): không có nút ×, có nút Đăng xuất
    Hộp thay đổi theo VAI TRÒ người đang dùng, không theo trang: có quyền manageAccounts (Admin) thì có phần Vai trò
    (vai trò của chính mình bị khóa); vai trò khác không thấy phần Vai trò.
    Tạo: họ tên, email trường, vai trò bắt buộc; CCCD, SĐT không bắt buộc (người dùng tự điền khi đăng nhập lần đầu).
@@ -53,11 +53,11 @@ interface AccountDialogProps {
   open: boolean;
   /** Tài khoản cần sửa; null = tạo tài khoản mới */
   account: Account | null;
-  /** Gọi khi đóng (bấm Đóng, Esc, nền mờ, hoặc lưu xong) */
+  /** Gọi khi đóng (bấm ×, Esc, nền mờ, hoặc lưu xong) */
   onClose: () => void;
   /** Gọi sau khi tạo xong, kèm tài khoản vừa tạo (để bảng hiện tài khoản đó). Chỉ cần khi có thể tạo mới */
   onCreated?: (account: Account) => void;
-  /** true: hộp "Bổ sung thông tin" bắt buộc điền (tài khoản của mình), không có nút Đóng */
+  /** true: hộp "Bổ sung thông tin" bắt buộc điền (tài khoản của mình), không có nút × */
   required?: boolean;
 }
 
@@ -81,24 +81,20 @@ export function AccountDialog({ open, account, onClose, onCreated, required = fa
   const cccdReady = !hasCccd || fullCccdQuery.isSuccess;
 
   return (
-    <FormModal open={open} onClose={onClose} title={required ? 'Bổ sung thông tin' : account ? 'Sửa thông tin tài khoản' : 'Tạo tài khoản mới'}>
-      {(close) => cccdReady ? (
+    <FormModal open={open} onClose={onClose} title={required ? 'Bổ sung thông tin' : account ? 'Sửa thông tin tài khoản' : 'Tạo tài khoản mới'}
+      hideCloseButton={required}
+    >
+      {() => cccdReady ? (
         <AccountForm
           key={account?.id ?? 'new'}
           account={account}
           isMine={isMine}
           fullCccd={hasCccd ? (fullCccdQuery.data?.cccd ?? '') : ''}
-          onClose={close}
           onCreated={onCreated}
           required={required}
         />
       ) : fullCccdError ? (
-        <>
-          <LoadError message={`${fullCccdError} Đóng hộp này rồi mở lại để tải lại.`} />
-          <div className={styles.actions}>
-            <Button onClick={close}>Đóng</Button>
-          </div>
-        </>
+        <LoadError message={`${fullCccdError} Đóng hộp này rồi mở lại để tải lại.`} />
       ) : (
         <p className={styles.muted}>Đang tải…</p>
       )}
@@ -111,23 +107,20 @@ export function AccountDialog({ open, account, onClose, onCreated, required = fa
  * @param account    tài khoản cần sửa; null = tạo mới
  * @param isMine     tài khoản đang sửa là của người đang đăng nhập
  * @param fullCccd   số CCCD đầy đủ hiện tại; "" nếu chưa có hoặc tạo mới
- * @param onClose    gọi khi bấm Đóng
  * @param onCreated  gọi sau khi tạo xong (không bắt buộc)
- * @param required   hộp "Bổ sung thông tin" bắt buộc: không có nút Đóng, thay bằng Đăng xuất
+ * @param required   hộp "Bổ sung thông tin" bắt buộc: chưa sửa thì có nút Đăng xuất
  * @returns          form
  */
 function AccountForm({
   account,
   isMine,
   fullCccd,
-  onClose,
   onCreated,
   required,
 }: {
   account: Account | null;
   isMine: boolean;
   fullCccd: string;
-  onClose: () => void;
   onCreated?: (account: Account) => void;
   required: boolean;
 }) {
@@ -300,26 +293,24 @@ function AccountForm({
         </fieldset>
       )}
 
-      {/* Góc dưới bên phải: chưa nhập / chưa sửa thì nút Đóng; đã nhập thì thay bằng Bỏ thay đổi · Tạo tài khoản / Lưu thay đổi.
-          Hộp bắt buộc: không có Đóng, chưa sửa thì Đăng xuất; luôn có nút Lưu thay đổi */}
-      <div className={styles.actions}>
-        {isDirty ? (
-          <Button variant="ghost" onClick={discardChanges}>
-            Bỏ thay đổi
-          </Button>
-        ) : required ? (
-          <Button variant="ghost" disabled={logout.isPending} onClick={logout.logOut}>
-            Đăng xuất
-          </Button>
-        ) : (
-          <Button onClick={onClose}>Đóng</Button>
-        )}
-        {(isDirty || required) && (
+      {/* Góc dưới bên phải: chưa nhập / chưa sửa thì không có nút (đóng bằng × ở góc trên); đã nhập thì Bỏ thay đổi · Tạo tài khoản / Lưu thay đổi.
+          Hộp bắt buộc: không có ×, chưa sửa thì Đăng xuất; luôn có nút Lưu thay đổi */}
+      {(isDirty || required) && (
+        <div className={styles.actions}>
+          {isDirty ? (
+            <Button variant="ghost" onClick={discardChanges}>
+              Bỏ thay đổi
+            </Button>
+          ) : (
+            <Button variant="ghost" disabled={logout.isPending} onClick={logout.logOut}>
+              Đăng xuất
+            </Button>
+          )}
           <Button variant="primary" type="submit">
             {account ? 'Lưu thay đổi' : 'Tạo tài khoản'}
           </Button>
-        )}
-      </div>
+        </div>
+      )}
     </form>
   );
 }
