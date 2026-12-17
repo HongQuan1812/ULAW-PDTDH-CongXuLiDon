@@ -60,6 +60,16 @@ export function newFormTypeDraft(): FormTypeDraft {
 }
 
 /**
+ * Bản sao để tạo loại đơn mới từ khung loại đơn cũ: giữ mô tả, các phần, câu hỏi; tên thêm "(bản sao)",
+ * mã đơn để trống (mỗi loại đơn một mã), trạng thái Nháp.
+ * @param draft  bản soạn của phiên bản đang xem
+ * @returns      bản soạn của loại đơn mới
+ */
+export function copyFormTypeDraft(draft: FormTypeDraft): FormTypeDraft {
+  return { ...structuredClone(draft), name: `${draft.name} (bản sao)`, prefix: '', status: 'draft' };
+}
+
+/**
  * Hai bản soạn có cùng nội dung không (không tính thứ tự khóa trong đối tượng, bỏ qua khóa mang giá trị undefined).
  * @param firstDraft   bản thứ nhất
  * @param secondDraft  bản thứ hai
@@ -144,6 +154,48 @@ export function moveItem<Item>(items: readonly Item[], from: number, to: number)
   const [moved] = next.splice(from, 1);
   next.splice(to, 0, moved!);
   return next;
+}
+
+/**
+ * Khóa nháy (lib/flash.ts) của một phần trong trình soạn, để phần vừa đưa lên / xuống nháy lên.
+ * @param sectionId  id phần
+ * @returns          vd 'phan:s1'
+ */
+export const sectionFlashKey = (sectionId: string) => `phan:${sectionId}`;
+
+/**
+ * Khóa nháy (lib/flash.ts) của một câu hỏi trong trình soạn, để câu vừa đưa lên / xuống (kể cả sang phần khác) nháy lên.
+ * @param questionId  id câu hỏi
+ * @returns           vd 'cau-hoi:q1'
+ */
+export const questionFlashKey = (questionId: string) => `cau-hoi:${questionId}`;
+
+/**
+ * Đưa câu hỏi lên / xuống một bậc. Câu đầu phần đi lên thì sang cuối phần trên; câu cuối phần đi xuống thì sang đầu phần dưới.
+ * @param sections       các phần
+ * @param sectionIndex   vị trí phần chứa câu hỏi
+ * @param questionIndex  vị trí câu hỏi trong phần
+ * @param step           -1 đưa lên, 1 đưa xuống
+ * @returns              các phần mới; câu đầu của phần đầu đi lên, câu cuối của phần cuối đi xuống thì trả bản sao không đổi
+ */
+export function moveQuestion(sections: readonly FormSection[], sectionIndex: number, questionIndex: number, step: -1 | 1): FormSection[] {
+  const section = sections[sectionIndex]!;
+  const to = questionIndex + step;
+
+  // Còn trong phần: đổi chỗ trong phần
+  if (to >= 0 && to < section.questions.length) return replaceAt(sections, sectionIndex, { ...section, questions: moveItem(section.questions, questionIndex, to) });
+
+  // Ra khỏi phần: sang cuối phần trên hoặc đầu phần dưới
+  const targetIndex = sectionIndex + step;
+  const target = sections[targetIndex];
+  if (!target) return [...sections];
+  const question = section.questions[questionIndex]!;
+  const targetQuestions = step < 0 ? [...target.questions, question] : [question, ...target.questions];
+  return sections.map((current, i) => {
+    if (i === sectionIndex) return { ...current, questions: removeAt(current.questions, questionIndex) };
+    if (i === targetIndex) return { ...current, questions: targetQuestions };
+    return current;
+  });
 }
 
 /**

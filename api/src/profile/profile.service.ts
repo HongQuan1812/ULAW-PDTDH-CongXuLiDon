@@ -9,6 +9,7 @@ import {
   type StudentsResponse,
   type UpdateProfileRequest,
 } from '@ulaw/shared';
+import { fromOptionalDbDate, toDbDate } from '../common/db-dates';
 import { PrismaService } from '../common/prisma.service';
 import type { User } from '../generated/prisma/client';
 import { StudentDirectoryService } from '../student-directory/student-directory.service';
@@ -42,7 +43,14 @@ export class ProfileService {
    * @returns     hồ sơ theo ProfileSchema
    */
   toProfile(user: User): Profile {
-    return { name: user.name, email: user.email, role: user.role, phone: user.phone, maskedCccd: maskCccd(user.cccd) };
+    return {
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      birthDate: fromOptionalDbDate(user.birthDate),
+      phone: user.phone,
+      maskedCccd: maskCccd(user.cccd),
+    };
   }
 
   /**
@@ -97,7 +105,7 @@ export class ProfileService {
   }
 
   /**
-   * Lưu họ tên, CCCD, SĐT và đánh dấu đã bổ sung thông tin.
+   * Lưu họ tên, ngày sinh, CCCD, SĐT và đánh dấu đã bổ sung thông tin.
    * @param userId        id người dùng
    * @param profileInput  dữ liệu đã kiểm tra; CCCD, SĐT rỗng nghĩa là không có
    * @returns             phiên mới; null nếu CCCD vừa bị tài khoản khác chiếm (hai người lưu cùng lúc)
@@ -106,7 +114,13 @@ export class ProfileService {
     try {
       const user = await this.prisma.user.update({
         where: { id: userId },
-        data: { name: profileInput.name, cccd: profileInput.cccd || null, phone: profileInput.phone || null, completed: true },
+        data: {
+          name: profileInput.name,
+          birthDate: toDbDate(profileInput.birthDate),
+          cccd: profileInput.cccd || null,
+          phone: profileInput.phone || null,
+          completed: true,
+        },
       });
       return { user: { id: user.id, email: user.email, name: user.name }, role: user.role, profileCompleted: user.completed };
     } catch (error) {

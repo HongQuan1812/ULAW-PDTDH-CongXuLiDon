@@ -1,4 +1,6 @@
-/* Kiểm tra dữ liệu hồ sơ cá nhân: họ tên, CCCD, số điện thoại, email (khi tạo tài khoản). */
+/* Kiểm tra dữ liệu hồ sơ cá nhân: họ tên, ngày sinh, CCCD, số điện thoại, email (khi tạo tài khoản). */
+import { isCalendarDate } from '../api-contract/holidays';
+import { vietnamTimeOf } from '../business-rules/forms--deadlines';
 import { SCHOOL_EMAIL_DOMAINS } from './auth';
 
 /* ---------- Họ tên, CCCD, số điện thoại ---------- */
@@ -10,12 +12,28 @@ export const VALIDATION_MESSAGES = {
   schoolEmail: `Chỉ dùng email trường (@${SCHOOL_EMAIL_DOMAINS[0]}).`,
   cccd: 'Số CCCD gồm đúng 12 chữ số và bắt đầu bằng 0.',
   phone: 'Số điện thoại gồm 10 chữ số, bắt đầu bằng 03, 05, 07, 08 hoặc 09.',
+  phoneRequired: 'Nhập số điện thoại.',
+  birthDate: 'Nhập ngày sinh có thật (ngày/tháng/năm), từ năm 1900, không sau hôm nay.',
+  birthDateRequired: 'Nhập ngày sinh.',
 } as const;
 
 /** CCCD: đúng 12 chữ số, bắt đầu bằng 0. */
 export const CCCD_PATTERN = /^0\d{11}$/;
 /** Số điện thoại: 10 chữ số, bắt đầu bằng 03, 05, 07, 08 hoặc 09. */
 export const PHONE_PATTERN = /^0(3|5|7|8|9)\d{8}$/;
+
+/** Ngày sinh sớm nhất nhận. */
+const MIN_BIRTH_DATE = '1900-01-01';
+
+/**
+ * Kiểm tra ngày sinh.
+ * @param birthDate  ngày 'YYYY-MM-DD'
+ * @param today      hôm nay theo giờ Việt Nam 'YYYY-MM-DD'; bỏ trống = hôm nay thật
+ * @returns          true nếu là ngày có thật, từ 01/01/1900, không sau hôm nay
+ */
+export function isBirthDate(birthDate: string, today = vietnamTimeOf(new Date()).slice(0, 10)): boolean {
+  return isCalendarDate(birthDate) && birthDate >= MIN_BIRTH_DATE && birthDate <= today;
+}
 
 /**
  * Kiểm tra họ và tên đã đầy đủ chưa.

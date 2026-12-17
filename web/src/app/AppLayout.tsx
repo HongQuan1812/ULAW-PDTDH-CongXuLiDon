@@ -16,6 +16,7 @@ import { ScrollToTopButton } from '../components/ScrollToTopButton';
 import { AccountMenu } from './AccountMenu';
 import { DemoRoleSwitch } from '../features/auth/DemoRoleSwitch';
 import { useLogoutAction } from '../features/auth/useLogoutAction';
+import { RequiredProfilePrompt } from '../features/accounts/RequiredProfilePrompt';
 import { FormModalHost } from '../features/undo/FormModal';
 import { SHOW_DEMO } from '../lib/env';
 import { useCloseOnEscape } from '../lib/useCloseOnEscape';
@@ -242,6 +243,8 @@ export function AppLayout() {
       {/* cuộn xuống sâu thì hiện nút lên đầu trang, mọi trang */}
       <ScrollToTopButton />
       <FormModalHost />
+      {/* hồ sơ còn thiếu ô bắt buộc: hộp Bổ sung thông tin tự hiện ở mọi trang */}
+      <RequiredProfilePrompt />
 
     </div>
   );

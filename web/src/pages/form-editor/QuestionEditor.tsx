@@ -2,6 +2,7 @@
    (số thứ tự · loại câu hỏi · Bắt buộc · nút đưa lên / xuống / nhân bản / xóa), các ô có nhãn,
    khối cài đặt riêng theo loại câu hỏi, công tắc Bắt buộc trả lời và ô "Mã dùng trong file Word".
    Khối thông báo chỉ có nội dung (soạn như Notion) và màu nền. */
+import { useRef } from 'react';
 import {
   FORM_TYPE_ISSUE_TARGET,
   INFO_BLOCK_COLORS,
@@ -21,7 +22,8 @@ import { Switch } from '../../components/Switch';
 import { GrowingTextarea } from '../../features/form-renderer/GrowingTextarea';
 import { useDraftIssues } from './draftIssues';
 import { IconButton } from '../../components/IconButton';
-import { changeQuestionType } from './formTypeDraft';
+import { FLASH_CLASS, useFlashing } from '../../lib/flash';
+import { changeQuestionType, questionFlashKey } from './formTypeDraft';
 import { QuestionSettings } from './QuestionSettings';
 import styles from './FormTypeEditor.module.css';
 
@@ -32,8 +34,10 @@ interface QuestionEditorProps {
   question: Question;
   /** Vị trí trong phần, đếm từ 0 */
   index: number;
-  /** Số câu hỏi của phần, để khóa nút đưa xuống ở câu cuối */
-  questionCount: number;
+  /** Đưa lên được (không phải câu đầu tiên của phần đầu tiên) */
+  canMoveUp: boolean;
+  /** Đưa xuống được (không phải câu cuối cùng của phần cuối cùng) */
+  canMoveDown: boolean;
   /** Đưa con trỏ vào ô nội dung ngay khi hiện (câu hỏi vừa thêm) */
   autoFocus: boolean;
   onChange: (nextQuestion: Question) => void;
@@ -45,20 +49,24 @@ interface QuestionEditorProps {
  * @param props  xem QuestionEditorProps
  * @returns      khung câu hỏi
  */
-export function QuestionEditor({ question, index, questionCount, autoFocus, onChange, onAction }: QuestionEditorProps) {
+export function QuestionEditor({ question, index, canMoveUp, canMoveDown, autoFocus, onChange, onAction }: QuestionEditorProps) {
   const isInfo = question.type === 'info';
   const required = 'required' in question && question.required;
   const invalidTargets = useDraftIssues();
 
+  // Vừa đưa lên / xuống thì nháy và cuộn tới (sang phần khác thì khung vẽ lại ở chỗ mới)
+  const boxRef = useRef<HTMLDivElement>(null);
+  const flashing = useFlashing(questionFlashKey(question.id), boxRef);
+
   return (
-    <div className={`${styles.question} ${isInfo ? styles.infoBlock : ''}`}>
+    <div ref={boxRef} className={`${styles.question} ${styles.flashScrollTarget} ${isInfo ? styles.infoBlock : ''} ${flashing ? FLASH_CLASS : ''}`}>
       <div className={styles.questionHead}>
         <span className={styles.questionNumber}>{isInfo ? 'Khối thông báo' : `Câu hỏi ${index + 1}`}</span>
         {!isInfo && <span className={styles.badge}>{QUESTION_TYPE_LABEL[question.type]}</span>}
         {required && <span className={styles.requiredBadge}>Bắt buộc</span>}
         <div className={styles.iconActions}>
-          <IconButton icon="up" label="Đưa câu hỏi lên" disabled={index === 0} onClick={() => onAction('moveUp')} />
-          <IconButton icon="down" label="Đưa câu hỏi xuống" disabled={index === questionCount - 1} onClick={() => onAction('moveDown')} />
+          <IconButton icon="up" label="Đưa câu hỏi lên" disabled={!canMoveUp} onClick={() => onAction('moveUp')} />
+          <IconButton icon="down" label="Đưa câu hỏi xuống" disabled={!canMoveDown} onClick={() => onAction('moveDown')} />
           <IconButton icon="copy" label="Nhân bản câu hỏi" onClick={() => onAction('duplicate')} />
           <IconButton icon="delete" label="Xóa câu hỏi" onClick={() => onAction('delete')} />
         </div>

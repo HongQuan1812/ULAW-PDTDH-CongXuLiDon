@@ -2,7 +2,7 @@
    Frontend và backend cùng theo file này. */
 import { z } from 'zod';
 import { ROLE_IDS } from '../aux-schema/accounts--roles';
-import { CCCD_PATTERN, PHONE_PATTERN, VALIDATION_MESSAGES, isFullName } from '../validators';
+import { CCCD_PATTERN, PHONE_PATTERN, VALIDATION_MESSAGES, isBirthDate, isFullName } from '../validators';
 
 /* ---------- Đường dẫn (phần sau /api) ---------- */
 
@@ -91,13 +91,18 @@ export function profileMainStudentPath(userId: string): string {
 /* ---------- Dữ liệu gửi / nhận ---------- */
 
 /**
- * Body của PUT /profile/me. Họ và tên bắt buộc; CCCD và số điện thoại không bắt buộc
- * (gửi chuỗi rỗng "" nếu không có), có nhập thì phải đúng định dạng. Các ô được cắt khoảng trắng đầu và cuối.
+ * Body của PUT /profile/me (Bổ sung thông tin lần đầu, Sửa thông tin của mình). Họ và tên, ngày sinh ('YYYY-MM-DD'), số điện thoại bắt buộc;
+ * CCCD không bắt buộc (gửi chuỗi rỗng "" nếu không có), có nhập thì phải đúng định dạng. Các ô được cắt khoảng trắng đầu và cuối.
  */
 export const UpdateProfileRequestSchema = z.object({
   name: z.string().trim().refine(isFullName, VALIDATION_MESSAGES.fullName),
+  birthDate: z
+    .string()
+    .trim()
+    .min(1, { message: VALIDATION_MESSAGES.birthDateRequired, abort: true })
+    .refine((birthDate) => isBirthDate(birthDate), VALIDATION_MESSAGES.birthDate),
   cccd: z.string().trim().refine((cccdText) => cccdText === '' || CCCD_PATTERN.test(cccdText), VALIDATION_MESSAGES.cccd),
-  phone: z.string().trim().refine((phoneText) => phoneText === '' || PHONE_PATTERN.test(phoneText), VALIDATION_MESSAGES.phone),
+  phone: z.string().trim().min(1, { message: VALIDATION_MESSAGES.phoneRequired, abort: true }).regex(PHONE_PATTERN, VALIDATION_MESSAGES.phone),
 });
 export type UpdateProfileRequest = z.infer<typeof UpdateProfileRequestSchema>;
 
@@ -132,6 +137,8 @@ export const ProfileSchema = z.object({
   email: z.string(),
   /** vai trò của tài khoản (vd để biết có mục "Đơn phụ trách" không) */
   role: z.enum(ROLE_IDS),
+  /** 'YYYY-MM-DD'; null = chưa có */
+  birthDate: z.string().nullable(),
   /** null = chưa có */
   phone: z.string().nullable(),
   /** vd "079•••••1234"; null = chưa có CCCD */

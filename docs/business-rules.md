@@ -11,10 +11,14 @@ tệp này nói luật đó để làm gì và trỏ tới chỗ khai báo. Hai 
   Email ngoài danh sách: không tạo tài khoản, không tạo phiên, trang Đăng nhập báo `AUTH_MESSAGES[403]`.
 - **Email trường chưa có tài khoản** đăng nhập lần đầu: tự tạo tài khoản vai trò **Người nộp đơn**, họ tên để trống
   (không lấy từ Google), chưa bổ sung thông tin: người dùng tự nhập họ tên ở màn Bổ sung thông tin. Muốn ai là Người xử lí đơn / Admin thì Admin đổi vai trò, hoặc tạo tài khoản trước ở Quản lí tài khoản.
-- **Lần đầu đăng nhập:** chỉ **Họ và tên** bắt buộc. CCCD và số điện thoại không bắt buộc; có nhập thì phải đúng định dạng.
-  Bỏ trống thì hiện "—", bổ sung sau bằng nút Sửa thông tin.
+- **Lần đầu đăng nhập:** **Họ và tên**, **ngày sinh** và **số điện thoại** bắt buộc. CCCD không bắt buộc; có nhập thì phải đúng định dạng.
+  Bỏ trống thì hiện "—", bổ sung sau bằng nút Sửa thông tin. Sửa thông tin của mình cũng bắt buộc ngày sinh, số điện thoại (cùng PUT /profile/me);
+  Admin tạo, sửa tài khoản người khác thì ngày sinh, số điện thoại không bắt buộc (người đó tự điền khi đăng nhập lần đầu).
+  Đã vào cổng mà hồ sơ của mình còn thiếu họ tên, ngày sinh hoặc số điện thoại (vd tài khoản có từ trước khi các ô này bắt buộc):
+  hộp **Bổ sung thông tin** tự hiện ở mọi trang, không đóng được (chỉ Lưu hoặc Đăng xuất) cho tới khi lưu xong.
 - **Kiểm tra thông tin tài khoản** (`shared/src/validators/profile.ts`): họ tên ít nhất 2 chữ; email là email trường, chưa tài khoản nào dùng;
-  CCCD (nếu có) đúng 12 số, bắt đầu bằng 0, không trùng; SĐT (nếu có) đúng định dạng.
+  ngày sinh (nếu có, bắt buộc khi tự điền thông tin của mình) là ngày có thật, từ 01/01/1900, không sau hôm nay;
+  CCCD (nếu có) đúng 12 số, bắt đầu bằng 0, không trùng; SĐT (nếu có, bắt buộc khi tự điền thông tin của mình) đúng định dạng.
 - **Email không đổi được sau khi tạo**: email là tài khoản Google để đăng nhập.
 - **Đơn lưu theo id tài khoản**, không chép tên, email vào đơn. Đổi tên cán bộ thì tên mới hiện ở mọi đơn họ tiếp nhận / xử lí.
 - **CCCD là dữ liệu nhạy cảm**: mặc định trả về dạng che; chỉ trả số đầy đủ khi người dùng có quyền và yêu cầu (nút Hiện CCCD).
@@ -94,7 +98,7 @@ nop Đã nộp ──Tiếp nhận──▶ xet Đang xét ──▶ duyet Đã 
 
 - Người tiếp nhận trở thành người xử lí của đơn. Chuyển giao đổi người xử lí.
 - **Lí do** khi Yêu cầu bổ sung hoặc Từ chối là không bắt buộc. Lí do bị xóa khi đơn được tiếp nhận lại và khi Duyệt.
-- **Xóa đơn**: đơn Đã duyệt / Từ chối coi như xong, xóa được bằng nút "Xóa đơn" ở đầu trang chi tiết đơn. Xóa thì mất luôn tệp (cả trên ổ đĩa), ghi chú nội bộ, lịch sử.
+- **Xóa đơn**: đơn Đã duyệt / Từ chối coi như xong, xóa được bằng nút "Xóa đơn" ở đầu trang chi tiết đơn, hoặc icon xóa ở hàng của bảng Quản lí đơn, Đơn phụ trách. Xóa thì mất luôn tệp (cả trên ổ đĩa), ghi chú nội bộ, lịch sử.
 - **Hoàn tác trong 10 giây** (để tránh bấm nhầm, thay cho hộp hỏi lại; giống Quản lí công việc): mọi thao tác đổi dữ liệu không gửi lên máy chủ ngay mà chờ **10 giây**:
   Nộp đơn mới, Lưu thay đổi đơn, Tiếp nhận, Chuyển giao, Yêu cầu bổ sung, Duyệt, Từ chối, Xóa đơn, xóa ghi chú nội bộ, Lưu / xóa phiên bản loại đơn, Xóa loại đơn,
   thêm / sửa / xóa ngày nghỉ, tạo / sửa tài khoản (kể cả sửa thông tin của chính mình), Lưu cấu hình email.
@@ -161,6 +165,8 @@ Luật tính hạn: `shared/src/business-rules/forms--deadlines.ts` (hàm thuầ
   - **Đã đóng**: không nhận đơn mới; đơn đã nộp vẫn xử lí bình thường. Phiên bản đã khóa đổi qua lại Đang mở / Đã đóng.
   - **Đưa về Nháp** (`shared/src/business-rules/form-types--revert-draft.ts`): phiên bản Đang mở hoặc Đã đóng về lại Nháp được khi là phiên bản mới nhất và **chưa có đơn nào nộp theo** (máy chủ đếm lại lúc lưu). Về Nháp thì ngừng nhận đơn, nội dung sửa lại được; mã đơn mở khóa lại nếu không còn phiên bản nào từng mở.
   - Muốn sửa nội dung đã khóa (đã có đơn nộp theo) thì tạo phiên bản mới.
+- **Tạo bản sao** (menu ⋯ trên đầu trình soạn, loại đơn đã lưu): tạo loại đơn mới dựa trên khung loại đơn cũ. Mở trình soạn loại đơn mới với nội dung phiên bản đang xem (tên thêm "(bản sao)", mô tả, các phần, câu hỏi); mã đơn để trống để nhập mã mới, trạng thái Nháp; bấm Lưu mới tạo.
+  Không chép mẫu xuất file, cấu hình thời gian. Đang có loại đơn mới soạn dở (chưa lưu) thì bị thay bằng bản sao, như bấm **+ Tạo loại đơn**.
 - **Xóa loại đơn** (menu ⋯ của trình soạn, `canDeleteFormType`): được khi mọi đơn đã nộp theo loại đơn đều Đã duyệt / Từ chối (hoặc chưa có đơn).
   Xóa thì mất luôn mọi phiên bản, mẫu xuất file và mọi đơn của loại đó (kèm tệp). Còn đơn chưa có kết quả thì mục bị khóa, máy chủ trả 409.
   - Đổi trạng thái: mục **Chuyển sang …** trong menu ⋯ ở đầu trình soạn, rồi bấm Lưu. Thẻ Thông tin loại đơn chỉ hiện trạng thái (đủ Nháp / Đang mở / Đã đóng, tô trạng thái đang chọn), không bấm đổi được.

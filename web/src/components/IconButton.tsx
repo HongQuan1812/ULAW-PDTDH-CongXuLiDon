@@ -25,6 +25,21 @@ interface IconButtonProps {
 }
 
 /**
+ * Hình biểu tượng (dùng trong nút tròn, hoặc làm icon của mục menu, vd Tạo bản sao).
+ * @param icon  tên biểu tượng
+ * @returns     thẻ <svg>
+ */
+export function Icon({ icon }: { icon: IconName }) {
+  return (
+    <svg width={icon === 'remove' ? 14 : 16} height={icon === 'remove' ? 14 : 16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {icon === 'copy' && <rect x="9" y="9" width="11" height="11" rx="2" />}
+      {icon === 'view' && <circle cx="12" cy="12" r="3" />}
+      <path d={ICON_PATHS[icon]} />
+    </svg>
+  );
+}
+
+/**
  * Nút tròn chỉ có biểu tượng. Nút xóa / bỏ có màu đỏ.
  * @param props  xem IconButtonProps
  * @returns      thẻ <button>
@@ -40,11 +55,7 @@ export function IconButton({ icon, label, onClick, disabled = false }: IconButto
       onClick={onClick}
       disabled={disabled}
     >
-      <svg width={icon === 'remove' ? 14 : 16} height={icon === 'remove' ? 14 : 16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        {icon === 'copy' && <rect x="9" y="9" width="11" height="11" rx="2" />}
-        {icon === 'view' && <circle cx="12" cy="12" r="3" />}
-        <path d={ICON_PATHS[icon]} />
-      </svg>
+      <Icon icon={icon} />
     </button>
   );
 }

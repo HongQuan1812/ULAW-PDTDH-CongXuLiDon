@@ -6,7 +6,7 @@ import { HOLIDAY_MESSAGES, findOverlappingHoliday, holidayDatesOf, type Holiday,
 import { ApiException } from '../common/api-exception';
 import { PrismaService } from '../common/prisma.service';
 import type { Holiday as HolidayRow } from '../generated/prisma/client';
-import { fromDbDate, toDbDate } from './holiday-dates';
+import { fromDbDate, toDbDate } from '../common/db-dates';
 
 /**
  * Đổi dòng database sang dạng hợp đồng API.

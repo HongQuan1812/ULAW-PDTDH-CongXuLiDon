@@ -19,7 +19,7 @@ import {
   type RoleId,
 } from '@ulaw/shared';
 import { PrismaService } from '../src/common/prisma.service';
-import { fromDbDate } from '../src/holidays/holiday-dates';
+import { fromDbDate } from '../src/common/db-dates';
 import { createTestApp } from './create-test-app';
 import { removeTestTempUploads, uploadTempFiles } from './temp-uploads';
 

@@ -1,6 +1,6 @@
 /* Trình soạn loại đơn (#/soan-don/<mã loại đơn>[?phien-ban=<số>], tạo mới: #/soan-don/moi).
    Gồm: nút quay lại, tiêu đề, menu ⋯ (Phiên bản · Xuất danh sách đơn · Link nộp đơn · đổi trạng thái · Xóa loại đơn; EditorMoreMenu.tsx), tab Soạn / Xem trước / Thống kê (loại đơn đã lưu; FormTypeStatsPanel.tsx), khung Phiên bản bên phải (màn hình hẹp: trượt ra), nhãn "Chưa lưu", khung báo lỗi, câu nhắc về phiên bản,
-   thẻ Thông tin loại đơn, các phần và câu hỏi, nút + Thêm phần, hàng nút cuối dính đáy màn hình (Xóa · Bỏ thay đổi · Lưu; hai nút cuối chỉ hiện khi có thay đổi).
+   thẻ Thông tin loại đơn, các phần và câu hỏi, nút + Thêm phần, hàng nút cuối dính đáy màn hình (Bỏ thay đổi · Lưu, chỉ hiện khi có thay đổi).
 
    Phiên bản (xem shared/src/api-contract/form-types.ts):
    - Phiên bản Nháp sửa được; Lưu ở Nháp để soạn tiếp, hoặc ở Đang mở để mở (nội dung khóa lại).
@@ -41,7 +41,7 @@ import {
   type SaveFormTypeVersionTarget,
 } from '../../api/form-types';
 import { useSaveExportTemplates } from '../../api/exports';
-import { FORM_TYPE_VERSION_PARAM, NEW_FORM_TYPE_ID, PAGE_LABEL, PAGE_PATH, formTypeEditorPath, readPreviousPageLabel } from '../../app/paths';
+import { FORM_TYPE_VERSION_PARAM, NEW_FORM_TYPE_ID, PAGE_LABEL, PAGE_PATH, formTypeEditorPath, readPreviousPageLabel, type ReturnState } from '../../app/paths';
 import { Button } from '../../components/Button';
 import { LoadError, loadErrorMessage } from '../../components/LoadError';
 import { StickyHead } from '../../components/StickyHead';
@@ -49,6 +49,7 @@ import { RefreshButton } from '../../components/RefreshButton';
 import { useToast } from '../../components/Toast';
 import { useUndoable } from '../../features/undo/UndoProvider';
 import { cancelUploads, startUploads, useReleaseDroppedUploads } from '../../features/uploads/tempUploads';
+import { flash } from '../../lib/flash';
 import { useMountedRef } from '../../lib/useMountedRef';
 import { DraftIssuesContext } from './draftIssues';
 import { EditorMoreMenu } from './EditorMoreMenu';
@@ -59,13 +60,14 @@ import { useFormInfoPanel } from '../form/FormInfoPanel';
 import { FormTypePreview } from './FormTypePreview';
 import { FormTypeStatsPanel } from './FormTypeStatsPanel';
 import { FormTypeVersionPanel, VERSION_PANEL_STORAGE_KEY, type VersionChoice } from './FormTypeVersionPanel';
-import { draftFromVersion, moveItem, sameDraft, newFormTypeDraft, newSection, removeAt, replaceAt, type FormTypeDraft } from './formTypeDraft';
+import { draftFromVersion, copyFormTypeDraft, moveItem, moveQuestion, sameDraft, newFormTypeDraft, newSection, removeAt, replaceAt, sectionFlashKey, type FormTypeDraft } from './formTypeDraft';
 import {
   discardTemplateChanges,
   discardUnsavedEdit,
   keepTemplateChanges,
   keepTimeChanges,
   keepUnsavedEdit,
+  startNewFormType,
   readTemplateChanges,
   readTimeChanges,
   readUnsavedEdit,
@@ -353,11 +355,13 @@ function FormTypeEditor({ managed, requestedVersion }: FormTypeEditorProps) {
     if (contentLocked) return;
     if (editingSelected) {
       // Bản đang sửa có thể vừa bị bỏ (sửa về đúng như lúc đầu) mà trang chưa kịp vẽ lại, vd bộ gõ tiếng Việt
-      // xóa "d" rồi chèn "Đ" liền nhau: khi đó sửa tiếp trên bản ngay trước, không bỏ mất chữ vừa gõ
+      // xóa "d" rồi chèn "Đ" liền nhau: khi đó sửa tiếp trên bản ngay trước, không bỏ mất chữ vừa gõ,
+      // và xem lại phiên bản của bản đó (lúc bị bỏ, phiên bản mới chép ra đã chuyển về phiên bản gốc)
       setEdit((current) => {
         const latestEdit = current ?? edit;
         return latestEdit && { ...latestEdit, draft: changeDraft(latestEdit.draft) };
       });
+      setSelectedVersion(edit.version);
       return;
     }
     if (isNew || selectedSaved?.status === 'draft') {
@@ -403,12 +407,15 @@ function FormTypeEditor({ managed, requestedVersion }: FormTypeEditorProps) {
   /**
    * Làm một việc với phần ở vị trí index.
    * @param index   vị trí phần
-   * @param action  đưa lên, đưa xuống, xóa
+   * @param action  đưa lên, đưa xuống (phần đó nháy lên để không mất dấu), xóa
    */
   const actOnSection = (index: number, action: SectionAction) => {
-    if (action === 'moveUp') setSections((sections) => moveItem(sections, index, index - 1));
-    else if (action === 'moveDown') setSections((sections) => moveItem(sections, index, index + 1));
-    else setSections((sections) => removeAt(sections, index));
+    if (action === 'delete') {
+      setSections((sections) => removeAt(sections, index));
+      return;
+    }
+    setSections((sections) => moveItem(sections, index, action === 'moveUp' ? index - 1 : index + 1));
+    flash([sectionFlashKey(shownDraft.sections[index]!.id)], true);
   };
 
   /** Thêm phần mới ở cuối (có sẵn một câu hỏi trống), đưa con trỏ vào ô tiêu đề phần. */
@@ -601,24 +608,17 @@ function FormTypeEditor({ managed, requestedVersion }: FormTypeEditorProps) {
     toast(FORM_TYPE_MESSAGES.discarded, 'info');
   };
 
-  /** Xóa phiên bản Nháp đang xem: chờ 10 giây rồi xóa; phiên bản duy nhất thì xóa luôn loại đơn và về trang Quản lí loại đơn. */
+  /** Xóa phiên bản Nháp đang xem (menu ⋯, chỉ khi loại đơn còn phiên bản khác): chờ 10 giây rồi xóa, xong xem phiên bản mới nhất còn lại. */
   const removeDraftVersion = () => {
     if (!selectedSaved) return;
     const { version, name } = selectedSaved;
-    const wholeFormType = versions.length === 1;
     undoable.run({
       key: undoKey,
-      message: wholeFormType ? `Xóa loại đơn ${name}` : `Xóa phiên bản nháp ${version} của ${name}`,
+      message: `Xóa phiên bản nháp ${version} của ${name}`,
       perform: async () => {
         const remaining = await deleteVersion.mutateAsync(version);
         discardUnsavedEdit(formTypeId);
-        if (!remaining) {
-          discardTemplateChanges(formTypeId);
-          keepTimeChanges(formTypeId, null);
-          toast(FORM_TYPE_MESSAGES.deleted(name), 'success');
-          if (mountedRef.current) navigate(PAGE_PATH.formTypes, { replace: true });
-          return;
-        }
+        if (!remaining) return;
         toast(FORM_TYPE_MESSAGES.draftDeleted(version), 'success');
         setEdit(null);
         setSelectedVersion(remaining.versions[0]!.version);
@@ -642,6 +642,14 @@ function FormTypeEditor({ managed, requestedVersion }: FormTypeEditorProps) {
         if (mountedRef.current) navigate(PAGE_PATH.formTypes, { replace: true });
       },
     });
+  };
+
+  /** Tạo bản sao (menu ⋯): mở trình soạn loại đơn mới với nội dung phiên bản đang xem, chưa lưu; nút quay lại về loại đơn này. */
+  const copyFormType = () => {
+    const name = shownDraft.name;
+    startNewFormType(copyFormTypeDraft(shownDraft));
+    navigate(formTypeEditorPath(NEW_FORM_TYPE_ID), { state: { previousPageLabel: `loại đơn ${name}` } satisfies ReturnState });
+    toast(FORM_TYPE_MESSAGES.copied(name), 'info');
   };
 
   // Các phiên bản để chọn: phiên bản mới đang soạn (chưa lưu) đứng đầu, rồi các phiên bản đã lưu, mới trước.
@@ -719,7 +727,8 @@ function FormTypeEditor({ managed, requestedVersion }: FormTypeEditorProps) {
   return (
     <DraftIssuesContext.Provider value={invalidTargets}>
       <StickyHead kind="formType" className={styles.head}>
-        <h1 className={styles.title}>{isNew ? 'Tạo loại đơn' : `Soạn loại đơn ${versions[0]!.name}`}</h1>
+        {/* Tiêu đề chạy theo ô Tên loại đơn của phiên bản đang xem (chưa lưu cũng đổi); ô trống thì chỉ còn "Tạo loại đơn" / "Soạn loại đơn" */}
+        <h1 className={styles.title}>{`${isNew ? 'Tạo' : 'Soạn'} loại đơn ${shownDraft.name.trim()}`.trim()}</h1>
         <div className={styles.headActions}>
           <div className={styles.tabs} role="tablist" aria-label="Chế độ">
             {EDITOR_MODES.filter(([mode]) => mode !== 'stats' || managed).map(([mode, label]) => (
@@ -737,7 +746,7 @@ function FormTypeEditor({ managed, requestedVersion }: FormTypeEditorProps) {
               </button>
             ))}
           </div>
-          {/* Menu ⋯: Phiên bản · Xuất danh sách đơn · Link nộp đơn · đổi trạng thái · Xóa loại đơn (loại đơn mới chưa lưu chỉ có đổi trạng thái) */}
+          {/* Menu ⋯: Phiên bản · Xuất danh sách đơn · Link nộp đơn · Tạo bản sao · đổi trạng thái · Xóa bản nháp · Xóa loại đơn (loại đơn mới chưa lưu chỉ có đổi trạng thái) */}
           <EditorMoreMenu
             managed={managed}
             versionPanel={versionPanel}
@@ -745,6 +754,8 @@ function FormTypeEditor({ managed, requestedVersion }: FormTypeEditorProps) {
             status={shownStatus}
             statusChoices={statusChoices}
             onStatusChange={changeStatus}
+            onCopy={copyFormType}
+            onDeleteDraft={selectedSaved?.status === 'draft' && !deletesWholeFormType ? removeDraftVersion : null}
             onDelete={removeFormType}
           />
           {dirty && <span className={styles.dirty}>Chưa lưu</span>}
@@ -794,13 +805,16 @@ function FormTypeEditor({ managed, requestedVersion }: FormTypeEditorProps) {
                   autoFocus={section.id === focusTarget.sectionId}
                   onChange={(nextSection) => setSections((sections) => replaceAt(sections, index, nextSection))}
                   onAction={(action) => actOnSection(index, action)}
+                  onMoveQuestion={(questionIndex, step) => setSections((sections) => moveQuestion(sections, index, questionIndex, step))}
                   onQuestionAdded={(questionId) => setFocusTarget({ sectionId: null, questionId })}
                 />
               ))}
 
               {/* Nút thêm phần: ngay dưới phần cuối */}
               <div>
-                <Button onClick={addSection}>+ Thêm phần</Button>
+                <Button variant="primary" onClick={addSection}>
+                  + Thêm phần
+                </Button>
               </div>
             </fieldset>
 
@@ -829,25 +843,17 @@ function FormTypeEditor({ managed, requestedVersion }: FormTypeEditorProps) {
               onOpenPanelChange={setOpenDockPanel}
             />
 
-            {/* Hàng nút dính đáy màn hình khi cuộn (như trang chi tiết đơn): Xóa bên trái; Bỏ thay đổi · Lưu bên phải, chỉ hiện khi phiên bản đang xem có thay đổi */}
-            {(selectedSaved?.status === 'draft' || dirty) && (
+            {/* Hàng nút dính đáy màn hình khi cuộn (như trang chi tiết đơn): Bỏ thay đổi · Lưu bên phải, chỉ hiện khi phiên bản đang xem có thay đổi.
+                Xóa bản nháp, Xóa loại đơn nằm ở menu ⋯ */}
+            {dirty && (
               <div className={styles.bottom} data-avoid-floating-button>
-                {selectedSaved?.status === 'draft' && (
-                  <Button variant="danger" onClick={removeDraftVersion} disabled={isSaving}>
-                    {deletesWholeFormType ? 'Xóa loại đơn' : 'Xóa bản nháp'}
-                  </Button>
-                )}
                 <span className={styles.spacer} />
-                {dirty && (
-                  <>
-                    <Button onClick={discardChanges} disabled={isSaving}>
-                      Bỏ thay đổi
-                    </Button>
-                    <Button variant="primary" onClick={() => void save()} disabled={isSaving}>
-                      {isSaving ? 'Đang lưu…' : 'Lưu'}
-                    </Button>
-                  </>
-                )}
+                <Button onClick={discardChanges} disabled={isSaving}>
+                  Bỏ thay đổi
+                </Button>
+                <Button variant="primary" onClick={() => void save()} disabled={isSaving}>
+                  {isSaving ? 'Đang lưu…' : 'Lưu'}
+                </Button>
               </div>
             )}
           </div>

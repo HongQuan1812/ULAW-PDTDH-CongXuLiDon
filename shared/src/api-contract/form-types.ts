@@ -537,6 +537,8 @@ export const FORM_TYPE_MESSAGES = {
   invalidStatsQuery: 'Điều kiện thống kê không hợp lệ.',
   /** Bấm Bỏ thay đổi */
   discarded: 'Đã bỏ các thay đổi chưa lưu.',
+  /** Bấm Tạo bản sao (menu ⋯ của trình soạn): mở trình soạn loại đơn mới với nội dung chép sẵn, chưa lưu */
+  copied: (name: string) => `Đã chép nội dung ${name} sang loại đơn mới. Nhập mã đơn rồi bấm Lưu để tạo.`,
 } as const;
 
 /** Câu thông báo của cấu hình thời gian. */

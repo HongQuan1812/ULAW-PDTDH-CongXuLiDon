@@ -3,9 +3,11 @@ import { EMPTY_RICH_TEXT_DOC, QuestionSchema, type Question } from '@ulaw/shared
 import {
   changeQuestionType,
   cleanPrefix,
+  copyFormTypeDraft,
   duplicateQuestion,
   insertEmptyOption,
   moveItem,
+  moveQuestion,
   newFormTypeDraft,
   newQuestion,
   optionLimitList,
@@ -66,6 +68,39 @@ describe('bản soạn loại đơn', () => {
     expect(cleanPrefix('đơn')).toBe('DON');
     expect(cleanPrefix('abcdefg')).toBe('ABCDEFG');
     expect(cleanPrefix('Xét miễn học phần')).toBe('XETMIENHOC');
+  });
+});
+
+describe('tạo bản sao loại đơn', () => {
+  it('giữ mô tả, các phần; tên thêm (bản sao), mã đơn trống, Nháp; không dùng chung đối tượng với bản gốc', () => {
+    const original = { ...newFormTypeDraft(), name: 'Thôi học', prefix: 'TH', description: 'Mô tả', status: 'open' as const };
+    const copied = copyFormTypeDraft(original);
+    expect(copied).toMatchObject({ name: 'Thôi học (bản sao)', prefix: '', description: 'Mô tả', status: 'draft' });
+    expect(copied.sections).toEqual(original.sections);
+    expect(copied.sections[0]).not.toBe(original.sections[0]);
+  });
+});
+
+describe('đưa câu hỏi lên / xuống', () => {
+  const question = (id: string) => ({ ...newQuestion(), id });
+  const sections = [
+    { ...newFormTypeDraft().sections[0]!, id: 's1', questions: [question('a'), question('b')] },
+    { ...newFormTypeDraft().sections[0]!, id: 's2', questions: [question('c')] },
+  ];
+  const ids = (next: typeof sections) => next.map((section) => section.questions.map((q) => q.id));
+
+  it('trong phần thì đổi chỗ trong phần', () => {
+    expect(ids(moveQuestion(sections, 0, 0, 1))).toEqual([['b', 'a'], ['c']]);
+  });
+
+  it('câu cuối phần đi xuống thì sang đầu phần dưới, câu đầu phần đi lên thì sang cuối phần trên', () => {
+    expect(ids(moveQuestion(sections, 0, 1, 1))).toEqual([['a'], ['b', 'c']]);
+    expect(ids(moveQuestion(sections, 1, 0, -1))).toEqual([['a', 'b', 'c'], []]);
+  });
+
+  it('câu đầu của phần đầu, câu cuối của phần cuối thì không đổi', () => {
+    expect(ids(moveQuestion(sections, 0, 0, -1))).toEqual([['a', 'b'], ['c']]);
+    expect(ids(moveQuestion(sections, 1, 0, 1))).toEqual([['a', 'b'], ['c']]);
   });
 });
 

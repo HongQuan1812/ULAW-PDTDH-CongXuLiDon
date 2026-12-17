@@ -49,6 +49,8 @@ model User {
   email         String   @unique
   role          Role
   name          String
+  // Ngày sinh (bắt buộc khi người dùng tự bổ sung thông tin; Admin tạo tài khoản thì có thể trống)
+  birthDate     DateTime? @db.Date
   phone         String?
   // CCCD là dữ liệu nhạy cảm: mỗi số chỉ thuộc một tài khoản
   cccd          String?  @unique

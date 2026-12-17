@@ -1,9 +1,10 @@
 /* Bản soạn loại đơn chưa lưu, giữ trong bộ nhớ:
    đi trang khác rồi quay lại trình soạn thì vẫn còn các thay đổi, cho đến khi Lưu hoặc Bỏ thay đổi. Tải lại trang thì mất.
-   Bấm "+ Tạo loại đơn" thì bắt đầu bản trống (bỏ bản tạo mới đang dở).
+   Bấm "+ Tạo loại đơn" thì bắt đầu bản trống, "Tạo bản sao" thì bắt đầu từ bản chép (cả hai bỏ bản tạo mới đang dở).
    Thay đổi về mẫu xuất file và cấu hình thời gian (thuộc loại đơn, không theo phiên bản) giữ riêng, cùng cách. */
+import { NEW_FORM_TYPE_ID } from '../../app/paths';
 import { hasTemplateChanges, type ExportTemplateChanges } from './exportTemplateChanges';
-import type { FormTypeDraft } from './formTypeDraft';
+import { newFormTypeDraft, type FormTypeDraft } from './formTypeDraft';
 import type { TimeSettingsForm } from './timeSettingsForm';
 
 /** Các thay đổi chưa lưu của một loại đơn: đang sửa phiên bản nào, và bản soạn. Mỗi loại đơn chỉ sửa một phiên bản một lúc. */
@@ -107,4 +108,15 @@ export function keepTimeChanges(formTypeId: string, timeForm: TimeSettingsForm |
  */
 export function hasUnsavedEdit(formTypeId: string): boolean {
   return editsByFormType.has(formTypeId) || templateChangesByFormType.has(formTypeId) || timeChangesByFormType.has(formTypeId);
+}
+
+/**
+ * Bắt đầu tạo loại đơn mới: bỏ bản tạo mới đang dở (nội dung, mẫu xuất file, cấu hình thời gian); có bản chép thì trình soạn mở ra với nội dung đó, chưa lưu.
+ * @param copiedDraft  bản chép từ loại đơn cũ (Tạo bản sao); bỏ trống = bản trống (+ Tạo loại đơn)
+ */
+export function startNewFormType(copiedDraft?: FormTypeDraft): void {
+  discardUnsavedEdit(NEW_FORM_TYPE_ID);
+  discardTemplateChanges(NEW_FORM_TYPE_ID);
+  keepTimeChanges(NEW_FORM_TYPE_ID, null);
+  if (copiedDraft) keepUnsavedEdit(NEW_FORM_TYPE_ID, { version: 1, isNewVersion: true, baseVersion: null, baseDraft: newFormTypeDraft(), draft: copiedDraft });
 }
