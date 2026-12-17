@@ -37,7 +37,7 @@ describe('profile', () => {
     // Trả hồ sơ sv-1 về như seed
     await prisma.user.update({
       where: { id: 'sv-1' },
-      data: { name: 'Nguyễn Minh Anh', phone: null, cccd: null, completed: false, mainStudentId: null },
+      data: { name: 'Nguyễn Minh Anh', birthDate: null, phone: null, cccd: null, completed: false, mainStudentId: null },
     });
     await app.close();
   });
@@ -87,13 +87,14 @@ describe('profile', () => {
     const response = await request(server())
       .put('/api/profile/me')
       .set('Cookie', cookie)
-      .send({ name: '  Nguyễn Minh Anh Mới ', cccd: '079200001234', phone: '0901234567' })
+      .send({ name: '  Nguyễn Minh Anh Mới ', birthDate: '2004-05-20', cccd: '079200001234', phone: '0901234567' })
       .expect(200);
     const session = SessionSchema.parse(response.body);
     expect(session.user.name).toBe('Nguyễn Minh Anh Mới');
     expect(session.profileCompleted).toBe(true);
     const profile = ProfileSchema.parse((await request(server()).get('/api/profile/me').set('Cookie', cookie)).body);
     expect(profile.phone).toBe('0901234567');
+    expect(profile.birthDate).toBe('2004-05-20');
   });
 
   it('PUT /profile/me: CCCD đã thuộc tài khoản khác thì 409', async () => {
@@ -101,14 +102,22 @@ describe('profile', () => {
     const response = await request(server())
       .put('/api/profile/me')
       .set('Cookie', cookie)
-      .send({ name: 'Nguyễn Minh Anh', cccd: '079188001122', phone: '' })
+      .send({ name: 'Nguyễn Minh Anh', birthDate: '2004-05-20', cccd: '079188001122', phone: '0901234567' })
       .expect(409);
     expect(response.body.message).toBe(PROFILE_MESSAGES[409]);
   });
 
   it('PUT /profile/me: body sai thì 422', async () => {
     const cookie = await loginAs('nguoiNopDon');
-    await request(server()).put('/api/profile/me').set('Cookie', cookie).send({ name: 'A', cccd: '', phone: '' }).expect(422);
+    await request(server()).put('/api/profile/me').set('Cookie', cookie).send({ name: 'A', birthDate: '2004-05-20', cccd: '', phone: '0901234567' }).expect(422);
+  });
+
+  it('PUT /profile/me: số điện thoại hoặc ngày sinh trống, ngày sinh sau hôm nay thì 422', async () => {
+    const cookie = await loginAs('nguoiNopDon');
+    const valid = { name: 'Nguyễn Minh Anh', birthDate: '2004-05-20', cccd: '', phone: '0901234567' };
+    for (const invalid of [{ phone: '' }, { birthDate: '' }, { birthDate: '2999-01-01' }]) {
+      await request(server()).put('/api/profile/me').set('Cookie', cookie).send({ ...valid, ...invalid }).expect(422);
+    }
   });
 
   it('hồ sơ người khác: người nộp đơn 403, cán bộ xem được, không có người thì 404', async () => {

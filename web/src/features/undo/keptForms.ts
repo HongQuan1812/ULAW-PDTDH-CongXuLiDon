@@ -30,15 +30,19 @@ function setForms(next: readonly KeptForm[]) {
 }
 const change = (id: number, changes: Partial<KeptForm>) => setForms(forms.map((form) => (form.id === id ? { ...form, ...changes } : form)));
 
+/** Nghe danh sách hộp đổi (useSyncExternalStore). */
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
 /** @returns các hộp đang có, mở trước ở đầu */
-export const useKeptForms = () =>
-  useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => forms,
-  );
+export const useKeptForms = () => useSyncExternalStore(subscribe, () => forms);
+
+/** @returns số hộp đang có; chỉ vẽ lại khi thêm hoặc bỏ hộp (không vẽ lại khi nội dung hộp đổi) */
+export const useKeptFormCount = () => useSyncExternalStore(subscribe, () => forms.length);
 
 /** @returns id cho một hộp mới */
 export const nextFormId = () => (lastId += 1);

@@ -6,7 +6,7 @@ import type { ListSortRule } from '../aux-schema/lists';
 import { ROLES } from '../business-rules/accounts--permissions';
 import { formatPhone } from '../business-rules/lists--display-text';
 import type { TableField } from '../business-rules/lists--query';
-import { CCCD_PATTERN, PHONE_PATTERN, VALIDATION_MESSAGES, isFullName, isSchoolEmail } from '../validators';
+import { CCCD_PATTERN, PHONE_PATTERN, VALIDATION_MESSAGES, isBirthDate, isFullName, isSchoolEmail } from '../validators';
 import { ListPageMetaSchema } from './common';
 
 /* ---------- Đường dẫn (phần sau /api) ---------- */
@@ -42,6 +42,8 @@ export const AccountSchema = z.object({
   name: z.string(),
   email: z.string(),
   role: z.enum(ROLE_IDS),
+  /** 'YYYY-MM-DD'; null = chưa có */
+  birthDate: z.string().nullable(),
   /** null = chưa có */
   phone: z.string().nullable(),
   /** vd "079•••••1234"; null = chưa có CCCD */
@@ -77,10 +79,11 @@ export const ACCOUNT_LIST_FIELDS: TableField<Account>[] = [
 /** Thứ tự bảng tài khoản khi chưa chọn sắp xếp: họ tên A → Z. */
 export const ACCOUNT_LIST_DEFAULT_SORTING: ListSortRule[] = [{ id: 'name', desc: false }];
 
-/* Các ô dùng chung cho tạo và sửa: họ tên bắt buộc; CCCD và SĐT không bắt buộc (gửi "" nếu không có),
+/* Các ô dùng chung cho tạo và sửa: họ tên bắt buộc; ngày sinh ('YYYY-MM-DD'), CCCD và SĐT không bắt buộc (gửi "" nếu không có),
    có nhập thì phải đúng định dạng. Các ô được cắt khoảng trắng đầu và cuối. */
 const accountFields = {
   name: z.string().trim().refine(isFullName, VALIDATION_MESSAGES.fullName),
+  birthDate: z.string().trim().refine((birthDate) => birthDate === '' || isBirthDate(birthDate), VALIDATION_MESSAGES.birthDate),
   cccd: z.string().trim().refine((cccdText) => cccdText === '' || CCCD_PATTERN.test(cccdText), VALIDATION_MESSAGES.cccd),
   phone: z.string().trim().refine((phoneText) => phoneText === '' || PHONE_PATTERN.test(phoneText), VALIDATION_MESSAGES.phone),
   role: z.enum(ROLE_IDS),

@@ -6,7 +6,6 @@ import type { UseMutationResult, UseQueryResult } from '@tanstack/react-query';
 import {
   MAIN_STUDENT_MESSAGES,
   STUDENT_INFO_LABELS,
-  type Account,
   type Profile,
   type SetMainStudentRequest,
   type StudentInfo,
@@ -18,8 +17,9 @@ import { Button } from '../../components/Button';
 import { useToast } from '../../components/Toast';
 import { LoadError, loadErrorMessage } from '../../components/LoadError';
 import { RefreshButton } from '../../components/RefreshButton';
-import { EMPTY_TEXT, formatPhone } from '../../lib/format';
+import { EMPTY_TEXT, formatDate, formatPhone } from '../../lib/format';
 import { AccountDialog } from '../../features/accounts/AccountDialog';
+import { myAccount } from '../../features/accounts/RequiredProfilePrompt';
 import { useAuth, useCan } from '../../features/auth/useAuth';
 import { PAGE_LABEL, PAGE_PATH, readPreviousPageLabel } from '../../app/paths';
 import { HANDLED_FORMS_SOURCE, MY_FORMS_SOURCE } from '../../api/forms';
@@ -134,17 +134,6 @@ function IdentityCard({ profile }: { profile: Profile }) {
 }
 
 /**
- * Đổi hồ sơ của mình sang dạng tài khoản mà hộp sửa tài khoản cần.
- * @param userId   id của mình
- * @param profile  hồ sơ của mình (CCCD che)
- * @returns        tài khoản
- */
-function myAccount(userId: string, profile: Profile): Account {
-  const { name, email, role, phone, maskedCccd } = profile;
-  return { id: userId, name, email, role, phone, maskedCccd };
-}
-
-/**
  * Số CCCD: mặc định hiện dạng che. Bấm "Hiện" thì mới gọi API lấy số đầy đủ; bấm "Ẩn" thì che lại.
  * @param maskedCccd  CCCD đã che; null = chưa có CCCD (hiện "—", không có nút Hiện)
  * @param userId      id người được xem; bỏ trống = CCCD của chính mình
@@ -229,6 +218,7 @@ export function ProfileInfoSheet({
         storageKey={PROFILE_SECTION_STORAGE_KEY.account}
         rows={[
           ['Email', profile.email],
+          ['Ngày sinh', profile.birthDate ? formatDate(profile.birthDate) : EMPTY_TEXT],
           ['Số điện thoại', formatPhone(profile.phone)],
           ['Số CCCD', <CccdValue key="cccd" maskedCccd={profile.maskedCccd} userId={userId} />],
         ]}

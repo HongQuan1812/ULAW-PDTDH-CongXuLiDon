@@ -2,6 +2,7 @@
    - nút "Sửa thông tin" ở trang Thông tin cá nhân (tài khoản của mình)
    - nút "+ Tạo tài khoản" và nút Sửa ở trang Quản lí tài khoản
    - nút "Sửa thông tin" ở trang thông tin người khác (quyền editApplicant)
+   - hộp "Bổ sung thông tin" tự hiện khi hồ sơ của mình thiếu ô bắt buộc (RequiredProfilePrompt): không có nút Đóng, có nút Đăng xuất
    Hộp thay đổi theo VAI TRÒ người đang dùng, không theo trang: có quyền manageAccounts (Admin) thì có phần Vai trò
    (vai trò của chính mình bị khóa); vai trò khác không thấy phần Vai trò.
    Tạo: họ tên, email trường, vai trò bắt buộc; CCCD, SĐT không bắt buộc (người dùng tự điền khi đăng nhập lần đầu).
@@ -9,7 +10,7 @@
    Bấm lưu thì hộp đóng, chờ 10 giây (Hoàn tác được) rồi mới gửi, lỗi thì hộp hiện lại. */
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useEffect } from 'react';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
 import {
   ACCOUNT_MESSAGES,
@@ -18,6 +19,7 @@ import {
   ROLE_IDS,
   SCHOOL_EMAIL_DOMAINS,
   UpdateAccountRequestSchema,
+  UpdateProfileRequestSchema,
   can,
   canChangeAccountRole,
   type Account,
@@ -26,10 +28,12 @@ import {
 import { useCreateAccount, useUpdateAccount } from '../../api/accounts';
 import { useMyFullCccd, usePersonFullCccd, useUpdateProfile } from '../../api/profile';
 import { Button } from '../../components/Button';
+import { DateInput } from '../../components/DateInput';
 import { Field, RequiredMark } from '../../components/Field';
 import { LoadError, loadErrorMessage } from '../../components/LoadError';
 import { useToast } from '../../components/Toast';
 import { useAuth } from '../auth/useAuth';
+import { useLogoutAction } from '../auth/useLogoutAction';
 import { FormModal, useSendForm } from '../undo/FormModal';
 import { useUndoable } from '../undo/UndoProvider';
 import styles from './AccountDialog.module.css';
@@ -39,6 +43,11 @@ const MY_PROFILE_UPDATED_TEXT = 'Đã cập nhật thông tin';
 
 /* Sửa tài khoản: kiểm tra như máy chủ (UpdateAccountRequestSchema); ô email chỉ để xem nên nhận mọi chuỗi. */
 const EDIT_FORM_SCHEMA = UpdateAccountRequestSchema.extend({ email: z.string() });
+/* Sửa tài khoản của mình: ngày sinh, số điện thoại bắt buộc như PUT /profile/me (UpdateProfileRequestSchema). */
+const EDIT_MINE_FORM_SCHEMA = EDIT_FORM_SCHEMA.extend({
+  birthDate: UpdateProfileRequestSchema.shape.birthDate,
+  phone: UpdateProfileRequestSchema.shape.phone,
+});
 
 interface AccountDialogProps {
   open: boolean;
@@ -48,6 +57,8 @@ interface AccountDialogProps {
   onClose: () => void;
   /** Gọi sau khi tạo xong, kèm tài khoản vừa tạo (để bảng hiện tài khoản đó). Chỉ cần khi có thể tạo mới */
   onCreated?: (account: Account) => void;
+  /** true: hộp "Bổ sung thông tin" bắt buộc điền (tài khoản của mình), không có nút Đóng */
+  required?: boolean;
 }
 
 /**
@@ -55,7 +66,7 @@ interface AccountDialogProps {
  * @param props  xem AccountDialogProps
  * @returns      hộp thoại
  */
-export function AccountDialog({ open, account, onClose, onCreated }: AccountDialogProps) {
+export function AccountDialog({ open, account, onClose, onCreated, required = false }: AccountDialogProps) {
   const { user } = useAuth();
   const isMine = account?.id === user.id;
   const hasCccd = account?.maskedCccd != null;
@@ -70,7 +81,7 @@ export function AccountDialog({ open, account, onClose, onCreated }: AccountDial
   const cccdReady = !hasCccd || fullCccdQuery.isSuccess;
 
   return (
-    <FormModal open={open} onClose={onClose} title={account ? 'Sửa thông tin tài khoản' : 'Tạo tài khoản mới'}>
+    <FormModal open={open} onClose={onClose} title={required ? 'Bổ sung thông tin' : account ? 'Sửa thông tin tài khoản' : 'Tạo tài khoản mới'}>
       {(close) => cccdReady ? (
         <AccountForm
           key={account?.id ?? 'new'}
@@ -79,6 +90,7 @@ export function AccountDialog({ open, account, onClose, onCreated }: AccountDial
           fullCccd={hasCccd ? (fullCccdQuery.data?.cccd ?? '') : ''}
           onClose={close}
           onCreated={onCreated}
+          required={required}
         />
       ) : fullCccdError ? (
         <>
@@ -95,12 +107,13 @@ export function AccountDialog({ open, account, onClose, onCreated }: AccountDial
 }
 
 /**
- * Form tạo / sửa tài khoản: Họ và tên · Email · Số CCCD, Số điện thoại · Vai trò (chỉ Admin).
+ * Form tạo / sửa tài khoản: Email · Họ và tên, Ngày sinh · Số CCCD, Số điện thoại · Vai trò (chỉ Admin).
  * @param account    tài khoản cần sửa; null = tạo mới
  * @param isMine     tài khoản đang sửa là của người đang đăng nhập
  * @param fullCccd   số CCCD đầy đủ hiện tại; "" nếu chưa có hoặc tạo mới
  * @param onClose    gọi khi bấm Đóng
  * @param onCreated  gọi sau khi tạo xong (không bắt buộc)
+ * @param required   hộp "Bổ sung thông tin" bắt buộc: không có nút Đóng, thay bằng Đăng xuất
  * @returns          form
  */
 function AccountForm({
@@ -109,12 +122,14 @@ function AccountForm({
   fullCccd,
   onClose,
   onCreated,
+  required,
 }: {
   account: Account | null;
   isMine: boolean;
   fullCccd: string;
   onClose: () => void;
   onCreated?: (account: Account) => void;
+  required: boolean;
 }) {
   const { user, role } = useAuth();
   const toast = useToast();
@@ -123,6 +138,7 @@ function AccountForm({
   const updateProfile = useUpdateProfile();
   const send = useSendForm();
   const undoable = useUndoable();
+  const logout = useLogoutAction();
 
   // Phần Vai trò: chỉ người có quyền quản lí tài khoản thấy; vai trò của chính mình bị khóa (tránh tự khóa mình khỏi trang này)
   const showRole = can(role, 'manageAccounts');
@@ -132,15 +148,17 @@ function AccountForm({
   const {
     register,
     handleSubmit,
+    control,
     reset,
     setFocus,
     formState: { errors, isDirty },
   } = useForm<CreateAccountRequest>({
-    resolver: zodResolver(account ? EDIT_FORM_SCHEMA : CreateAccountRequestSchema),
+    resolver: zodResolver(isMine ? EDIT_MINE_FORM_SCHEMA : account ? EDIT_FORM_SCHEMA : CreateAccountRequestSchema),
     defaultValues: {
       name: account?.name ?? '',
       email: account?.email ?? '',
       role: account?.role ?? 'nguoiNopDon',
+      birthDate: account?.birthDate ?? '',
       cccd: fullCccd,
       phone: account?.phone ?? '',
     },
@@ -165,7 +183,7 @@ function AccountForm({
               key: `tai-khoan:${account.id}`,
               message: 'Sửa thông tin của bạn',
               perform: async () => {
-                await updateProfile.mutateAsync({ name: changes.name, cccd: changes.cccd, phone: changes.phone });
+                await updateProfile.mutateAsync({ name: changes.name, birthDate: changes.birthDate, cccd: changes.cccd, phone: changes.phone });
                 toast(MY_PROFILE_UPDATED_TEXT, 'success');
               },
             }
@@ -199,16 +217,15 @@ function AccountForm({
 
   return (
     <form className={styles.form} onSubmit={onSubmit} noValidate>
+      {required && (
+        <p className={styles.muted}>Bạn cần bổ sung họ và tên, ngày sinh và số điện thoại trước khi tiếp tục dùng cổng.</p>
+      )}
       {!account && (
         <p className={styles.muted}>
-          Người dùng đăng nhập bằng tài khoản Google của trường với email này. CCCD và số điện thoại có thể để trống, người dùng
+          Người dùng đăng nhập bằng tài khoản Google của trường với email này. Ngày sinh, CCCD và số điện thoại có thể để trống, người dùng
           tự điền khi đăng nhập lần đầu.
         </p>
       )}
-
-      <Field label="Họ và tên" required hint="Ghi đầy đủ, có dấu, đúng như trên CCCD" error={errors.name?.message}>
-        <input autoComplete={isMine ? 'name' : 'off'} aria-required="true" aria-invalid={!!errors.name} {...register('name')} />
-      </Field>
 
       <Field
         label="Email"
@@ -228,6 +245,21 @@ function AccountForm({
       </Field>
 
       <div className={styles.grid2}>
+        <Field label="Họ và tên" required hint="Ghi đầy đủ, có dấu, đúng như trên CCCD" error={errors.name?.message}>
+          <input autoComplete={isMine ? 'name' : 'off'} aria-required="true" aria-invalid={!!errors.name} {...register('name')} />
+        </Field>
+        <Field label="Ngày sinh" required={isMine} error={errors.birthDate?.message}>
+          <Controller
+            control={control}
+            name="birthDate"
+            render={({ field }) => (
+              <DateInput aria-required={isMine} aria-invalid={!!errors.birthDate} value={field.value} onValueChange={field.onChange} onBlur={field.onBlur} />
+            )}
+          />
+        </Field>
+      </div>
+
+      <div className={styles.grid2}>
         <Field label="Số CCCD" error={errors.cccd?.message}>
           <input
             inputMode="numeric"
@@ -238,12 +270,13 @@ function AccountForm({
             {...register('cccd', { onChange: digitsOnly })}
           />
         </Field>
-        <Field label="Số điện thoại" error={errors.phone?.message}>
+        <Field label="Số điện thoại" required={isMine} error={errors.phone?.message}>
           <input
             inputMode="tel"
             maxLength={10}
             autoComplete={isMine ? 'tel' : 'off'}
             placeholder="VD: 0901234567"
+            aria-required={isMine}
             aria-invalid={!!errors.phone}
             {...register('phone', { onChange: digitsOnly })}
           />
@@ -267,19 +300,24 @@ function AccountForm({
         </fieldset>
       )}
 
-      {/* Góc dưới bên phải: chưa nhập / chưa sửa thì nút Đóng; đã nhập thì thay bằng Bỏ thay đổi · Tạo tài khoản / Lưu thay đổi */}
+      {/* Góc dưới bên phải: chưa nhập / chưa sửa thì nút Đóng; đã nhập thì thay bằng Bỏ thay đổi · Tạo tài khoản / Lưu thay đổi.
+          Hộp bắt buộc: không có Đóng, chưa sửa thì Đăng xuất; luôn có nút Lưu thay đổi */}
       <div className={styles.actions}>
         {isDirty ? (
-          <>
-            <Button variant="ghost" onClick={discardChanges}>
-              Bỏ thay đổi
-            </Button>
-            <Button variant="primary" type="submit" >
-              {account ? 'Lưu thay đổi' : 'Tạo tài khoản'}
-            </Button>
-          </>
+          <Button variant="ghost" onClick={discardChanges}>
+            Bỏ thay đổi
+          </Button>
+        ) : required ? (
+          <Button variant="ghost" disabled={logout.isPending} onClick={logout.logOut}>
+            Đăng xuất
+          </Button>
         ) : (
           <Button onClick={onClose}>Đóng</Button>
+        )}
+        {(isDirty || required) && (
+          <Button variant="primary" type="submit">
+            {account ? 'Lưu thay đổi' : 'Tạo tài khoản'}
+          </Button>
         )}
       </div>
     </form>

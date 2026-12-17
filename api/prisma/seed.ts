@@ -24,7 +24,7 @@ import {
 import { createDatabaseAdapter } from '../src/common/database-adapter';
 import { DEFAULT_BACKUP_DIR, DEFAULT_UPLOAD_DIR } from '../src/config/app-config';
 import { loadDevEnvFile } from '../src/config/env-file';
-import { toDbDate } from '../src/holidays/holiday-dates';
+import { toDbDate, toOptionalDbDate } from '../src/common/db-dates';
 import { PrismaClient, type Prisma } from '../src/generated/prisma/client';
 import { loadSeedExportTemplates } from './load-seed-export-templates';
 
@@ -129,7 +129,7 @@ function seedRemindedFor(form: ReturnType<typeof seedForms>[number]): { dueSoonR
 async function seedAll(prisma: PrismaClient): Promise<void> {
   // Tài khoản và thông tin sinh viên
   await prisma.user.createMany({
-    data: Object.entries(SEED_ACCOUNTS).map(([id, account]) => ({ id, ...account })),
+    data: Object.entries(SEED_ACCOUNTS).map(([id, account]) => ({ id, ...account, birthDate: toOptionalDbDate(account.birthDate ?? '') })),
   });
   await prisma.studentInfo.createMany({
     data: Object.entries(STUDENT_DIRECTORY).flatMap(([userId, students]) =>

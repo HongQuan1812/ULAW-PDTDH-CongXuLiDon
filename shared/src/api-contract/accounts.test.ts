@@ -3,7 +3,7 @@ import { VALIDATION_MESSAGES } from '../validators';
 import { CreateAccountRequestSchema, UpdateAccountRequestSchema, accountPath } from './accounts';
 
 /** Một tài khoản mới hợp lệ, để từng test sửa một ô. */
-const VALID_NEW_ACCOUNT = { name: 'Trần Quốc Việt', email: 'quocviet.tran.pdt@hcmulaw.edu.vn', role: 'nguoiXuLiDon', cccd: '', phone: '' };
+const VALID_NEW_ACCOUNT = { name: 'Trần Quốc Việt', email: 'quocviet.tran.pdt@hcmulaw.edu.vn', role: 'nguoiXuLiDon', birthDate: '', cccd: '', phone: '' };
 
 /** Lấy câu báo lỗi của ô `field` khi tạo tài khoản với `input`; không lỗi thì undefined. */
 function createErrorOf(input: unknown, field: string): string | undefined {

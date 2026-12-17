@@ -35,7 +35,7 @@ describe('accounts', () => {
 
   afterAll(async () => {
     await prisma.user.deleteMany({ where: { email: TEST_EMAIL } });
-    await prisma.user.update({ where: { id: 'cb-2' }, data: { name: 'Trần Quốc Việt', phone: null, cccd: null, role: 'nguoiXuLiDon' } });
+    await prisma.user.update({ where: { id: 'cb-2' }, data: { name: 'Trần Quốc Việt', birthDate: null, phone: null, cccd: null, role: 'nguoiXuLiDon' } });
     await app.close();
   });
 
@@ -85,9 +85,9 @@ describe('accounts', () => {
 
   it('POST /accounts tạo tài khoản (201), chưa bổ sung thông tin; trùng email hoặc CCCD: 409; body sai: 422', async () => {
     const cookie = await loginAs('admin');
-    const input = { name: 'Tài Khoản Thử', email: TEST_EMAIL, role: 'nguoiNopDon', cccd: '', phone: '' };
+    const input = { name: 'Tài Khoản Thử', email: TEST_EMAIL, role: 'nguoiNopDon', birthDate: '', cccd: '', phone: '' };
     const created = AccountSchema.parse((await request(server()).post('/api/accounts').set('Cookie', cookie).send(input).expect(201)).body);
-    expect(created).toMatchObject({ name: 'Tài Khoản Thử', email: TEST_EMAIL, role: 'nguoiNopDon', phone: null, maskedCccd: null });
+    expect(created).toMatchObject({ name: 'Tài Khoản Thử', email: TEST_EMAIL, role: 'nguoiNopDon', birthDate: null, phone: null, maskedCccd: null });
     expect((await prisma.user.findUnique({ where: { id: created.id } }))?.completed).toBe(false);
 
     const sameEmail = await request(server()).post('/api/accounts').set('Cookie', cookie).send(input).expect(409);
@@ -105,9 +105,9 @@ describe('accounts', () => {
 
   it('PUT /accounts/:userId sửa tên, SĐT, CCCD, vai trò; CCCD trùng: 409; không có tài khoản: 404', async () => {
     const cookie = await loginAs('admin');
-    const edit = { name: 'Trần Quốc Việt Mới', phone: '0911222333', cccd: '079199009900', role: 'admin' };
+    const edit = { name: 'Trần Quốc Việt Mới', birthDate: '1985-11-02', phone: '0911222333', cccd: '079199009900', role: 'admin' };
     const saved = AccountSchema.parse((await request(server()).put('/api/accounts/cb-2').set('Cookie', cookie).send(edit).expect(200)).body);
-    expect(saved).toMatchObject({ id: 'cb-2', name: 'Trần Quốc Việt Mới', phone: '0911222333', role: 'admin' });
+    expect(saved).toMatchObject({ id: 'cb-2', name: 'Trần Quốc Việt Mới', birthDate: '1985-11-02', phone: '0911222333', role: 'admin' });
     expect(saved.maskedCccd).toMatch(/•/);
 
     const taken = await request(server()).put('/api/accounts/cb-2').set('Cookie', cookie).send({ ...edit, cccd: '079188001122' }).expect(409);
@@ -121,7 +121,7 @@ describe('accounts', () => {
 
   it('Admin không tự đổi vai trò của mình: 422; đổi tên của mình thì được', async () => {
     const cookie = await loginAs('admin');
-    const own = { name: 'Lê Ngọc Diệp', phone: '0987654321', cccd: '079190003344', role: 'nguoiXuLiDon' };
+    const own = { name: 'Lê Ngọc Diệp', birthDate: '1990-07-25', phone: '0987654321', cccd: '079190003344', role: 'nguoiXuLiDon' };
     const response = await request(server()).put('/api/accounts/cb-3').set('Cookie', cookie).send(own).expect(422);
     expect(ApiErrorBodySchema.parse(response.body).message).toBe(ACCOUNT_MESSAGES.ownRole);
     await request(server()).put('/api/accounts/cb-3').set('Cookie', cookie).send({ ...own, role: 'admin' }).expect(200);

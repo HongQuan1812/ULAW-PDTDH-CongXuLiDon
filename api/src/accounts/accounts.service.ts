@@ -16,6 +16,7 @@ import {
   type UpdateAccountRequest,
 } from '@ulaw/shared';
 import { ApiException } from '../common/api-exception';
+import { fromOptionalDbDate, toOptionalDbDate } from '../common/db-dates';
 import { isUniqueViolation } from '../common/prisma-errors';
 import { PrismaService } from '../common/prisma.service';
 import type { User } from '../generated/prisma/client';
@@ -31,7 +32,15 @@ export class AccountsService {
    * @returns     tài khoản theo AccountSchema
    */
   private toAccount(user: User): Account {
-    return { id: user.id, name: user.name, email: user.email, role: user.role, phone: user.phone, maskedCccd: maskCccd(user.cccd) };
+    return {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      birthDate: fromOptionalDbDate(user.birthDate),
+      phone: user.phone,
+      maskedCccd: maskCccd(user.cccd),
+    };
   }
 
   /**
@@ -85,6 +94,7 @@ export class AccountsService {
           email: accountInput.email,
           role: accountInput.role,
           name: accountInput.name,
+          birthDate: toOptionalDbDate(accountInput.birthDate),
           phone: accountInput.phone || null,
           cccd: accountInput.cccd || null,
           completed: false,
@@ -122,7 +132,13 @@ export class AccountsService {
     try {
       const user = await this.prisma.user.update({
         where: { id: userId },
-        data: { name: accountInput.name, cccd: accountInput.cccd || null, phone: accountInput.phone || null, role: accountInput.role },
+        data: {
+          name: accountInput.name,
+          birthDate: toOptionalDbDate(accountInput.birthDate),
+          cccd: accountInput.cccd || null,
+          phone: accountInput.phone || null,
+          role: accountInput.role,
+        },
       });
       return this.toAccount(user);
     } catch (error) {

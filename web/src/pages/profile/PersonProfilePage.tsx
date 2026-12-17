@@ -125,7 +125,7 @@ export function PersonProfilePage() {
  * @returns        tài khoản
  */
 function toAccount(userId: string, profile: Profile): Account {
-  const { name, email, role, phone, maskedCccd } = profile;
-  return { id: userId, name, email, role, phone, maskedCccd };
+  const { name, email, role, birthDate, phone, maskedCccd } = profile;
+  return { id: userId, name, email, role, birthDate, phone, maskedCccd };
 }
 

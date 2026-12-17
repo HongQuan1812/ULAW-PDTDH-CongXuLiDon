@@ -1,6 +1,6 @@
-/* Màn Bổ sung thông tin lần đầu: xác nhận họ tên, CCCD và SĐT không bắt buộc. */
+/* Màn Bổ sung thông tin lần đầu: xác nhận họ tên, nhập ngày sinh, số điện thoại (bắt buộc); CCCD không bắt buộc. */
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { Navigate, useLocation } from 'react-router';
 import { PROFILE_MESSAGES, UpdateProfileRequestSchema, type Session, type UpdateProfileRequest } from '@ulaw/shared';
 import { useSession } from '../../api/auth';
@@ -8,6 +8,7 @@ import { ApiError } from '../../api/client';
 import { useUpdateProfile } from '../../api/profile';
 import { LOGIN_PATH, homePath, readReturnPath, type ReturnPathState } from '../../app/paths';
 import { Button } from '../../components/Button';
+import { DateInput } from '../../components/DateInput';
 import { Field } from '../../components/Field';
 import { useLogoutAction } from '../../features/auth/useLogoutAction';
 import { useToast } from '../../components/Toast';
@@ -32,7 +33,7 @@ export function OnboardingPage() {
 }
 
 /**
- * Form bổ sung thông tin. Họ tên bắt buộc; CCCD và SĐT có nhập thì phải đúng định dạng.
+ * Form bổ sung thông tin. Họ tên, ngày sinh, SĐT bắt buộc; CCCD có nhập thì phải đúng định dạng.
  * @param session  phiên đăng nhập hiện tại (lấy email và họ tên gợi ý)
  * @returns        giao diện màn hình
  */
@@ -44,12 +45,13 @@ function OnboardingForm({ session }: { session: Session }) {
   const {
     register,
     handleSubmit,
+    control,
     setError,
     setFocus,
     formState: { errors },
   } = useForm<UpdateProfileRequest>({
     resolver: zodResolver(UpdateProfileRequestSchema),
-    defaultValues: { name: user.name, cccd: '', phone: '' },
+    defaultValues: { name: user.name, birthDate: '', cccd: '', phone: '' },
   });
 
   // Ô CCCD và SĐT chỉ nhận chữ số: bỏ ký tự khác ngay khi gõ hoặc dán
@@ -95,7 +97,7 @@ function OnboardingForm({ session }: { session: Session }) {
         <section className={styles.card}>
           <h2>Bổ sung thông tin</h2>
           <p className={styles.muted}>
-            Lần đầu đăng nhập, bạn cần xác nhận họ và tên. CCCD và số điện thoại có thể bổ sung sau ở trang Thông tin cá nhân.
+            Lần đầu đăng nhập, bạn cần xác nhận họ và tên, nhập ngày sinh và số điện thoại. CCCD có thể bổ sung sau ở trang Thông tin cá nhân.
           </p>
 
           <Field label="Email" required hint="Lấy từ tài khoản Google, không sửa được">
@@ -104,6 +106,16 @@ function OnboardingForm({ session }: { session: Session }) {
 
           <Field label="Họ và tên" required hint="Ghi đầy đủ, có dấu, đúng như trên CCCD" error={errors.name?.message}>
             <input autoComplete="name" aria-required="true" aria-invalid={!!errors.name} {...register('name')} />
+          </Field>
+
+          <Field label="Ngày sinh" required error={errors.birthDate?.message}>
+            <Controller
+              control={control}
+              name="birthDate"
+              render={({ field }) => (
+                <DateInput aria-required="true" aria-invalid={!!errors.birthDate} value={field.value} onValueChange={field.onChange} onBlur={field.onBlur} />
+              )}
+            />
           </Field>
 
           <div className={styles.grid2}>
@@ -117,12 +129,13 @@ function OnboardingForm({ session }: { session: Session }) {
                 {...register('cccd', { onChange: digitsOnly })}
               />
             </Field>
-            <Field label="Số điện thoại" error={errors.phone?.message}>
+            <Field label="Số điện thoại" required error={errors.phone?.message}>
               <input
                 inputMode="tel"
                 maxLength={10}
                 autoComplete="tel"
                 placeholder="VD: 0901234567"
+                aria-required="true"
                 aria-invalid={!!errors.phone}
                 {...register('phone', { onChange: digitsOnly })}
               />
