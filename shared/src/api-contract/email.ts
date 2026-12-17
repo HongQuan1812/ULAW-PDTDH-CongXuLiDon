@@ -3,7 +3,7 @@
    Người nhận không cấu hình (EMAIL_EVENT_RECIPIENT): bốn thư theo trạng thái gửi người nộp đơn (email trên trang Thông tin cá nhân),
    hai thư nhắc hạn gửi người xử lí đơn (chưa tiếp nhận thì mọi Admin), thư chuyển giao gửi người nhận đơn.
    Địa chỉ gửi lấy từ cấu hình SMTP của máy chủ, chỉ hiện ra, không sửa được. Người nộp đơn bấm "Trả lời" thì thư về chính địa chỉ gửi. Mã chèn vào thư: xem business-rules/email--tags.ts.
-   API giả (MSW), frontend và backend cùng theo file này. */
+   Frontend và backend cùng theo file này. */
 import { z } from 'zod';
 import { EMAIL_EVENT_KINDS, EMAIL_EVENT_LABEL } from '../aux-schema/email--events';
 import { RichTextDocSchema, isRichTextEmpty } from '../aux-schema/rich-text';

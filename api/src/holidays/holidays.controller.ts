@@ -17,7 +17,7 @@ import { openApiSchemaOf } from '../common/swagger';
 import { HolidaysService } from './holidays.service';
 
 /**
- * Kiểm tra body thêm / sửa ngày nghỉ, giống API giả.
+ * Kiểm tra body thêm / sửa ngày nghỉ.
  * @param requestBody  body chưa kiểm tra
  * @returns            body đã kiểm tra
  * @throws             422 kèm câu báo của ô sai đầu tiên

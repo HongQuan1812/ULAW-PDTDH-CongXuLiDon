@@ -5,7 +5,7 @@
    - Câu hỏi dạng bảng: mã từng cột (mã bảng + tên cột, vd {ielts_so_hieu}) và số thứ tự dòng {<mã bảng>_stt}, vd {ielts_stt}.
      Không cần vòng lặp: dòng nào (hàng bảng Word, đoạn văn, hàng Excel) có mã cột thì tự nhân lên theo số dòng của bảng.
      Thêm {so_<mã bảng>} (số dòng) và {tong_<mã cột>} (tổng cột có tính tổng).
-   Trình soạn (bảng mã, kiểm tra trùng mã), API giả và backend (điền mẫu, kiểm tra mẫu) cùng dùng file này. */
+   Trình soạn (bảng mã, kiểm tra trùng mã) và backend (điền mẫu, kiểm tra mẫu) cùng dùng file này. */
 import type { AnswerValue, FormAnswers, TableCell } from '../aux-schema/forms--answers';
 import type { AnswerableQuestion, Question, TableColumn } from '../aux-schema/form-types--question-types';
 import { richTextToPlainText, type RichTextDoc } from '../aux-schema/rich-text';

@@ -4,7 +4,7 @@
    thư mục chọn bằng Google Picker: thư mục Admin chọn được cấp cho cổng, nên cổng lưu thẳng vào thư mục có sẵn mà vẫn chỉ xin quyền drive.file).
    Tải về máy Admin không phải nơi lưu: chỉ có khi sao lưu ngay (chọn riêng, không đi cùng nơi lưu nào), máy chủ tạo bản rồi trả thẳng về trình duyệt.
    Khôi phục: chưa làm.
-   API giả (MSW), frontend và backend cùng theo file này. */
+   Frontend và backend cùng theo file này. */
 import { z } from 'zod';
 import type { ListSortRule } from '../aux-schema/lists';
 import type { TableField } from '../business-rules/lists--query';

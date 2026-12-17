@@ -1,7 +1,7 @@
-/* Tài khoản mẫu: dùng chung cho API giả (web) và seed database (api). */
+/* Tài khoản mẫu, cho seed database (api). */
 import type { RoleId } from '../aux-schema';
 
-/** Một tài khoản trong API giả: email (không đổi được), vai trò, họ tên, SĐT, CCCD (null = chưa có),
+/** Một tài khoản mẫu: email (không đổi được), vai trò, họ tên, SĐT, CCCD (null = chưa có),
     đã bổ sung thông tin lần đầu hay chưa, và MSSV chính người dùng đã chọn (null = chưa chọn, dùng MSSV đầu). */
 export interface SeedAccount {
   email: string;

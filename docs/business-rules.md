@@ -131,7 +131,7 @@ Cần bổ sung / Đã duyệt / Từ chối thì câu thông báo ghi kèm lúc
 
 ## Hạn xử lí đơn
 
-Luật tính hạn: `shared/src/business-rules/forms--deadlines.ts` (hàm thuần, API giả và backend cùng gọi). Tình trạng hạn tính ở máy chủ mỗi lần trả đơn, từ lịch sử đơn (`FormEvent`), không lưu riêng.
+Luật tính hạn: `shared/src/business-rules/forms--deadlines.ts` (hàm thuần, backend gọi). Tình trạng hạn tính ở máy chủ mỗi lần trả đơn, từ lịch sử đơn (`FormEvent`), không lưu riêng.
 
 - **Ngày làm việc** = trọn 24 giờ của Thứ Hai đến Thứ Sáu, theo giờ Việt Nam, **trừ ngày nghỉ** do Admin nhập. Không có ngày làm bù: Thứ Bảy, Chủ nhật luôn nghỉ.
 - **Hạn** = đồng hồ chạy từ đúng lúc nộp, chỉ chạy trong ngày làm việc, đủ N × 24 giờ là hết hạn (N = thời gian xử lí tối đa trong bản chụp loại đơn lúc nộp).
@@ -172,7 +172,6 @@ Luật tính hạn: `shared/src/business-rules/forms--deadlines.ts` (hàm thuầ
     Chạy xong chỉ **đánh dấu đã chạy** ("✓ đã mở" / "✓ đã đóng"), giờ vẫn hiện trong khung; restart không chạy lại. Sửa sang giờ khác thì bỏ dấu, tới giờ mới lại chạy; đổi phiên bản tự mở, sửa thời gian xử lí không ảnh hưởng dấu.
     Hệ thống đổi trạng thái không ghi vào lần lưu của phiên bản (người lưu gần nhất giữ nguyên).
   - **Bấm tay** mở / đóng ở thẻ Thông tin loại đơn vẫn làm được bất cứ lúc nào, giờ hẹn giữ nguyên; tới giờ hẹn mà trạng thái đã đúng thì không đổi gì (vd đã đóng sớm thì tới giờ đóng không làm gì).
-  - API giả không có bộ hẹn giờ chạy nền: mỗi lần đọc loại đơn thì chạy các giờ đã tới.
   - Mọi thời điểm trong database lưu theo giờ chuẩn UTC (phiên kết nối đặt múi giờ UTC, `api/src/common/database-adapter.ts`); API và giao diện dùng giờ Việt Nam.
 - Mỗi phần có công tắc **Nội dung chính**: chỉ các phần này hiện ở xem nhanh (dòng xổ ra trong các bảng đơn).
 - **Các loại câu hỏi** (`shared/src/aux-schema/form-types--question-types.ts`): trả lời ngắn, đoạn văn, số, ngày, chọn một, chọn nhiều,
@@ -284,7 +283,7 @@ Mỗi loại đơn có hai nhóm mẫu, lưu ở máy chủ theo loại đơn, d
 ## Thống kê câu trả lời của loại đơn
 
 Thẻ **Thống kê** ở trình soạn loại đơn (cạnh Soạn, Xem trước; chỉ loại đơn đã lưu), kiểu Google Form. Cần quyền `manageFormTypes`.
-API `GET /form-types/:formTypeId/stats`; máy chủ đếm và chia nhóm bằng `computeFormTypeAnswerStats` (`shared/src/business-rules/form-types--answer-stats.ts`), API giả dùng cùng hàm.
+API `GET /form-types/:formTypeId/stats`; máy chủ đếm và chia nhóm bằng `computeFormTypeAnswerStats` (`shared/src/business-rules/form-types--answer-stats.ts`).
 
 - **Điều kiện** chỉ quyết định đơn nào được đếm: phiên bản (Tất cả hoặc một phiên bản đã phát hành), khoảng ngày nộp (tính cả hai đầu), trạng thái (bấm nhiều nút được; không chọn = mọi trạng thái).
   Số trên các nút trạng thái đếm theo phiên bản và ngày nộp, chưa lọc trạng thái.

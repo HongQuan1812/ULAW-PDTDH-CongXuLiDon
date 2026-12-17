@@ -31,12 +31,12 @@ bấm gửi ─► [chờ 10 giây          ] ─► gửi nội dung ─► xon
 
 Theo luật **Lưu tất cả hoặc không lưu gì** (chép từ QLCV, ở `docs/business-rules.md`): đang soạn thì chưa lưu gì; bấm lưu một lần thì lưu hết (tệp tạm trước, form chính sau cùng); Hủy / Hoàn tác thì không lưu gì.
 
-Mỗi bước xong thì cậu xem, cậu cho phép mới commit, rồi làm bước sau. API giả (MSW) sửa theo cho khớp.
+Mỗi bước xong thì cậu xem, cậu cho phép mới commit, rồi làm bước sau. Web không còn API giả (MSW), chỉ gọi backend thật như QLCV.
 
 | # | Bước | Gồm | |
 |---|---|---|---|
 | 1 | API tệp tạm | `shared/src/api-contract/uploads.ts` (endpoint, schema, câu thông báo) · bảng `TempUpload` + migration · `POST /uploads` (một tệp), `DELETE /uploads/:id` · dọn tệp tạm quá 1 giờ (lúc bật backend rồi mỗi 10 phút) · test e2e · chưa đổi giao diện · restart api (seed lại dữ liệu dev) | ✓ |
-| 2 | Nộp đơn, sửa đơn | `web/src/api/uploads.ts` tải bằng XHR có % · `features/.../tempUploads.ts` giữ tệp ngoài React (2 tệp cùng lúc, Hoàn tác, `sendWithUploads`) · ô tệp của form hiện Đang chờ / % · `POST /forms`, `PUT /forms/:code` nhận JSON kèm mã tệp tạm (`uploadIds`), bỏ luôn multipart của nộp / sửa đơn · gửi lỗi rồi bỏ tệp (gỡ tệp; sửa đơn: Bỏ thay đổi, rời trang) thì xóa tệp tạm ngay (`useReleaseDroppedUploads`) · test | |
+| 2 | Nộp đơn, sửa đơn | `web/src/api/uploads.ts` tải bằng XHR có % · `features/.../tempUploads.ts` giữ tệp ngoài React (2 tệp cùng lúc, Hoàn tác, `sendWithUploads`) · ô tệp của form hiện Đang chờ / % · `POST /forms`, `PUT /forms/:code` nhận JSON kèm mã tệp tạm (`uploadIds`), bỏ luôn multipart của nộp / sửa đơn · gửi lỗi rồi bỏ tệp (gỡ tệp; sửa đơn: Bỏ thay đổi, rời trang) thì xóa tệp tạm ngay (`useReleaseDroppedUploads`) · test | ✓ |
 | 3 | Mẫu Word / Excel | trình soạn loại đơn: bấm Lưu là tải mẫu mới lên chỗ tạm ngay · `PUT` mẫu xuất nhận mã tệp tạm (máy chủ đọc nội dung tệp tạm ghi vào `ExportTemplate.content` rồi xóa tệp tạm) · test | |
 | 4 | Bỏ gửi kèm tệp kiểu cũ | nộp / sửa đơn đã bỏ multipart ở bước 2 · bỏ multipart ở lưu mẫu xuất (giữ `fileCheck`: kiểm file mẫu chưa lưu, không lưu gì) · dọn hàm không còn dùng | |
 | 5 | Nháy | `web/src/lib/flash.ts` + `keyStore.ts` + CSS `isFlash` (như QLCV) · ở trang chi tiết đơn: **không** nháy · rời trang chi tiết đơn: bảng danh sách cuộn tới dòng đơn vừa mở và nháy dòng đó · các bảng: Quản lí đơn, Đơn đã nộp, Đơn phụ trách, bảng đơn ở trang thông tin một người · kiểm 390 / 360 / desktop | |

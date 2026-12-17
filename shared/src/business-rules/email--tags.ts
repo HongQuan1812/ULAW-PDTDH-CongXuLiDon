@@ -1,6 +1,6 @@
 /* MÃ CHÈN VÀO EMAIL tự động (thư cho người nộp đơn và thư cho cán bộ).
    Admin gõ mã trong ngoặc nhọn vào tiêu đề và nội dung thư, vd {ho_ten}; lúc gửi, máy chủ thay mã bằng dữ liệu của đơn.
-   Trang Cấu hình email (xem trước), API giả và backend (gửi thư thật, gửi thư thử) cùng dùng file này. */
+   Trang Cấu hình email (xem trước) và backend (gửi thư thật, gửi thư thử) cùng dùng file này. */
 import type { FormDeadline } from '../aux-schema/forms--deadlines';
 import { formatDate, formatDateTime } from './lists--display-text';
 

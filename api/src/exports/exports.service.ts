@@ -1,6 +1,6 @@
 /* Mẫu xuất file của loại đơn (danh sách, lưu các thay đổi, mẫu gốc, kiểm tra mã), xuất một lá đơn (mẫu Word)
    và xuất danh sách mọi lá đơn của loại đơn (mẫu Excel).
-   Đọc, kiểm tra, điền mẫu bằng các hàm của shared/ (exports--docx.ts, exports--xlsx.ts), giống hệt API giả. */
+   Đọc, kiểm tra, điền mẫu bằng các hàm của shared/ (exports--docx.ts, exports--xlsx.ts). */
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import {

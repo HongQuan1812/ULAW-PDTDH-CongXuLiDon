@@ -1,5 +1,5 @@
 /* Sao lưu mẫu: một nơi lưu trên máy chủ và lịch hằng ngày lưu vào đó. Chưa có lần sao lưu nào.
-   API giả và seed của backend cùng dùng; seed bản thật (seed:production) cũng thêm đúng bộ này khi chưa có. */
+   Seed của backend dùng; seed bản thật (seed:production) cũng thêm đúng bộ này khi chưa có. */
 import type { BackupScheduleItem, BackupTargetInput } from '../api-contract/backups';
 
 /** Nơi lưu ban đầu (id cố định để lịch trỏ tới). */

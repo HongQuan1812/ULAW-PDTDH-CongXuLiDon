@@ -169,10 +169,7 @@ Chỉ email trường (`SCHOOL_EMAIL_DOMAINS`, `shared/src/validators/auth.ts`) 
 | `FIRST_ADMIN_EMAIL` | email Admin đầu tiên (bản thật, bắt buộc): container `api` tạo khi bật nếu chưa có |
 | `FIRST_ADMIN_NAME` | họ tên Admin đầu tiên (bản thật): có thì đăng nhập là vào thẳng · trống: lần đầu tự nhập · chỉ dùng khi tạo mới |
 | `HTTP_PORT`, `HTTPS_PORT`, `TLS_CERT_DIR` | cổng và thư mục chứng chỉ của nginx (bản thật) |
-| `VITE_USE_MOCK_BACKEND` | `true`: giao diện dùng backend giả (MSW) · `false`: backend thật |
-| `VITE_REAL_BACKEND_GROUPS` | khi dùng backend giả, các nhóm vẫn tới backend thật, vd `health,auth` |
 | `VITE_APP_ENV` | `dev`: hiện phần thử nghiệm (chọn vai trò khi đăng nhập) · trống: ẩn |
-| `VITE_MOCK_BACKEND_FAILURE_RATE` | tỉ lệ backend giả trả lỗi ngẫu nhiên (0 → 1) |
 | `WEB_PORT`, `API_PROXY_TARGET` | cổng Vite và địa chỉ backend Vite chuyển `/api` tới (dev) |
 
 Biến `VITE_*` của bản thật đặt cố định trong `web/Dockerfile`, không lấy từ `.env.prod`.

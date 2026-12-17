@@ -10,9 +10,8 @@ export const HEALTH_ENDPOINTS = {
 
 /* ---------- Dữ liệu nhận ---------- */
 
-/** Kết quả kiểm tra. mock = true khi đang dùng API giả. */
+/** Kết quả kiểm tra. */
 export const HealthResponseSchema = z.object({
   ok: z.boolean(),
-  mock: z.boolean().optional(),
 });
 export type HealthResponse = z.infer<typeof HealthResponseSchema>;

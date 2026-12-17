@@ -29,10 +29,8 @@ COPY web/ web/
 
 # Biến VITE_* được nhúng vào dist/ lúc build, nên đặt giá trị bản thật ngay ở đây
 # (.env.dev, .env.prod không được gửi vào lúc build, xem .dockerignore):
-#   backend thật, không MSW · tắt phần thử nghiệm của giao diện
-ENV VITE_USE_MOCK_BACKEND=false \
-    VITE_REAL_BACKEND_GROUPS="" \
-    VITE_APP_ENV=""
+#   tắt phần thử nghiệm của giao diện
+ENV VITE_APP_ENV=""
 RUN pnpm --filter web build
 
 # ---------- Bước 2: nginx phục vụ dist/ ----------

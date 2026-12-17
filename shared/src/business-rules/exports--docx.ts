@@ -1,7 +1,7 @@
 /* Đọc, kiểm tra, điền mẫu xuất file Word bằng docxtemplater + PizZip.
    Câu hỏi dạng bảng không cần vòng lặp {#…} {/…}: hàng bảng hay đoạn văn nào có mã cột (hoặc {<mã bảng>_stt}) thì tự nhân lên
    theo số dòng của bảng, giống mẫu Excel. Một dòng có mã cột của nhiều bảng thì dòng thứ k điền dòng thứ k của từng bảng.
-   Backend (api/src/exports) và API giả (web/src/mocks/handlers/exports.ts) cùng dùng. */
+   Backend (api/src/exports) dùng. */
 import Docxtemplater from 'docxtemplater';
 import PizZip from 'pizzip';
 import type { ExportTemplateCheck } from '../api-contract/exports';

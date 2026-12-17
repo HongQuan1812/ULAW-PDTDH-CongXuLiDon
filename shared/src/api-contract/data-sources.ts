@@ -1,6 +1,6 @@
 /* HỢP ĐỒNG nhóm API Nguồn dữ liệu (chỉ vai trò có quyền manageDataSources): các nguồn dữ liệu bên ngoài cổng đọc tới,
    cấu hình kết nối (không bao giờ có mật khẩu) và đang kết nối được không. Trước mắt có database trường (thông tin sinh viên).
-   API giả (MSW), frontend và backend cùng theo file này. */
+   Frontend và backend cùng theo file này. */
 import { z } from 'zod';
 
 /* ---------- Đường dẫn (phần sau /api) ---------- */

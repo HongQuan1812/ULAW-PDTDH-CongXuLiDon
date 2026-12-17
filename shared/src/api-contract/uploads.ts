@@ -1,6 +1,6 @@
 /* HỢP ĐỒNG nhóm API tệp tạm (docs/business-rules.md, mục Gửi tệp): bấm gửi là tải từng tệp lên chỗ tạm ngay, song song với 10 giây Hoàn tác;
    hết giờ form chỉ gửi nội dung kèm mã tệp tạm (UploadIdsSchema). Tệp tạm chỉ người tải gắn, xóa được; gắn rồi thì thành tệp thật; quá 1 giờ chưa gắn thì máy chủ tự xóa.
-   Làm như Quản lí công việc. API giả (MSW), frontend và backend cùng theo file này. */
+   Làm như Quản lí công việc. Frontend và backend cùng theo file này. */
 import { z } from 'zod';
 
 /* ---------- Đường dẫn (phần sau /api) ---------- */

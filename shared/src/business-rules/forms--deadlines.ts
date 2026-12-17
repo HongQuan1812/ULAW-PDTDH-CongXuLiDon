@@ -1,4 +1,4 @@
-/* Tính hạn xử lí của lá đơn theo thời gian làm việc. Máy chủ (API giả và backend) gọi mỗi lần trả đơn, gửi thư nhắc.
+/* Tính hạn xử lí của lá đơn theo thời gian làm việc. Máy chủ gọi mỗi lần trả đơn, gửi thư nhắc.
    - Thời gian làm việc: trọn 24 giờ của mỗi ngày Thứ Hai đến Thứ Sáu, trừ ngày nghỉ do Admin nhập.
      Không có ngày làm bù: Thứ Bảy, Chủ nhật luôn nghỉ.
    - Hạn: đồng hồ chạy từ đúng lúc nộp, đủ N × 24 giờ làm việc (N = thời gian xử lí tối đa của loại đơn) là hết hạn.

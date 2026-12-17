@@ -1,5 +1,5 @@
 /* HỢP ĐỒNG nhóm API xuất file theo mẫu: đường dẫn, dữ liệu gửi / nhận, câu thông báo.
-   API giả (MSW), frontend và backend cùng theo file này.
+   Frontend và backend cùng theo file này.
 
    Mỗi loại đơn có hai nhóm mẫu, lưu ở máy chủ theo loại đơn (dùng chung mọi phiên bản), cùng một bộ mã trường trong
    ngoặc nhọn (xem business-rules/exports--tags.ts):

@@ -18,7 +18,7 @@ export interface SeedFormEvent {
   toStaffId: string | null;
 }
 
-/** Lá đơn trong API giả: dòng tóm tắt, kèm id người nộp, cán bộ, các mốc thời gian, nội dung và bản chụp loại đơn lúc nộp. */
+/** Lá đơn mẫu: dòng tóm tắt, kèm id người nộp, cán bộ, các mốc thời gian, nội dung và bản chụp loại đơn lúc nộp. */
 export interface SeedForm extends FormSummary {
   ownerId: string;
   /** Lúc ra quyết định gần nhất (Yêu cầu bổ sung / Duyệt / Từ chối; mã {ngay_xu_li} khi xuất file); null = chưa ra quyết định */

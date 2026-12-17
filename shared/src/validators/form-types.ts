@@ -1,5 +1,5 @@
 /* Kiểm tra bản soạn loại đơn trước khi lưu.
-   Trình soạn dùng để báo lỗi và tô đỏ ô sai; API giả và backend dùng lại để kiểm tra lần cuối, nên câu báo giống nhau. */
+   Trình soạn dùng để báo lỗi và tô đỏ ô sai; backend dùng lại để kiểm tra lần cuối, nên câu báo giống nhau. */
 import { FORM_TYPE_TIME_MESSAGES, type FormTypeTimeSettings, type SaveFormTypeTimeSettingsRequest } from '../api-contract/form-types';
 import type { FormSection } from '../aux-schema/form-types--sections';
 import { MaxProcessingDaysSchema } from '../aux-schema/forms--deadlines';
@@ -167,7 +167,7 @@ export const FORM_TYPE_TIME_ISSUE_TARGET = {
 } as const;
 
 /**
- * Kiểm tra cấu hình thời gian trước khi lưu (khung Cấu hình thời gian, API giả, backend cùng dùng).
+ * Kiểm tra cấu hình thời gian trước khi lưu (khung Cấu hình thời gian và backend cùng dùng).
  * Giờ hẹn mới hoặc vừa sửa phải sau phút hiện tại (gõ nhầm ngày đã qua thì loại đơn tự mở / đóng ngay mà không ai hay);
  * giờ giữ nguyên thì không xét (vd giờ đã chạy, có dấu ✓).
  * @param settings  cấu hình gửi lên (dạng đã đúng theo SaveFormTypeTimeSettingsRequestSchema)

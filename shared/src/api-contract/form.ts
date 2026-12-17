@@ -1,6 +1,6 @@
 /* HỢP ĐỒNG nhóm API MỘT lá đơn: nộp, xem chi tiết, sửa, tiếp nhận, ra quyết định, chuyển giao.
    Các bảng nhiều đơn (đơn của mình, đơn phụ trách, Quản lí đơn) nằm ở forms.ts.
-   API giả (MSW), frontend và backend cùng theo file này.
+   Frontend và backend cùng theo file này.
    Quy ước tên: form = lá đơn sinh viên nộp · form type = loại đơn (mẫu do cán bộ soạn). */
 import { z } from 'zod';
 import { FormSectionSchema } from '../aux-schema/form-types--sections';

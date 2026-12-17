@@ -1,5 +1,5 @@
 /* Luật đưa phiên bản đã khóa (Đang mở / Đã đóng) về Nháp: chỉ khi chưa có ai nộp đơn theo phiên bản đó.
-   Trình soạn dùng để hiện mục "Chuyển sang Nháp"; API giả và backend dùng để kiểm tra lại lúc lưu. */
+   Trình soạn dùng để hiện mục "Chuyển sang Nháp"; backend dùng để kiểm tra lại lúc lưu. */
 import { FORM_TYPE_MESSAGES } from '../api-contract/form-types';
 import type { VersionStatusOf } from './form-types--schedule';
 

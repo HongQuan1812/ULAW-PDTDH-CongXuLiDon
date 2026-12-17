@@ -41,7 +41,7 @@ import { driveConnectPage } from './drive-connect-page';
 import { DRIVE_STATE_COOKIE_NAME, GoogleDriveBackupService, decodeDriveState, driveStateCookieOptions, encodeDriveState } from './google-drive-backup.service';
 
 /**
- * Kiểm tra body theo schema, giống API giả.
+ * Kiểm tra body theo schema.
  * @param requestBody  body chưa kiểm tra
  * @param schema       schema cần khớp
  * @returns            body đã kiểm tra

@@ -4,7 +4,7 @@ import { ApiErrorFilter } from './common/api-error.filter';
 import { setUpSwagger } from './common/swagger';
 import { AppConfig } from './config/app-config';
 
-/** Tiền tố của mọi đường dẫn API, giống API giả: /api/... */
+/** Tiền tố của mọi đường dẫn API: /api/... */
 const API_PREFIX = 'api';
 
 /**

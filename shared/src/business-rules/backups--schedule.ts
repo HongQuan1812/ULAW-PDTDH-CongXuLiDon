@@ -1,5 +1,5 @@
 /* Luật của tính năng sao lưu: lịch định kì chạy lúc nào, tên tệp sao lưu. Giờ đều là giờ Việt Nam, dạng chữ 'YYYY-MM-DDTHH:mm…'.
-   API giả và backend cùng dùng. */
+   Backend dùng. */
 import type { BackupSchedule } from '../api-contract/backups';
 
 /**

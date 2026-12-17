@@ -1,6 +1,6 @@
 /* HỢP ĐỒNG nhóm API NHIỀU lá đơn: các bảng đơn (đơn mình đã nộp, đơn phụ trách, Quản lí đơn) và CCCD người nộp.
    Một lá đơn (nộp, chi tiết, sửa, xử lí) nằm ở form.ts.
-   API giả (MSW), frontend và backend cùng theo file này. */
+   Frontend và backend cùng theo file này. */
 import { z } from 'zod';
 import { DEADLINE_STATES, DEADLINE_STATE_LABEL, FORM_STATUSES, FORM_STATUS_LABEL, FORM_TYPE_STATUSES, type DeadlineState, type ListSortRule } from '../aux-schema';
 import type { TableField } from '../business-rules/lists--query';

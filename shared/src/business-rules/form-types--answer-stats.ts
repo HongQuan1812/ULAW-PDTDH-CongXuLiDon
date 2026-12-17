@@ -1,6 +1,6 @@
 /* Thống kê câu trả lời của một loại đơn (thẻ Thống kê ở trình soạn loại đơn): chọn đơn theo điều kiện,
    gộp cấu trúc các phiên bản, đếm câu trả lời từng câu hỏi, chia nhóm biểu đồ cột cho câu Số, câu Ngày.
-   Backend (api/src/form-types) và API giả cùng dùng, chỉ khác chỗ đọc dữ liệu. */
+   Backend (api/src/form-types) dùng. */
 import {
   ANSWER_STATS_PARAGRAPH_LIMIT,
   ANSWER_STATS_TEXT_LIMIT,

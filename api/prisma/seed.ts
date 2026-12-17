@@ -1,4 +1,4 @@
-/* Dữ liệu mẫu cho database: cùng nguồn với API giả (shared/src/seed), nên cùng id người dùng, cùng mã đơn.
+/* Dữ liệu mẫu cho database: lấy từ shared/src/seed.
    Chạy: pnpm --filter api prisma db seed. Xóa sạch dữ liệu cũ (database, tệp tải lên, bản sao lưu) rồi nạp lại, chỉ dùng khi phát triển. */
 import { readdir, rm } from 'node:fs/promises';
 import path from 'node:path';

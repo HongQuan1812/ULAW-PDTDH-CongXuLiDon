@@ -1,5 +1,5 @@
 /* HỢP ĐỒNG nhóm API loại đơn: đường dẫn, dữ liệu gửi / nhận, câu thông báo.
-   API giả (MSW), frontend và backend cùng theo file này.
+   Frontend và backend cùng theo file này.
    Quy ước tên: form = lá đơn sinh viên nộp · form type = loại đơn (mẫu do cán bộ soạn).
 
    Mỗi loại đơn có nhiều phiên bản (1, 2, 3…). Mã đơn (tiền tố) dùng chung; tên, mô tả, các phần, câu hỏi thuộc từng phiên bản.
@@ -343,7 +343,7 @@ export function formTypeStatsQueryParams(query: FormTypeStatsQuery): Record<stri
 }
 
 /**
- * Đọc điều kiện thống kê từ tham số trên đường dẫn (máy chủ, API giả gọi).
+ * Đọc điều kiện thống kê từ tham số trên đường dẫn (máy chủ gọi).
  * @param params  tham số đọc từ đường dẫn
  * @returns       điều kiện thống kê; sai dạng thì null (422)
  */

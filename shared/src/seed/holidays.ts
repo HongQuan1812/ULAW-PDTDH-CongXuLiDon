@@ -1,4 +1,4 @@
-/* Ngày nghỉ mẫu 2026–2027 (lễ, Tết, nghỉ bù), để thử hạn xử lí đơn. Chỉ API giả và seed dev dùng;
+/* Ngày nghỉ mẫu 2026–2027 (lễ, Tết, nghỉ bù), để thử hạn xử lí đơn. Chỉ seed dev dùng;
    bản thật để trống, Admin tự nhập theo thông báo nghỉ lễ hằng năm. Ngày nghỉ Tết, nghỉ bù là ngày dự kiến, chỉ để thử. */
 import type { Holiday } from '../api-contract/holidays';
 

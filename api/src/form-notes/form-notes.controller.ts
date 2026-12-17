@@ -19,7 +19,7 @@ import type { User } from '../generated/prisma/client';
 import { FormNotesService } from './form-notes.service';
 
 /**
- * Kiểm tra body thêm / sửa ghi chú, giống API giả.
+ * Kiểm tra body thêm / sửa ghi chú.
  * @param requestBody  body chưa kiểm tra
  * @returns            body đã kiểm tra
  * @throws             422 nội dung trống (câu riêng), hoặc sai dạng

@@ -1,4 +1,4 @@
-/* Kiểm tra dữ liệu request (body, tham số) bằng schema Zod trong shared/, giống API giả. */
+/* Kiểm tra dữ liệu request (body, tham số) bằng schema Zod trong shared/. */
 import type { PipeTransform } from '@nestjs/common';
 import type { z } from 'zod';
 import { ApiException } from './api-exception';

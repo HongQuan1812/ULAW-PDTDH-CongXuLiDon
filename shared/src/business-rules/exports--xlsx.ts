@@ -6,7 +6,7 @@
    - Câu hỏi dạng bảng có hai cách đặt: cả bảng vào một ô ({<bảng>}, mỗi dòng của bảng một dòng trong ô),
      hoặc mỗi cột một ô ({<cột>}): đơn có n dòng thì chiếm n hàng, ô cột của bảng điền từng dòng,
      các ô còn lại của đơn gộp dọc n hàng. {<bảng>_stt} là số thứ tự dòng của bảng. {so_<bảng>}, {tong_<cột>} điền như mẫu Word.
-   ExcelJS khá nặng nên chỉ tải khi cần (import động). Backend (api/src/exports) và API giả cùng dùng. */
+   ExcelJS khá nặng nên chỉ tải khi cần (import động). Backend (api/src/exports) dùng. */
 import type { Cell, Row, Workbook, Worksheet } from 'exceljs';
 import { EXPORT_MESSAGES, type ExportTemplateCheck, type ExportTemplatePurpose } from '../api-contract/exports';
 import type { FormSection } from '../aux-schema/form-types--sections';

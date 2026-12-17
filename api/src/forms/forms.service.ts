@@ -1,6 +1,6 @@
 /* Các bảng danh sách đơn (đơn của tôi, đơn phụ trách, Quản lí đơn), thống kê và CCCD người nộp.
    Chỉ làm việc với database; kiểm tra quyền nằm ở controller. Tìm, lọc, sắp xếp làm trong bộ nhớ bằng applyListQuery
-   (đọc hết rồi lọc, như API giả); khi đơn nhiều và đo thấy chậm thì chuyển sang câu truy vấn SQL. */
+   (đọc hết rồi lọc); khi đơn nhiều và đo thấy chậm thì chuyển sang câu truy vấn SQL. */
 import { Injectable } from '@nestjs/common';
 import {
   FORM_LIST_DEFAULT_SORTING,

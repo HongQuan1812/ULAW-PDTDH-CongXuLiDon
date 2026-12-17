@@ -1,5 +1,5 @@
 /* Chọn các đơn để xuất danh sách đơn: theo phiên bản và khoảng ngày nộp, rồi tên sheet của từng phiên bản.
-   Backend (api/src/exports) và API giả cùng dùng. */
+   Backend (api/src/exports) dùng. */
 import type { ExportFormListRequest } from '../api-contract/exports';
 
 /** Phần của một lá đơn cần để chọn: phiên bản lúc nộp và lúc nộp (giờ Việt Nam 'YYYY-MM-DDTHH:mm'). */

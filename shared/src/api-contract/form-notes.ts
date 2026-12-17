@@ -1,5 +1,5 @@
 /* HỢP ĐỒNG nhóm API Ghi chú nội bộ trên lá đơn: đường dẫn, dữ liệu gửi / nhận, câu thông báo.
-   API giả (MSW), frontend và backend cùng theo file này.
+   Frontend và backend cùng theo file này.
 
    Cán bộ (vai trò có quyền internalNotes) để lại ghi chú trên một lá đơn, nối thành chuỗi theo thứ tự viết, như bình luận.
    Người nộp đơn không thấy, không biết có ghi chú. Nội dung là văn bản có định dạng (danh sách khối của BlockNote).

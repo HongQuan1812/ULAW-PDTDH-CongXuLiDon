@@ -1,4 +1,4 @@
-/* Bắt mọi lỗi và trả về đúng dạng ApiErrorBody { message } như API giả, để giao diện báo lỗi giống nhau. */
+/* Bắt mọi lỗi và trả về đúng dạng ApiErrorBody { message }, để giao diện báo lỗi giống nhau. */
 import { Catch, HttpException, Logger, type ArgumentsHost, type ExceptionFilter } from '@nestjs/common';
 import type { Response } from 'express';
 import { COMMON_MESSAGES, type ApiErrorBody } from '@ulaw/shared';
