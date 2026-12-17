@@ -120,22 +120,11 @@ export function canOpenPanel(panel: FormInfoPanelState): boolean {
  * Khung "Thông tin đơn": màn hình rộng là thẻ bên phải (có nút › để ẩn); màn hình hẹp là khung trượt (Sheet).
  * Thẻ cao bằng tiêu đề cộng các mục: vừa màn hình thì dính ở trên khi cuộn trang; dài hơn thì không dính, cuộn theo trang.
  * @param panel     trạng thái khung (useFormInfoPanel)
- * @param title        tiêu đề khung, mặc định "Thông tin đơn"
- * @param titleAction  nút nhỏ ngay bên phải tiêu đề (vd ↻ tải lại); bỏ trống = không có
- * @param children     các mục thông tin (FormInfoSection)
- * @returns            khung, hoặc không gì khi đang ẩn ở màn hình rộng
+ * @param title     tiêu đề khung, mặc định "Thông tin đơn"
+ * @param children  các mục thông tin (FormInfoSection)
+ * @returns         khung, hoặc không gì khi đang ẩn ở màn hình rộng
  */
-export function FormInfoPanel({
-  panel,
-  title = DEFAULT_PANEL_TITLE,
-  titleAction,
-  children,
-}: {
-  panel: FormInfoPanelState;
-  title?: string;
-  titleAction?: ReactNode;
-  children: ReactNode;
-}) {
+export function FormInfoPanel({ panel, title = DEFAULT_PANEL_TITLE, children }: { panel: FormInfoPanelState; title?: string; children: ReactNode }) {
   const titleId = useId();
   const sideRef = useRef<HTMLElement>(null);
 
@@ -201,7 +190,7 @@ export function FormInfoPanel({
 
   if (panel.isNarrow) {
     return (
-      <PanelSheet open={panel.isOpen} onClose={panel.closePanel} title={title} titleAction={titleAction}>
+      <PanelSheet open={panel.isOpen} onClose={panel.closePanel} title={title}>
         {children}
       </PanelSheet>
     );
@@ -211,10 +200,7 @@ export function FormInfoPanel({
     <aside ref={sideRef} className={styles.side} aria-labelledby={titleId}>
       <section className={styles.card}>
         <div className={styles.head}>
-          <div className={styles.titleGroup}>
-            <h2 id={titleId}>{title}</h2>
-            {titleAction}
-          </div>
+          <h2 id={titleId}>{title}</h2>
           <button type="button" className={styles.hide} aria-label={`Ẩn khung ${title.toLowerCase()}`} title="Ẩn" onClick={panel.closePanel}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="m9 6 6 6-6 6" />

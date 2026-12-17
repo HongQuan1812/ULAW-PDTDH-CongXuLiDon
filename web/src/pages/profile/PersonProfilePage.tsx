@@ -1,6 +1,6 @@
 /* Trang thông tin một người khác.
    Mở từ "Xem hồ sơ ›" ở trang đơn, hoặc bấm dòng ở trang Quản lí tài khoản; có nút "‹ Quay lại …" ở đầu trang.
-   Đầu trang chỉ có ảnh đại diện và họ tên; khung "Thông tin" (màn hình rộng: thẻ bên phải; hẹp: bấm nút Thông tin) gồm thông tin tài khoản và thông tin sinh viên
+   Thẻ thông tin chỉ có ảnh đại diện và họ tên; nút "Thông tin" mở khung thông tin tài khoản và thông tin sinh viên
    (dùng chung với trang của mình; thông tin sinh viên tải riêng, database trường lỗi thì chỉ phần đó báo lỗi).
    Có quyền editApplicant (Admin) thì có nút "Sửa thông tin" (cùng hộp với nút Sửa ở Quản lí tài khoản)
    và chọn được MSSV chính trong khung "Thông tin".
@@ -10,6 +10,7 @@ import { useMemo, useState } from 'react';
 import { useNavigate, useLocation, useParams } from 'react-router';
 import { can, type Account, type Profile } from '@ulaw/shared';
 import { personFormsSource, personHandledFormsSource, usePersonProfile, usePersonStudents, useSetPersonMainStudent } from '../../api/profile';
+import { Avatar } from '../../components/Avatar';
 import { LoadError, loadErrorMessage } from '../../components/LoadError';
 import { RefreshButton } from '../../components/RefreshButton';
 import { PERSON_PROFILE_LABEL, personProfilePath, readPreviousPageLabel } from '../../app/paths';
@@ -17,7 +18,7 @@ import { useCan } from '../../features/auth/useAuth';
 import { AccountDialog } from '../../features/accounts/AccountDialog';
 import { DEADLINE_STATE_PARTS, FORM_STATUS_PARTS, FormBreakdown, FormTotal, ProfileGallery } from './ProfileGallery';
 import { NewFormButton } from './NewFormButton';
-import { IdentityHeader, ProfileColumns, ProfileInfoPanel, useProfileInfoPanel } from './ProfilePage';
+import { EditInfoButton, InfoButton, ProfileInfoSheet } from './ProfilePage';
 import styles from './ProfilePage.module.css';
 import { BackButton } from '../../components/BackButton';
 
@@ -26,7 +27,7 @@ const LOAD_FAILED_TEXT = 'Không tải được thông tin người nộp đơn.
 
 /**
  * Tải hồ sơ và các đơn đã nộp của người trong đường dẫn rồi vẽ trang (sửa, chọn MSSV chính, nộp thay: theo quyền).
- * @returns  phần đầu trang (đang tải / lỗi / thông tin), lưới thẻ dẫn tới trang con, khung "Thông tin"
+ * @returns  thẻ thông tin (đang tải / lỗi / thông tin) và lưới thẻ dẫn tới trang con
  */
 export function PersonProfilePage() {
   const { userId = '' } = useParams();
@@ -40,7 +41,7 @@ export function PersonProfilePage() {
   const canViewAll = useCan('viewAll');
   const canSubmitForApplicant = useCan('submitForApplicant');
   const [editOpen, setEditOpen] = useState(false);
-  const infoPanel = useProfileInfoPanel();
+  const [infoOpen, setInfoOpen] = useState(false);
   const setMainStudent = useSetPersonMainStudent(userId);
   const handledFormsSource = useMemo(() => personHandledFormsSource(userId), [userId]);
   // Thẻ "Đơn phụ trách": người đó là cán bộ và người xem được xem mọi đơn
@@ -53,56 +54,62 @@ export function PersonProfilePage() {
       )}
       <h1 className="sr-only">{PERSON_PROFILE_LABEL}</h1>
 
-      {profileQuery.isPending ? (
-        <section className={styles.idCard}>
+      <section className={styles.idCard}>
+        {profileQuery.isPending ? (
           <p className={styles.muted}>Đang tải thông tin…</p>
-        </section>
-      ) : profile ? (
-        <IdentityHeader profile={profile} panel={infoPanel} onEdit={canEdit ? () => setEditOpen(true) : undefined} />
-      ) : (
-        <section className={`${styles.idCard} ${styles.errorCard}`}>
-          <LoadError message={loadErrorMessage(profileQuery) ?? LOAD_FAILED_TEXT} />
-          <RefreshButton query={profileQuery} label="thông tin người nộp đơn" />
-        </section>
-      )}
-
-      <ProfileColumns
-        panel={infoPanel}
-        side={profile && (
-          // Admin (editApplicant) chọn được MSSV chính, người khác chỉ xem
-          <ProfileInfoPanel
-            panel={infoPanel}
-            profile={profile}
-            userId={userId}
-            studentsQuery={studentsQuery}
-            setMainStudent={canEdit ? setMainStudent : null}
-            onEdit={canEdit ? () => setEditOpen(true) : undefined}
-            refreshButton={<RefreshButton query={profileQuery} label="thông tin người nộp đơn" size="small" onRefresh={() => studentsQuery.refetch()} />}
-          />
+        ) : profile ? (
+          <>
+            <div className={styles.idHead}>
+              <div className={styles.idIdentity}>
+                <Avatar name={profile.name} size="xl" />
+                <div className={styles.titleGroup}>
+                  <p className={styles.idName}>{profile.name}</p>
+                  <InfoButton onClick={() => setInfoOpen(true)} />
+                  {canEdit && <EditInfoButton onClick={() => setEditOpen(true)} />}
+                </div>
+              </div>
+            </div>
+            {/* Admin (editApplicant) chọn được MSSV chính, người khác chỉ xem */}
+            <ProfileInfoSheet
+              open={infoOpen}
+              onClose={() => setInfoOpen(false)}
+              profile={profile}
+              userId={userId}
+              studentsQuery={studentsQuery}
+              setMainStudent={canEdit ? setMainStudent : null}
+              onEdit={canEdit ? () => setEditOpen(true) : undefined}
+              refreshButton={<RefreshButton query={profileQuery} label="thông tin người nộp đơn" size="small" onRefresh={() => studentsQuery.refetch()} />}
+            />
+          </>
+        ) : (
+          <div className={styles.errorCard}>
+            <LoadError message={loadErrorMessage(profileQuery) ?? LOAD_FAILED_TEXT} />
+            <RefreshButton query={profileQuery} label="thông tin người nộp đơn" />
+          </div>
         )}
-      >
-        <ProfileGallery
-          profilePath={personProfilePath(userId)}
-          profileLabel={PERSON_PROFILE_LABEL}
-          tiles={[
-            {
-              subpage: 'submitted',
-              total: <FormTotal source={formsSource} parts={FORM_STATUS_PARTS} />,
-              body: <FormBreakdown source={formsSource} parts={FORM_STATUS_PARTS} />,
-              action: canSubmitForApplicant && <NewFormButton applicantId={userId} previousPageLabel={PERSON_PROFILE_LABEL} iconOnly />,
-            },
-            ...(showHandledForms
-              ? [
-                  {
-                    subpage: 'handled' as const,
-                    total: <FormTotal source={handledFormsSource} parts={DEADLINE_STATE_PARTS} />,
-                    body: <FormBreakdown source={handledFormsSource} parts={DEADLINE_STATE_PARTS} />,
-                  },
-                ]
-              : []),
-          ]}
-        />
-      </ProfileColumns>
+      </section>
+
+      <ProfileGallery
+        profilePath={personProfilePath(userId)}
+        profileLabel={PERSON_PROFILE_LABEL}
+        tiles={[
+          {
+            subpage: 'submitted',
+            total: <FormTotal source={formsSource} parts={FORM_STATUS_PARTS} />,
+            body: <FormBreakdown source={formsSource} parts={FORM_STATUS_PARTS} />,
+            action: canSubmitForApplicant && <NewFormButton applicantId={userId} previousPageLabel={PERSON_PROFILE_LABEL} iconOnly />,
+          },
+          ...(showHandledForms
+            ? [
+                {
+                  subpage: 'handled' as const,
+                  total: <FormTotal source={handledFormsSource} parts={DEADLINE_STATE_PARTS} />,
+                  body: <FormBreakdown source={handledFormsSource} parts={DEADLINE_STATE_PARTS} />,
+                },
+              ]
+            : []),
+        ]}
+      />
 
       {canEdit && profile && (
         <AccountDialog open={editOpen} account={toAccount(userId, profile)} onClose={() => setEditOpen(false)} />

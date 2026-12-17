@@ -11,8 +11,6 @@
 .card{display:grid;overflow:hidden;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg)}
 .head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 10px 10px 20px;border-bottom:1px solid var(--line)}
 .head h2{font-size:14px;font-weight:600}
-/* tiêu đề + nút nhỏ ngay bên phải (vd ↻ tải lại) */
-.titleGroup{display:flex;align-items:center;gap:8px;min-width:0}
 .hide{display:inline-grid;place-items:center;width:36px;height:36px;border-radius:50%;border:0;background:transparent;color:var(--muted);cursor:pointer;flex:none}
 .hide:hover{background:var(--hover);color:var(--fg)}
 

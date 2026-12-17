@@ -2,9 +2,6 @@
 .page{display:grid;gap:24px;max-width:1320px;margin:0 auto;padding:40px 16px 64px}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:28px;min-width:0}
 .muted{color:var(--muted)}
-/* dưới phần ảnh + họ tên; màn hình rộng: lưới thẻ và thẻ "Thông tin" bên phải, rộng như khung "Thông tin đơn" */
-.columns{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;align-items:start}
-.withSide{grid-template-columns:minmax(0,1fr) 360px}
 
 /* ---------- phần thông tin cá nhân: nằm thẳng trên nền trang, không khung (chỉ có tên + nút, khung thì như khung chồng khung) ---------- */
 .idCard{display:grid;gap:24px}
@@ -85,8 +82,7 @@
 @media (min-width:961px){.page{padding-left:32px;padding-right:32px}}
 /* màn hình hẹp: thẻ sát hơn; nút trên đầu thẻ chỉ còn icon; tên không bị bóp, không đủ chỗ thì cụm nút xuống hàng */
 @media (max-width:620px){
-  .page,.columns{gap:18px}
-  .page{padding-top:24px}
+  .page{gap:18px;padding-top:24px}
   .card{padding:20px}
   .tableCard{padding:0}
   .sectionHead{padding:20px 16px 0}
