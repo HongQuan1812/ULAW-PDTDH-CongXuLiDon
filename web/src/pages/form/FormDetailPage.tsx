@@ -8,7 +8,7 @@
    Loại đơn có mẫu xuất đơn thì có nút "Xuất đơn" ở đầu trang (điền đơn vào mẫu Word, xem trước rồi tải về).
    Cán bộ có quyền internalNotes thấy nút tròn Ghi chú nội bộ ở góc phải dưới (người nộp đơn không thấy).
    Các mục thông tin chung, người nộp đơn, người tiếp nhận, người xử lí, lịch sử thu gọn được (trình duyệt nhớ). Lịch sử cũ nhất ở trên. */
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 import { FORM_MESSAGES, can, canDecideOn, canDeleteForm, canEditForm, canReceiveForm, canTransferForm, deadlineDetailText, type FormDeadline, type FormDetail, type FormStatus } from '@ulaw/shared';
 import { useFormDetail } from '../../api/form';
@@ -24,10 +24,12 @@ import { FormExportButton } from '../../features/export/FormExportButton';
 import { FormNotes } from '../../features/form-notes/FormNotes';
 import { FormSections } from '../../features/form-renderer/FormSections';
 import { answersChanged } from '../../features/form-renderer/formAnswers';
+import { localFilesIn } from '../../features/form-renderer/localFiles';
 import { useFormAnswers } from '../../features/form-renderer/useFormAnswers';
 import { useSaveFormChanges } from '../../features/form-renderer/useSaveFormChanges';
 import { ReceiveFormButton } from '../../features/receive/ReceiveFormButton';
 import { useUndoable } from '../../features/undo/UndoProvider';
+import { cancelUploads, startUploads, useReleaseDroppedUploads } from '../../features/uploads/tempUploads';
 import { useMountedRef } from '../../lib/useMountedRef';
 import { EMPTY_TEXT, formatDateTime } from '../../lib/format';
 import { DecideBar } from './DecideBar';
@@ -244,6 +246,10 @@ function FormEditor({ form, onReset }: { form: FormDetail; onReset: () => void }
   const { answers, setAnswer, questionErrors, validate } = useFormAnswers(form.sections, form.answers);
   const commitment = useCommitment();
   const changed = answersChanged(form.sections, form.answers, answers);
+  const localFiles = useMemo(() => localFilesIn(form.sections, answers), [form.sections, answers]);
+
+  // Gửi lỗi rồi gỡ tệp, Bỏ thay đổi, rời trang (mất phần đang sửa): máy chủ xóa tệp tạm ngay
+  useReleaseDroppedUploads(localFiles, busy, true);
 
   /**
    * Bấm Lưu thay đổi (đang chờ / đang lưu thì bỏ qua lần bấm thêm).
@@ -260,19 +266,25 @@ function FormEditor({ form, onReset }: { form: FormDetail; onReset: () => void }
     }
     if (!checkBeforeSending(validate, commitment, toast)) return;
 
-    // Chờ 10 giây rồi gửi lên máy chủ; xong thì báo giờ lưu (đơn Cần bổ sung báo đã chuyển sang Đã bổ sung)
+    // Tệp mới tải lên chỗ tạm ngay, song song 10 giây chờ; hết giờ gửi lên máy chủ, xong thì báo giờ lưu (đơn Cần bổ sung báo đã chuyển sang Đã bổ sung).
+    // Hoàn tác, hoặc gửi lỗi khi đã rời trang (phần đang sửa đã mất): bỏ tệp đang tải, đã tải
     const committed = commitment.committed;
     undoable.run({
       key: form.code,
       message: `Lưu thay đổi đơn ${form.code}`,
       perform: async () => {
-        const savedForm = await saveChanges.mutateAsync({ answers, committed });
+        const savedForm = await saveChanges.mutateAsync({ answers, committed }).catch((error: unknown) => {
+          if (!mountedRef.current) cancelUploads(localFiles);
+          throw error;
+        });
         const timeText = formatDateTime(savedForm.updatedAt);
         const supplemented = form.status === 'bs' && savedForm.status === 'bsg';
         toast(supplemented ? FORM_MESSAGES.supplemented(timeText) : FORM_MESSAGES.saved(timeText), 'success');
         if (mountedRef.current) onReset();
       },
+      onUndo: () => cancelUploads(localFiles),
     });
+    startUploads(localFiles);
   };
 
   /** Bỏ thay đổi: câu trả lời về như đã lưu (vẽ lại khung sửa), báo bằng toast. */

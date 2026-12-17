@@ -23,7 +23,7 @@ bấm gửi ─► [chờ 10 giây          ] ─► gửi nội dung ─► xon
 - Hết 10 giây (hoặc bấm Ngay và luôn) mà tệp chưa tải xong thì đợi tải xong rồi mới gửi.
 - **Hoàn tác**: hủy tệp đang tải; tệp đã tải thì máy chủ xóa ngay.
 - **Tải lỗi** (mất mạng, sai định dạng, quá cỡ): báo như lỗi lúc gửi, form hiện lại, ghi rõ lí do.
-- Gửi lại sau lỗi thì tệp đã tải không tải lại.
+- Gửi lại sau lỗi thì tệp đã tải không tải lại. Gửi lỗi rồi bỏ tệp (gỡ tệp, Bỏ thay đổi, rời trang sửa đơn) thì máy chủ xóa tệp tạm ngay.
 - **Tệp tạm** là tệp đã tải lên mà chưa gắn vào đâu:
   - Chỉ người tải dùng hoặc xóa được.
   - Khi gắn vào đơn hay mẫu, tệp tạm thành tệp thật trong cùng giao dịch, không chép tệp.
@@ -35,10 +35,10 @@ Mỗi bước xong thì cậu xem, cậu cho phép mới commit, rồi làm bư�
 
 | # | Bước | Gồm | |
 |---|---|---|---|
-| 1 | API tệp tạm | `shared/src/api-contract/uploads.ts` (endpoint, schema, câu thông báo) · bảng `TempUpload` + migration · `POST /uploads` (một tệp), `DELETE /uploads/:id` · dọn tệp tạm quá 1 giờ (lúc bật backend rồi mỗi 10 phút) · test e2e · chưa đổi giao diện · restart api (seed lại dữ liệu dev) | |
-| 2 | Nộp đơn, sửa đơn | `web/src/api/uploads.ts` tải bằng XHR có % · `features/.../tempUploads.ts` giữ tệp ngoài React (2 tệp cùng lúc, Hoàn tác, `sendWithUploads`) · ô tệp của form hiện Đang chờ / % · `POST /forms`, `PUT /forms/:code` nhận mã tệp tạm thay cho tệp · test | |
+| 1 | API tệp tạm | `shared/src/api-contract/uploads.ts` (endpoint, schema, câu thông báo) · bảng `TempUpload` + migration · `POST /uploads` (một tệp), `DELETE /uploads/:id` · dọn tệp tạm quá 1 giờ (lúc bật backend rồi mỗi 10 phút) · test e2e · chưa đổi giao diện · restart api (seed lại dữ liệu dev) | ✓ |
+| 2 | Nộp đơn, sửa đơn | `web/src/api/uploads.ts` tải bằng XHR có % · `features/.../tempUploads.ts` giữ tệp ngoài React (2 tệp cùng lúc, Hoàn tác, `sendWithUploads`) · ô tệp của form hiện Đang chờ / % · `POST /forms`, `PUT /forms/:code` nhận JSON kèm mã tệp tạm (`uploadIds`), bỏ luôn multipart của nộp / sửa đơn · gửi lỗi rồi bỏ tệp (gỡ tệp; sửa đơn: Bỏ thay đổi, rời trang) thì xóa tệp tạm ngay (`useReleaseDroppedUploads`) · test | |
 | 3 | Mẫu Word / Excel | trình soạn loại đơn: bấm Lưu là tải mẫu mới lên chỗ tạm ngay · `PUT` mẫu xuất nhận mã tệp tạm (máy chủ đọc nội dung tệp tạm ghi vào `ExportTemplate.content` rồi xóa tệp tạm) · test | |
-| 4 | Bỏ gửi kèm tệp kiểu cũ | bỏ multipart ở nộp / sửa đơn, lưu mẫu xuất (giữ `fileCheck`: kiểm file mẫu chưa lưu, không lưu gì) · dọn hàm không còn dùng | |
+| 4 | Bỏ gửi kèm tệp kiểu cũ | nộp / sửa đơn đã bỏ multipart ở bước 2 · bỏ multipart ở lưu mẫu xuất (giữ `fileCheck`: kiểm file mẫu chưa lưu, không lưu gì) · dọn hàm không còn dùng | |
 | 5 | Nháy | `web/src/lib/flash.ts` + `keyStore.ts` + CSS `isFlash` (như QLCV) · ở trang chi tiết đơn: **không** nháy · rời trang chi tiết đơn: bảng danh sách cuộn tới dòng đơn vừa mở và nháy dòng đó · các bảng: Quản lí đơn, Đơn đã nộp, Đơn phụ trách, bảng đơn ở trang thông tin một người · kiểm 390 / 360 / desktop | |
 | 6 | Tài liệu | README / `docs/business-rules.md`: mục gửi tệp, tệp tạm, nháy | |
 

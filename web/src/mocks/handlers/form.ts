@@ -5,7 +5,7 @@ import {
   DecideFormRequestSchema,
   ENDPOINTS,
   FORM_MESSAGES,
-  SUBMIT_FORM_FIELDS,
+  UPLOAD_MESSAGES,
   SubmitFormRequestSchema,
   TransferFormRequestSchema,
   UpdateFormRequestSchema,
@@ -30,6 +30,7 @@ import {
 } from '@ulaw/shared';
 import {
   addForm,
+  claimTempUploads,
   decideForm,
   deleteForm,
   findPerson,
@@ -40,47 +41,19 @@ import {
   getTransferTargets,
   readSession,
   receiveForm,
+  takeTempUploads,
   transferForm,
   updateForm,
 } from '../db';
 import { MOCK_DELAY_MS, api, apiError } from '../http';
 
 /**
- * Tách body multipart của POST /forms và PUT /forms/:code: phần chữ (chuỗi JSON) và các tệp theo id tạm.
- * @param request  request nhận được
- * @returns        jsonValue: phần chữ đã đọc (hỏng thì null) · filesByTempId: tệp gửi kèm; body không phải multipart thì null
- */
-async function readMultipart(request: Request): Promise<{ jsonValue: unknown; filesByTempId: Map<string, File> } | null> {
-  const body = await request.formData().catch(() => null);
-  if (!body) return null;
-  const requestText = body.get(SUBMIT_FORM_FIELDS.request);
-  const filesByTempId = new Map<string, File>();
-  body.forEach((part, fieldName) => {
-    if (part instanceof File) filesByTempId.set(fieldName, part);
-  });
-  return { jsonValue: typeof requestText === 'string' ? readJson(requestText) : null, filesByTempId };
-}
-
-/**
- * Tên và dung lượng của các tệp gửi kèm, để kiểm tra bằng validateSentFiles.
- * @param filesByTempId  tệp gửi kèm theo id tạm
+ * Tên và dung lượng của các tệp tạm, để kiểm tra bằng validateSentFiles.
+ * @param filesByTempId  tệp tạm theo id tạm
  * @returns              thông tin tệp theo id tạm
  */
 function sentFileInfos(filesByTempId: ReadonlyMap<string, File>) {
   return new Map([...filesByTempId].map(([tempId, file]) => [tempId, { name: file.name, sizeBytes: file.size }]));
-}
-
-/**
- * Đọc chuỗi JSON.
- * @param jsonText  chuỗi JSON
- * @returns         dữ liệu đọc được; chuỗi hỏng thì null
- */
-function readJson(jsonText: string): unknown {
-  try {
-    return JSON.parse(jsonText);
-  } catch {
-    return null;
-  }
 }
 
 /**
@@ -96,7 +69,7 @@ function optionFullError(sections: readonly FormSection[], answers: FormAnswers,
 }
 
 export const formHandlers = [
-  // Nộp đơn mới: câu trả lời và mọi tệp đến trong một lần. Kiểm tra hết rồi mới lưu; sai một chỗ thì không lưu gì
+  // Nộp đơn mới: câu trả lời kèm mã tệp tạm (tệp đã tải lên trước). Kiểm tra hết rồi mới lưu; sai một chỗ thì không lưu gì
   http.post(api(ENDPOINTS.form.submit), async ({ request }) => {
     await delay(MOCK_DELAY_MS);
 
@@ -105,12 +78,10 @@ export const formHandlers = [
     if (!session) return apiError(401, FORM_MESSAGES[401]);
     if (!can(session.role, 'submit')) return apiError(403, FORM_MESSAGES.submitForbidden);
 
-    // Tách body multipart: phần chữ (JSON) và các tệp theo id tạm; sai định dạng thì 422
-    const multipart = await readMultipart(request);
-    const parsed = SubmitFormRequestSchema.safeParse(multipart?.jsonValue);
-    if (!multipart || !parsed.success) return apiError(422, FORM_MESSAGES.invalidBody);
-    const { formTypeId, answers, committed, applicantId } = parsed.data;
-    const { filesByTempId } = multipart;
+    // Đọc body; sai định dạng thì 422
+    const parsed = SubmitFormRequestSchema.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) return apiError(422, FORM_MESSAGES.invalidBody);
+    const { formTypeId, answers, committed, applicantId, uploadIds } = parsed.data;
 
     // Nộp thay cho người khác: cần quyền submitForApplicant (403), người đó phải có (404)
     const ownerId = applicantId ?? session.user.id;
@@ -123,6 +94,10 @@ export const formHandlers = [
     const formType = getFormType(formTypeId);
     if (!formType) return apiError(404, FORM_MESSAGES.formTypeClosed);
 
+    // Tệp tạm không có, của người khác thì 422
+    const filesByTempId = takeTempUploads(session.user.id, uploadIds);
+    if (!filesByTempId) return apiError(422, UPLOAD_MESSAGES.gone);
+
     // Câu trả lời sai, chưa cam đoan, hoặc tệp thiếu / sai định dạng / quá dung lượng / thừa thì 422; câu báo giống trang nộp đơn
     const { invalidSectionTitles } = validateAnswers(formType.sections, answers);
     if (invalidSectionTitles.length) return apiError(422, ANSWER_MESSAGES.sectionsToCheck(invalidSectionTitles));
@@ -134,8 +109,10 @@ export const formHandlers = [
     const fullError = optionFullError(formType.sections, answers, getOptionUsage(formType.id, formType.version, formType.sections, null));
     if (fullError) return fullError;
 
-    // Đúng hết: lưu đơn và tệp cùng lúc
-    return HttpResponse.json<FormSummary>(addForm(session.user.id, ownerId, formType, answers, filesByTempId), { status: 201 });
+    // Đúng hết: lưu đơn, gắn tệp tạm thành tệp của đơn
+    const summary = addForm(session.user.id, ownerId, formType, answers, filesByTempId);
+    claimTempUploads(uploadIds);
+    return HttpResponse.json<FormSummary>(summary, { status: 201 });
   }),
 
   // Một lá đơn đủ nội dung. Đăng ký SAU các handler của forms.ts (/forms/mine, /forms/handled, /forms/cccds) để các đường dẫn đó không bị hiểu là mã đơn
@@ -150,7 +127,7 @@ export const formHandlers = [
     return HttpResponse.json<FormDetail>(form);
   }),
 
-  // Sửa đơn: câu trả lời mới và tệp mới đến trong một lần. Kiểm tra hết rồi mới lưu; sai một chỗ thì không lưu gì
+  // Sửa đơn: câu trả lời mới kèm mã tệp tạm của tệp mới. Kiểm tra hết rồi mới lưu; sai một chỗ thì không lưu gì
   http.put(api(ENDPOINTS.form.update), async ({ params, request }) => {
     await delay(MOCK_DELAY_MS);
     const session = await readSession();
@@ -164,25 +141,28 @@ export const formHandlers = [
       return isEditable(form.status) ? apiError(403, FORM_MESSAGES.editForbidden) : apiError(409, FORM_MESSAGES.notEditable);
     }
 
-    // Tách body multipart; sai định dạng thì 422
-    const multipart = await readMultipart(request);
-    const parsed = UpdateFormRequestSchema.safeParse(multipart?.jsonValue);
-    if (!multipart || !parsed.success) return apiError(422, FORM_MESSAGES.invalidBody);
-    const { answers, committed } = parsed.data;
+    // Đọc body; sai định dạng thì 422; tệp tạm không có, của người khác thì 422
+    const parsed = UpdateFormRequestSchema.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) return apiError(422, FORM_MESSAGES.invalidBody);
+    const { answers, committed, uploadIds } = parsed.data;
+    const filesByTempId = takeTempUploads(session.user.id, uploadIds);
+    if (!filesByTempId) return apiError(422, UPLOAD_MESSAGES.gone);
 
     // Câu trả lời sai, chưa cam đoan, hoặc tệp thiếu / sai / thừa thì 422 (kiểm tra theo cấu trúc loại đơn lúc nộp)
     const { invalidSectionTitles } = validateAnswers(form.sections, answers);
     if (invalidSectionTitles.length) return apiError(422, ANSWER_MESSAGES.sectionsToCheck(invalidSectionTitles));
     if (!committed) return apiError(422, ANSWER_MESSAGES.commitmentRequired);
-    const fileError = validateSentFiles(form.sections, answers, sentFileInfos(multipart.filesByTempId), getSavedFileIds(code));
+    const fileError = validateSentFiles(form.sections, answers, sentFileInfos(filesByTempId), getSavedFileIds(code));
     if (fileError) return apiError(422, fileError);
 
     // Lựa chọn đã đủ số lượng tối đa thì 409 (số chỗ của lá đơn không tính câu trả lời cũ của chính nó)
     const fullError = optionFullError(form.sections, answers, form.optionUsage);
     if (fullError) return fullError;
 
-    // Đúng hết: lưu nội dung và tệp mới cùng lúc
-    return HttpResponse.json<FormDetail>(updateForm(session.user.id, code, answers, multipart.filesByTempId)!);
+    // Đúng hết: lưu nội dung, gắn tệp tạm thành tệp của đơn
+    const savedForm = updateForm(session.user.id, code, answers, filesByTempId)!;
+    claimTempUploads(uploadIds);
+    return HttpResponse.json<FormDetail>(savedForm);
   }),
 
   // Tiếp nhận đơn: Đã nộp / Đã bổ sung → Đang xét, người bấm thành người tiếp nhận và người xử lí

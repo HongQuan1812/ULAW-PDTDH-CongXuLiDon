@@ -12,6 +12,7 @@ import {
   FORM_MESSAGES,
   FormDetailSchema,
   FormSummarySchema,
+  UPLOAD_MESSAGES,
   fileContentPath,
   formDeadline,
   holidayDatesOf,
@@ -20,6 +21,7 @@ import {
 import { PrismaService } from '../src/common/prisma.service';
 import { fromDbDate } from '../src/holidays/holiday-dates';
 import { createTestApp } from './create-test-app';
+import { removeTestTempUploads, uploadTempFiles } from './temp-uploads';
 
 const SUBJECT_ROW = ['Luật Hiến pháp', 3, 'Hiến pháp học', '3 TC', 8];
 
@@ -45,18 +47,35 @@ describe('form (nộp, chi tiết, sửa)', () => {
     'minh-chung': tempFileIds.map((id) => ({ id, name: `${id}.pdf`, sizeBytes: 1 })),
   });
 
-  /** Gửi nộp đơn xmr: phần chữ JSON và các tệp (id tạm → nội dung). */
-  function submitXmr(cookie: string, options: { files?: Record<string, string>; body?: object; fileNames?: Record<string, string> } = {}) {
+  /**
+   * Gọi API rồi kiểm mã trả về.
+   * @param call    request Supertest, hoặc phản hồi đang chờ
+   * @param status  mã mong đợi
+   * @returns       phản hồi
+   */
+  async function expectStatus(call: PromiseLike<request.Response>, status: number): Promise<request.Response> {
+    const response = await call;
+    expect(response.status, JSON.stringify(response.body)).toBe(status);
+    return response;
+  }
+
+  /**
+   * Gửi nộp đơn xmr như trình duyệt: tải các tệp lên chỗ tạm, rồi gửi body kèm mã tệp tạm.
+   * @param cookie   phiên người gửi
+   * @param options  files: nội dung tệp theo id tạm · body: body tự đặt (không có uploadIds thì thêm) · fileNames: tên tệp theo id tạm
+   * @returns        phản hồi của POST /forms
+   */
+  async function submitXmr(cookie: string, options: { files?: Record<string, string>; body?: object; fileNames?: Record<string, string> } = {}) {
     const files = options.files ?? { 'local-1': 'NOI DUNG 1' };
+    const uploads = Object.fromEntries(Object.entries(files).map(([tempId, content]) => [tempId, [options.fileNames?.[tempId] ?? `${tempId}.pdf`, content] as const]));
+    const uploadIds = await uploadTempFiles(app, cookie, uploads);
     const body = options.body ?? { formTypeId: 'xmr', answers: answersOf(Object.keys(files)), committed: true };
-    const call = request(server()).post('/api/forms').set('Cookie', cookie).field('request', JSON.stringify(body));
-    for (const [tempId, content] of Object.entries(files)) call.attach(tempId, Buffer.from(content), options.fileNames?.[tempId] ?? `${tempId}.pdf`);
-    return call;
+    return request(server()).post('/api/forms').set('Cookie', cookie).send({ uploadIds, ...body });
   }
 
   /** Nộp đơn hợp lệ và nhớ mã để dọn sau. */
   async function submitOk(cookie: string, files?: Record<string, string>) {
-    const summary = FormSummarySchema.parse((await submitXmr(cookie, { files }).expect(201)).body);
+    const summary = FormSummarySchema.parse((await expectStatus(submitXmr(cookie, { files }), 201)).body);
     createdCodes.push(summary.code);
     return summary;
   }
@@ -72,6 +91,7 @@ describe('form (nộp, chi tiết, sửa)', () => {
   });
 
   afterAll(async () => {
+    await removeTestTempUploads(prisma);
     await prisma.form.deleteMany({ where: { code: { in: createdCodes } } });
     await prisma.formCodeCounter.deleteMany();
     await prisma.formCodeCounter.createMany({ data: counterBackup });
@@ -95,7 +115,7 @@ describe('form (nộp, chi tiết, sửa)', () => {
     const before = await prisma.form.count({ where: { code: { startsWith: 'XMR-' } } });
     const highest = (await prisma.formCodeCounter.aggregate({ where: { prefix: 'XMR' }, _max: { last: true } }))._max.last ?? 0;
 
-    const summary = FormSummarySchema.parse((await submitXmr(cookie, { fileNames: { 'local-1': 'Bảng điểm.pdf' } }).expect(201)).body);
+    const summary = FormSummarySchema.parse((await expectStatus(submitXmr(cookie, { fileNames: { 'local-1': 'Bảng điểm.pdf' } }), 201)).body);
     createdCodes.push(summary.code);
     const year = new Date(Date.now() + 7 * 3_600_000).getUTCFullYear();
     expect(summary).toMatchObject({ formTypeId: 'xmr', formTypeName: 'Xét miễn học phần, chuyển đổi tín chỉ (đã học ở cơ sở đào tạo khác)', status: 'nop' });
@@ -144,15 +164,15 @@ describe('form (nộp, chi tiết, sửa)', () => {
     expect(sequences[3]! - sequences[0]!).toBe(3);
   });
 
-  it('nộp đơn sai: 422 (không lưu đơn, không để lại tệp), 404 loại đơn không nhận', async () => {
+  it('nộp đơn sai: 422 (không lưu đơn, không thêm tệp của đơn), 404 loại đơn không nhận', async () => {
     const cookie = await loginAs('nguoiNopDon');
     const formsBefore = await prisma.form.count();
-    const filesBefore = await filesLeftOnDisk();
-    const messageOf = async (call: request.Test, status: number) => ApiErrorBodySchema.parse((await call.expect(status)).body).message;
+    const filesBefore = await prisma.fileObject.count();
+    const messageOf = async (call: PromiseLike<request.Response>, status: number) => ApiErrorBodySchema.parse((await expectStatus(call, status)).body).message;
     const valid = { formTypeId: 'xmr', answers: answersOf(['local-1']), committed: true };
 
-    // Body hỏng, thiếu phần chữ
-    expect(await messageOf(request(server()).post('/api/forms').set('Cookie', cookie).field('request', '{hỏng'), 422)).toBe(FORM_MESSAGES.invalidBody);
+    // Body sai dạng, không có body
+    expect(await messageOf(request(server()).post('/api/forms').set('Cookie', cookie).send({ formTypeId: 1 }), 422)).toBe(FORM_MESSAGES.invalidBody);
     expect(await messageOf(request(server()).post('/api/forms').set('Cookie', cookie), 422)).toBe(FORM_MESSAGES.invalidBody);
     // Chưa cam đoan, thiếu câu trả lời bắt buộc, tệp thiếu / thừa / sai đuôi
     expect(await messageOf(submitXmr(cookie, { body: { ...valid, committed: false } }), 422)).toBe(ANSWER_MESSAGES.commitmentRequired);
@@ -164,7 +184,27 @@ describe('form (nộp, chi tiết, sửa)', () => {
     expect(await messageOf(submitXmr(cookie, { body: { ...valid, formTypeId: 'khong-co' } }), 404)).toBe(FORM_MESSAGES.formTypeClosed);
 
     expect(await prisma.form.count()).toBe(formsBefore);
-    expect(await filesLeftOnDisk()).toBe(filesBefore);
+    expect(await prisma.fileObject.count()).toBe(filesBefore);
+  });
+
+  it('tệp tạm: gắn vào đơn thì thành tệp của đơn (cùng tệp trên ổ đĩa); gửi lại mã đã gắn, mã của người khác, mã không có: 422 hết hạn', async () => {
+    const cookie = await loginAs('nguoiNopDon');
+    const body = { formTypeId: 'xmr', answers: answersOf(['local-1']), committed: true };
+    const post = (sentBody: object) => request(server()).post('/api/forms').set('Cookie', cookie).send(sentBody);
+
+    // Gắn: dòng tạm mất, tệp của đơn dùng lại đường dẫn của tệp tạm
+    const uploadIds = await uploadTempFiles(app, cookie, { 'local-1': ['local-1.pdf', 'NOI DUNG'] });
+    const temp = await prisma.tempUpload.findUniqueOrThrow({ where: { id: uploadIds['local-1'] } });
+    const summary = FormSummarySchema.parse((await expectStatus(post({ ...body, uploadIds }), 201)).body);
+    createdCodes.push(summary.code);
+    expect(await prisma.tempUpload.findUnique({ where: { id: temp.id } })).toBeNull();
+    expect(await prisma.fileObject.findFirstOrThrow({ where: { formCode: summary.code } })).toMatchObject({ storagePath: temp.storagePath, name: 'local-1.pdf' });
+
+    // Gửi lại mã đã gắn, mã của người khác, mã không có
+    const othersIds = await uploadTempFiles(app, await loginAs('nguoiXuLiDon'), { 'local-1': ['local-1.pdf', 'X'] });
+    for (const sentIds of [uploadIds, othersIds, { 'local-1': 'khong-co' }]) {
+      expect((await expectStatus(post({ ...body, uploadIds: sentIds }), 422)).body.message).toBe(UPLOAD_MESSAGES.gone);
+    }
   });
 
   it('nộp thay: cần quyền submitForApplicant, người nộp phải có', async () => {
@@ -173,16 +213,16 @@ describe('form (nộp, chi tiết, sửa)', () => {
     const body = { formTypeId: 'xmr', answers: answersOf(['local-1']), committed: true, applicantId };
 
     // Không có quyền thì 403
-    const forbidden = await submitXmr(applicantCookie, { body: { ...body, applicantId: 'cb-1' } }).expect(403);
+    const forbidden = await expectStatus(submitXmr(applicantCookie, { body: { ...body, applicantId: 'cb-1' } }), 403);
     expect(forbidden.body.message).toBe(FORM_MESSAGES.submitForApplicantForbidden);
 
     // Admin nộp thay: đơn thuộc về người nộp, lịch sử ghi admin là người nộp; không có người đó thì 404
     const adminCookie = await loginAs('admin');
-    const summary = FormSummarySchema.parse((await submitXmr(adminCookie, { body }).expect(201)).body);
+    const summary = FormSummarySchema.parse((await expectStatus(submitXmr(adminCookie, { body }), 201)).body);
     createdCodes.push(summary.code);
     expect(await prisma.form.findUniqueOrThrow({ where: { code: summary.code } })).toMatchObject({ ownerId: applicantId });
     expect(await prisma.formEvent.findMany({ where: { formCode: summary.code } })).toMatchObject([{ action: 'submit', status: 'nop', actorId: 'cb-3' }]);
-    expect((await submitXmr(adminCookie, { body: { ...body, applicantId: 'khong-co' } }).expect(404)).body.message).toBe(FORM_MESSAGES.applicantNotFound);
+    expect((await expectStatus(submitXmr(adminCookie, { body: { ...body, applicantId: 'khong-co' } }), 404)).body.message).toBe(FORM_MESSAGES.applicantNotFound);
   });
 
   it('chi tiết: người nộp chỉ xem đơn của mình (đơn người khác 404), cán bộ viewAll xem được', async () => {
@@ -202,16 +242,16 @@ describe('form (nộp, chi tiết, sửa)', () => {
   it('sửa đơn: thay tệp thì tệp cũ bị xóa hẳn; Cần bổ sung thành Đã bổ sung; đã tiếp nhận thì 409', async () => {
     const cookie = await loginAs('nguoiNopDon');
     const summary = await submitOk(cookie);
-    const put = (body: object, files: Record<string, string> = {}) => {
-      const call = request(server()).put(`/api/forms/${summary.code}`).set('Cookie', cookie).field('request', JSON.stringify(body));
-      for (const [tempId, content] of Object.entries(files)) call.attach(tempId, Buffer.from(content), `${tempId}.pdf`);
-      return call;
+    const put = async (body: object, files: Record<string, string> = {}) => {
+      const uploads = Object.fromEntries(Object.entries(files).map(([tempId, content]) => [tempId, [`${tempId}.pdf`, content] as const]));
+      const uploadIds = await uploadTempFiles(app, cookie, uploads);
+      return request(server()).put(`/api/forms/${summary.code}`).set('Cookie', cookie).send({ uploadIds, ...body });
     };
     const oldFile = ((await prisma.form.findUniqueOrThrow({ where: { code: summary.code } })).answers as { 'minh-chung': { id: string }[] })['minh-chung'][0]!;
     const filesBefore = await filesLeftOnDisk();
 
     // Thay tệp cũ bằng tệp mới: giữ nguyên trạng thái Đã nộp
-    const edited = FormDetailSchema.parse((await put({ answers: answersOf(['local-9']), committed: true }, { 'local-9': 'NOI DUNG MOI' }).expect(200)).body);
+    const edited = FormDetailSchema.parse((await expectStatus(put({ answers: answersOf(['local-9']), committed: true }, { 'local-9': 'NOI DUNG MOI' }), 200)).body);
     const newFile = (edited.answers['minh-chung'] as { id: string }[])[0]!;
     expect(newFile.id).not.toBe(oldFile.id);
     expect(edited.status).toBe('nop');
@@ -223,18 +263,18 @@ describe('form (nộp, chi tiết, sửa)', () => {
     // Giữ nguyên tệp (gửi lại id ở máy chủ, không kèm nội dung) và sửa câu trả lời khác; Cần bổ sung → Đã bổ sung
     await prisma.form.update({ where: { code: summary.code }, data: { status: 'bs' } });
     const keepFile = { ...answersOf([]), 'hoc-phan': [['Luật Dân sự', 4, 'Dân luật', '4 TC', 9]], 'minh-chung': [{ id: newFile.id, name: 'local-9.pdf', sizeBytes: 12 }] };
-    const supplemented = FormDetailSchema.parse((await put({ answers: keepFile, committed: true }).expect(200)).body);
+    const supplemented = FormDetailSchema.parse((await expectStatus(put({ answers: keepFile, committed: true }), 200)).body);
     expect(supplemented.status).toBe('bsg');
     expect(supplemented.answers['hoc-phan']).toEqual(keepFile['hoc-phan']);
     await request(server()).get(`/api${fileContentPath(newFile.id)}`).set('Cookie', cookie).expect(200);
 
     // Sửa sai thì 422 và không đổi gì
-    expect((await put({ answers: keepFile, committed: false }).expect(422)).body.message).toBe(ANSWER_MESSAGES.commitmentRequired);
-    expect((await put({ nope: 1 }).expect(422)).body.message).toBe(FORM_MESSAGES.invalidBody);
+    expect((await expectStatus(put({ answers: keepFile, committed: false }), 422)).body.message).toBe(ANSWER_MESSAGES.commitmentRequired);
+    expect((await expectStatus(put({ nope: 1 }), 422)).body.message).toBe(FORM_MESSAGES.invalidBody);
 
     // Đơn đã tiếp nhận: không sửa được nữa
     await prisma.form.update({ where: { code: summary.code }, data: { status: 'xet' } });
-    expect((await put({ answers: keepFile, committed: true }).expect(409)).body.message).toBe(FORM_MESSAGES.notEditable);
+    expect((await expectStatus(put({ answers: keepFile, committed: true }), 409)).body.message).toBe(FORM_MESSAGES.notEditable);
   });
 
   it('sửa đơn: đơn người khác 404 với người nộp; cán bộ không có quyền sửa đơn người khác 403', async () => {
@@ -243,11 +283,11 @@ describe('form (nộp, chi tiết, sửa)', () => {
     const others = await prisma.form.findFirstOrThrow({ where: { ownerId: { not: myId }, status: { in: ['nop', 'bs', 'bsg'] } } });
     const body = { answers: answersOf([]), committed: true };
 
-    const hidden = await request(server()).put(`/api/forms/${others.code}`).set('Cookie', applicantCookie).field('request', JSON.stringify(body)).expect(404);
+    const hidden = await request(server()).put(`/api/forms/${others.code}`).set('Cookie', applicantCookie).send(body).expect(404);
     expect(hidden.body.message).toBe(FORM_MESSAGES.notFound);
 
     const staffCookie = await loginAs('nguoiXuLiDon');
-    const forbidden = await request(server()).put(`/api/forms/${others.code}`).set('Cookie', staffCookie).field('request', JSON.stringify(body)).expect(403);
+    const forbidden = await request(server()).put(`/api/forms/${others.code}`).set('Cookie', staffCookie).send(body).expect(403);
     expect(forbidden.body.message).toBe(FORM_MESSAGES.editForbidden);
   });
 });

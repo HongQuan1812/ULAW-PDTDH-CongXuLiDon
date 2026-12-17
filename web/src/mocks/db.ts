@@ -1194,6 +1194,26 @@ export function removeTempUpload(userId: string, uploadId: string): void {
   if (TEMP_UPLOADS.get(uploadId)?.userId === userId) TEMP_UPLOADS.delete(uploadId);
 }
 
+/**
+ * Các tệp tạm của một người để gắn vào đơn (như TempUploadsService.take).
+ * @param userId     người gửi form
+ * @param uploadIds  mã tệp tạm theo id tạm của tệp trong câu trả lời
+ * @returns          nội dung tệp theo id tạm; có mã trùng, không có, của người khác: null (422 UPLOAD_MESSAGES.gone)
+ */
+export function takeTempUploads(userId: string, uploadIds: Readonly<Record<string, string>>): Map<string, File> | null {
+  const ids = Object.values(uploadIds);
+  if (new Set(ids).size !== ids.length || ids.some((id) => TEMP_UPLOADS.get(id)?.userId !== userId)) return null;
+  return new Map(Object.entries(uploadIds).map(([tempId, uploadId]) => [tempId, TEMP_UPLOADS.get(uploadId)!.content]));
+}
+
+/**
+ * Gắn xong: tệp tạm thành tệp của đơn, bỏ khỏi chỗ tạm.
+ * @param uploadIds  mã tệp tạm theo id tạm
+ */
+export function claimTempUploads(uploadIds: Readonly<Record<string, string>>): void {
+  for (const uploadId of Object.values(uploadIds)) TEMP_UPLOADS.delete(uploadId);
+}
+
 /** Đưa tài khoản, lá đơn, tệp về ban đầu (dùng trong test). */
 export function resetMockDb(): void {
   accounts = cloneSeed();

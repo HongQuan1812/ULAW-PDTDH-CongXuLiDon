@@ -110,7 +110,7 @@ nop Đã nộp ──Tiếp nhận──▶ xet Đang xét ──▶ duyet Đã 
   cũ nhất ở trên, chấm màu theo trạng thái sau việc đó (sửa đơn, chuyển giao không đổi trạng thái thì chấm xám).
 - **Mã đơn** `<TIỀN TỐ>-<NĂM>-<PHIÊN BẢN>-<STT>`, vd `XMR-2026-001-00001` (`shared/src/business-rules/forms--codes.ts`).
   Số thứ tự tăng theo từng tiền tố và từng năm, đếm tiếp qua các phiên bản. Máy chủ sinh mã trong transaction.
-- **Nộp đơn gửi câu trả lời và mọi tệp trong một lần.** Máy chủ kiểm tra hết; sai một chỗ thì không lưu gì.
+- **Nộp đơn lưu câu trả lời và mọi tệp trong một lần** (tệp đã tải lên chỗ tạm từ lúc bấm gửi, mục Lưu tất cả hoặc không lưu gì). Máy chủ kiểm tra hết; sai một chỗ thì không lưu gì.
   Đơn lưu kèm **bản chụp cấu trúc loại đơn lúc nộp**, nên sửa loại đơn sau này không làm hỏng đơn cũ.
 
 ### Câu thông báo trên trang chi tiết đơn
@@ -213,13 +213,16 @@ Form nộp đơn
 
 - Áp dụng cho mọi thứ **đi kèm một form**: tệp của đơn (nộp, sửa đơn), mẫu Word / Excel ở trình soạn loại đơn. Không được để thứ đi kèm lưu hẳn trước, rồi form chính mới lưu theo sau.
 - **Không phải quy định về code**: không bắt buộc một API lưu hết tất cả. Bên trong vẫn gửi từng thứ bằng API riêng của nó (tệp lên chỗ tạm trước, form chính sau cùng, chỉ trỏ tới mã tệp tạm), để mạng yếu thì thử lại được từng phần.
-  Tệp tạm chưa gắn vào đâu thì không phải là đã lưu: Hoàn tác thì máy chủ xóa ngay, bỏ quên thì quá 1 giờ tự xóa.
+  Tệp tạm chưa gắn vào đâu thì không phải là đã lưu: Hoàn tác, hoặc gửi lỗi rồi người dùng bỏ tệp, thì máy chủ xóa ngay; bỏ quên thì quá 1 giờ tự xóa.
 - **Lỗi lúc gửi** (mất mạng, máy chủ từ chối…), áp dụng **mọi form**: báo lỗi, hộp hiện lại đúng như lúc bấm lưu, đầu hộp ghi lí do (chữ đỏ), kể cả khi đã sang trang khác.
   Thứ nào đã lưu (vd tệp đã tải lên) thì bấm lưu lại không lưu lần nữa, không tạo trùng. Đóng hộp là bỏ.
 
 ## Tệp đính kèm
 
-- Tệp lưu ở ổ đĩa máy chủ, tải lên cùng lúc nộp / sửa đơn.
+- Tệp lưu ở ổ đĩa máy chủ. Bấm Nộp đơn / Lưu thay đổi là tệp mới tải lên chỗ tạm ngay (tối đa 2 tệp cùng lúc, dòng tệp ghi Đang chờ / Đang tải lên 45%), song song với 10 giây Hoàn tác; hết giờ chỉ gửi câu trả lời kèm mã tệp tạm, máy chủ gắn tệp tạm vào đơn, không chép tệp.
+  Hoàn tác thì máy chủ xóa ngay tệp đã tải; gửi lỗi rồi gửi lại thì tệp đã tải không tải lại.
+  Gửi lỗi rồi người dùng bỏ tệp thì máy chủ xóa ngay tệp tạm đó: gỡ tệp; sửa đơn thì cả Bỏ thay đổi, rời trang (rời trang là mất phần đang sửa).
+  Đơn mới rời trang thì giữ, vì nháp còn tệp, quay lại bằng nút Back vẫn gửi tiếp được. Tệp tạm quá 1 giờ chưa gắn thì máy chủ tự xóa.
 - Xem được tệp: người nộp đơn có tệp đó, hoặc cán bộ có quyền `viewAll`. Không có tệp hoặc không được xem đều trả 404.
 - Xem trước: ảnh (JPG, PNG), PDF, Word (.docx), Excel (.xlsx, hiện chữ từng sheet, tối đa 500 dòng × 40 cột); tệp khác (vd .doc, .xls cũ) thì tải về (`shared/src/validators/files.ts`).
 

@@ -3,7 +3,7 @@
    - nộp thay (Admin): #/ho-so/<id người nộp đơn>/nop-don/<mã loại đơn>, mở từ trang thông tin người đó.
    Gồm: nội dung đơn theo cấu trúc loại đơn, khung "Thông tin đơn" bên phải, hàng nút dính đáy có ô cam đoan.
    Gửi đơn: gửi câu trả lời và mọi tệp trong một lần; xong thì về trang "Đơn đã nộp" của người nộp đơn. */
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useNavigationType, useParams } from 'react-router';
 import { FORM_MESSAGES, type FormTypeForSubmit } from '@ulaw/shared';
 import { useFormType } from '../../api/form-types';
@@ -16,10 +16,12 @@ import { StickyHead } from '../../components/StickyHead';
 import { useToast } from '../../components/Toast';
 import { useAuth } from '../../features/auth/useAuth';
 import { FormSections } from '../../features/form-renderer/FormSections';
+import { localFilesIn } from '../../features/form-renderer/localFiles';
 import { discardNewFormDraft, keepNewFormDraft, readNewFormDraft } from '../../features/form-renderer/newFormDrafts';
 import { useFormAnswers } from '../../features/form-renderer/useFormAnswers';
 import { useSubmitNewForm } from '../../features/form-renderer/useSubmitNewForm';
 import { useUndoable } from '../../features/undo/UndoProvider';
+import { cancelUploads, startUploads, useReleaseDroppedUploads } from '../../features/uploads/tempUploads';
 import { useMountedRef } from '../../lib/useMountedRef';
 import { SHOW_DEMO } from '../../lib/env';
 import { FormInfoPanel, FormInfoPanelToggle, FormInfoSection, INFO_SECTION_STORAGE_KEY, useFormInfoPanel } from './FormInfoPanel';
@@ -110,6 +112,10 @@ function NewForm({
   const undoKey = `nop-don:${draftKey}`;
   const busy = submitNewForm.isPending || undoable.isPending(undoKey);
   const mountedRef = useMountedRef();
+  const localFiles = useMemo(() => localFilesIn(formType.sections, answers), [formType.sections, answers]);
+
+  // Gửi lỗi rồi gỡ tệp: máy chủ xóa tệp tạm ngay. Rời trang thì giữ, vì nháp còn tệp (quay lại bằng Back gửi tiếp được)
+  useReleaseDroppedUploads(localFiles, busy, false);
 
   // Giữ nháp mỗi khi đổi câu trả lời hoặc ô cam đoan, để rời trang rồi quay lại vẫn còn
   useEffect(() => keepNewFormDraft(draftKey, { answers, committed }), [draftKey, answers, committed]);
@@ -122,7 +128,8 @@ function NewForm({
     event.preventDefault();
     if (busy || !checkBeforeSending(validate, commitment, toast)) return;
 
-    // Hợp lệ: chờ 10 giây rồi gửi; xong thì bỏ nháp, rời trang, báo mã đơn (nộp thay thì kèm tên người nộp đơn)
+    // Hợp lệ: tệp vừa chọn tải lên chỗ tạm ngay, song song 10 giây chờ; hết giờ gửi đơn, xong thì bỏ nháp, rời trang, báo mã đơn (nộp thay thì kèm tên người nộp đơn).
+    // Hoàn tác: bỏ tệp đang tải, đã tải
     const applicantName = applicantQuery.data?.name;
     undoable.run({
       key: undoKey,
@@ -133,7 +140,9 @@ function NewForm({
         if (mountedRef.current) onSubmitted();
         toast(applicantName ? FORM_MESSAGES.submittedFor(newForm.code, applicantName) : FORM_MESSAGES.submitted(newForm.code), 'success');
       },
+      onUndo: () => cancelUploads(localFiles),
     });
+    startUploads(localFiles);
   };
 
   return (

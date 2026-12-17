@@ -17,6 +17,7 @@ import {
 import { PrismaService } from '../src/common/prisma.service';
 import { FormEmailService } from '../src/email/form-email.service';
 import { createTestApp } from './create-test-app';
+import { removeTestTempUploads, uploadTempFiles } from './temp-uploads';
 
 describe('workflow (tiếp nhận, quyết định, chuyển giao)', () => {
   let app: INestApplication;
@@ -44,12 +45,8 @@ describe('workflow (tiếp nhận, quyết định, chuyển giao)', () => {
       },
       committed: true,
     };
-    const response = await request(server())
-      .post('/api/forms')
-      .set('Cookie', applicantCookie)
-      .field('request', JSON.stringify(body))
-      .attach('local-1', Buffer.from('X'), 'a.pdf')
-      .expect(201);
+    const uploadIds = await uploadTempFiles(app, applicantCookie, { 'local-1': ['a.pdf', 'X'] });
+    const response = await request(server()).post('/api/forms').set('Cookie', applicantCookie).send({ ...body, uploadIds }).expect(201);
     const { code } = FormSummarySchema.parse(response.body);
     createdCodes.push(code);
     return code;
@@ -67,6 +64,7 @@ describe('workflow (tiếp nhận, quyết định, chuyển giao)', () => {
   });
 
   afterAll(async () => {
+    await removeTestTempUploads(prisma);
     await prisma.form.deleteMany({ where: { code: { in: createdCodes } } });
     await prisma.formCodeCounter.deleteMany();
     await prisma.formCodeCounter.createMany({ data: counterBackup });
@@ -155,7 +153,7 @@ describe('workflow (tiếp nhận, quyết định, chuyển giao)', () => {
 
     // Người nộp sửa → Đã bổ sung → tiếp nhận lại xóa lí do cũ
     const body = { answers: supplement.answers, committed: true };
-    const resent = await request(server()).put(`/api/forms/${code}`).set('Cookie', applicant).field('request', JSON.stringify(body));
+    const resent = await request(server()).put(`/api/forms/${code}`).set('Cookie', applicant).send(body);
     expect(resent.status).toBe(200);
     expect(resent.body.status).toBe('bsg');
     const again = FormDetailSchema.parse((await post(staff, `${code}/receive`).expect(200)).body);

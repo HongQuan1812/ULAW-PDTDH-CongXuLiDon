@@ -1,11 +1,11 @@
-/* Gửi lá đơn mới: câu trả lời và mọi tệp vừa chọn đi cùng một lần. */
+/* Gửi lá đơn mới: đợi tệp vừa chọn tải lên chỗ tạm xong rồi gửi câu trả lời kèm mã tệp tạm. */
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { FormAnswers, FormSummary, FormType } from '@ulaw/shared';
 import { ApiError } from '../../api/client';
 import { submitForm } from '../../api/form';
 import { formTypeDetailKey } from '../../api/form-types';
 import { MY_FORMS_KEY } from '../../api/forms';
-import { collectLocalFiles } from './localFiles';
+import { sendWithLocalFiles } from './localFiles';
 
 /**
  * Gửi lá đơn mới của một loại đơn: của mình, hoặc thay cho người khác (Admin).
@@ -19,7 +19,7 @@ export function useSubmitNewForm(formType: FormType, applicantId?: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({ answers, committed }: { answers: FormAnswers; committed: boolean }): Promise<FormSummary> =>
-      submitForm({ formTypeId: formType.id, answers, committed, applicantId }, collectLocalFiles(formType.sections, answers)),
+      sendWithLocalFiles(formType.sections, answers, (uploadIds) => submitForm({ formTypeId: formType.id, answers, committed, applicantId, uploadIds })),
     onSuccess: () =>
       applicantId
         ? Promise.all([

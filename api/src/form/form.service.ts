@@ -1,4 +1,5 @@
-/* Một lá đơn: chi tiết, nộp mới, sửa, xóa. Kiểm tra quyền, kiểm tra câu trả lời, ghi database và ổ đĩa (đơn và tệp lưu cùng lúc). */
+/* Một lá đơn: chi tiết, nộp mới, sửa, xóa. Kiểm tra quyền, kiểm tra câu trả lời, ghi database.
+   Tệp mới đã tải lên chỗ tạm từ trước (TempUploadsService); lưu đơn thì gắn tệp tạm thành tệp của đơn trong cùng transaction, không chép tệp. */
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import {
@@ -33,19 +34,13 @@ import { PrismaService } from '../common/prisma.service';
 import { toVietnamTime } from '../common/vietnam-time';
 import { FormEmailService } from '../email/form-email.service';
 import { FileStorageService } from '../files/file-storage.service';
+import { TempUploadsService, claimTempUpload } from '../files/temp-uploads.service';
 import { FormTypesService } from '../form-types/form-types.service';
 import { HolidaysService } from '../holidays/holidays.service';
-import type { Prisma, Form, FormEvent as FormEventRow, User } from '../generated/prisma/client';
+import type { Prisma, Form, FormEvent as FormEventRow, TempUpload, User } from '../generated/prisma/client';
 import { assertOptionSlotsFree, countOptionUsage, type FormTypeVersionRef } from '../form-types/option-usage';
 import { deleteFormRows } from './delete-forms';
 import { fileRefsIn, mergeAnswers } from './form-answers';
-
-/** Một tệp nhận được trong body multipart. */
-export interface UploadedPart {
-  /** Tên tệp người dùng đặt (đã đọc đúng chữ có dấu) */
-  name: string;
-  content: Buffer;
-}
 
 /** Một dòng lịch sử kèm người làm và cán bộ nhận (chuyển giao). */
 type FormEventWithPeople = FormEventRow & { actor: User; toStaff: User | null };
@@ -59,15 +54,14 @@ const WITH_PEOPLE = {
   events: { include: { actor: true, toStaff: true }, orderBy: [{ at: 'asc' }, { id: 'asc' }] },
 } as const satisfies Prisma.FormInclude;
 
-/** Kết quả ghi các tệp mới lên ổ đĩa. */
-interface StoredUploads {
+/** Tệp mới của đơn, lấy từ tệp tạm: FileRef theo id tạm (để ghi vào câu trả lời) và dòng tạm cần nhận. */
+interface NewFormFiles {
   refs: Map<string, FileRef>;
-  storagePaths: string[];
-  rows: Prisma.FileObjectCreateWithoutFormInput[];
+  rows: { temp: TempUpload; file: Prisma.FileObjectCreateWithoutFormInput }[];
 }
 
-/** Cách đọc body multipart của request (controller đưa vào, để kiểm tra quyền trước khi đọc body). */
-export type ReadSubmission<Body> = () => { body: Body; uploads: ReadonlyMap<string, UploadedPart> };
+/** Cách đọc body của request (controller đưa vào, để kiểm tra quyền trước khi đọc body). */
+export type ReadSubmission<Body> = () => Body;
 
 /** Năm theo giờ Việt Nam, để đánh số mã đơn. */
 const yearOf = (moment: Date): number => Number(toVietnamTime(moment).slice(0, 4));
@@ -76,7 +70,8 @@ const yearOf = (moment: Date): number => Number(toVietnamTime(moment).slice(0, 4
 export class FormService {
   /**
    * @param prisma      kết nối database
-   * @param storage     lưu tệp trên ổ đĩa
+   * @param storage     xóa tệp bị gỡ trên ổ đĩa
+   * @param tempUploads lấy tệp tạm đã tải lên để gắn vào đơn
    * @param formTypes   lấy cấu trúc loại đơn đang mở
    * @param formEmail   gửi thư báo đã nhận đơn cho người nộp đơn
    * @param holidays    ngày nghỉ, để tính hạn xử lí
@@ -84,6 +79,7 @@ export class FormService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: FileStorageService,
+    private readonly tempUploads: TempUploadsService,
     private readonly formTypes: FormTypesService,
     private readonly formEmail: FormEmailService,
     private readonly holidays: HolidaysService,
@@ -172,7 +168,7 @@ export class FormService {
    * @param sections      các phần của loại đơn
    * @param answers       câu trả lời; tệp mới mang id tạm
    * @param committed     đã đánh dấu ô cam đoan chưa
-   * @param uploads       tệp gửi kèm theo id tạm
+   * @param temps         tệp tạm theo id tạm
    * @param savedFileIds  id các tệp đơn đang có (sửa đơn); nộp mới thì rỗng
    * @throws              422 câu trả lời sai, chưa cam đoan, hoặc tệp thiếu / sai / thừa
    */
@@ -180,54 +176,62 @@ export class FormService {
     sections: readonly FormSection[],
     answers: FormAnswers,
     committed: boolean,
-    uploads: ReadonlyMap<string, UploadedPart>,
+    temps: ReadonlyMap<string, TempUpload>,
     savedFileIds: ReadonlySet<string>,
   ): void {
     const { invalidSectionTitles } = validateAnswers(sections, answers);
     if (invalidSectionTitles.length) throw new ApiException(422, ANSWER_MESSAGES.sectionsToCheck(invalidSectionTitles));
     if (!committed) throw new ApiException(422, ANSWER_MESSAGES.commitmentRequired);
-    const sentFiles = new Map<string, SentFileInfo>([...uploads].map(([tempId, part]) => [tempId, { name: part.name, sizeBytes: part.content.byteLength }]));
+    const sentFiles = new Map<string, SentFileInfo>([...temps].map(([tempId, temp]) => [tempId, { name: temp.name, sizeBytes: temp.sizeBytes }]));
     const fileError = validateSentFiles(sections, answers, sentFiles, savedFileIds);
     if (fileError) throw new ApiException(422, fileError);
   }
 
   /**
-   * Ghi các tệp mới lên ổ đĩa, đặt id mới cho từng tệp.
-   * @param uploads  tệp gửi kèm theo id tạm
-   * @returns        refs: FileRef (id, tên, dung lượng thật) theo id tạm · storagePaths: đường dẫn lưu của mọi tệp mới (để dọn khi lỗi) ·
-   *                  rows: dữ liệu tạo FileObject (ghi database)
+   * Dựng tệp mới của đơn từ tệp tạm, đặt id mới cho từng tệp (tệp trên ổ đĩa giữ nguyên chỗ).
+   * @param temps  tệp tạm theo id tạm
+   * @returns      refs: FileRef (id, tên, dung lượng) theo id tạm · rows: dòng tạm cần nhận và dữ liệu tạo FileObject
    */
-  private async storeUploads(uploads: ReadonlyMap<string, UploadedPart>): Promise<StoredUploads> {
+  private newFormFiles(temps: ReadonlyMap<string, TempUpload>): NewFormFiles {
     const refs = new Map<string, FileRef>();
-    const storagePaths: string[] = [];
-    const rows: Prisma.FileObjectCreateWithoutFormInput[] = [];
-    try {
-      for (const [tempId, part] of uploads) {
-        const storagePath = await this.storage.save(part.content, part.name);
-        storagePaths.push(storagePath);
-        const ref = { id: `file-${randomUUID()}`, name: part.name, sizeBytes: part.content.byteLength };
-        refs.set(tempId, ref);
-        rows.push({ ...ref, storagePath, uploadedAt: new Date() });
-      }
-    } catch (error) {
-      await this.storage.removeQuietly(storagePaths);
-      throw error;
+    const rows: NewFormFiles['rows'] = [];
+    for (const [tempId, temp] of temps) {
+      const ref = { id: `file-${randomUUID()}`, name: temp.name, sizeBytes: temp.sizeBytes };
+      refs.set(tempId, ref);
+      rows.push({ temp, file: { ...ref, storagePath: temp.storagePath } });
     }
-    return { refs, storagePaths, rows };
+    return { refs, rows };
+  }
+
+  /**
+   * Nhận các tệp tạm trong transaction ghi đơn, trả dữ liệu tạo FileObject.
+   * @param transaction  transaction đang ghi đơn
+   * @param rows         tệp mới (newFormFiles)
+   * @param uploadedAt   giờ gắn vào đơn
+   * @returns            dữ liệu tạo FileObject
+   * @throws             422 tệp tạm vừa bị gắn, bị xóa
+   */
+  private async claimFiles(
+    transaction: Prisma.TransactionClient,
+    rows: NewFormFiles['rows'],
+    uploadedAt: Date,
+  ): Promise<Prisma.FileObjectCreateWithoutFormInput[]> {
+    for (const row of rows) await claimTempUpload(transaction, row.temp);
+    return rows.map((row) => ({ ...row.file, uploadedAt }));
   }
 
   /**
    * Nộp đơn mới: kiểm tra hết, rồi sinh mã đơn, lưu đơn, bản chụp cấu trúc loại đơn, tệp và dòng lịch sử trong một transaction.
-   * Sai một chỗ thì không lưu gì (kể cả tệp trên ổ đĩa). Lưu xong thì gửi thư báo đã nhận đơn (không chờ).
+   * Sai một chỗ thì không lưu gì (tệp tạm còn nguyên, gửi lại được). Lưu xong thì gửi thư báo đã nhận đơn (không chờ).
    * @param submitter  người đang đăng nhập (cần quyền submit; nộp thay cần submitForApplicant)
-   * @param readSubmission  đọc phần chữ và tệp của body (gọi sau khi kiểm tra quyền)
+   * @param readSubmission  đọc body (gọi sau khi kiểm tra quyền)
    * @returns          dòng tóm tắt của đơn mới
    * @throws           403 thiếu quyền · 404 không có người nộp / loại đơn không nhận đơn · 422 câu trả lời hoặc tệp sai
    */
   async submit(submitter: User, readSubmission: ReadSubmission<SubmitFormRequest>): Promise<FormSummary> {
     // Quyền: nộp đơn; rồi mới đọc body (sai thì 422); nộp thay thì người đó phải có
     if (!can(submitter.role, 'submit')) throw new ApiException(403, FORM_MESSAGES.submitForbidden);
-    const { body: request, uploads } = readSubmission();
+    const request = readSubmission();
     const ownerId = request.applicantId ?? submitter.id;
     if (ownerId !== submitter.id) {
       if (!can(submitter.role, 'submitForApplicant')) throw new ApiException(403, FORM_MESSAGES.submitForApplicantForbidden);
@@ -238,38 +242,33 @@ export class FormService {
     const formType = await this.formTypes.findOpenDetail(request.formTypeId).catch((error: unknown) => {
       throw error instanceof ApiException ? new ApiException(404, FORM_MESSAGES.formTypeClosed) : error;
     });
-    this.assertAnswersValid(formType.sections, request.answers, request.committed, uploads, new Set());
+    const temps = await this.tempUploads.take(submitter.id, request.uploadIds);
+    this.assertAnswersValid(formType.sections, request.answers, request.committed, temps, new Set());
 
-    // Đúng hết: ghi tệp lên ổ đĩa, rồi lưu đơn (lỗi thì dọn tệp)
-    const { refs, storagePaths, rows } = await this.storeUploads(uploads);
-    let summary: FormSummary;
-    try {
-      summary = await this.prisma.$transaction(async (transaction) => {
-        // Lựa chọn có giới hạn còn chỗ (khóa theo phiên bản, đếm lại trong transaction); rồi mới cấp mã đơn
-        await assertOptionSlotsFree(transaction, { formTypeId: formType.id, version: formType.version, sections: formType.sections }, request.answers, null);
-        const submittedAt = new Date();
-        const code = await this.nextFormCode(transaction, formType.prefix, yearOf(submittedAt), formType.version);
-        const form = await transaction.form.create({
-          data: {
-            code,
-            ownerId,
-            formTypeId: formType.id,
-            formTypeVersion: formType.version,
-            status: 'nop',
-            submittedAt,
-            updatedAt: submittedAt,
-            answers: mergeAnswers(formType.sections, request.answers, {}, refs) as unknown as Prisma.InputJsonValue,
-            formTypeSnapshot: formType as unknown as Prisma.InputJsonValue,
-            files: { create: rows.map((row) => ({ ...row, uploadedAt: submittedAt })) },
-            events: { create: { action: 'submit', status: 'nop', actorId: submitter.id, at: submittedAt } },
-          },
-        });
-        return { code, formTypeId: form.formTypeId, formTypeName: formType.name, submittedAt: toVietnamTime(submittedAt), status: form.status };
+    // Đúng hết: lưu đơn, gắn tệp tạm thành tệp của đơn
+    const { refs, rows } = this.newFormFiles(temps);
+    const summary = await this.prisma.$transaction(async (transaction) => {
+      // Lựa chọn có giới hạn còn chỗ (khóa theo phiên bản, đếm lại trong transaction); rồi mới cấp mã đơn
+      await assertOptionSlotsFree(transaction, { formTypeId: formType.id, version: formType.version, sections: formType.sections }, request.answers, null);
+      const submittedAt = new Date();
+      const code = await this.nextFormCode(transaction, formType.prefix, yearOf(submittedAt), formType.version);
+      const form = await transaction.form.create({
+        data: {
+          code,
+          ownerId,
+          formTypeId: formType.id,
+          formTypeVersion: formType.version,
+          status: 'nop',
+          submittedAt,
+          updatedAt: submittedAt,
+          answers: mergeAnswers(formType.sections, request.answers, {}, refs) as unknown as Prisma.InputJsonValue,
+          formTypeSnapshot: formType as unknown as Prisma.InputJsonValue,
+          files: { create: await this.claimFiles(transaction, rows, submittedAt) },
+          events: { create: { action: 'submit', status: 'nop', actorId: submitter.id, at: submittedAt } },
+        },
       });
-    } catch (error) {
-      await this.storage.removeQuietly(storagePaths);
-      throw error;
-    }
+      return { code, formTypeId: form.formTypeId, formTypeName: formType.name, submittedAt: toVietnamTime(submittedAt), status: form.status };
+    });
 
     // Đơn đã lưu: báo cho người nộp đơn
     this.formEmail.notifyStatusChange(summary.code, 'nop');
@@ -302,7 +301,7 @@ export class FormService {
    * Đơn Cần bổ sung sau khi lưu chuyển sang Đã bổ sung.
    * @param editor   người đang đăng nhập
    * @param code     mã đơn
-   * @param readSubmission  đọc phần chữ và tệp mới của body (gọi sau khi kiểm tra quyền)
+   * @param readSubmission  đọc body (gọi sau khi kiểm tra quyền)
    * @returns        lá đơn sau khi lưu
    * @throws         404 không xem được đơn · 403 không có quyền sửa · 409 đơn đã khóa · 422 câu trả lời hoặc tệp sai
    */
@@ -314,42 +313,38 @@ export class FormService {
     }
 
     // Đọc body (sai thì 422), kiểm tra theo cấu trúc loại đơn lúc nộp
-    const { body: request, uploads } = readSubmission();
+    const request = readSubmission();
     const sections = (form.formTypeSnapshot as unknown as FormType).sections;
     const oldAnswers = form.answers as unknown as FormAnswers;
     const oldFiles = fileRefsIn(sections, oldAnswers);
-    this.assertAnswersValid(sections, request.answers, request.committed, uploads, new Set(oldFiles.map((file) => file.id)));
+    const temps = await this.tempUploads.take(editor.id, request.uploadIds);
+    this.assertAnswersValid(sections, request.answers, request.committed, temps, new Set(oldFiles.map((file) => file.id)));
 
-    // Ghi tệp mới, rồi lưu đơn; lỗi thì dọn tệp mới
-    const { refs, storagePaths, rows } = await this.storeUploads(uploads);
+    // Lưu đơn, gắn tệp tạm thành tệp của đơn
+    const { refs, rows } = this.newFormFiles(temps);
     const newAnswers = mergeAnswers(sections, request.answers, oldAnswers, refs);
     const keptIds = new Set(fileRefsIn(sections, newAnswers).map((file) => file.id));
     const removedIds = oldFiles.map((file) => file.id).filter((id) => !keptIds.has(id));
     const nextStatus = form.status === 'bs' ? 'bsg' : form.status;
     const removedPaths: string[] = [];
-    try {
-      await this.prisma.$transaction(async (transaction) => {
-        // Lựa chọn có giới hạn còn chỗ (không tính câu trả lời cũ của chính đơn này)
-        await assertOptionSlotsFree(transaction, this.versionOf(form), newAnswers, code);
-        const updatedAt = new Date();
-        const removedRows = await transaction.fileObject.findMany({ where: { id: { in: removedIds }, formCode: code } });
-        removedPaths.push(...removedRows.flatMap((row) => (row.storagePath ? [row.storagePath] : [])));
-        await transaction.fileObject.deleteMany({ where: { id: { in: removedRows.map((row) => row.id) } } });
-        await transaction.form.update({
-          where: { code },
-          data: {
-            answers: newAnswers as unknown as Prisma.InputJsonValue,
-            status: nextStatus,
-            updatedAt,
-            files: { create: rows.map((row) => ({ ...row, uploadedAt: updatedAt })) },
-            events: { create: { action: editEventAction(form.status), status: nextStatus, actorId: editor.id, at: updatedAt } },
-          },
-        });
+    await this.prisma.$transaction(async (transaction) => {
+      // Lựa chọn có giới hạn còn chỗ (không tính câu trả lời cũ của chính đơn này)
+      await assertOptionSlotsFree(transaction, this.versionOf(form), newAnswers, code);
+      const updatedAt = new Date();
+      const removedRows = await transaction.fileObject.findMany({ where: { id: { in: removedIds }, formCode: code } });
+      removedPaths.push(...removedRows.flatMap((row) => (row.storagePath ? [row.storagePath] : [])));
+      await transaction.fileObject.deleteMany({ where: { id: { in: removedRows.map((row) => row.id) } } });
+      await transaction.form.update({
+        where: { code },
+        data: {
+          answers: newAnswers as unknown as Prisma.InputJsonValue,
+          status: nextStatus,
+          updatedAt,
+          files: { create: await this.claimFiles(transaction, rows, updatedAt) },
+          events: { create: { action: editEventAction(form.status), status: nextStatus, actorId: editor.id, at: updatedAt } },
+        },
       });
-    } catch (error) {
-      await this.storage.removeQuietly(storagePaths);
-      throw error;
-    }
+    });
 
     // Đơn đã lưu xong: xóa hẳn nội dung các tệp bị gỡ trên ổ đĩa
     await this.storage.removeQuietly(removedPaths);

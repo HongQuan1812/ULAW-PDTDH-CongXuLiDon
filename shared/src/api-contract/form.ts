@@ -13,16 +13,17 @@ import { FORM_STATUSES, type FormStatus } from '../aux-schema/forms--statuses';
 /* ---------- Đường dẫn (phần sau /api) ---------- */
 
 export const FORM_ENDPOINTS = {
-  /** POST (multipart/form-data, xem SUBMIT_FORM_FIELDS) → FormSummary (201): nộp đơn mới, gửi câu trả lời và mọi tệp trong MỘT lần.
-      Cần quyền submit; nộp thay (có applicantId) cần quyền submitForApplicant. Máy chủ kiểm tra hết (câu trả lời, ô cam đoan, từng tệp); sai một chỗ thì trả lỗi và KHÔNG lưu gì.
+  /** POST SubmitFormRequest → FormSummary (201): nộp đơn mới. Tệp đã tải lên chỗ tạm từ trước (POST /uploads, song song 10 giây Hoàn tác), ở đây chỉ gửi mã tệp tạm (uploadIds).
+      Cần quyền submit; nộp thay (có applicantId) cần quyền submitForApplicant. Máy chủ kiểm tra hết (câu trả lời, ô cam đoan, từng tệp); sai một chỗ thì trả lỗi và KHÔNG lưu gì (tệp tạm vẫn còn, gửi lại được).
+      Tệp tạm không có, của người khác, đã gắn hoặc quá hạn: 422 UPLOAD_MESSAGES.gone.
       Lựa chọn đã đủ số lượng tối đa (business-rules/forms--option-limits.ts) thì 409 với ANSWER_MESSAGES.optionFull.
       Đúng hết thì sinh mã đơn, lưu đơn kèm bản chụp cấu trúc loại đơn lúc nộp và lưu các tệp */
   submit: '/forms',
   /** GET: một lá đơn, đủ nội dung → FormDetail (trang chi tiết đơn, xem nhanh).
       Xem được: người nộp đơn, hoặc cán bộ có quyền viewAll. Không có đơn, hoặc không được xem, đều trả 404 */
   detail: '/forms/:code',
-  /** PUT (multipart/form-data, cùng cách gửi như POST /forms, phần chữ theo UpdateFormRequestSchema) → FormDetail: sửa nội dung đơn.
-      Được sửa khi canEditForm. Tệp giữ lại mang id ở máy chủ, tệp mới mang id tạm và gửi kèm nội dung.
+  /** PUT UpdateFormRequest → FormDetail: sửa nội dung đơn (tệp mới gửi như POST /forms).
+      Được sửa khi canEditForm. Tệp giữ lại mang id ở máy chủ, tệp mới mang id tạm, kèm mã tệp tạm ở uploadIds.
       Tệp đã lưu mà không còn trong câu trả lời là tệp bị gỡ: máy chủ XÓA HẲN (cả nội dung trên ổ đĩa), sau khi đơn lưu xong.
       Sai một chỗ thì không lưu gì; lựa chọn đã đủ số lượng tối đa thì 409 như khi nộp. Đơn Cần bổ sung sau khi lưu chuyển sang Đã bổ sung */
   update: '/forms/:code',
@@ -168,10 +169,10 @@ export const FormDetailSchema = FormSummarySchema.extend({
 export type FormDetail = z.infer<typeof FormDetailSchema>;
 
 /**
- * Phần chữ của POST /forms (trường SUBMIT_FORM_FIELDS.request, dạng chuỗi JSON).
- * Câu trả lời của câu hỏi tải tệp là các FileRef có id tạm do trình duyệt đặt (vd 'local-…');
- * nội dung từng tệp gửi kèm trong cùng body, ở trường có tên đúng bằng id đó.
- * Máy chủ lấy tên, dung lượng theo tệp thật nhận được và đặt id mới cho tệp khi lưu.
+ * Body của POST /forms.
+ * Câu trả lời của câu hỏi tải tệp là các FileRef; tệp mới có id tạm do trình duyệt đặt (vd 'local-…'),
+ * nội dung đã tải lên chỗ tạm, uploadIds cho biết mã tệp tạm của từng id tạm.
+ * Máy chủ lấy tên, dung lượng theo tệp tạm và đặt id mới cho tệp khi lưu.
  */
 export const SubmitFormRequestSchema = z.object({
   /** Mã loại đơn, vd 'xmr' */
@@ -182,18 +183,14 @@ export const SubmitFormRequestSchema = z.object({
   committed: z.boolean(),
   /** Nộp thay: id người nộp đơn mà đơn thuộc về (cần quyền submitForApplicant). Bỏ trống = đơn của chính mình (quyền submit) */
   applicantId: z.string().min(1).optional(),
+  /** Mã tệp tạm (POST /uploads) theo id tạm của tệp mới trong câu trả lời. Không có tệp mới: {} */
+  uploadIds: z.record(z.string(), z.string().min(1)).default({}),
 });
 export type SubmitFormRequest = z.infer<typeof SubmitFormRequestSchema>;
 
-/** Phần chữ của PUT /forms/:code (trường SUBMIT_FORM_FIELDS.request): câu trả lời mới, ô cam đoan. */
+/** Body của PUT /forms/:code: câu trả lời mới, ô cam đoan, mã tệp tạm của tệp mới. */
 export const UpdateFormRequestSchema = SubmitFormRequestSchema.omit({ formTypeId: true, applicantId: true });
 export type UpdateFormRequest = z.infer<typeof UpdateFormRequestSchema>;
-
-/** Các trường trong body multipart của POST /forms và PUT /forms/:code. Ngoài trường request, mỗi tệp là một trường tên bằng id tạm của tệp. */
-export const SUBMIT_FORM_FIELDS = {
-  /** Chuỗi JSON theo SubmitFormRequestSchema */
-  request: 'request',
-} as const;
 
 /** Các quyết định cán bộ ra cho đơn Đang xét: mã trùng mã trạng thái đơn chuyển sang (Cần bổ sung, Đã duyệt, Từ chối). */
 export const FORM_DECISIONS = ['bs', 'duyet', 'tc'] as const;
