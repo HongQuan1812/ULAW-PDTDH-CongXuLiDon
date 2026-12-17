@@ -49,7 +49,7 @@ export function SectionEditor({ section, index, sectionCount, focusQuestionId, a
   /**
    * Làm một việc với câu hỏi ở vị trí questionIndex.
    * @param questionIndex  vị trí câu hỏi
-   * @param action         đưa lên, đưa xuống (có thể sang phần khác), nhân bản, xóa
+   * @param action         đưa lên, đưa xuống (có thể sang phần khác), nhân bản (bản sao nháy lên), xóa
    */
   const actOnQuestion = (questionIndex: number, action: QuestionAction) => {
     const { questions } = section;
@@ -58,7 +58,12 @@ export function SectionEditor({ section, index, sectionCount, focusQuestionId, a
       onMoveQuestion(questionIndex, action === 'moveUp' ? -1 : 1);
       flash([questionFlashKey(questions[questionIndex]!.id)], true);
     }
-    else if (action === 'duplicate') setQuestions(duplicateQuestion(questions, questionIndex));
+    else if (action === 'duplicate') {
+      // Nhân bản: bản sao đứng ngay sau câu gốc, nháy bản sao
+      const nextQuestions = duplicateQuestion(questions, questionIndex);
+      setQuestions(nextQuestions);
+      flash([questionFlashKey(nextQuestions[questionIndex + 1]!.id)], true);
+    }
     else setQuestions(removeAt(questions, questionIndex));
   };
 
