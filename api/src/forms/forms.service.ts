@@ -13,7 +13,6 @@ import {
   formDeadline,
   maskCccd,
   type DeadlineState,
-  type FormCccdsResponse,
   type FormStats,
   type FormSummary,
   type FormType,
@@ -227,18 +226,5 @@ export class FormsService {
     const now = toVietnamTime(new Date());
     const byDeadline = countDeadlineStates(formsWithEvents.map((form) => this.deadlineStateOf(form, holidayDates, now)));
     return { total: Object.values(byStatus).reduce((sum, count) => sum + count, 0), byStatus, byType, byDeadline };
-  }
-
-  /**
-   * CCCD đầy đủ của những người nộp đơn đã hỏi.
-   * @param userIds  id những người cần xem (đang có trên trang bảng)
-   * @returns        CCCD theo id; người chưa có CCCD, hoặc chưa nộp đơn nào, thì không có mặt
-   */
-  async findCccds(userIds: readonly string[]): Promise<FormCccdsResponse> {
-    const users = await this.prisma.user.findMany({
-      where: { id: { in: [...userIds] }, cccd: { not: null }, forms: { some: {} } },
-      select: { id: true, cccd: true },
-    });
-    return { cccds: Object.fromEntries(users.flatMap((user) => (user.cccd ? [[user.id, user.cccd]] : []))) };
   }
 }

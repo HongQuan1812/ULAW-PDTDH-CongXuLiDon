@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { applyListQuery } from '../business-rules/lists--query';
-import { FORMS_ENDPOINTS, FORM_LIST_DEFAULT_SORTING, FormCccdsResponseSchema, FormStatsSchema, MANAGED_FORM_LIST_FIELDS, ManagedFormsResponseSchema, type ManagedFormSummary } from './forms';
+import { FORMS_ENDPOINTS, FORM_LIST_DEFAULT_SORTING, FormStatsSchema, MANAGED_FORM_LIST_FIELDS, ManagedFormsResponseSchema, type ManagedFormSummary } from './forms';
 
 describe('danh sách mọi đơn (Quản lí đơn)', () => {
   const managedForm = {
@@ -18,9 +18,8 @@ describe('danh sách mọi đơn (Quản lí đơn)', () => {
   /** Phần chung của một trang: tổng số đơn khớp, trang trả về, lựa chọn lọc. */
   const pageMeta = { total: 1, page: 1, filterOptions: { formType: [{ value: 'xmm', label: 'Xét miễn môn' }] } };
 
-  test('đường dẫn: GET /forms lấy mọi đơn, GET /forms/cccds lấy CCCD đầy đủ', () => {
+  test('đường dẫn: GET /forms lấy mọi đơn', () => {
     expect(FORMS_ENDPOINTS.list).toBe('/forms');
-    expect(FORMS_ENDPOINTS.cccds).toBe('/forms/cccds');
   });
 
   test('chấp nhận đơn có người nộp chưa có SĐT, CCCD và đơn chưa tiếp nhận', () => {
@@ -56,11 +55,6 @@ describe('danh sách mọi đơn (Quản lí đơn)', () => {
     expect(ManagedFormsResponseSchema.safeParse({ ...pageMeta, forms: [{ ...managedForm, deadlineState: 'overdue' }] }).success).toBe(true);
     expect(ManagedFormsResponseSchema.safeParse({ ...pageMeta, forms: [{ ...managedForm, deadlineState: 'late' }] }).success).toBe(false);
     expect(ManagedFormsResponseSchema.safeParse({ ...pageMeta, forms: [{ ...managedForm, deadlineState: null }] }).success).toBe(false);
-  });
-
-  test('CCCD đầy đủ trả theo id người nộp', () => {
-    expect(FormCccdsResponseSchema.safeParse({ cccds: { 'cb-1': '079300000001' } }).success).toBe(true);
-    expect(FormCccdsResponseSchema.safeParse({ cccds: [] }).success).toBe(false);
   });
 });
 

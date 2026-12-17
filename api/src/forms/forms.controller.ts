@@ -1,4 +1,4 @@
-/* Nhóm API forms: các bảng danh sách đơn, thống kê, CCCD người nộp. Lưu ý: các đường dẫn tĩnh ở đây (/forms/mine…)
+/* Nhóm API forms: các bảng danh sách đơn, thống kê. Lưu ý: các đường dẫn tĩnh ở đây (/forms/mine…)
    phải được đăng ký trước route /forms/:code của nhóm form (nộp, chi tiết đơn) để không bị hiểu nhầm là mã đơn. */
 import { Controller, Get, Query } from '@nestjs/common';
 import { ApiOkResponse, ApiTags } from '@nestjs/swagger';
@@ -7,7 +7,6 @@ import {
   FORMS_ENDPOINTS,
   FORMS_MESSAGES,
   FORM_LIST_FIELDS,
-  FormCccdsResponseSchema,
   FormStatsSchema,
   HANDLED_FORM_LIST_FIELDS,
   HandledFormsResponseSchema,
@@ -16,8 +15,6 @@ import {
   MyFormsResponseSchema,
   can,
   parseListQuery,
-  parseUserIdsParam,
-  type FormCccdsResponse,
   type FormStats,
   type HandledFormsResponse,
   type ListQuery,
@@ -92,18 +89,5 @@ export class FormsController {
   @ApiOkResponse({ schema: openApiSchemaOf(FormStatsSchema) })
   stats(): Promise<FormStats> {
     return this.formsService.getStats();
-  }
-
-  /**
-   * @returns  CCCD đầy đủ của những người nộp đang có trên trang bảng
-   * @throws   403 không có quyền viewApplicant · 422 danh sách userIds sai
-   */
-  @Get(FORMS_ENDPOINTS.cccds)
-  @RequirePermission('viewApplicant', FORMS_MESSAGES.cccdsForbidden)
-  @ApiOkResponse({ schema: openApiSchemaOf(FormCccdsResponseSchema) })
-  cccds(@Query('userIds') userIdsParam: string | undefined): Promise<FormCccdsResponse> {
-    const userIds = parseUserIdsParam(userIdsParam);
-    if (!userIds) throw new ApiException(422, COMMON_MESSAGES.userIds);
-    return this.formsService.findCccds(userIds);
   }
 }

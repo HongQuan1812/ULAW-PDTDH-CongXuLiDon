@@ -35,7 +35,7 @@ export function CccdToggleButton({ shown, loading, onToggle }: { shown: boolean;
 
 /**
  * Hiện CCCD của một bảng: chỉ tải CCCD của những người đang có trên trang bảng; tải lỗi thì báo và tự ẩn lại (bấm Hiện CCCD để thử lần nữa).
- * @param useCccds  hook tải CCCD theo id, vd useAccountCccds, useApplicantCccds (mỗi bảng luôn truyền cùng một hook)
+ * @param useCccds  hook tải CCCD theo id, vd useAccountCccds (mỗi bảng luôn truyền cùng một hook)
  * @param userIds   id những người đang có trên trang bảng
  * @returns         revealedCccds: CCCD đầy đủ theo id khi đang hiện, còn lại null · toggleButton: nút Hiện / Ẩn CCCD đặt trên thanh công cụ
  */

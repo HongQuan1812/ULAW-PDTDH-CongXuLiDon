@@ -11,7 +11,7 @@ export interface TemplateResult {
 /**
  * Câu kết quả của Kiểm tra mã.
  * @param check    kết quả từ máy chủ
- * @param subject  mã được so với cái gì, vd "loại đơn", "đơn"
+ * @param subject  mã được so với cái gì, vd "phiên bản", "đơn" (câu tự thêm chữ "này")
  * @returns        câu báo và sắc thái (tốt / có vấn đề)
  */
 export function checkResultOf(check: ExportTemplateCheck, subject: string): TemplateResult {

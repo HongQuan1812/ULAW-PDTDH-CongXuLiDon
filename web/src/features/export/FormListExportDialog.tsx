@@ -128,7 +128,7 @@ export function FormListExportDialog({
       queryFn: async (): Promise<TemplateResult> => {
         try {
           const check = await checkExportTemplate(formTypeId, template.id, { name: version.name, prefix, sections: version.sections });
-          return checkResultOf(check, 'phiên bản này');
+          return checkResultOf(check, 'phiên bản');
         } catch (error) {
           return checkFailureOf(error);
         }

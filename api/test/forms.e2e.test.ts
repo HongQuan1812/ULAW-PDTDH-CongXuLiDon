@@ -7,7 +7,6 @@ import {
   ApiErrorBodySchema,
   COMMON_MESSAGES,
   FORMS_MESSAGES,
-  FormCccdsResponseSchema,
   FormDetailSchema,
   FormStatsSchema,
   HandledFormsResponseSchema,
@@ -48,7 +47,7 @@ describe('forms (danh sách đơn)', () => {
   });
 
   it('chưa đăng nhập: 401', async () => {
-    for (const path of ['/api/forms', '/api/forms/mine', '/api/forms/handled', '/api/forms/stats', '/api/forms/cccds?userIds=a']) {
+    for (const path of ['/api/forms', '/api/forms/mine', '/api/forms/handled', '/api/forms/stats']) {
       const response = await request(server()).get(path).expect(401);
       expect(ApiErrorBodySchema.parse(response.body).message).toBe(FORMS_MESSAGES[401]);
     }
@@ -65,7 +64,6 @@ describe('forms (danh sách đơn)', () => {
       ['/api/forms', FORMS_MESSAGES.listForbidden],
       ['/api/forms/handled', FORMS_MESSAGES.handledForbidden],
       ['/api/forms/stats', FORMS_MESSAGES.statsForbidden],
-      ['/api/forms/cccds?userIds=a', FORMS_MESSAGES.cccdsForbidden],
     ];
     for (const [path, message] of expectedMessages) {
       const response = await request(server()).get(path).set('Cookie', cookie).expect(403);
@@ -150,18 +148,5 @@ describe('forms (danh sách đơn)', () => {
     const notFiltered = ManagedFormsResponseSchema.parse((await request(server()).get('/api/forms').query({ pageSize: 100, filters: notFilters }).set('Cookie', cookie).expect(200)).body);
     expect(notFiltered.forms.every((form) => form.deadlineState !== someState)).toBe(true);
     expect(notFiltered.total + filtered.total).toBe(all.total);
-  });
-
-  it('GET /forms/cccds: trả CCCD đầy đủ của người nộp đã hỏi, 422 khi thiếu danh sách', async () => {
-    const cookie = await loginAs('nguoiXuLiDon');
-    const withCccd = ownerWithCccd;
-    // Người có CCCD nhưng chưa nộp đơn nào (tài khoản cán bộ) không có mặt trong kết quả
-    const withoutForms = await prisma.user.findFirstOrThrow({ where: { cccd: { not: null }, forms: { none: {} } } });
-
-    const response = await request(server()).get('/api/forms/cccds').query({ userIds: `${withCccd.id},${withoutForms.id}` }).set('Cookie', cookie).expect(200);
-    expect(FormCccdsResponseSchema.parse(response.body).cccds).toEqual({ [withCccd.id]: withCccd.cccd });
-
-    const bad = await request(server()).get('/api/forms/cccds').set('Cookie', cookie).expect(422);
-    expect(ApiErrorBodySchema.parse(bad.body).message).toBe(COMMON_MESSAGES.userIds);
   });
 });

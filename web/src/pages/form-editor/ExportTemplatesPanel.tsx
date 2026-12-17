@@ -206,7 +206,7 @@ function TemplateList({
           ? checkExportTemplate(formTypeId!, row.id, checkDraft)
           : checkExportTemplateFile(row.staged.file, checkDraft);
       void checking
-        .then((check): TemplateResult => checkResultOf(check, 'phiên bản này'))
+        .then((check): TemplateResult => checkResultOf(check, 'phiên bản'))
         .catch((error: unknown): TemplateResult => checkFailureOf(error))
         .then((result) => {
           if (checkedDrafts.current.get(row.id) !== checkDraft) return;

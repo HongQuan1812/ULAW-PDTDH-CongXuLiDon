@@ -1,13 +1,11 @@
-/* Hook gọi API nhiều lá đơn: bảng đơn của mình, đơn phụ trách, Quản lí đơn (từng trang), thống kê, CCCD người nộp. */
+/* Hook gọi API nhiều lá đơn: bảng đơn của mình, đơn phụ trách, Quản lí đơn (từng trang), thống kê. */
 import { useQuery } from '@tanstack/react-query';
 import {
   DEADLINE_STATES,
   DEADLINE_STATE_FIELD_KEY,
   ENDPOINTS,
   FORM_STATUSES,
-  userIdsParams,
   type DeadlineState,
-  type FormCccdsResponse,
   type FormStats,
   type FormStatus,
   type FormSummary,
@@ -115,19 +113,3 @@ export function useDeadlineStateCounts<Row>(source: ListSource<Row>) {
   return useCountsByValue<Row, DeadlineState>(source, DEADLINE_STATE_FILTERS, DEADLINE_STATES);
 }
 
-/**
- * CCCD đầy đủ của những người nộp đang có trên trang bảng; chỉ tải khi bấm "Hiện CCCD", không giữ lại sau khi ẩn.
- * @param enabled       true = tải
- * @param applicantIds  id những người nộp đang có trên trang bảng
- * @returns             kết quả useQuery; data = CCCD theo id người nộp
- */
-export function useApplicantCccds(enabled: boolean, applicantIds: readonly string[]) {
-  const sortedIds = [...new Set(applicantIds)].sort();
-  return useQuery({
-    queryKey: ['forms', 'cccds', sortedIds],
-    queryFn: () => apiFetch<FormCccdsResponse>(`${ENDPOINTS.forms.cccds}?${new URLSearchParams(userIdsParams(sortedIds))}`),
-    select: (response) => response.cccds,
-    enabled: enabled && sortedIds.length > 0,
-    gcTime: 0,
-  });
-}
