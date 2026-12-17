@@ -1,8 +1,8 @@
 /* Thẻ "Thông tin loại đơn" của trình soạn:
    tên loại đơn, mã đơn, mô tả ngắn của phiên bản đang xem, và trạng thái của phiên bản đó kèm câu giải thích.
-   Phiên bản Nháp chọn Nháp / Đang mở; phiên bản đã khóa chọn Đang mở / Đã đóng.
+   Trạng thái chỉ để xem: hiện đủ Nháp / Đang mở / Đã đóng, tô trạng thái đang chọn; đổi trạng thái ở menu ⋯ đầu trang (EditorMoreMenu).
    Thời gian xử lí tối đa thuộc loại đơn (mọi phiên bản) nên nằm ở khung Cấu hình thời gian (nút đồng hồ), không ở đây. */
-import { FORM_TYPE_ISSUE_TARGET, FORM_TYPE_STATUS_LABEL, type FormTypeStatus } from '@ulaw/shared';
+import { FORM_TYPE_ISSUE_TARGET, FORM_TYPE_STATUSES, FORM_TYPE_STATUS_LABEL, type FormTypeStatus } from '@ulaw/shared';
 import { Field } from '../../components/Field';
 import { GrowingTextarea } from '../../features/form-renderer/GrowingTextarea';
 import { useDraftIssues } from './draftIssues';
@@ -15,16 +15,12 @@ interface FormTypeInfoCardProps {
   prefixLocked: boolean;
   /** Không sửa được tên, mô tả (phiên bản đã khóa khi đang có phiên bản khác đang soạn) */
   contentLocked: boolean;
-  /** Trạng thái đang chọn của phiên bản */
+  /** Trạng thái đang chọn của phiên bản (chọn ở menu ⋯) */
   status: FormTypeStatus;
-  /** Các trạng thái chọn được */
-  statusChoices: readonly FormTypeStatus[];
-  /** Câu giải thích dưới các nút trạng thái */
+  /** Câu giải thích dưới các trạng thái */
   statusHint: string;
   /** Gọi với tên, mã đơn, mô tả đã đổi */
   onChange: (changes: Partial<Pick<FormTypeDraft, 'name' | 'prefix' | 'description'>>) => void;
-  /** Gọi khi chọn trạng thái khác */
-  onStatusChange: (status: FormTypeStatus) => void;
 }
 
 /**
@@ -32,7 +28,7 @@ interface FormTypeInfoCardProps {
  * @param props  xem FormTypeInfoCardProps
  * @returns      thẻ <section>
  */
-export function FormTypeInfoCard({ draft, prefixLocked, contentLocked, status, statusChoices, statusHint, onChange, onStatusChange }: FormTypeInfoCardProps) {
+export function FormTypeInfoCard({ draft, prefixLocked, contentLocked, status, statusHint, onChange }: FormTypeInfoCardProps) {
   const invalidTargets = useDraftIssues();
   return (
     <section className={styles.card} aria-labelledby="form-type-info-title">
@@ -82,17 +78,18 @@ export function FormTypeInfoCard({ draft, prefixLocked, contentLocked, status, s
         </div>
       </div>
 
-      {/* Trạng thái của phiên bản */}
-      <fieldset className={styles.segment}>
-        <legend>Trạng thái phiên bản</legend>
-        {statusChoices.map((choice) => (
-          <label key={choice}>
-            <input type="radio" name="form-type-status" value={choice} checked={status === choice} onChange={() => onStatusChange(choice)} />
-            <span>{FORM_TYPE_STATUS_LABEL[choice]}</span>
-          </label>
+      {/* Trạng thái của phiên bản: chỉ để xem, đổi ở menu ⋯ */}
+      <div className={styles.segment} role="group" aria-labelledby="form-type-status-title">
+        <p id="form-type-status-title" className={styles.segmentTitle}>
+          Trạng thái phiên bản
+        </p>
+        {FORM_TYPE_STATUSES.map((choice) => (
+          <span key={choice} className={styles.segmentItem} aria-current={status === choice || undefined}>
+            {FORM_TYPE_STATUS_LABEL[choice]}
+          </span>
         ))}
         <span className={`${styles.hint} ${styles.segmentHint}`}>{statusHint}</span>
-      </fieldset>
+      </div>
     </section>
   );
 }

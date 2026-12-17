@@ -49,13 +49,13 @@ export const FORM_LIST_EXPORT_HINT = 'Chọn phiên bản, ngày nộp và mẫu
 
 /**
  * Mẫu danh sách đơn đã lưu và các phiên bản xuất được của một loại đơn (hộp xuất và mục mở hộp cùng dùng).
- * @param formTypeId  mã loại đơn (đã lưu)
+ * @param formTypeId  mã loại đơn; loại đơn mới chưa lưu thì null (không tải mẫu)
  * @param versions    các phiên bản đã lưu của loại đơn
  * @returns           templates: mẫu danh sách đơn · exportableVersions: phiên bản không phải Nháp, cũ trước ·
  *                    unavailableReason: lí do chưa xuất được (chưa có mẫu, hoặc chỉ có bản Nháp), xuất được thì undefined
  */
-export function useFormListExport(formTypeId: string, versions: readonly FormTypeVersion[]) {
-  const templatesQuery = useExportTemplates(formTypeId);
+export function useFormListExport(formTypeId: string | null, versions: readonly FormTypeVersion[]) {
+  const templatesQuery = useExportTemplates(formTypeId ?? '', formTypeId !== null);
   const templates = (templatesQuery.data ?? []).filter((template) => template.purpose === 'list');
 
   // Bản nháp chưa có đơn nào nên không xuất được; các phiên bản còn lại, cũ trước

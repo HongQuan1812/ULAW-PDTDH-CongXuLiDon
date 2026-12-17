@@ -149,6 +149,7 @@ Luật tính hạn: `shared/src/business-rules/forms--deadlines.ts` (hàm thuầ
   - **Đang mở**: nhận đơn; nội dung khóa cứng. Mỗi lúc chỉ một phiên bản mở; mở phiên bản khác thì phiên bản đang mở tự chuyển sang Đã đóng.
   - **Đã đóng**: không nhận đơn mới; đơn đã nộp vẫn xử lí bình thường. Phiên bản đã khóa chỉ đổi qua lại Đang mở / Đã đóng.
   - Muốn sửa nội dung đã khóa thì tạo phiên bản mới.
+  - Đổi trạng thái: mục **Chuyển sang …** trong menu ⋯ ở đầu trình soạn, rồi bấm Lưu. Thẻ Thông tin loại đơn chỉ hiện trạng thái (đủ Nháp / Đang mở / Đã đóng, tô trạng thái đang chọn), không bấm đổi được.
 - **Cấu hình thời gian** (nút tròn đồng hồ ở góc phải dưới trình soạn, khung **Cấu hình thời gian**; hợp đồng `GET/PUT /form-types/:id/time-settings`, luật ở `shared/src/business-rules/form-types--schedule.ts`):
   thuộc **loại đơn**, áp dụng cho mọi phiên bản; sửa không tạo phiên bản mới, bấm Lưu ở hàng nút cuối như mẫu xuất file.
   - **Thời gian xử lí tối đa** (số ngày làm việc, 1–365, để trống = không giới hạn). Đơn lưu kèm bản chụp lúc nộp, nên sửa chỉ áp dụng cho đơn nộp sau đó, đơn đã nộp giữ hạn cũ (mục **Hạn xử lí đơn**). Seed dev đặt sẵn cho mọi loại đơn; bản thật để trống, Phòng tự đặt.

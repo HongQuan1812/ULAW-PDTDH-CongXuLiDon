@@ -1,9 +1,11 @@
-/* Menu ⋯ ở đầu trình soạn loại đơn (loại đơn đã lưu), gom các việc phụ cho đầu trang gọn:
+/* Menu ⋯ ở đầu trình soạn loại đơn, gom các việc phụ cho đầu trang gọn:
    - Phiên bản N: hiện khung Phiên bản (chỉ có khi khung đang ẩn, hoặc màn hình hẹp)
    - Xuất danh sách đơn: mở hộp xuất; khóa khi chưa có mẫu danh sách đơn hoặc chưa có phiên bản nào được mở
-   - Link nộp đơn: mở hộp có link nộp đơn và nút Sao chép */
+   - Link nộp đơn: mở hộp có link nộp đơn và nút Sao chép
+   - Chuyển sang <trạng thái> (dưới cùng): chọn trạng thái của phiên bản đang xem (Nháp → Đang mở, Đang mở ↔ Đã đóng), bấm Lưu mới áp dụng;
+     thẻ Thông tin loại đơn chỉ hiện trạng thái, không chọn được. Loại đơn mới chưa lưu chỉ có mục này. */
 import { useState } from 'react';
-import type { ManagedFormType } from '@ulaw/shared';
+import { FORM_TYPE_STATUS_LABEL, type FormTypeStatus, type ManagedFormType } from '@ulaw/shared';
 import { MoreMenu, type MoreMenuItem } from '../../components/MoreMenu';
 import {
   FORM_LIST_EXPORT_HINT,
@@ -16,30 +18,60 @@ import { SUBMIT_LINK_ICON, SUBMIT_LINK_TITLE, SubmitLinkDialog } from '../../fea
 import { PANEL_TOGGLE_ICON, canOpenPanel, type FormInfoPanelState } from '../form/FormInfoPanel';
 import { VERSION_PANEL_TITLE } from './FormTypeVersionPanel';
 
+/** Biểu tượng mục đổi trạng thái: hai mũi tên ngược chiều. */
+const STATUS_ICON = (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7" />
+  </svg>
+);
+
 /** Hộp đang mở từ menu. */
 type OpenDialog = 'export' | 'submitLink' | null;
 
 /**
  * Nút ⋯ của trình soạn và các hộp mở từ đó.
- * @param managed          loại đơn đã lưu kèm mọi phiên bản
+ * @param managed          loại đơn đã lưu kèm mọi phiên bản; loại đơn mới chưa lưu thì null
  * @param versionPanel     trạng thái khung Phiên bản (useFormInfoPanel)
  * @param selectedVersion  phiên bản đang xem
+ * @param status           trạng thái đang chọn của phiên bản đang xem
+ * @param statusChoices    các trạng thái chọn được (Nháp: Nháp / Đang mở; đã khóa: Đang mở / Đã đóng)
+ * @param onStatusChange   gọi khi chọn trạng thái khác (như bấm nút trạng thái trước đây)
  * @returns                nút ⋯, hộp Xuất danh sách đơn, hộp Link nộp đơn
  */
 export function EditorMoreMenu({
   managed,
   versionPanel,
   selectedVersion,
+  status,
+  statusChoices,
+  onStatusChange,
 }: {
-  managed: ManagedFormType;
+  managed: ManagedFormType | null;
   versionPanel: FormInfoPanelState;
   selectedVersion: number;
+  status: FormTypeStatus;
+  statusChoices: readonly FormTypeStatus[];
+  onStatusChange: (status: FormTypeStatus) => void;
 }) {
   const [openDialog, setOpenDialog] = useState<OpenDialog>(null);
-  const { unavailableReason } = useFormListExport(managed.id, managed.versions);
+  const { unavailableReason } = useFormListExport(managed?.id ?? null, managed?.versions ?? []);
   const closeDialog = () => setOpenDialog(null);
 
-  // Các mục theo thứ tự: Phiên bản (khi khung đang ẩn) · Xuất danh sách đơn · Link nộp đơn
+  // Đổi trạng thái: các trạng thái chọn được, trừ trạng thái đang chọn
+  const statusItems: MoreMenuItem[] = statusChoices
+    .filter((choice) => choice !== status)
+    .map((choice) => ({
+      key: `status-${choice}`,
+      label: `Chuyển sang ${FORM_TYPE_STATUS_LABEL[choice]}`,
+      icon: STATUS_ICON,
+      hint: 'Chọn xong bấm Lưu để áp dụng',
+      onSelect: () => onStatusChange(choice),
+    }));
+
+  // Loại đơn mới chưa lưu: chỉ có mục đổi trạng thái
+  if (!managed) return <MoreMenu items={statusItems} label="Thêm việc với loại đơn" />;
+
+  // Các mục theo thứ tự: Phiên bản (khi khung đang ẩn) · Xuất danh sách đơn · Link nộp đơn · đổi trạng thái (dưới cùng)
   const items: MoreMenuItem[] = [
     ...(canOpenPanel(versionPanel)
       ? [
@@ -70,6 +102,7 @@ export function EditorMoreMenu({
       opensDialog: true,
       onSelect: () => setOpenDialog('submitLink'),
     },
+    ...statusItems,
   ];
 
   return (

@@ -54,13 +54,10 @@
 .linkButton:hover{text-decoration:underline;text-underline-offset:3px}
 
 /* chọn trạng thái: các nút tròn dài, chọn một */
-.segment{border:0;padding:0;margin:0;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.segment legend{font-weight:500;font-size:13.5px;margin-bottom:10px;padding:0}
-.segment label{position:relative;cursor:pointer}
-.segment label input{position:absolute;opacity:0}
-.segment label span{display:inline-flex;align-items:center;min-height:34px;padding:0 14px;border:1px solid var(--line-2);border-radius:999px;font-size:13.5px;font-weight:500;color:var(--muted)}
-.segment label input:checked+span{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
-.segment label input:focus-visible+span{outline:2px solid var(--focus);outline-offset:2px}
+.segment{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.segmentTitle{flex-basis:100%;font-weight:500;font-size:13.5px;margin:0 0 2px}
+.segmentItem{display:inline-flex;align-items:center;min-height:34px;padding:0 14px;border:1px solid var(--line-2);border-radius:999px;font-size:13.5px;font-weight:500;color:var(--muted)}
+.segmentItem[aria-current]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
 .segmentHint{flex-basis:100%}
 
 /* một câu hỏi: thanh tiêu đề nền nhạt, thân có các ô */

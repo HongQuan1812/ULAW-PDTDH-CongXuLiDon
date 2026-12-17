@@ -1,5 +1,5 @@
 /* Trình soạn loại đơn (#/soan-don/<mã loại đơn>[?phien-ban=<số>], tạo mới: #/soan-don/moi).
-   Gồm: nút quay lại, tiêu đề, menu ⋯ (Phiên bản · Xuất danh sách đơn · Link nộp đơn; EditorMoreMenu.tsx), tab Soạn / Xem trước / Thống kê (loại đơn đã lưu; FormTypeStatsPanel.tsx), khung Phiên bản bên phải (màn hình hẹp: trượt ra), nhãn "Chưa lưu", khung báo lỗi, câu nhắc về phiên bản,
+   Gồm: nút quay lại, tiêu đề, menu ⋯ (Phiên bản · Xuất danh sách đơn · Link nộp đơn · đổi trạng thái; EditorMoreMenu.tsx), tab Soạn / Xem trước / Thống kê (loại đơn đã lưu; FormTypeStatsPanel.tsx), khung Phiên bản bên phải (màn hình hẹp: trượt ra), nhãn "Chưa lưu", khung báo lỗi, câu nhắc về phiên bản,
    thẻ Thông tin loại đơn, các phần và câu hỏi, nút + Thêm phần, hàng nút cuối dính đáy màn hình (Xóa · Bỏ thay đổi · Lưu; hai nút cuối chỉ hiện khi có thay đổi).
 
    Phiên bản (xem shared/src/api-contract/form-types.ts):
@@ -678,8 +678,15 @@ function FormTypeEditor({ managed, requestedVersion }: FormTypeEditorProps) {
               </button>
             ))}
           </div>
-          {/* Menu ⋯: Phiên bản · Xuất danh sách đơn · Link nộp đơn (loại đơn mới chưa lưu thì chưa có) */}
-          {managed && <EditorMoreMenu managed={managed} versionPanel={versionPanel} selectedVersion={selectedVersion} />}
+          {/* Menu ⋯: Phiên bản · Xuất danh sách đơn · Link nộp đơn · đổi trạng thái (loại đơn mới chưa lưu chỉ có đổi trạng thái) */}
+          <EditorMoreMenu
+            managed={managed}
+            versionPanel={versionPanel}
+            selectedVersion={selectedVersion}
+            status={shownStatus}
+            statusChoices={isLockedVersion ? LOCKED_VERSION_STATUSES : DRAFT_SAVE_STATUSES}
+            onStatusChange={changeStatus}
+          />
           {dirty && <span className={styles.dirty}>Chưa lưu</span>}
         </div>
       </StickyHead>
@@ -711,10 +718,8 @@ function FormTypeEditor({ managed, requestedVersion }: FormTypeEditorProps) {
               prefixLocked={managed?.prefixLocked ?? false}
               contentLocked={contentLocked}
               status={shownStatus}
-              statusChoices={isLockedVersion ? LOCKED_VERSION_STATUSES : DRAFT_SAVE_STATUSES}
               statusHint={statusHintOf(shownStatus, isLockedVersion, selectedSaved?.status ?? null, otherOpenVersion)}
               onChange={(changes) => editDraft((current) => ({ ...current, ...changes }))}
-              onStatusChange={changeStatus}
             />
 
             {/* Các phần: phiên bản chỉ xem được thì khóa mọi ô và nút bên trong */}
