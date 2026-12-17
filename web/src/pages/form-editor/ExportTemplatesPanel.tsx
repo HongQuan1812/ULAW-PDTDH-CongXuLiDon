@@ -126,7 +126,7 @@ export function ExportTemplatesPanel({
         onChangesChange={onChangesChange}
         saving={saving}
         version={version}
-        howTo={<ExportHowTo purpose={purpose} sections={draft.sections} formTypeName={draft.name} version={version} />}
+        howTo={(onUseFile) => <ExportHowTo purpose={purpose} sections={draft.sections} formTypeName={draft.name} version={version} onUseFile={onUseFile} />}
       />
       <ExportTagGuide purpose={purpose} questionTags={questionTags} version={version} />
     </EditorPopup>
@@ -155,8 +155,8 @@ function TemplateList({
   version,
   howTo,
 }: Omit<ExportTemplatesPanelProps, 'draft'> & {
-  /** Mục "Cách tạo một mẫu", đặt trên khung chọn file */
-  howTo: ReactNode;
+  /** Mục "Cách tạo một mẫu", đặt trên khung chọn file; nhận hàm thêm file mẫu có sẵn (undefined khi đang lưu) */
+  howTo: (onUseFile: ((file: File) => void) | undefined) => ReactNode;
   templatesQuery: ReturnType<typeof useExportTemplates>;
   checkRound: number;
   /** Bấm nút ↻ */
@@ -217,9 +217,9 @@ function TemplateList({
   /**
    * Thêm các file vừa chọn / kéo thả làm mẫu mới (chưa lưu): bỏ file sai loại (khung mẫu đơn nhận .docx, khung danh sách đơn nhận .xlsx)
    * và file trùng tên với mẫu cùng khung đang chờ lưu (báo lí do bằng toast).
-   * @param chosenFiles  file từ hộp chọn file hoặc kéo thả
+   * @param chosenFiles  file từ hộp chọn file, kéo thả, hoặc file mẫu có sẵn (nút Sử dụng file mẫu)
    */
-  const addFiles = (chosenFiles: FileList) => {
+  const addFiles = (chosenFiles: ArrayLike<File>) => {
     const messages: string[] = [];
     const added = [...changes.added];
     Array.from(chosenFiles).forEach((file) => {
@@ -296,7 +296,7 @@ function TemplateList({
       </div>
 
       {/* Cách tạo một mẫu: ngay trên khung chọn file, đọc xong là chọn file luôn */}
-      {howTo}
+      {howTo(saving ? undefined : (file) => addFiles([file]))}
 
       {/* Chọn file: bấm hoặc kéo thả, như câu hỏi tải tệp của lá đơn; bấm Lưu mới tải lên */}
       {!saving && (
