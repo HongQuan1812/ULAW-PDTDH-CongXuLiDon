@@ -21,7 +21,11 @@
 /* các mục trong khung, ngăn nhau bằng đường kẻ */
 .sections{display:flex;flex-direction:column}
 /* màn hình hẹp (khung trượt): tiêu đề khung đứng yên, các mục cuộn bên dưới */
-.sheetSections{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.sheetSections{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+/* các mục cộng lại còn dư chỗ trong khung (data-fill, PanelSheet đo và đặt): mục cuộn riêng (vd Lịch sử) giãn lấp chỗ dư,
+   bỏ mức cao tối đa; không dư chỗ thì giữ nguyên như thường (cao tối đa, cả khung cuộn) */
+.sheetSections[data-fill="true"] .panelSectionLimited[data-collapsed="false"]{flex:1 1 0}
+.sheetSections[data-fill="true"] .panelSectionLimited[data-collapsed="false"] .panelSectionBody{flex:1 1 0;min-height:0;max-height:none}
 
 /* mục thu gọn được (PanelSection), kiểu OUTLINE / TIMELINE của VS Code */
 /* mỗi mục luôn hiện đủ nội dung, không cuộn riêng */

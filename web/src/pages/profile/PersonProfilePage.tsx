@@ -1,9 +1,9 @@
 /* Trang thông tin một người khác.
    Mở từ "Xem hồ sơ ›" ở trang đơn, hoặc bấm dòng ở trang Quản lí tài khoản; có nút "‹ Quay lại …" ở đầu trang.
-   Thông tin sinh viên tải riêng (database trường lỗi thì chỉ phần này báo lỗi, kèm nút ↻).
-   Có MSSV thì có nút "Thông tin sinh viên" mở khung các MSSV (mọi người xem được).
+   Thẻ thông tin chỉ có ảnh đại diện và họ tên; nút "Thông tin" mở khung thông tin tài khoản và thông tin sinh viên
+   (dùng chung với trang của mình; thông tin sinh viên tải riêng, database trường lỗi thì chỉ phần đó báo lỗi).
    Có quyền editApplicant (Admin) thì có nút "Sửa thông tin" (cùng hộp với nút Sửa ở Quản lí tài khoản)
-   và chọn được MSSV chính trong khung "Thông tin sinh viên".
+   và chọn được MSSV chính trong khung "Thông tin".
    Có quyền submitForApplicant (Admin) thì mục "Đơn đã nộp" có nút "Nộp đơn mới" để nộp đơn thay cho người đó.
    Người đó là cán bộ (vai trò có quyền decide) và người xem có quyền viewAll thì có thêm mục "Đơn phụ trách". */
 import { useMemo, useState } from 'react';
@@ -12,10 +12,8 @@ import { FORM_LIST_FIELDS, can, type Account, type Profile } from '@ulaw/shared'
 import { personFormsSource, usePersonProfile, usePersonStudents, useSetPersonMainStudent } from '../../api/profile';
 import { Avatar } from '../../components/Avatar';
 import { Button } from '../../components/Button';
-import { Sheet } from '../../components/Sheet';
 import { LoadError, loadErrorMessage } from '../../components/LoadError';
 import { RefreshButton } from '../../components/RefreshButton';
-import { formatPhone } from '../../lib/format';
 import { PERSON_PROFILE_LABEL, readPreviousPageLabel } from '../../app/paths';
 import { useCan } from '../../features/auth/useAuth';
 import { AccountDialog } from '../../features/accounts/AccountDialog';
@@ -23,7 +21,7 @@ import { useServerTable } from '../../components/table/useServerTable';
 import { FORM_PAGE_SIZE, FormTable } from './FormTable';
 import { PersonHandledForms } from './HandledForms';
 import { NewFormButton } from './NewFormButton';
-import { CccdValue, StudentInfoButton, StudentPicker, StudentRow, StudentsLoadState, findMainStudent } from './ProfilePage';
+import { InfoButton, ProfileInfoSheet } from './ProfilePage';
 import styles from './ProfilePage.module.css';
 import { BackButton } from '../../components/BackButton';
 
@@ -43,12 +41,11 @@ export function PersonProfilePage() {
   const navigate = useNavigate();
   const previousPageLabel = readPreviousPageLabel(useLocation().state);
   const profile = profileQuery.data;
-  const mainStudent = findMainStudent(studentsQuery.data);
   const canEdit = useCan('editApplicant');
   const canSubmitForApplicant = useCan('submitForApplicant');
   const canViewAll = useCan('viewAll');
   const [editOpen, setEditOpen] = useState(false);
-  const [studentSheetOpen, setStudentSheetOpen] = useState(false);
+  const [infoOpen, setInfoOpen] = useState(false);
   const setMainStudent = useSetPersonMainStudent(userId);
   // Mục "Đơn phụ trách": người đó là cán bộ và người xem được xem mọi đơn
   const showHandledForms = !!profile && can(profile.role, 'decide') && canViewAll;
@@ -72,7 +69,7 @@ export function PersonProfilePage() {
                 {/* ↻ tải lại cả hồ sơ lẫn thông tin sinh viên */}
                 <RefreshButton query={profileQuery} label="thông tin người nộp đơn" size="small" onRefresh={() => studentsQuery.refetch()} />
               </div>
-              {mainStudent && <StudentInfoButton onClick={() => setStudentSheetOpen(true)} />}
+              <InfoButton onClick={() => setInfoOpen(true)} />
               {canEdit && (
                 <Button aria-haspopup="dialog" onClick={() => setEditOpen(true)}>
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -82,35 +79,16 @@ export function PersonProfilePage() {
                 </Button>
               )}
             </div>
-            <dl className={styles.info}>
-              <div className={styles.readOnly}>
-                <dt>Email</dt>
-                <dd>{profile.email}</dd>
-              </div>
-              <div>
-                <dt>Số điện thoại</dt>
-                <dd>{formatPhone(profile.phone)}</dd>
-              </div>
-              <div>
-                <dt>Số CCCD</dt>
-                <dd>
-                  <CccdValue maskedCccd={profile.maskedCccd} userId={userId} />
-                </dd>
-              </div>
-            </dl>
-            {/* điện thoại: ẩn cho gọn, xem trong khung "Thông tin sinh viên" (nút ở đầu thẻ) */}
-            {mainStudent && <StudentRow student={mainStudent} hideOnNarrowScreen />}
-            <StudentsLoadState studentsQuery={studentsQuery} />
-            {/* Khung các MSSV: Admin (editApplicant) chọn được MSSV chính, người khác chỉ xem */}
-            {mainStudent && studentsQuery.data && (
-              <Sheet open={studentSheetOpen} onClose={() => setStudentSheetOpen(false)} title="Thông tin sinh viên">
-                <StudentPicker
-                  studentsResponse={studentsQuery.data}
-                  setMainStudent={canEdit ? setMainStudent : null}
-                  onPicked={() => setStudentSheetOpen(false)}
-                />
-              </Sheet>
-            )}
+            {/* Admin (editApplicant) chọn được MSSV chính, người khác chỉ xem */}
+            <ProfileInfoSheet
+              open={infoOpen}
+              onClose={() => setInfoOpen(false)}
+              profile={profile}
+              userId={userId}
+              studentsQuery={studentsQuery}
+              setMainStudent={canEdit ? setMainStudent : null}
+              onEdit={canEdit ? () => setEditOpen(true) : undefined}
+            />
           </>
         ) : (
           <div className={styles.errorCard}>

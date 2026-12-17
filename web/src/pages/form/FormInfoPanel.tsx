@@ -6,7 +6,7 @@
      - màn hình hẹp (≤ 1100px): bấm "Thông tin đơn" để trượt ra từ bên phải; bấm ra ngoài, × hoặc Esc để đóng
      - một trạng thái mở / đóng cho cả hai cỡ: đang mở mà thu hẹp cửa sổ thì khung trượt ra, đang đóng thì vẫn đóng (và ngược lại);
        riêng lúc mở trang trên màn hình hẹp thì khung đóng sẵn, không tự trượt ra che nội dung */
-import { useCallback, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Button } from '../../components/Button';
 import { Sheet } from '../../components/Sheet';
 import { useMediaQuery } from '../../lib/useMediaQuery';
@@ -190,9 +190,9 @@ export function FormInfoPanel({ panel, title = DEFAULT_PANEL_TITLE, children }: 
 
   if (panel.isNarrow) {
     return (
-      <Sheet open={panel.isOpen} onClose={panel.closePanel} title={title}>
-        <div className={`${styles.sections} ${styles.sheetSections}`}>{children}</div>
-      </Sheet>
+      <PanelSheet open={panel.isOpen} onClose={panel.closePanel} title={title}>
+        {children}
+      </PanelSheet>
     );
   }
   if (!panel.isOpen) return null;
@@ -211,6 +211,71 @@ export function FormInfoPanel({ panel, title = DEFAULT_PANEL_TITLE, children }: 
       </section>
     </aside>
   );
+}
+
+/**
+ * Khung trượt chứa các mục thu gọn được (PanelSection): tiêu đề khung đứng yên, các mục cuộn bên dưới.
+ * Dùng cho khung "Thông tin đơn" ở màn hình hẹp và khung "Thông tin" ở trang thông tin cá nhân.
+ * @param open      đang mở hay không
+ * @param onClose   đóng khung
+ * @param title     tiêu đề khung
+ * @param children  các mục (PanelSection / FormInfoSection)
+ * @returns         khung trượt
+ */
+export function PanelSheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
+  const sectionsRef = useRef<HTMLDivElement>(null);
+  useFillSpareSpace(sectionsRef, open);
+
+  return (
+    <Sheet open={open} onClose={onClose} title={title}>
+      <div ref={sectionsRef} className={`${styles.sections} ${styles.sheetSections}`}>{children}</div>
+    </Sheet>
+  );
+}
+
+/**
+ * Đo xem các mục (cao như thường, mục cuộn riêng cao tối đa) cộng lại còn dư chỗ trong khung không, đặt data-fill cho khối chứa:
+ * dư thì CSS cho mục cuộn riêng giãn lấp chỗ dư; không dư thì giữ nguyên như thường.
+ * Đo lại khi khung, nội dung mục đổi cỡ, thêm / bớt dòng, thu gọn / mở mục.
+ * @param sectionsRef  khối chứa các mục
+ * @param open         khung đang mở (đóng thì không đo)
+ */
+function useFillSpareSpace(sectionsRef: RefObject<HTMLDivElement | null>, open: boolean): void {
+  useLayoutEffect(() => {
+    const container = sectionsRef.current;
+    if (!open || !container) return;
+
+    // Bỏ data-fill để các mục về cao như thường, cộng chiều cao lại, so với chiều cao khối chứa
+    const resizeObserver = new ResizeObserver(() => measureNextFrame());
+    const measure = () => {
+      delete container.dataset.fill;
+      const sections = Array.from(container.children) as HTMLElement[];
+      const usedHeight = sections.reduce((total, section) => total + section.offsetHeight, 0);
+      container.dataset.fill = String(usedHeight < container.clientHeight);
+
+      // khung đổi cỡ, nội dung trong mục đổi cỡ (vd bấm Hiện CCCD, tải xong) thì đo lại
+      resizeObserver.disconnect();
+      resizeObserver.observe(container);
+      for (const body of container.querySelectorAll(`.${styles.panelSectionBody}`)) {
+        for (const child of Array.from(body.children)) resizeObserver.observe(child);
+      }
+    };
+
+    // Đo sau một khung hình; thêm / bớt mục, dòng, hoặc thu gọn / mở mục thì đo lại
+    let frame = 0;
+    const measureNextFrame = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(measure);
+    };
+    measure();
+    const mutationObserver = new MutationObserver(measureNextFrame);
+    mutationObserver.observe(container, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
+    return () => {
+      cancelAnimationFrame(frame);
+      resizeObserver.disconnect();
+      mutationObserver.disconnect();
+    };
+  }, [sectionsRef, open]);
 }
 
 /**

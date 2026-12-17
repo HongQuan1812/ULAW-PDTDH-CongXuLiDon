@@ -1,4 +1,4 @@
-/* Trang Thông tin cá nhân (bước 3): phần thông tin cá nhân, thông tin sinh viên, mục "Đơn đã nộp",
+/* Trang Thông tin cá nhân (bước 3): thẻ ảnh đại diện + họ tên (thông tin khác trong khung "Thông tin"), mục "Đơn đã nộp",
    và mục "Đơn phụ trách" (chỉ vai trò được xử lí đơn). */
 import { useCallback, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
@@ -15,7 +15,6 @@ import {
 import { useMyFullCccd, useMyProfile, useMyStudents, usePersonFullCccd, useSetMainStudent } from '../../api/profile';
 import { Avatar } from '../../components/Avatar';
 import { Button } from '../../components/Button';
-import { Sheet } from '../../components/Sheet';
 import { useToast } from '../../components/Toast';
 import { LoadError, loadErrorMessage } from '../../components/LoadError';
 import { RefreshButton } from '../../components/RefreshButton';
@@ -23,6 +22,7 @@ import { EMPTY_TEXT, formatPhone } from '../../lib/format';
 import { AccountDialog } from '../../features/accounts/AccountDialog';
 import { useAuth, useCan } from '../../features/auth/useAuth';
 import { readPreviousPageLabel } from '../../app/paths';
+import { FormInfoSection, PanelSection, PanelSheet } from '../form/FormInfoPanel';
 import { HandledForms } from './HandledForms';
 import { SubmittedForms } from './SubmittedForms';
 import styles from './ProfilePage.module.css';
@@ -69,22 +69,20 @@ export function ProfilePage() {
 }
 
 /**
- * Thẻ thông tin cá nhân: ảnh đại diện, họ tên, email, SĐT, CCCD (che, bấm Hiện để xem đủ)
- * và thông tin của MSSV chính (tải riêng: database trường lỗi thì chỉ phần này báo lỗi, kèm nút ↻).
- * Có MSSV thì có nút "Thông tin sinh viên" mở khung chọn MSSV chính;
+ * Thẻ thông tin cá nhân: chỉ ảnh đại diện và họ tên.
+ * Nút "Thông tin" mở khung gồm thông tin tài khoản và thông tin sinh viên (chọn MSSV chính);
  * nút "Sửa thông tin" mở hộp sửa tài khoản dùng chung (họ tên, CCCD, SĐT; Admin thấy thêm Vai trò, bị khóa).
  * @param profile  hồ sơ của mình
  * @returns        thẻ thông tin
  */
 function IdentityCard({ profile }: { profile: Profile }) {
-  const [studentSheetOpen, setStudentSheetOpen] = useState(false);
+  const [infoOpen, setInfoOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const closeEdit = useCallback(() => setEditOpen(false), []);
   const profileQuery = useMyProfile();
   const studentsQuery = useMyStudents();
   const setMainStudent = useSetMainStudent();
   const { user } = useAuth();
-  const mainStudent = findMainStudent(studentsQuery.data);
 
   return (
     <section className={`${styles.card} ${styles.idCard}`}>
@@ -95,7 +93,7 @@ function IdentityCard({ profile }: { profile: Profile }) {
           {/* ↻ tải lại cả hồ sơ lẫn thông tin sinh viên */}
           <RefreshButton query={profileQuery} label="thông tin cá nhân" size="small" onRefresh={() => studentsQuery.refetch()} />
         </div>
-        {mainStudent && <StudentInfoButton onClick={() => setStudentSheetOpen(true)} />}
+        <InfoButton onClick={() => setInfoOpen(true)} />
         <Button aria-haspopup="dialog" onClick={() => setEditOpen(true)}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M4 20h4L19 9l-4-4L4 16z" />
@@ -104,32 +102,14 @@ function IdentityCard({ profile }: { profile: Profile }) {
         </Button>
       </div>
 
-      <dl className={styles.info}>
-        <div className={styles.readOnly}>
-          <dt>Email</dt>
-          <dd>{profile.email}</dd>
-        </div>
-        <div>
-          <dt>Số điện thoại</dt>
-          <dd>{formatPhone(profile.phone)}</dd>
-        </div>
-        <div>
-          <dt>Số CCCD</dt>
-          <dd>
-            <CccdValue maskedCccd={profile.maskedCccd} />
-          </dd>
-        </div>
-      </dl>
-
-      {/* điện thoại: ẩn cho gọn, xem trong khung "Thông tin sinh viên" (nút ở đầu thẻ) */}
-      {mainStudent && <StudentRow student={mainStudent} hideOnNarrowScreen />}
-      <StudentsLoadState studentsQuery={studentsQuery} />
-
-      {mainStudent && studentsQuery.data && (
-        <Sheet open={studentSheetOpen} onClose={() => setStudentSheetOpen(false)} title="Thông tin sinh viên">
-          <StudentPicker studentsResponse={studentsQuery.data} setMainStudent={setMainStudent} onPicked={() => setStudentSheetOpen(false)} />
-        </Sheet>
-      )}
+      <ProfileInfoSheet
+        open={infoOpen}
+        onClose={() => setInfoOpen(false)}
+        profile={profile}
+        studentsQuery={studentsQuery}
+        setMainStudent={setMainStudent}
+        onEdit={() => setEditOpen(true)}
+      />
 
       <AccountDialog open={editOpen} onClose={closeEdit} account={myAccount(user.id, profile)} />
     </section>
@@ -178,22 +158,82 @@ export function CccdValue({ maskedCccd, userId }: { maskedCccd: string | null; u
   );
 }
 
+/** Khóa localStorage nhớ việc thu gọn các mục của khung "Thông tin"; trang của mình và trang người khác dùng chung. */
+const PROFILE_SECTION_STORAGE_KEY = {
+  account: 'profileInfoSheet.account.collapsed',
+  students: 'profileInfoSheet.students.collapsed',
+} as const;
+
 /**
- * Tìm MSSV chính trong thông tin sinh viên đã tải.
- * @param studentsResponse  thông tin sinh viên; undefined = chưa tải xong hoặc lỗi
- * @returns                 MSSV chính; chưa có dữ liệu hoặc không có MSSV nào thì null
+ * Khung "Thông tin" mở từ nút cùng tên ở thẻ thông tin, gồm các mục thu gọn được như khung "Thông tin đơn":
+ * Thông tin tài khoản (email, SĐT, CCCD che, bấm Hiện để xem đủ) và Thông tin sinh viên (các MSSV, chọn MSSV chính; dài thì cuộn riêng).
+ * Thông tin sinh viên tải riêng: database trường lỗi thì chỉ mục đó báo lỗi (tải lại bằng nút ↻ cạnh họ tên);
+ * tải xong mà không có MSSV nào (vd cán bộ) thì không có mục này.
+ * @param open            đang mở hay không
+ * @param onClose         đóng khung
+ * @param profile         hồ sơ đang xem: của mình hoặc của người khác
+ * @param userId          id người được xem; bỏ trống = của chính mình (để lấy CCCD đầy đủ đúng người)
+ * @param studentsQuery   kết quả useMyStudents / usePersonStudents
+ * @param setMainStudent  lệnh lưu MSSV chính; null = chỉ xem
+ * @param onEdit          mở hộp "Sửa thông tin" (nút Sửa ở mục Thông tin tài khoản); bỏ trống = không được sửa, không có nút
+ * @returns               khung trượt
  */
-export function findMainStudent(studentsResponse: StudentsResponse | undefined): StudentInfo | null {
-  return studentsResponse?.students.find((student) => student.studentId === studentsResponse.mainStudentId) ?? null;
+export function ProfileInfoSheet({
+  open,
+  onClose,
+  profile,
+  userId,
+  studentsQuery,
+  setMainStudent,
+  onEdit,
+}: {
+  open: boolean;
+  onClose: () => void;
+  profile: Profile;
+  userId?: string;
+  studentsQuery: UseQueryResult<StudentsResponse>;
+  setMainStudent: UseMutationResult<StudentsResponse, Error, SetMainStudentRequest> | null;
+  onEdit?: () => void;
+}) {
+  const studentCount = studentsQuery.data?.students.length;
+
+  return (
+    <PanelSheet open={open} onClose={onClose} title="Thông tin">
+      <FormInfoSection
+        title="Thông tin tài khoản"
+        action={onEdit && (
+          <button type="button" aria-haspopup="dialog" onClick={onEdit}>
+            Sửa
+          </button>
+        )}
+        storageKey={PROFILE_SECTION_STORAGE_KEY.account}
+        rows={[
+          ['Email', profile.email],
+          ['Số điện thoại', formatPhone(profile.phone)],
+          ['Số CCCD', <CccdValue key="cccd" maskedCccd={profile.maskedCccd} userId={userId} />],
+        ]}
+      />
+
+      {/* chưa tải xong / lỗi thì vẫn có mục này để báo; tải xong mà không có MSSV thì bỏ */}
+      {studentCount !== 0 && (
+        <PanelSection title="Thông tin sinh viên" count={studentCount} storageKey={PROFILE_SECTION_STORAGE_KEY.students} limitHeight>
+          <StudentsLoadState studentsQuery={studentsQuery} />
+          {studentsQuery.data && (
+            <StudentPicker studentsResponse={studentsQuery.data} setMainStudent={setMainStudent} onPicked={onClose} />
+          )}
+        </PanelSection>
+      )}
+    </PanelSheet>
+  );
 }
 
 /**
  * Chỗ thông tin sinh viên khi chưa có dữ liệu: đang tải thì câu chờ; lỗi (vd database trường không kết nối được)
- * thì câu báo lỗi (tải lại bằng nút ↻ cạnh họ tên). Đã có dữ liệu thì không hiện gì (hàng MSSV do trang tự vẽ).
+ * thì câu báo lỗi (tải lại bằng nút ↻ cạnh họ tên). Đã có dữ liệu thì không hiện gì.
  * @param studentsQuery  kết quả useMyStudents / usePersonStudents
  * @returns              câu chờ, câu báo lỗi, hoặc null
  */
-export function StudentsLoadState({ studentsQuery }: { studentsQuery: UseQueryResult<StudentsResponse> }) {
+function StudentsLoadState({ studentsQuery }: { studentsQuery: UseQueryResult<StudentsResponse> }) {
   if (studentsQuery.isFetching && !studentsQuery.data) return <p className={styles.muted}>Đang tải thông tin sinh viên…</p>;
   const errorMessage = loadErrorMessage(studentsQuery);
   return errorMessage ? <LoadError message={errorMessage} compact /> : null;
@@ -210,44 +250,24 @@ function studentValue(student: StudentInfo, key: keyof StudentInfo): string {
 }
 
 /**
- * Hàng 6 mục của MSSV chính (MSSV, Lớp, Hình thức đào tạo, Ngành, Khóa học hiện tại, Khóa học gốc).
- * Lấy từ database trường, không sửa được nên nền xám. Mục database trường không có thì ghi "—".
- * @param student             MSSV chính
- * @param hideOnNarrowScreen  true: ẩn trên điện thoại (chỉ dùng khi trang có khung "Thông tin sinh viên" để xem thay)
- * @returns                   hàng thông tin sinh viên
- */
-export function StudentRow({ student, hideOnNarrowScreen = false }: { student: StudentInfo; hideOnNarrowScreen?: boolean }) {
-  return (
-    <dl className={`${styles.info} ${styles.studentRow} ${hideOnNarrowScreen ? styles.hideOnNarrowScreen : ''}`}>
-      {STUDENT_INFO_LABELS.map(({ key, label }) => (
-        <div key={key} className={styles.readOnly}>
-          <dt>{label}</dt>
-          <dd>{studentValue(student, key)}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
-
-/**
- * Nút "Thông tin sinh viên" ở đầu thẻ thông tin, mở khung chọn / xem các MSSV.
+ * Nút "Thông tin" ở đầu thẻ thông tin, mở khung thông tin tài khoản và thông tin sinh viên.
  * @param onClick  mở khung
  * @returns        nút
  */
-export function StudentInfoButton({ onClick }: { onClick: () => void }) {
+export function InfoButton({ onClick }: { onClick: () => void }) {
   return (
     <Button aria-haspopup="dialog" onClick={onClick}>
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <rect x="3" y="4" width="18" height="16" rx="2" />
         <path d="M15 4v16" />
       </svg>
-      Thông tin sinh viên
+      Thông tin
     </Button>
   );
 }
 
 /**
- * Danh sách mọi MSSV trong khung "Thông tin sinh viên". MSSV chính có nhãn "Đang dùng";
+ * Danh sách mọi MSSV trong phần "Thông tin sinh viên" của khung Thông tin. MSSV chính có nhãn "Đang dùng";
  * bấm MSSV khác thì lưu làm MSSV chính, báo thành công rồi đóng khung.
  * Không có lệnh lưu (người xem không được đổi MSSV chính của người khác) thì chỉ xem, các thẻ không bấm được.
  * @param studentsResponse  thông tin sinh viên đang xem (các MSSV và MSSV chính): của mình hoặc của người khác
@@ -255,7 +275,7 @@ export function StudentInfoButton({ onClick }: { onClick: () => void }) {
  * @param onPicked        gọi sau khi đã chọn xong (để đóng khung)
  * @returns               đoạn giới thiệu + danh sách MSSV
  */
-export function StudentPicker({
+function StudentPicker({
   studentsResponse,
   setMainStudent,
   onPicked,
@@ -287,7 +307,7 @@ export function StudentPicker({
     <>
       <p className={styles.sheetIntro}>
         {setMainStudent
-          ? 'Chọn MSSV dùng làm thông tin chính. MSSV này hiện trên trang thông tin và được điền vào file Word khi xuất đơn.'
+          ? 'Chọn MSSV dùng làm thông tin chính. MSSV này được điền vào file Word khi xuất đơn.'
           : 'MSSV “Đang dùng” là thông tin chính khi xuất file. Chỉ người nộp đơn hoặc Admin mới đổi được.'}
       </p>
       <div className={styles.studentList} role="radiogroup" aria-label={setMainStudent ? 'Chọn MSSV chính' : 'Các MSSV'}>
