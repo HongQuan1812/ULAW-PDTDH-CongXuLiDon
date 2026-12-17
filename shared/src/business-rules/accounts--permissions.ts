@@ -3,7 +3,7 @@
    Quy ước tên: form = lá đơn sinh viên nộp · form type = loại đơn (mẫu do cán bộ soạn). */
 import type { Page, Permission, RoleId } from '../aux-schema/accounts--roles';
 import type { FormStatus } from '../aux-schema/forms--statuses';
-import { isDecidable, isEditable, isReceivable, isTransferable } from './forms--statuses';
+import { isDecidable, isEditable, isFinished, isReceivable, isTransferable } from './forms--statuses';
 
 export interface Role {
   name: string;
@@ -25,7 +25,7 @@ export const ROLES: Record<RoleId, Role> = {
     name: 'Người xử lí đơn',
     pages: ['profile', 'forms', 'formTypes', 'settings', 'appearance', 'emailSettings'],
     home: 'forms',
-    permissions: ['submit', 'editOwn', 'viewAll', 'receive', 'viewApplicant', 'decide', 'transfer', 'internalNotes', 'manageFormTypes', 'manageEmail'],
+    permissions: ['submit', 'editOwn', 'viewAll', 'receive', 'viewApplicant', 'decide', 'transfer', 'deleteForm', 'internalNotes', 'manageFormTypes', 'manageEmail'],
   },
   admin: {
     name: 'Admin',
@@ -33,7 +33,7 @@ export const ROLES: Record<RoleId, Role> = {
     home: 'forms',
     permissions: [
       'manageFormTypes', 'submit', 'editOwn', 'viewAll', 'receive', 'viewApplicant', 'editApplicant',
-      'submitForApplicant', 'decide', 'decideAny', 'transfer', 'editAnyForm', 'internalNotes', 'manageAccounts', 'manageEmail',
+      'submitForApplicant', 'decide', 'decideAny', 'transfer', 'editAnyForm', 'deleteForm', 'deleteAnyForm', 'internalNotes', 'manageAccounts', 'manageEmail',
       'manageDataSources', 'manageBackups', 'manageHolidays',
     ],
   },
@@ -129,6 +129,31 @@ export function canTransferForm(
   form: { status: FormStatus; handler?: { email: string } | null },
 ): boolean {
   return can(role, 'transfer') && !!form.handler && isTransferable(form.status);
+}
+
+/**
+ * Kiểm tra người dùng có được xóa một lá đơn hay không.
+ * @param user  người dùng đang đăng nhập (cần email, role)
+ * @param form  lá đơn (cần status, handler)
+ * @returns     true khi: có quyền deleteForm, đơn đã có kết quả (Đã duyệt / Từ chối),
+ *              và mình là người xử lí (hoặc có quyền deleteAnyForm)
+ */
+export function canDeleteForm(
+  user: { email: string; role: RoleId } | null | undefined,
+  form: { status: FormStatus; handler?: { email: string } | null },
+): boolean {
+  if (!user || !can(user.role, 'deleteForm') || !isFinished(form.status)) return false;
+  return isHandlerOf(user, form) || can(user.role, 'deleteAnyForm');
+}
+
+/**
+ * Kiểm tra vai trò có được xóa một loại đơn hay không. Xóa loại đơn thì xóa luôn mọi đơn đã nộp theo loại đó.
+ * @param role      vai trò người dùng; null / undefined = chưa đăng nhập
+ * @param formType  loại đơn (cần unfinishedFormCount: số đơn chưa có kết quả)
+ * @returns         true khi có quyền manageFormTypes và mọi đơn của loại đơn đều đã Duyệt / Từ chối (hoặc chưa có đơn)
+ */
+export function canDeleteFormType(role: RoleId | null | undefined, formType: { unfinishedFormCount: number }): boolean {
+  return can(role, 'manageFormTypes') && formType.unfinishedFormCount === 0;
 }
 
 /**

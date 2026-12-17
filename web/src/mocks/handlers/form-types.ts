@@ -1,5 +1,5 @@
 /* API giả: loại đơn (danh sách cho trang Quản lí loại đơn, loại đơn đang mở, phiên bản đang mở của một loại đơn),
-   các phiên bản (xem, tạo loại đơn, thêm phiên bản, lưu phiên bản Nháp, mở / đóng, xóa phiên bản Nháp)
+   các phiên bản (xem, tạo loại đơn, thêm phiên bản, lưu phiên bản Nháp, mở / đóng, xóa phiên bản Nháp), xóa loại đơn
    và cấu hình thời gian (thời gian xử lí, giờ tự mở / tự đóng). */
 import { delay, http, HttpResponse } from 'msw';
 import {
@@ -26,6 +26,7 @@ import {
 import {
   addFormTypeVersion,
   createFormType,
+  deleteFormType,
   deleteFormTypeVersion,
   getFormType,
   getOptionUsage,
@@ -176,6 +177,16 @@ export const formTypeHandlers = [
     if (!result.ok) return apiError(result.status, result.message);
     if (!result.formType) return new HttpResponse(null, { status: 204 });
     return HttpResponse.json<ManagedFormType>(result.formType);
+  }),
+
+  // Xóa loại đơn kèm mọi đơn đã nộp theo loại đó (204); còn đơn chưa Duyệt / Từ chối thì 409
+  http.delete(api(ENDPOINTS.formTypes.remove), async ({ params }) => {
+    await delay(MOCK_DELAY_MS);
+    const session = await requireManager();
+    if (session instanceof Response) return session;
+    const result = deleteFormType(String(params.formTypeId));
+    if (!result.ok) return apiError(result.status, result.message);
+    return new HttpResponse(null, { status: 204 });
   }),
 
   // Mở / đóng phiên bản đã khóa

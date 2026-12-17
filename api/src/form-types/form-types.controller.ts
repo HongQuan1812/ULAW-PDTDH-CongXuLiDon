@@ -1,7 +1,7 @@
 /* Nhóm API form-types: loại đơn, các phiên bản, cấu hình thời gian, thống kê câu trả lời. Xem loại đơn đang mở chỉ cần đăng nhập;
    mọi lệnh còn lại cần quyền manageFormTypes. */
-import { Body, Controller, Delete, Get, Param, Post, Put, Query, Res } from '@nestjs/common';
-import { ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
+import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Query, Res } from '@nestjs/common';
+import { ApiCreatedResponse, ApiNoContentResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import {
   FORM_TYPE_ENDPOINTS,
@@ -97,6 +97,18 @@ export class FormTypesController {
   @ApiOkResponse({ schema: openApiSchemaOf(FormTypeForSubmitSchema) })
   detail(@Param('formTypeId') formTypeId: string): Promise<FormTypeForSubmit> {
     return this.formTypesService.findOpenDetailForSubmit(formTypeId);
+  }
+
+  /**
+   * Xóa loại đơn, mọi phiên bản và mọi đơn đã nộp theo loại đó.
+   * @throws  404 không có loại đơn · 409 còn đơn chưa Duyệt / Từ chối
+   */
+  @Delete(FORM_TYPE_ENDPOINTS.remove)
+  @HttpCode(204)
+  @RequirePermission('manageFormTypes', FORM_TYPE_MESSAGES[403])
+  @ApiNoContentResponse()
+  remove(@Param('formTypeId') formTypeId: string): Promise<void> {
+    return this.formTypesService.remove(formTypeId);
   }
 
   /**

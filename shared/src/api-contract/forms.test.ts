@@ -12,6 +12,7 @@ describe('danh sách mọi đơn (Quản lí đơn)', () => {
     deadlineState: 'onTrack',
     receivedAt: null,
     noteCount: 0,
+    handler: null,
     applicant: { id: 'sv-2', name: 'Trần Thị Bảo Ngọc', email: 'baongoc.tran@hcmulaw.edu.vn', phone: null, maskedCccd: null },
   };
   /** Phần chung của một trang: tổng số đơn khớp, trang trả về, lựa chọn lọc. */

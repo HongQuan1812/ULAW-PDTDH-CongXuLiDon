@@ -14,6 +14,7 @@ import {
   type FormCccdsResponse,
   type FormStats,
   type HandledFormsResponse,
+  type ManagedFormSummary,
   type ManagedFormsResponse,
   type MyFormsResponse,
 } from '@ulaw/shared';
@@ -46,7 +47,7 @@ export const formsHandlers = [
   }),
 
   // Một trang trong mọi đơn của mọi người nộp (bảng Quản lí đơn): cần quyền viewAll.
-  // Người có quyền viewApplicant tìm được theo số CCCD đầy đủ (ô CCCD vẫn che)
+  // Tìm được theo số điện thoại; người có quyền viewApplicant tìm được cả theo số CCCD đầy đủ (bảng không có hai cột này)
   http.get(api(ENDPOINTS.forms.list), async ({ request }) => {
     await delay(MOCK_DELAY_MS);
     const session = await readSession();
@@ -55,8 +56,8 @@ export const formsHandlers = [
     const listQuery = readListQuery(request, MANAGED_FORM_LIST_FIELDS);
     if (!listQuery) return apiError(422, COMMON_MESSAGES.listQuery);
     const cccdsByApplicant = can(session.role, 'viewApplicant') ? getApplicantCccds() : {};
-    const fullCccdOf = (form: { applicant: { id: string } }) => [cccdsByApplicant[form.applicant.id] ?? ''];
-    const { rows, ...pageMeta } = applyListQuery(getAllForms(), MANAGED_FORM_LIST_FIELDS, listQuery, FORM_LIST_DEFAULT_SORTING, fullCccdOf);
+    const phoneAndCccdOf = (form: ManagedFormSummary) => [form.applicant.phone ?? '', cccdsByApplicant[form.applicant.id] ?? ''];
+    const { rows, ...pageMeta } = applyListQuery(getAllForms(), MANAGED_FORM_LIST_FIELDS, listQuery, FORM_LIST_DEFAULT_SORTING, phoneAndCccdOf);
     return HttpResponse.json<ManagedFormsResponse>({ forms: rows, ...pageMeta });
   }),
 

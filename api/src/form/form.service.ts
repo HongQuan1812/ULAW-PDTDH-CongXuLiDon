@@ -1,15 +1,18 @@
-/* Một lá đơn: chi tiết, nộp mới, sửa. Kiểm tra quyền, kiểm tra câu trả lời, ghi database và ổ đĩa (đơn và tệp lưu cùng lúc). */
+/* Một lá đơn: chi tiết, nộp mới, sửa, xóa. Kiểm tra quyền, kiểm tra câu trả lời, ghi database và ổ đĩa (đơn và tệp lưu cùng lúc). */
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import {
   ANSWER_MESSAGES,
+  FINISHED,
   FORM_MESSAGES,
   can,
+  canDeleteForm,
   canEditForm,
   editEventAction,
   formDeadline,
   formatFormCode,
   isEditable,
+  isFinished,
   validateAnswers,
   validateSentFiles,
   type FileRef,
@@ -34,6 +37,7 @@ import { FormTypesService } from '../form-types/form-types.service';
 import { HolidaysService } from '../holidays/holidays.service';
 import type { Prisma, Form, FormEvent as FormEventRow, User } from '../generated/prisma/client';
 import { assertOptionSlotsFree, countOptionUsage, type FormTypeVersionRef } from '../form-types/option-usage';
+import { deleteFormRows } from './delete-forms';
 import { fileRefsIn, mergeAnswers } from './form-answers';
 
 /** Một tệp nhận được trong body multipart. */
@@ -206,18 +210,10 @@ export class FormService {
         rows.push({ ...ref, storagePath, uploadedAt: new Date() });
       }
     } catch (error) {
-      await this.removeStored(storagePaths);
+      await this.storage.removeQuietly(storagePaths);
       throw error;
     }
     return { refs, storagePaths, rows };
-  }
-
-  /**
-   * Xóa các tệp trên ổ đĩa, bỏ qua tệp không xóa được (dọn dẹp không được làm hỏng kết quả chính).
-   * @param storagePaths  đường dẫn lưu của các tệp
-   */
-  private async removeStored(storagePaths: readonly string[]): Promise<void> {
-    await Promise.all(storagePaths.map((storagePath) => this.storage.remove(storagePath).catch(() => undefined)));
   }
 
   /**
@@ -271,7 +267,7 @@ export class FormService {
         return { code, formTypeId: form.formTypeId, formTypeName: formType.name, submittedAt: toVietnamTime(submittedAt), status: form.status };
       });
     } catch (error) {
-      await this.removeStored(storagePaths);
+      await this.storage.removeQuietly(storagePaths);
       throw error;
     }
 
@@ -351,12 +347,30 @@ export class FormService {
         });
       });
     } catch (error) {
-      await this.removeStored(storagePaths);
+      await this.storage.removeQuietly(storagePaths);
       throw error;
     }
 
     // Đơn đã lưu xong: xóa hẳn nội dung các tệp bị gỡ trên ổ đĩa
-    await this.removeStored(removedPaths);
+    await this.storage.removeQuietly(removedPaths);
     return this.findDetail(code, editor);
+  }
+
+  /**
+   * Xóa lá đơn đã có kết quả, kèm ghi chú nội bộ, lịch sử và các tệp (cả nội dung trên ổ đĩa).
+   * @param actor  cán bộ đang đăng nhập
+   * @param code   mã đơn
+   * @throws       404 không xem được đơn · 409 đơn chưa Duyệt / Từ chối · 403 không có quyền, hoặc đơn người khác phụ trách
+   */
+  async remove(actor: User, code: string): Promise<void> {
+    const form = await this.loadViewable(code, actor);
+    if (!isFinished(form.status)) throw new ApiException(409, FORM_MESSAGES.notDeletable);
+    if (!canDeleteForm(actor, { status: form.status, handler: form.handler })) throw new ApiException(403, FORM_MESSAGES.deleteForbidden);
+
+    // Chỉ xóa khi đơn vẫn như lúc kiểm tra (đã có kết quả, cùng người xử lí)
+    const storagePaths = await this.prisma.$transaction((transaction) =>
+      deleteFormRows(transaction, { code, status: { in: [...FINISHED] }, handlerId: form.handlerId }),
+    );
+    await this.storage.removeQuietly(storagePaths);
   }
 }

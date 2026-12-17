@@ -73,6 +73,8 @@ export const ManagedFormSummarySchema = FormSummarySchema.extend({
   receivedAt: z.string().nullable(),
   /** Số ghi chú nội bộ của đơn (cột Ghi chú) */
   noteCount: z.number().int().nonnegative(),
+  /** Cán bộ đang xử lí; null = chưa tiếp nhận (để biết ai được xóa đơn, canDeleteForm) */
+  handler: StaffRefSchema.nullable(),
   applicant: ManagedApplicantSchema,
 });
 export type ManagedFormSummary = z.infer<typeof ManagedFormSummarySchema>;
@@ -183,15 +185,14 @@ export const HANDLED_FORM_LIST_FIELDS: TableField<HandledFormSummary>[] = [
   },
 ];
 
-/** Bảng Quản lí đơn: thông tin đơn, Tình trạng hạn, lúc tiếp nhận, Ghi chú, rồi thông tin người nộp. */
+/** Bảng Quản lí đơn: thông tin đơn, Tình trạng hạn, lúc tiếp nhận, Ghi chú, rồi Họ và tên, Email người nộp
+    (không có cột CCCD, SĐT; vẫn tìm được theo hai số này, xem findManaged). */
 export const MANAGED_FORM_LIST_FIELDS: TableField<ManagedFormSummary>[] = [
   ...FORM_LIST_FIELDS,
   deadlineStateField(),
   { key: 'receivedAt', label: 'Thời gian tiếp nhận', type: 'datetime', getValue: (form) => form.receivedAt },
   noteCountField(),
   { key: 'name', label: 'Họ và tên', type: 'text', getValue: (form) => form.applicant.name },
-  { key: 'cccd', label: 'Số CCCD', type: 'text', getValue: (form) => form.applicant.maskedCccd },
-  { key: 'phone', label: 'Số điện thoại', type: 'text', getValue: (form) => form.applicant.phone },
   { key: 'email', label: 'Email', type: 'text', getValue: (form) => form.applicant.email },
 ];
 

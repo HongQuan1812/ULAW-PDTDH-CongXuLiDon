@@ -53,8 +53,10 @@ Giao diện ẩn / hiện nút theo quyền; **máy chủ kiểm tra lại mọi
 | Sửa thông tin người nộp đơn khác | `editApplicant` | ✗ | ✗ | ✓ |
 | Nộp đơn thay người nộp đơn khác | `submitForApplicant` | ✗ | ✗ | ✓ |
 | Sửa nội dung đơn của người khác (khi còn sửa được) | `editAnyForm` | ✗ | ✗ | ✓ |
+| Xóa đơn đã Duyệt / Từ chối **mình phụ trách** | `deleteForm` | ✗ | ✓ | ✓ |
+| Xóa đơn đã Duyệt / Từ chối **người khác phụ trách** | `deleteAnyForm` | ✗ | ✗ | ✓ |
 | Quản lí tài khoản: tạo, sửa thông tin và vai trò | `manageAccounts` | ✗ | ✗ | ✓ |
-| Quản lí loại đơn: tạo, sửa, mở / đóng | `manageFormTypes` | ✗ | ✓ | ✓ |
+| Quản lí loại đơn: tạo, sửa, mở / đóng, xóa | `manageFormTypes` | ✗ | ✓ | ✓ |
 | Cấu hình email | `manageEmail` | ✗ | ✓ | ✓ |
 | Nguồn dữ liệu: xem cấu hình (không có mật khẩu) và tình trạng kết nối database trường | `manageDataSources` | ✗ | ✗ | ✓ |
 | Sao lưu: nơi lưu, sao lưu ngay, lịch định kì, lịch sử, tải bản sao lưu về | `manageBackups` | ✗ | ✗ | ✓ |
@@ -88,11 +90,13 @@ nop Đã nộp ──Tiếp nhận──▶ xet Đang xét ──▶ duyet Đã 
 | Tiếp nhận | `nop`, `bsg` | `RECEIVABLE`, `canReceiveForm` |
 | Chuyển giao | `xet`, `bs`, `bsg` | `TRANSFERABLE`, `canTransferForm` |
 | Yêu cầu bổ sung / Duyệt / Từ chối | `xet` | `DECIDABLE`, `canDecideOn` |
+| Xóa đơn | `duyet`, `tc` | `FINISHED`, `canDeleteForm` |
 
 - Người tiếp nhận trở thành người xử lí của đơn. Chuyển giao đổi người xử lí.
 - **Lí do** khi Yêu cầu bổ sung hoặc Từ chối là không bắt buộc. Lí do bị xóa khi đơn được tiếp nhận lại và khi Duyệt.
+- **Xóa đơn**: đơn Đã duyệt / Từ chối coi như xong, xóa được bằng nút "Xóa đơn" ở đầu trang chi tiết đơn. Xóa thì mất luôn tệp (cả trên ổ đĩa), ghi chú nội bộ, lịch sử.
 - **Hoàn tác trong 10 giây** (để tránh bấm nhầm, thay cho hộp hỏi lại; giống Quản lí công việc): mọi thao tác đổi dữ liệu không gửi lên máy chủ ngay mà chờ **10 giây**:
-  Nộp đơn mới, Lưu thay đổi đơn, Tiếp nhận, Chuyển giao, Yêu cầu bổ sung, Duyệt, Từ chối, xóa ghi chú nội bộ, Lưu / xóa phiên bản loại đơn,
+  Nộp đơn mới, Lưu thay đổi đơn, Tiếp nhận, Chuyển giao, Yêu cầu bổ sung, Duyệt, Từ chối, Xóa đơn, xóa ghi chú nội bộ, Lưu / xóa phiên bản loại đơn, Xóa loại đơn,
   thêm / sửa / xóa ngày nghỉ, tạo / sửa tài khoản (kể cả sửa thông tin của chính mình), Lưu cấu hình email.
   Trong lúc chờ có thanh "có hiệu lực sau N giây · Hoàn tác" ở góc trái dưới. Bấm Hoàn tác thì không có gì được gửi đi; bấm Ngay và luôn thì làm liền. Nền hộp rút dần theo số giây còn lại.
   Mỗi mục (đơn, loại đơn, ngày nghỉ, tài khoản…) chỉ chờ một thao tác một lúc; bấm thêm thì báo đang chờ. Việc chờ nằm ở trình duyệt (`web/src/lib/undoScheduler.ts`, `features/undo/`),
@@ -154,6 +158,8 @@ Luật tính hạn: `shared/src/business-rules/forms--deadlines.ts` (hàm thuầ
   - **Đã đóng**: không nhận đơn mới; đơn đã nộp vẫn xử lí bình thường. Phiên bản đã khóa đổi qua lại Đang mở / Đã đóng.
   - **Đưa về Nháp** (`shared/src/business-rules/form-types--revert-draft.ts`): phiên bản Đang mở hoặc Đã đóng về lại Nháp được khi là phiên bản mới nhất và **chưa có đơn nào nộp theo** (máy chủ đếm lại lúc lưu). Về Nháp thì ngừng nhận đơn, nội dung sửa lại được; mã đơn mở khóa lại nếu không còn phiên bản nào từng mở.
   - Muốn sửa nội dung đã khóa (đã có đơn nộp theo) thì tạo phiên bản mới.
+- **Xóa loại đơn** (menu ⋯ của trình soạn, `canDeleteFormType`): được khi mọi đơn đã nộp theo loại đơn đều Đã duyệt / Từ chối (hoặc chưa có đơn).
+  Xóa thì mất luôn mọi phiên bản, mẫu xuất file và mọi đơn của loại đó (kèm tệp). Còn đơn chưa có kết quả thì mục bị khóa, máy chủ trả 409.
   - Đổi trạng thái: mục **Chuyển sang …** trong menu ⋯ ở đầu trình soạn, rồi bấm Lưu. Thẻ Thông tin loại đơn chỉ hiện trạng thái (đủ Nháp / Đang mở / Đã đóng, tô trạng thái đang chọn), không bấm đổi được.
 - **Cấu hình thời gian** (ô đồng hồ của nút menu ở góc phải dưới trình soạn, khung **Cấu hình thời gian**; hợp đồng `GET/PUT /form-types/:id/time-settings`, luật ở `shared/src/business-rules/form-types--schedule.ts`):
   thuộc **loại đơn**, áp dụng cho mọi phiên bản; sửa không tạo phiên bản mới, bấm Lưu ở hàng nút cuối như mẫu xuất file.

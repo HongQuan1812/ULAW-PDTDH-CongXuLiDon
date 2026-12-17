@@ -106,6 +106,8 @@
 /* chữ tự do (tên loại đơn, họ tên, người xử lí, email…): cột rộng theo chữ nhưng có giới hạn,
    tới 320px thì xuống dòng (chữ liền dài cũng ngắt); không hẹp hơn 120px để bảng chật thì cuộn ngang chứ không bóp cột */
 .wrapText{display:block;min-width:120px;max-width:320px;white-space:normal;overflow-wrap:break-word}
+/* cột Loại đơn, Họ và tên: rộng hơn để chữ ít phải xuống dòng */
+.wrapText.wideText{min-width:200px}
 .dash{color:var(--faint)}
 /* đường kẻ dọc mở đầu nhóm cột bên phải (vd Người tiếp nhận / Người xử lí) */
 .table .groupStart{border-left:1px solid var(--line)}
@@ -114,6 +116,8 @@
 /* cột Ghi chú của bảng đơn: hẹp, căn giữa */
 .noteHead{text-align:center;width:1%;white-space:nowrap}
 .noteCell{text-align:center;width:1%}
+/* nút riêng của dòng (vd Xóa đơn) đứng cạnh chữ Chi tiết */
+.goGroup{display:inline-flex;align-items:center;gap:10px}
 .goLabel{display:inline-flex;align-items:center;color:var(--faint);font-weight:500;font-size:13px}
 .rowLink:hover .goLabel{color:var(--accent)}
 .table td.messageCell{text-align:center;color:var(--muted);padding:56px 20px;white-space:normal}

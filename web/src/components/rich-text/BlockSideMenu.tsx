@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef, useState, type ComponentProps } from 'react
 import { blockHasType, editorHasBlockWithType } from '@blocknote/core';
 import { SideMenuExtension } from '@blocknote/core/extensions';
 import { AddBlockButton, SideMenu, blockTypeSelectItems, SideMenuController, useBlockNoteEditor, useComponentsContext, useDictionary, useEditorState, useExtension, useExtensionState, usePortalElement } from '@blocknote/react';
+import { DeleteIcon } from '../Button';
 
 const MENU_TARGET_ATTRIBUTE = 'data-menu-target';
 /** Các màu của khối, như bảng màu của BlockNote (tên màu lấy từ từ điển). */
@@ -92,15 +93,6 @@ function DragIcon() {
   return (
     <svg viewBox="0 0 24 24" width={24} height={24} fill="currentColor" aria-hidden="true">
       <path d="M11 18c0 1.1-.9 2-2 2s-2-.9-2-2 .9-2 2-2 2 .9 2 2zm-2-8c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0-6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm6 4c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z" />
-    </svg>
-  );
-}
-
-/** Biểu tượng thùng rác (nút Xóa khối). */
-function TrashIcon() {
-  return (
-    <svg viewBox="0 0 24 24" width={18} height={18} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M4 7h16M10 11v6M14 11v6M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-12M9 7V4h6v3" />
     </svg>
   );
 }
@@ -369,7 +361,7 @@ function BlockDragHandle() {
             className="bn-toolbar-button bn-block-delete-button"
             label={dictionary.drag_handle.delete_menuitem}
             mainTooltip={dictionary.drag_handle.delete_menuitem}
-            icon={<TrashIcon />}
+            icon={<DeleteIcon size={18} />}
             onClick={() => removeBlock(blockId)}
           />
         </components.Generic.Toolbar.Root>

@@ -1,4 +1,4 @@
-/* API giả: MỘT lá đơn (nộp đơn mới, chi tiết, sửa, tiếp nhận, ra quyết định, chuyển giao). Các bảng nhiều đơn ở forms.ts. */
+/* API giả: MỘT lá đơn (nộp đơn mới, chi tiết, sửa, xóa, tiếp nhận, ra quyết định, chuyển giao). Các bảng nhiều đơn ở forms.ts. */
 import { delay, http, HttpResponse } from 'msw';
 import {
   ANSWER_MESSAGES,
@@ -11,11 +11,13 @@ import {
   UpdateFormRequestSchema,
   can,
   canDecideOn,
+  canDeleteForm,
   canEditForm,
   canTransferForm,
   findOverLimitChoice,
   isDecidable,
   isEditable,
+  isFinished,
   isReceivable,
   validateAnswers,
   validateSentFiles,
@@ -29,6 +31,7 @@ import {
 import {
   addForm,
   decideForm,
+  deleteForm,
   findPerson,
   getFormDetail,
   getFormType,
@@ -256,5 +259,22 @@ export const formHandlers = [
     if (!getTransferTargets(code)!.some((staff) => staff.id === toStaffId)) return apiError(422, FORM_MESSAGES.invalidTransferTarget);
 
     return HttpResponse.json<FormDetail>(transferForm(code, toStaffId, session.user.id)!);
+  }),
+
+  // Xóa đơn đã Duyệt / Từ chối (204)
+  http.delete(api(ENDPOINTS.form.remove), async ({ params }) => {
+    await delay(MOCK_DELAY_MS);
+    const session = await readSession();
+    if (!session) return apiError(401, FORM_MESSAGES[401]);
+
+    // Không xem được đơn thì 404; chưa có kết quả thì 409; không có quyền, hoặc đơn người khác phụ trách, thì 403
+    const code = String(params.code);
+    const form = getFormDetail(code, { id: session.user.id, role: session.role });
+    if (!form) return apiError(404, FORM_MESSAGES.notFound);
+    if (!isFinished(form.status)) return apiError(409, FORM_MESSAGES.notDeletable);
+    if (!canDeleteForm({ email: session.user.email, role: session.role }, form)) return apiError(403, FORM_MESSAGES.deleteForbidden);
+
+    deleteForm(code);
+    return new HttpResponse(null, { status: 204 });
   }),
 ];

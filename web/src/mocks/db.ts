@@ -47,6 +47,7 @@ import type {
 import {
   ACCOUNT_MESSAGES,
   DECISION_EVENT_ACTION,
+  isFinished,
   DRIVE_ROOT_FOLDER_ID,
   DRIVE_ROOT_FOLDER_NAME,
   backupFileName,
@@ -354,6 +355,7 @@ export function getManagedFormType(formTypeId: string): ManagedFormType | null {
     prefix: formType.prefix,
     prefixLocked: isPrefixLocked(formType),
     formCount: countFormsOfType(formType.id),
+    unfinishedFormCount: FORMS.filter((form) => form.formTypeId === formType.id && !isFinished(form.status)).length,
     versionsWithForms: versionsWithForms(formType.id),
     versions: formType.versions.map(toVersion).reverse(),
   };
@@ -566,6 +568,22 @@ export function deleteFormTypeVersion(
 }
 
 /**
+ * Xóa loại đơn, mọi phiên bản, mẫu xuất và mọi đơn đã nộp theo loại đó; còn đơn chưa Duyệt / Từ chối thì không xóa.
+ * @param formTypeId  mã loại đơn
+ * @returns           kết quả; không xóa được thì kèm mã lỗi và câu báo
+ */
+export function deleteFormType(formTypeId: string): { ok: true } | { ok: false; status: number; message: string } {
+  const formType = findFormType(formTypeId);
+  if (!formType) return { ok: false, status: 404, message: FORM_TYPE_MESSAGES.notFound };
+  const forms = FORMS.filter((form) => form.formTypeId === formTypeId);
+  if (forms.some((form) => !isFinished(form.status))) return { ok: false, status: 409, message: FORM_TYPE_MESSAGES.hasUnfinishedForms };
+  forms.forEach((form) => deleteForm(form.code));
+  FORM_TYPES = FORM_TYPES.filter((candidate) => candidate !== formType);
+  EXPORT_TEMPLATES.delete(formTypeId);
+  return { ok: true };
+}
+
+/**
  * Các loại đơn đang nhận đơn (có phiên bản Đang mở), theo tên của phiên bản đang mở, kèm giờ tự đóng chưa chạy.
  * @returns  loại đơn, chưa có cấu trúc các phần; không có thì []
  */
@@ -771,7 +789,7 @@ export function getFormsHandledBy(staffId: string): HandledFormSummary[] {
 
 /**
  * Lấy mọi đơn của mọi người nộp, cho bảng Quản lí đơn.
- * @returns  các đơn kèm tình trạng hạn, lúc tiếp nhận, số ghi chú và người nộp (SĐT, CCCD che; chưa có thì null)
+ * @returns  các đơn kèm tình trạng hạn, lúc tiếp nhận, số ghi chú, người xử lí và người nộp (SĐT, CCCD che; chưa có thì null)
  */
 export function getAllForms(): ManagedFormSummary[] {
   const now = vietnamNow();
@@ -783,6 +801,7 @@ export function getAllForms(): ManagedFormSummary[] {
       deadlineState: deadlineStateOf(form, now),
       receivedAt: form.receivedAt,
       noteCount: countFormNotes(form.code),
+      handler: staffOf(form.handlerId),
       applicant: { ...applicant, phone: person?.phone ?? null, maskedCccd: maskCccd(person?.cccd ?? null) },
     };
   });
@@ -1091,6 +1110,16 @@ interface MockFile {
 
 /** Các tệp đính kèm của mọi đơn, theo id. Giữ trong bộ nhớ, tải lại trang là mất. */
 const FILES = new Map<string, MockFile>();
+
+/**
+ * Xóa một lá đơn kèm tệp và ghi chú nội bộ. Quyền và trạng thái đã được kiểm tra trước (canDeleteForm).
+ * @param code  mã đơn
+ */
+export function deleteForm(code: string): void {
+  FORMS = FORMS.filter((form) => form.code !== code);
+  for (const [fileId, file] of FILES) if (file.formCode === code) FILES.delete(fileId);
+  FORM_NOTES.delete(code);
+}
 
 /**
  * Lưu một tệp của một đơn.

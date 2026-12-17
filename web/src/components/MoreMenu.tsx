@@ -21,6 +21,8 @@ export interface MoreMenuItem {
   hint?: string;
   /** true: mục mở một hộp thoại */
   opensDialog?: boolean;
+  /** true: việc không lấy lại được (vd xóa), chữ màu đỏ */
+  danger?: boolean;
 }
 
 /**
@@ -99,7 +101,7 @@ export function MoreMenu({ items, label, note }: { items: readonly MoreMenuItem[
               key={item.key}
               type="button"
               role="menuitem"
-              className={styles.item}
+              className={`${styles.item} ${item.danger ? styles.danger : ''}`}
               disabled={item.disabledReason !== undefined}
               title={item.disabledReason ?? item.hint}
               aria-haspopup={item.opensDialog ? 'dialog' : undefined}

@@ -48,6 +48,9 @@ export const FORM_TYPE_ENDPOINTS = {
   /** GET ?<điều kiện thống kê> → FormTypeAnswerStats: thống kê câu trả lời các đơn của loại đơn (thẻ Thống kê ở trình soạn),
       tham số theo formTypeStatsQueryParams; tham số sai thì 422; phiên bản không có thì 404. Cần quyền manageFormTypes */
   stats: '/form-types/:formTypeId/stats',
+  /** DELETE → 204: xóa loại đơn, mọi phiên bản và mọi đơn đã nộp theo loại đó (kèm tệp). Được làm khi canDeleteFormType
+      (quyền manageFormTypes, mọi đơn đều Đã duyệt / Từ chối); còn đơn chưa có kết quả thì 409 */
+  remove: '/form-types/:formTypeId',
 } as const;
 
 /**
@@ -174,6 +177,8 @@ export const ManagedFormTypeSchema = z.object({
   prefixLocked: z.boolean(),
   /** Số đơn đã nộp theo loại này (mọi phiên bản) */
   formCount: z.number().int().nonnegative(),
+  /** Số đơn chưa có kết quả (chưa Duyệt / Từ chối); khác 0 thì chưa xóa được loại đơn (canDeleteFormType) */
+  unfinishedFormCount: z.number().int().nonnegative(),
   /** Các phiên bản đã có đơn nộp theo (chưa có đơn thì đưa về Nháp được, xem revertToDraftBlock) */
   versionsWithForms: z.array(z.number().int().positive()),
   /** Các phiên bản, mới nhất trước; luôn có ít nhất một */
@@ -507,6 +512,8 @@ export const FORM_TYPE_MESSAGES = {
   draftExists: (version: number) => `Loại đơn này đang có phiên bản ${version} là nháp. Hãy soạn tiếp ở phiên bản đó.`,
   /** DELETE phiên bản đã khóa (409) */
   onlyDraftDeletable: 'Chỉ xóa được phiên bản nháp.',
+  /** DELETE /form-types/:formTypeId khi còn đơn chưa có kết quả (409) */
+  hasUnfinishedForms: 'Loại đơn còn đơn chưa duyệt hoặc từ chối, chưa xóa được.',
   /** PUT trạng thái của phiên bản Nháp (409) */
   draftNotLocked: 'Phiên bản này còn là nháp. Chọn Đang mở rồi bấm Lưu để mở.',
   /** PUT trạng thái Nháp cho phiên bản không phải mới nhất (409) */

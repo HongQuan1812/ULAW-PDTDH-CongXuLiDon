@@ -1,4 +1,4 @@
-/* Hook gọi API một lá đơn: chi tiết, nộp, sửa, tiếp nhận, ra quyết định, chuyển giao. */
+/* Hook gọi API một lá đơn: chi tiết, nộp, sửa, xóa, tiếp nhận, ra quyết định, chuyển giao. */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ENDPOINTS,
@@ -109,6 +109,24 @@ export function useTransferForm(code: string) {
   return useFormAction(code, (transferRequest: TransferFormRequest) =>
     apiFetch<FormDetail>(formTransferPath(code), { method: 'POST', body: JSON.stringify(transferRequest) }),
   );
+}
+
+/**
+ * Xóa một lá đơn đã Duyệt / Từ chối. Xong thì bỏ nội dung đơn đã lưu tạm; các bảng đơn, thống kê, loại đơn (số đơn) tải lại.
+ * @param code  mã đơn
+ * @returns     kết quả useMutation; gọi mutateAsync()
+ */
+export function useDeleteForm(code: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => apiFetch<void>(formDetailPath(code), { method: 'DELETE' }),
+    onSuccess: () => {
+      queryClient.removeQueries({ queryKey: formDetailKey(code) });
+      for (const listKey of [MY_FORMS_KEY, HANDLED_FORMS_KEY, ALL_FORMS_KEY, FORM_STATS_KEY, ['formTypes']]) {
+        void queryClient.invalidateQueries({ queryKey: listKey });
+      }
+    },
+  });
 }
 
 /**

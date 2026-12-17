@@ -1,8 +1,8 @@
-/* Nhóm API form: nộp đơn, chi tiết, sửa, tiếp nhận, ra quyết định, chuyển giao.
+/* Nhóm API form: nộp đơn, chi tiết, sửa, xóa, tiếp nhận, ra quyết định, chuyển giao.
    Module này phải đứng SAU FormsModule trong app.module để /forms/mine… không bị hiểu nhầm là mã đơn của /forms/:code. */
-import { Body, Controller, Get, HttpCode, Param, Post, Put, Req, UploadedFiles, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Req, UploadedFiles, UseInterceptors } from '@nestjs/common';
 import { AnyFilesInterceptor } from '@nestjs/platform-express';
-import { ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
+import { ApiCreatedResponse, ApiNoContentResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import {
   FORM_ENDPOINTS,
   FORM_MESSAGES,
@@ -126,6 +126,18 @@ export class FormController {
     @UploadedFiles() files: MulterFile[] = [],
   ): Promise<FormDetail> {
     return this.formService.update(editor, code, () => readSubmission(request, files, UpdateFormRequestSchema));
+  }
+
+  /**
+   * Xóa đơn đã Duyệt / Từ chối, kèm ghi chú, lịch sử và tệp.
+   * @throws  404 không xem được đơn · 409 đơn chưa có kết quả · 403 không có quyền, hoặc đơn người khác phụ trách
+   */
+  @Delete(FORM_ENDPOINTS.remove)
+  @HttpCode(204)
+  @RequireLogin()
+  @ApiNoContentResponse()
+  remove(@CurrentUser() actor: User, @Param('code') code: string): Promise<void> {
+    return this.formService.remove(actor, code);
   }
 
   /**

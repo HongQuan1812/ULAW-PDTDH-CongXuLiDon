@@ -1,5 +1,5 @@
 /* Trình soạn loại đơn (#/soan-don/<mã loại đơn>[?phien-ban=<số>], tạo mới: #/soan-don/moi).
-   Gồm: nút quay lại, tiêu đề, menu ⋯ (Phiên bản · Xuất danh sách đơn · Link nộp đơn · đổi trạng thái; EditorMoreMenu.tsx), tab Soạn / Xem trước / Thống kê (loại đơn đã lưu; FormTypeStatsPanel.tsx), khung Phiên bản bên phải (màn hình hẹp: trượt ra), nhãn "Chưa lưu", khung báo lỗi, câu nhắc về phiên bản,
+   Gồm: nút quay lại, tiêu đề, menu ⋯ (Phiên bản · Xuất danh sách đơn · Link nộp đơn · đổi trạng thái · Xóa loại đơn; EditorMoreMenu.tsx), tab Soạn / Xem trước / Thống kê (loại đơn đã lưu; FormTypeStatsPanel.tsx), khung Phiên bản bên phải (màn hình hẹp: trượt ra), nhãn "Chưa lưu", khung báo lỗi, câu nhắc về phiên bản,
    thẻ Thông tin loại đơn, các phần và câu hỏi, nút + Thêm phần, hàng nút cuối dính đáy màn hình (Xóa · Bỏ thay đổi · Lưu; hai nút cuối chỉ hiện khi có thay đổi).
 
    Phiên bản (xem shared/src/api-contract/form-types.ts):
@@ -30,6 +30,7 @@ import {
   type SaveFormTypeVersionRequest,
 } from '@ulaw/shared';
 import {
+  useDeleteFormType,
   useDeleteFormTypeVersion,
   useFormTypeTimeSettings,
   useFormTypes,
@@ -212,6 +213,7 @@ function FormTypeEditor({ managed, requestedVersion }: FormTypeEditorProps) {
   const saveVersion = useSaveFormTypeVersion();
   const setVersionStatus = useSetFormTypeVersionStatus(formTypeId);
   const deleteVersion = useDeleteFormTypeVersion(formTypeId);
+  const deleteFormType = useDeleteFormType(formTypeId);
   const saveTemplates = useSaveExportTemplates();
   const timeSettingsQuery = useFormTypeTimeSettings(formTypeId, !isNew);
   const saveTimeSettings = useSaveFormTypeTimeSettings();
@@ -614,6 +616,24 @@ function FormTypeEditor({ managed, requestedVersion }: FormTypeEditorProps) {
     });
   };
 
+  /** Xóa loại đơn kèm mọi phiên bản và mọi đơn đã nộp theo (menu ⋯): chờ 10 giây rồi xóa, xong về trang Quản lí loại đơn. */
+  const removeFormType = () => {
+    if (!managed) return;
+    const name = versions[0]!.name;
+    undoable.run({
+      key: undoKey,
+      message: managed.formCount > 0 ? `Xóa loại đơn ${name} và ${managed.formCount} đơn` : `Xóa loại đơn ${name}`,
+      perform: async () => {
+        await deleteFormType.mutateAsync();
+        discardUnsavedEdit(formTypeId);
+        discardTemplateChanges(formTypeId);
+        keepTimeChanges(formTypeId, null);
+        toast(FORM_TYPE_MESSAGES.deleted(name), 'success');
+        if (mountedRef.current) navigate(PAGE_PATH.formTypes, { replace: true });
+      },
+    });
+  };
+
   // Các phiên bản để chọn: phiên bản mới đang soạn (chưa lưu) đứng đầu, rồi các phiên bản đã lưu, mới trước.
   // Phiên bản đang sửa dở thì ghi tên theo bản đang sửa.
   const versionChoices: VersionChoice[] = [
@@ -681,7 +701,7 @@ function FormTypeEditor({ managed, requestedVersion }: FormTypeEditorProps) {
   }
   const deletesWholeFormType = versions.length === 1;
   const isSaving =
-    undoable.isPending(undoKey) || saveVersion.isPending || setVersionStatus.isPending || saveTemplates.isPending || saveTimeSettings.isPending || deleteVersion.isPending;
+    undoable.isPending(undoKey) || saveVersion.isPending || setVersionStatus.isPending || saveTemplates.isPending || saveTimeSettings.isPending || deleteVersion.isPending || deleteFormType.isPending;
 
   return (
     <DraftIssuesContext.Provider value={invalidTargets}>
@@ -704,7 +724,7 @@ function FormTypeEditor({ managed, requestedVersion }: FormTypeEditorProps) {
               </button>
             ))}
           </div>
-          {/* Menu ⋯: Phiên bản · Xuất danh sách đơn · Link nộp đơn · đổi trạng thái (loại đơn mới chưa lưu chỉ có đổi trạng thái) */}
+          {/* Menu ⋯: Phiên bản · Xuất danh sách đơn · Link nộp đơn · đổi trạng thái · Xóa loại đơn (loại đơn mới chưa lưu chỉ có đổi trạng thái) */}
           <EditorMoreMenu
             managed={managed}
             versionPanel={versionPanel}
@@ -712,6 +732,7 @@ function FormTypeEditor({ managed, requestedVersion }: FormTypeEditorProps) {
             status={shownStatus}
             statusChoices={statusChoices}
             onStatusChange={changeStatus}
+            onDelete={removeFormType}
           />
           {dirty && <span className={styles.dirty}>Chưa lưu</span>}
         </div>

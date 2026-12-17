@@ -55,3 +55,5 @@
   .buttons{width:100%}
   .buttons>*{flex:1}
 }
+/* điện thoại rất hẹp (360): nút đầu trang đệm ngang ít hơn để Thông tin đơn · Xuất đơn · nút xóa (icon) vừa một hàng */
+@media (max-width:380px){.headActions>button{padding:0 12px}}

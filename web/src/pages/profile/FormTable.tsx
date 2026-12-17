@@ -2,7 +2,7 @@
    cùng các cột thông tin đơn, tìm kiếm / Sắp xếp / Lọc,
    phân trang ở máy chủ (trạng thái do useServerTable giữ); bấm một dòng để mở trang chi tiết đơn.
    Nút › đầu dòng (và nút mở / đóng tất cả ở tiêu đề) sổ xuống phần xem nhanh ngay trong bảng (QuickView). */
-import { Fragment, useMemo, useState, type KeyboardEvent, type ReactElement } from 'react';
+import { Fragment, useMemo, useState, type KeyboardEvent, type ReactElement, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { DEADLINE_STATE_FIELD_KEY, NOTE_COUNT_FIELD_KEY, can, type DeadlineState, type FormSummary } from '@ulaw/shared';
 import { formPath, PAGE_LABEL, type FormPageState } from '../../app/paths';
@@ -44,7 +44,12 @@ interface FormTableProps<Row extends FormSummary> {
   pageLabel?: string;
   /** Tự vẽ ô của một số cột (vd nút Tiếp nhận); trả về thẻ <td> có key, hoặc undefined để dùng cách vẽ mặc định */
   renderCell?: (field: TableField<Row>, form: Row, query: string) => ReactElement | undefined;
+  /** Tùy chọn: nút riêng của một dòng (vd Xóa đơn), đặt trước chữ "Chi tiết ›" ở cột cuối; không có thì trả về null */
+  renderRowActions?: (form: Row) => ReactNode;
 }
+
+/** Cột chữ cần rộng hơn (min-width 200px): Loại đơn, Họ và tên */
+const WIDE_TEXT_KEYS = new Set(['formType', 'name']);
 
 /**
  * Thanh công cụ, bảng và phân trang của một bảng đơn (phần dưới tiêu đề của mục).
@@ -62,6 +67,7 @@ export function FormTable<Row extends FormSummary>({
   groupStartKey,
   pageLabel = PAGE_LABEL.profile,
   renderCell: renderCustomCell,
+  renderRowActions,
 }: FormTableProps<Row>) {
   const navigate = useNavigate();
   const { role } = useAuth();
@@ -165,7 +171,7 @@ export function FormTable<Row extends FormSummary>({
     return (
       <td key={field.key} className={`${field.key === 'formType' ? '' : tableStyles.nameCell} ${groupClass(field.key)}`}>
         {text ? (
-          <span className={tableStyles.wrapText}>
+          <span className={`${tableStyles.wrapText} ${WIDE_TEXT_KEYS.has(field.key) ? tableStyles.wideText : ''}`}>
             <Highlight text={text} query={query} />
           </span>
         ) : (
@@ -225,21 +231,13 @@ export function FormTable<Row extends FormSummary>({
                 </td>
               </tr>
             ) : pageRows.length === 0 ? (
-              <MessageRow
-                columnCount={columnCount}
-                text={hasCriteria ? 'Không có đơn nào khớp điều kiện tìm kiếm và bộ lọc.' : emptyText}
-              />
+              <MessageRow columnCount={columnCount} text={hasCriteria ? 'Không có đơn nào khớp điều kiện tìm kiếm và bộ lọc.' : emptyText} />
             ) : (
               pageRows.map((form) => {
                 const isOpen = openCodes.has(form.code);
                 return (
                   <Fragment key={form.code}>
-                    <tr
-                      className={tableStyles.rowLink}
-                      tabIndex={0}
-                      onClick={() => openForm(form.code)}
-                      onKeyDown={(event) => openOnEnter(event, form.code)}
-                    >
+                    <tr className={tableStyles.rowLink} tabIndex={0} onClick={() => openForm(form.code)} onKeyDown={(event) => openOnEnter(event, form.code)}>
                       <td className={quickStyles.expandCell}>
                         <button
                           type="button"
@@ -256,7 +254,10 @@ export function FormTable<Row extends FormSummary>({
                       </td>
                       {fields.map((field) => renderCell(field, form))}
                       <td className={tableStyles.goCell}>
-                        <span className={tableStyles.goLabel}>Chi tiết ›</span>
+                        <span className={tableStyles.goGroup}>
+                          {renderRowActions?.(form)}
+                          <span className={tableStyles.goLabel}>Chi tiết ›</span>
+                        </span>
                       </td>
                     </tr>
                     {isOpen && (

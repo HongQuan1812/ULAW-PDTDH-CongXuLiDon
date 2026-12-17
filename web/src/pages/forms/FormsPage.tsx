@@ -1,19 +1,19 @@
 /* Trang Quản lí đơn: bảng mọi đơn của mọi người nộp, gộp thông tin đơn
    và thông tin người nộp (cột theo MANAGED_FORM_LIST_FIELDS, Họ và tên mở đầu nhóm bên phải);
    tìm kiếm / Sắp xếp / Lọc / phân trang ở máy chủ, dùng chung với các bảng đơn khác.
-   Cột "Thời gian tiếp nhận" có nút Tiếp nhận cho đơn đang chờ; nút Hiện CCCD (đầu thẻ) bỏ che số CCCD
-   của những người đang có trên trang bảng. Màn hình hẹp: nút Thống kê ở đầu khung mở các khung thống kê (FormStatsPanel). */
-import { useMemo, type ReactElement } from 'react';
-import { DEADLINE_STATE_FIELD_KEY, MANAGED_FORM_LIST_FIELDS, canReceiveForm, type ManagedFormSummary } from '@ulaw/shared';
-import { ALL_FORMS_SOURCE, useApplicantCccds, useFormStats } from '../../api/forms';
+   Cột "Thời gian tiếp nhận" có nút Tiếp nhận cho đơn đang chờ; cột cuối có nút xóa (icon) cho đơn mình được xóa.
+   Không có cột CCCD, SĐT (vẫn tìm được theo hai số này). Màn hình hẹp: nút Thống kê ở đầu khung mở các khung thống kê (FormStatsPanel). */
+import { type ReactElement } from 'react';
+import { DEADLINE_STATE_FIELD_KEY, MANAGED_FORM_LIST_FIELDS, canDeleteForm, canReceiveForm, type ManagedFormSummary } from '@ulaw/shared';
+import { ALL_FORMS_SOURCE, useFormStats } from '../../api/forms';
 import { RefreshButton } from '../../components/RefreshButton';
-import { useCccdToggle } from '../../components/table/CccdToggleButton';
 import { Highlight } from '../../components/table/Highlight';
 import { equalsFilterValue, toggleEqualsFilter, type TableField } from '../../components/table/tableTools';
 import { useServerTable, useTableFilters } from '../../components/table/useServerTable';
 import { useAuth } from '../../features/auth/useAuth';
 import { ReceiveFormButton } from '../../features/receive/ReceiveFormButton';
-import { EMPTY_TEXT, formatDateTime, formatPhone } from '../../lib/format';
+import { DeleteFormButton } from '../form/DeleteFormButton';
+import { EMPTY_TEXT, formatDateTime } from '../../lib/format';
 import tableStyles from '../../components/table/table.module.css';
 import profileStyles from '../profile/ProfilePage.module.css';
 import { FORM_PAGE_SIZE, FormTable } from '../profile/FormTable';
@@ -25,10 +25,10 @@ const TABLE_ID = 'forms.all';
 
 /**
  * Trang Quản lí đơn.
- * @returns  tiêu đề và bảng mọi đơn (đầu thẻ: nút Thống kê khi màn hình hẹp, nút Hiện CCCD)
+ * @returns  tiêu đề và bảng mọi đơn (đầu thẻ: nút Thống kê khi màn hình hẹp)
  */
 export function FormsPage() {
-  const { role } = useAuth();
+  const { user, role } = useAuth();
   const statsQuery = useFormStats();
   const statsLayout = useFormStatsLayout();
 
@@ -42,24 +42,8 @@ export function FormsPage() {
     onFiltersChange: setFilters,
   });
 
-  // Hiện CCCD: chỉ tải CCCD của những người nộp đang có trên trang bảng
-  const pageForms = formsTable.rows;
-  const { revealedCccds: revealed, toggleButton: cccdToggleButton } = useCccdToggle(
-    useApplicantCccds,
-    pageForms.map((form) => form.applicant.id),
-  );
-
-  // Đang hiện CCCD thì thay số che bằng số đầy đủ (người chưa có CCCD giữ nguyên null)
-  const rows = useMemo(() => {
-    if (!revealed) return pageForms;
-    return pageForms.map((form) => ({
-      ...form,
-      applicant: { ...form.applicant, maskedCccd: revealed[form.applicant.id] ?? form.applicant.maskedCccd },
-    }));
-  }, [pageForms, revealed]);
-
   /**
-   * Tự vẽ ô "Thời gian tiếp nhận" (nút Tiếp nhận cho đơn đang chờ), "Số CCCD" và "Số điện thoại".
+   * Tự vẽ ô "Thời gian tiếp nhận" (nút Tiếp nhận cho đơn đang chờ).
    * @param field  cột
    * @param form   đơn của dòng
    * @param query  chữ đang tìm, để tô sáng
@@ -76,14 +60,6 @@ export function FormsPage() {
           ) : (
             <span className={tableStyles.dash}>{EMPTY_TEXT}</span>
           )}
-        </td>
-      );
-    }
-    if (field.key === 'cccd' || field.key === 'phone') {
-      const text = field.key === 'cccd' ? form.applicant.maskedCccd : form.applicant.phone ? formatPhone(form.applicant.phone) : null;
-      return (
-        <td key={field.key} className={styles.cccdCell}>
-          {text ? <Highlight text={text} query={query} /> : <span className={tableStyles.dash}>{EMPTY_TEXT}</span>}
         </td>
       );
     }
@@ -116,20 +92,21 @@ export function FormsPage() {
           </div>
           <div className={profileStyles.headActions}>
             <StatsButton layout={statsLayout} active={Boolean(activeStatus ?? activeFormTypeId ?? activeDeadlineState)} />
-            {cccdToggleButton}
           </div>
         </div>
 
         <FormTable
           table={formsTable}
           fields={MANAGED_FORM_LIST_FIELDS}
-          rows={rows}
           searchPlaceholder="Tìm theo mã đơn, loại đơn, họ tên, CCCD, số điện thoại, email"
           searchLabel="Tìm đơn"
           emptyText="Chưa có đơn nào."
           groupStartKey="name"
           pageLabel="Quản lí đơn"
           renderCell={renderCell}
+          renderRowActions={(form) =>
+            canDeleteForm({ email: user.email, role }, form) ? <DeleteFormButton code={form.code} className={styles.rowDeleteButton} inRow /> : null
+          }
         />
       </section>
     </div>
