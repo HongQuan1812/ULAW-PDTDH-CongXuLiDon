@@ -5,19 +5,33 @@ import type { CookieOptions } from 'express';
 /** Tên cookie chứa mã phiên. */
 export const SESSION_COOKIE_NAME = 'ulaw_session';
 
-/** Phiên sống bao nhiêu giờ kể từ lúc đăng nhập. */
-export const SESSION_TTL_HOURS = 12;
+/** Phiên sống bao nhiêu giờ kể từ lần gia hạn gần nhất: 1 tuần. Còn dùng app thì phiên tự gia hạn, bỏ app 1 tuần mới phải đăng nhập lại. */
+export const SESSION_TTL_HOURS = 7 * 24;
+
+/** Gia hạn lần trước (hoặc đăng nhập) quá bao nhiêu giờ thì gia hạn lại; để không phải ghi database ở mọi request. */
+export const SESSION_RENEW_AFTER_HOURS = 1;
 
 /** Số mili giây của một giờ. */
 const MS_PER_HOUR = 60 * 60 * 1000;
 
 /**
  * Thời điểm phiên hết hạn.
- * @param now  lúc đăng nhập
+ * @param now  lúc đăng nhập hoặc lúc gia hạn
  * @returns    now cộng SESSION_TTL_HOURS giờ
  */
 export function sessionExpiry(now: Date): Date {
   return new Date(now.getTime() + SESSION_TTL_HOURS * MS_PER_HOUR);
+}
+
+/**
+ * Phiên còn hạn đã tới lúc gia hạn chưa: lần gia hạn trước (hoặc đăng nhập) đã quá SESSION_RENEW_AFTER_HOURS giờ.
+ * @param expiresAt  hạn hiện tại của phiên
+ * @param now        lúc kiểm tra
+ * @returns          true thì lùi hạn về sessionExpiry(now)
+ */
+export function shouldRenewSession(expiresAt: Date, now: Date): boolean {
+  const lastRenewedAt = expiresAt.getTime() - SESSION_TTL_HOURS * MS_PER_HOUR;
+  return now.getTime() - lastRenewedAt >= SESSION_RENEW_AFTER_HOURS * MS_PER_HOUR;
 }
 
 /**

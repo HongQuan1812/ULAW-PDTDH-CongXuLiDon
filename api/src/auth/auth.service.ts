@@ -5,7 +5,7 @@ import { DEMO_USER_IDS, type RoleId, type Session } from '@ulaw/shared';
 import { isUniqueViolation } from '../common/prisma-errors';
 import { PrismaService } from '../common/prisma.service';
 import type { User } from '../generated/prisma/client';
-import { generateSessionToken, hashSessionToken, sessionExpiry } from './session-cookie';
+import { generateSessionToken, hashSessionToken, sessionExpiry, shouldRenewSession } from './session-cookie';
 
 @Injectable()
 export class AuthService {
@@ -64,20 +64,28 @@ export class AuthService {
   }
 
   /**
-   * Tìm người đang đăng nhập theo mã phiên. Phiên hết hạn thì xóa luôn.
+   * Tìm người đang đăng nhập theo mã phiên. Phiên hết hạn thì xóa luôn; còn hạn mà tới lúc gia hạn thì lùi hạn thêm
+   * SESSION_TTL_HOURS giờ (mã phiên giữ nguyên, nên các tab đang mở không bị đá ra).
    * Vai trò lấy từ database mỗi lần, nên Admin đổi vai trò là có hiệu lực ngay.
    * @param token  mã phiên trong cookie
-   * @returns      người dùng; mã sai, hết hạn hoặc người dùng đã bị xóa thì null
+   * @returns      người dùng, renewed = true khi vừa gia hạn (phải gửi lại cookie với hạn mới);
+   *               mã sai, hết hạn hoặc người dùng đã bị xóa thì null
    */
-  async findUserBySessionToken(token: string): Promise<User | null> {
+  async findUserBySessionToken(token: string): Promise<{ user: User; renewed: boolean } | null> {
+    // Tìm phiên; hết hạn thì xóa
     const tokenHash = hashSessionToken(token);
     const session = await this.prisma.authSession.findUnique({ where: { tokenHash }, include: { user: true } });
     if (!session) return null;
-    if (session.expiresAt <= new Date()) {
+    const now = new Date();
+    if (session.expiresAt <= now) {
       await this.prisma.authSession.deleteMany({ where: { tokenHash } });
       return null;
     }
-    return session.user;
+
+    // Còn dùng app thì tự gia hạn (updateMany: phiên vừa bị đăng xuất ở tab khác thì không báo lỗi)
+    if (!shouldRenewSession(session.expiresAt, now)) return { user: session.user, renewed: false };
+    await this.prisma.authSession.updateMany({ where: { tokenHash }, data: { expiresAt: sessionExpiry(now) } });
+    return { user: session.user, renewed: true };
   }
 
   /**

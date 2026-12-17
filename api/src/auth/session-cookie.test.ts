@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
   SESSION_COOKIE_NAME,
+  SESSION_RENEW_AFTER_HOURS,
   SESSION_TTL_HOURS,
   generateSessionToken,
   hashSessionToken,
   readSessionToken,
   sessionCookieOptions,
   sessionExpiry,
+  shouldRenewSession,
 } from './session-cookie';
 
 describe('readSessionToken', () => {
@@ -43,6 +45,16 @@ describe('thời hạn và thuộc tính cookie', () => {
   it('hết hạn sau SESSION_TTL_HOURS giờ', () => {
     const now = new Date('2026-11-12T00:00:00Z');
     expect(sessionExpiry(now).getTime() - now.getTime()).toBe(SESSION_TTL_HOURS * 3600_000);
+  });
+
+  it('gia hạn khi lần gia hạn trước đã quá SESSION_RENEW_AFTER_HOURS giờ', () => {
+    const renewedAt = new Date('2026-11-12T00:00:00Z');
+    const expiresAt = sessionExpiry(renewedAt);
+    const hoursLater = (hours: number) => new Date(renewedAt.getTime() + hours * 3600_000);
+    expect(shouldRenewSession(expiresAt, renewedAt)).toBe(false);
+    expect(shouldRenewSession(expiresAt, hoursLater(SESSION_RENEW_AFTER_HOURS - 1))).toBe(false);
+    expect(shouldRenewSession(expiresAt, hoursLater(SESSION_RENEW_AFTER_HOURS))).toBe(true);
+    expect(shouldRenewSession(expiresAt, hoursLater(SESSION_TTL_HOURS - 1))).toBe(true);
   });
 
   it('luôn httpOnly; secure chỉ khi không phải dev', () => {
