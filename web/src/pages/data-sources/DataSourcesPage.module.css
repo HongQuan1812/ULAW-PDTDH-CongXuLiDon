@@ -24,7 +24,10 @@
 .problem{color:var(--s-tc-fg);background:var(--s-tc-bg)}
 .note{color:var(--s-bs-fg);background:var(--s-bs-bg)}
 
-/* cấu hình: nhãn bên trái, giá trị bên phải; hẹp thì nhãn nằm trên */
+/* nút Ngắt kết nối / Kết nối (bản thử): góc dưới bên phải thẻ */
+.cardFoot{display:flex;justify-content:flex-end}
+
+/* kết quả thử kết nối: nhãn bên trái, giá trị bên phải; hẹp thì nhãn nằm trên */
 .details{margin:0;display:grid;border-top:1px solid var(--line)}
 .details>div{display:grid;grid-template-columns:minmax(140px,200px) minmax(0,1fr);gap:4px 16px;padding:10px 0;border-bottom:1px solid var(--line)}
 .details dt{font-size:13.5px;color:var(--muted)}

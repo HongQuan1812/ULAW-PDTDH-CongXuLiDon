@@ -74,6 +74,15 @@ export function formFlashKey(code: string): string {
   return `don:${code}`;
 }
 
+/**
+ * Khóa chớp sáng của một thẻ trong lưới thẻ trang thông tin (lib/flash.ts), vd thẻ Đơn đã nộp khi có đơn vừa về hồ sơ chung.
+ * @param subpage  trang con của thẻ
+ * @returns        vd 'the:submitted'
+ */
+export function profileTileFlashKey(subpage: ProfileSubpage): string {
+  return `the:${subpage}`;
+}
+
 /** Trình soạn loại đơn, khai báo trong router: /soan-don/<mã loại đơn>. */
 export const FORM_TYPE_EDITOR_ROUTE = '/soan-don/:formTypeId';
 

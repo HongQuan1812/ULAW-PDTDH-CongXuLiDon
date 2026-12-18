@@ -1,6 +1,6 @@
 /* Test nhóm API forms (các bảng danh sách đơn, thống kê, CCCD). Đọc dữ liệu mẫu đã seed; chỉ tạm đặt CCCD cho một người nộp đơn
    (dữ liệu mẫu chưa có) và trả lại như cũ khi xong. Cần database đã migrate và seed. */
-import { describe, expect, it, beforeAll, afterAll } from 'vitest';
+import { describe, expect, it, beforeAll, afterAll, vi } from 'vitest';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import {
@@ -12,9 +12,13 @@ import {
   HandledFormsResponseSchema,
   ManagedFormsResponseSchema,
   MyFormsResponseSchema,
+  STUDENTS_MESSAGES,
+  StudentsResponseSchema,
   type RoleId,
 } from '@ulaw/shared';
+import { ApiException } from '../src/common/api-exception';
 import { PrismaService } from '../src/common/prisma.service';
+import { StudentDirectoryService } from '../src/student-directory/student-directory.service';
 import { createTestApp } from './create-test-app';
 
 const TEST_CCCD = '079199009988';
@@ -53,12 +57,20 @@ describe('forms (danh sách đơn)', () => {
     }
   });
 
-  it('người nộp đơn: xem được đơn của mình, 403 ở các bảng của cán bộ', async () => {
+  it('người nộp đơn: xem được đơn của mình nộp bằng MSSV đang dùng, đổi MSSV thì đổi danh sách; 403 ở các bảng của cán bộ', async () => {
     const cookie = await loginAs('nguoiNopDon');
     const me = (await request(server()).get('/api/auth/me').set('Cookie', cookie).expect(200)).body.user.id as string;
-    const mine = MyFormsResponseSchema.parse((await request(server()).get('/api/forms/mine').set('Cookie', cookie).expect(200)).body);
-    expect(mine.total).toBe(await prisma.form.count({ where: { ownerId: me } }));
-    expect(mine.total).toBeGreaterThan(0);
+    const myFormCount = async () => MyFormsResponseSchema.parse((await request(server()).get('/api/forms/mine').set('Cookie', cookie).expect(200)).body).total;
+    const students = StudentsResponseSchema.parse((await request(server()).get('/api/profile/me/students').set('Cookie', cookie).expect(200)).body);
+    const [first, second] = students.students.map((student) => student.studentId);
+    await request(server()).put('/api/profile/me/main-student').set('Cookie', cookie).send({ studentId: first }).expect(200);
+    expect(await myFormCount()).toBe(await prisma.form.count({ where: { ownerId: me, studentId: first } }));
+    expect(await myFormCount()).toBeGreaterThan(0);
+
+    await request(server()).put('/api/profile/me/main-student').set('Cookie', cookie).send({ studentId: second }).expect(200);
+    expect(await myFormCount()).toBe(await prisma.form.count({ where: { ownerId: me, studentId: second } }));
+    expect(await myFormCount()).toBeGreaterThan(0);
+    await request(server()).put('/api/profile/me/main-student').set('Cookie', cookie).send({ studentId: first }).expect(200);
 
     const expectedMessages: [string, string][] = [
       ['/api/forms', FORMS_MESSAGES.listForbidden],
@@ -68,6 +80,46 @@ describe('forms (danh sách đơn)', () => {
     for (const [path, message] of expectedMessages) {
       const response = await request(server()).get(path).set('Cookie', cookie).expect(403);
       expect(ApiErrorBodySchema.parse(response.body).message).toBe(message);
+    }
+  });
+
+  it('database trường lỗi: Đơn đã nộp hiện mọi đơn như tài khoản không có MSSV', async () => {
+    const cookie = await loginAs('nguoiNopDon');
+    const me = (await request(server()).get('/api/auth/me').set('Cookie', cookie).expect(200)).body.user.id as string;
+    const schoolDown = vi
+      .spyOn(app.get(StudentDirectoryService), 'findStudents')
+      .mockRejectedValue(new ApiException(503, STUDENTS_MESSAGES[503]));
+    try {
+      const mine = MyFormsResponseSchema.parse((await request(server()).get('/api/forms/mine').set('Cookie', cookie).expect(200)).body);
+      expect(mine.total).toBe(await prisma.form.count({ where: { ownerId: me } }));
+    } finally {
+      schoolDown.mockRestore();
+    }
+  });
+
+  it('đơn ghi MSSV không thuộc người nộp: người khác xem thì tính vào hồ sơ chung, chính người nộp xem thì chuyển hẳn và báo mã đơn', async () => {
+    const cookie = await loginAs('nguoiNopDon');
+    const adminCookie = await loginAs('admin');
+    const me = (await request(server()).get('/api/auth/me').set('Cookie', cookie).expect(200)).body.user.id as string;
+    const form = await prisma.form.findFirstOrThrow({ where: { ownerId: me, studentId: { not: null } } });
+    const mine = async () => MyFormsResponseSchema.parse((await request(server()).get('/api/forms/mine?pageSize=100').set('Cookie', cookie).expect(200)).body);
+    const asAdmin = async () =>
+      MyFormsResponseSchema.parse((await request(server()).get(`/api/profile/${me}/forms?pageSize=100`).set('Cookie', adminCookie).expect(200)).body);
+    try {
+      await prisma.form.update({ where: { code: form.code }, data: { studentId: '2253801019999' } });
+      await request(server()).put('/api/profile/me/main-student').set('Cookie', cookie).send({ studentId: null }).expect(200);
+
+      const adminView = await asAdmin();
+      expect(adminView.forms.map((row) => row.code)).toContain(form.code);
+      expect(adminView.movedToCommon).toEqual([]);
+      expect((await prisma.form.findUniqueOrThrow({ where: { code: form.code } })).studentId).toBe('2253801019999');
+
+      expect((await mine()).movedToCommon).toEqual([form.code]);
+      expect((await prisma.form.findUniqueOrThrow({ where: { code: form.code } })).studentId).toBeNull();
+      expect((await mine()).movedToCommon).toEqual([]);
+    } finally {
+      await prisma.form.update({ where: { code: form.code }, data: { studentId: form.studentId } });
+      await request(server()).put('/api/profile/me/main-student').set('Cookie', cookie).send({ studentId: form.studentId }).expect(200);
     }
   });
 

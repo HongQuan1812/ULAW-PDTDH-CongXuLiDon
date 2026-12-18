@@ -250,12 +250,12 @@ export class ExportsService {
   }
 
   /**
-   * Thông tin điền mẫu của một lá đơn: người nộp đơn (MSSV chính), đơn lúc nộp, người xử lí.
+   * Thông tin điền mẫu của một lá đơn: người nộp đơn (MSSV ghi trong lá đơn lúc nộp), đơn lúc nộp, người xử lí.
    * @param form  lá đơn kèm người liên quan
    * @returns     thông tin để điền
    */
   private async exportSourceOf(form: FormWithPeople): Promise<ExportSource> {
-    const { students, mainStudentId } = await this.studentDirectory.findStudentsResponse(form.owner, form.owner.mainStudentId);
+    const students = form.studentId ? await this.studentDirectory.findStudents(form.owner) : [];
     const snapshot = form.formTypeSnapshot as unknown as FormType;
     const decided = form.status === 'duyet' || form.status === 'tc';
     return {
@@ -268,7 +268,7 @@ export class ExportsService {
       decidedAt: decided ? toVietnamTime(form.decidedAt ?? form.updatedAt) : null,
       note: form.note,
       applicant: { name: form.owner.name, email: form.owner.email, phone: form.owner.phone, cccd: form.owner.cccd },
-      mainStudent: students.find((student) => student.studentId === mainStudentId) ?? null,
+      mainStudent: students.find((student) => student.studentId === form.studentId) ?? null,
       sections: snapshot.sections,
       answers: form.answers as unknown as FormAnswers,
     };

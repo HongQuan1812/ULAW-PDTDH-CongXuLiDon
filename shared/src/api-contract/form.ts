@@ -9,6 +9,7 @@ import { FormDeadlineSchema } from '../aux-schema/forms--deadlines';
 import { FORM_EVENT_ACTIONS, type FormEventAction } from '../aux-schema/forms--events';
 import { OptionUsageSchema } from '../aux-schema/forms--option-usage';
 import { FORM_STATUSES, type FormStatus } from '../aux-schema/forms--statuses';
+import { STUDENT_ID_PATTERN, VALIDATION_MESSAGES } from '../validators';
 import { UploadIdsSchema } from './uploads';
 
 /* ---------- Đường dẫn (phần sau /api) ---------- */
@@ -18,6 +19,8 @@ export const FORM_ENDPOINTS = {
       Cần quyền submit; nộp thay (có applicantId) cần quyền submitForApplicant. Máy chủ kiểm tra hết (câu trả lời, ô cam đoan, từng tệp); sai một chỗ thì trả lỗi và KHÔNG lưu gì (tệp tạm vẫn còn, gửi lại được).
       Tệp tạm không có, của người khác, đã gắn hoặc quá hạn: 422 UPLOAD_MESSAGES.gone.
       Lựa chọn đã đủ số lượng tối đa (business-rules/forms--option-limits.ts) thì 409 với ANSWER_MESSAGES.optionFull.
+      Lá đơn ghi MSSV đang dùng của người nộp đơn; không đọc được database trường thì ghi manualStudentId (MSSV nhập tay hoặc null = không kèm MSSV),
+      không gửi manualStudentId thì 503 STUDENTS_MESSAGES[503].
       Đúng hết thì sinh mã đơn, lưu đơn kèm bản chụp cấu trúc loại đơn lúc nộp và lưu các tệp */
   submit: '/forms',
   /** GET: một lá đơn, đủ nội dung → FormDetail (trang chi tiết đơn, xem nhanh).
@@ -186,11 +189,14 @@ export const SubmitFormRequestSchema = z.object({
   applicantId: z.string().min(1).optional(),
   /** Mã tệp tạm (POST /uploads) theo id tạm của tệp mới trong câu trả lời. Không có tệp mới: {} */
   uploadIds: UploadIdsSchema,
+  /** MSSV của đơn khi không đọc được database trường: MSSV nhập tay (13 chữ số), hoặc null = không kèm MSSV.
+      Bỏ trống = MSSV đang dùng của người nộp đơn (database trường lỗi thì 503). Đọc được database trường thì bỏ qua trường này */
+  manualStudentId: z.string().trim().regex(STUDENT_ID_PATTERN, VALIDATION_MESSAGES.studentId).nullable().optional(),
 });
 export type SubmitFormRequest = z.infer<typeof SubmitFormRequestSchema>;
 
 /** Body của PUT /forms/:code: câu trả lời mới, ô cam đoan, mã tệp tạm của tệp mới. */
-export const UpdateFormRequestSchema = SubmitFormRequestSchema.omit({ formTypeId: true, applicantId: true });
+export const UpdateFormRequestSchema = SubmitFormRequestSchema.omit({ formTypeId: true, applicantId: true, manualStudentId: true });
 export type UpdateFormRequest = z.infer<typeof UpdateFormRequestSchema>;
 
 /** Các quyết định cán bộ ra cho đơn Đang xét: mã trùng mã trạng thái đơn chuyển sang (Cần bổ sung, Đã duyệt, Từ chối). */

@@ -2,7 +2,8 @@
    bản giả dev-student-directory đọc bảng StudentInfo do seed điền, dev-student-schedule sinh lịch từ mẫu (dev-schedule.ts)
    · bản thật đọc database trường theo email, lịch theo MSSV (school-database.service.ts). */
 import { Injectable } from '@nestjs/common';
-import type { ClassSession, StudentInfo, StudentsResponse } from '@ulaw/shared';
+import { SCHEDULE_MESSAGES, STUDENTS_MESSAGES, type ClassSession, type StudentInfo, type StudentsResponse } from '@ulaw/shared';
+import { ApiException } from '../common/api-exception';
 import { PrismaService } from '../common/prisma.service';
 import { AppConfig } from '../config/app-config';
 import type { User } from '../generated/prisma/client';
@@ -12,8 +13,25 @@ import { SchoolDatabaseService } from './school-database.service';
 /** Người cần tra thông tin sinh viên: bản giả tra theo id, bản thật tra theo email. */
 export type StudentOwner = Pick<User, 'id' | 'email'>;
 
+/** Người cần biết MSSV đang dùng: thêm MSSV đã chọn và có đang dùng hồ sơ chung không. */
+export type ProfileOwner = Pick<User, 'id' | 'email' | 'mainStudentId' | 'usesCommonProfile'>;
+
 @Injectable()
 export class StudentDirectoryService {
+  /* JUST FOR DEMO: START · dev-school-database-switch: nút Ngắt kết nối ở trang Nguồn dữ liệu. Bản thật: không có */
+  /** true: đã bấm Ngắt kết nối, thông tin sinh viên và lịch học báo 503 như database trường lỗi (chỉ trong bộ nhớ, restart là nối lại) */
+  switchedOff = false;
+
+  /**
+   * Báo lỗi như database trường lỗi khi đã bấm Ngắt kết nối.
+   * @param message  câu báo 503
+   * @throws         503 khi đã ngắt kết nối
+   */
+  private assertSwitchedOn(message: string): void {
+    if (this.switchedOff) throw new ApiException(503, message);
+  }
+  /* JUST FOR DEMO: END */
+
   /**
    * @param prisma          kết nối database của cổng (bản giả đọc bảng mẫu)
    * @param appConfig       cấu hình, để biết dùng bản giả hay bản thật
@@ -29,9 +47,12 @@ export class StudentDirectoryService {
    * Lấy các MSSV của một người dùng, MSSV trùng phần trước @ của email đứng đầu.
    * @param owner  người dùng (id, email)
    * @returns      các MSSV; không phải sinh viên thì []
-   * @throws       503 (bản thật) chưa cấu hình hoặc không đọc được database trường
+   * @throws       503 (bản thật) chưa cấu hình hoặc không đọc được database trường · 503 đã bấm Ngắt kết nối (bản giả)
    */
   async findStudents(owner: StudentOwner): Promise<StudentInfo[]> {
+    /* JUST FOR DEMO: START · dev-school-database-switch: đã bấm Ngắt kết nối thì báo lỗi. Bản thật: không có */
+    this.assertSwitchedOn(STUDENTS_MESSAGES[503]);
+    /* JUST FOR DEMO: END */
     if (this.appConfig.usesDemoApi('dev-student-directory')) return this.findDevStudents(owner.id);
 
     // Bản thật: tra database trường theo email đăng nhập
@@ -59,13 +80,15 @@ export class StudentDirectoryService {
 
   /**
    * Lấy lịch học của một người dùng: mọi học kỳ của MSSV chính (mỗi MSSV như một hồ sơ riêng).
-   * @param owner                người dùng (id, email)
-   * @param chosenMainStudentId  MSSV chính người dùng đã chọn; null = chưa chọn (lấy như findStudentsResponse)
-   * @returns                    các buổi học, sớm trước; không phải sinh viên thì []
-   * @throws       503 (bản thật) chưa cấu hình hoặc không đọc được database trường
+   * @param owner  người dùng (id, email, MSSV đã chọn, hồ sơ chung)
+   * @returns      các buổi học, sớm trước; không phải sinh viên hoặc đang dùng hồ sơ chung thì []
+   * @throws       503 (bản thật) chưa cấu hình hoặc không đọc được database trường · 503 đã bấm Ngắt kết nối (bản giả)
    */
-  async findSchedule(owner: StudentOwner, chosenMainStudentId: string | null): Promise<ClassSession[]> {
-    const { mainStudentId } = await this.findStudentsResponse(owner, chosenMainStudentId);
+  async findSchedule(owner: ProfileOwner): Promise<ClassSession[]> {
+    /* JUST FOR DEMO: START · dev-school-database-switch: đã bấm Ngắt kết nối thì báo lỗi. Bản thật: không có */
+    this.assertSwitchedOn(SCHEDULE_MESSAGES[503]);
+    /* JUST FOR DEMO: END */
+    const mainStudentId = await this.findMainStudentId(owner);
     const studentIds = mainStudentId ? [mainStudentId] : [];
 
     /* JUST FOR DEMO: START · dev-student-schedule: lịch học sinh từ mẫu. Bản thật: đọc database trường theo MSSV */
@@ -76,14 +99,25 @@ export class StudentDirectoryService {
   }
 
   /**
-   * Lấy các MSSV kèm MSSV chính, theo hợp đồng StudentsResponse.
-   * @param owner                người dùng (id, email)
-   * @param chosenMainStudentId  MSSV chính người dùng đã chọn; null = chưa chọn
-   * @returns                    MSSV chính là MSSV đã chọn nếu còn trong danh sách, không thì MSSV đầu; không có MSSV thì null
+   * Lấy MSSV chính (MSSV đang dùng) của một người dùng.
+   * @param owner  người dùng (id, email, MSSV đã chọn, hồ sơ chung)
+   * @returns      như mainStudentId của findStudentsResponse; không có MSSV hoặc đang dùng hồ sơ chung thì null
+   * @throws       503 (bản thật) chưa cấu hình hoặc không đọc được database trường
    */
-  async findStudentsResponse(owner: StudentOwner, chosenMainStudentId: string | null): Promise<StudentsResponse> {
+  async findMainStudentId(owner: ProfileOwner): Promise<string | null> {
+    return (await this.findStudentsResponse(owner)).mainStudentId;
+  }
+
+  /**
+   * Lấy các MSSV kèm MSSV chính, theo hợp đồng StudentsResponse.
+   * @param owner  người dùng (id, email, MSSV đã chọn, hồ sơ chung)
+   * @returns      MSSV chính là MSSV đã chọn nếu còn trong danh sách, không thì MSSV đầu;
+   *               không có MSSV hoặc đang dùng hồ sơ chung thì null
+   */
+  async findStudentsResponse(owner: ProfileOwner): Promise<StudentsResponse> {
     const students = await this.findStudents(owner);
-    const chosen = students.find((student) => student.studentId === chosenMainStudentId);
+    if (owner.usesCommonProfile) return { students, mainStudentId: null };
+    const chosen = students.find((student) => student.studentId === owner.mainStudentId);
     return { students, mainStudentId: (chosen ?? students[0])?.studentId ?? null };
   }
 }

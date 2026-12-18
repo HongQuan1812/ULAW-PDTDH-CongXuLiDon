@@ -11,13 +11,16 @@ import { HandledForms, PersonHandledForms } from './HandledForms';
 import { NewFormButton } from './NewFormButton';
 import { ProfileSubpageLayout } from './ProfileGallery';
 import { SubmittedFormsSection } from './SubmittedForms';
+import { useMovedToCommonNotice } from './useMovedToCommonNotice';
 
 /**
  * Trang "Đơn đã nộp" của mình: bảng đơn và nút Nộp đơn mới (nếu có quyền nộp).
+ * Có đơn vừa về hồ sơ chung thì báo, chuyển sang "Không dùng thông tin sinh viên" và chớp dòng các đơn đó (useMovedToCommonNotice).
  * @returns  trang
  */
 export function MySubmittedFormsPage() {
   const canSubmit = useCan('submit');
+  useMovedToCommonNotice();
   return (
     <ProfileSubpageLayout profilePath={PAGE_PATH.profile} profileLabel={PAGE_LABEL.profile}>
       <SubmittedFormsSection

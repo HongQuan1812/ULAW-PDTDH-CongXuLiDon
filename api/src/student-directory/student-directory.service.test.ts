@@ -5,7 +5,7 @@ import type { AppConfig } from '../config/app-config';
 import type { SchoolDatabaseService } from './school-database.service';
 import { StudentDirectoryService } from './student-directory.service';
 
-const OWNER = { id: 'sv-1', email: '2253801011001@email.hcmulaw.edu.vn' };
+const OWNER = { id: 'sv-1', email: '2253801011001@email.hcmulaw.edu.vn', mainStudentId: null, usesCommonProfile: false };
 const SCHOOL_STUDENT: StudentInfo = {
   studentId: '2253801011001',
   className: '178-HC50(A)',
@@ -48,10 +48,12 @@ describe('StudentDirectoryService', () => {
     expect(findStudentsByEmail).not.toHaveBeenCalled();
   });
 
-  it('MSSV chính: MSSV đã chọn nếu còn trong danh sách, không thì MSSV đầu', async () => {
+  it('MSSV chính: MSSV đã chọn nếu còn trong danh sách, không thì MSSV đầu; hồ sơ chung thì null', async () => {
     const { service } = serviceWith(false);
 
-    expect((await service.findStudentsResponse(OWNER, 'mssv-cu')).mainStudentId).toBe(SCHOOL_STUDENT.studentId);
-    expect((await service.findStudentsResponse(OWNER, null)).students).toHaveLength(1);
+    expect((await service.findStudentsResponse({ ...OWNER, mainStudentId: 'mssv-cu' })).mainStudentId).toBe(SCHOOL_STUDENT.studentId);
+    expect((await service.findStudentsResponse(OWNER)).students).toHaveLength(1);
+    const commonProfile = await service.findStudentsResponse({ ...OWNER, mainStudentId: SCHOOL_STUDENT.studentId, usesCommonProfile: true });
+    expect(commonProfile).toEqual({ students: [SCHOOL_STUDENT], mainStudentId: null });
   });
 });

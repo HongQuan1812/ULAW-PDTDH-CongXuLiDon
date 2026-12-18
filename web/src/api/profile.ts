@@ -21,6 +21,7 @@ import {
 } from '@ulaw/shared';
 import { SESSION_KEY } from './auth';
 import { apiFetch } from './client';
+import { MY_FORMS_KEY } from './forms';
 import { listPath, toListPage, type ListSource } from './lists';
 
 /** Khóa lưu tạm hồ sơ của mình trong TanStack Query. */
@@ -66,28 +67,37 @@ export function useMyFullCccd(enabled: boolean) {
 }
 
 /**
- * Thông tin sinh viên của mình (các MSSV, MSSV chính), lấy từ database trường. Tải riêng với hồ sơ:
- * database trường lỗi thì chỉ phần này lỗi.
- * @returns  kết quả useQuery; data = { students, mainStudentId }; database trường lỗi thì lỗi 503
+ * Khóa lưu tạm thông tin sinh viên của mình hoặc người khác (để tải lại sau khi nộp đơn lỗi 503).
+ * @param userId  id người đó; bỏ trống = của mình
+ * @returns       khóa TanStack Query
  */
-export function useMyStudents() {
+export const studentsKeyOf = (userId?: string) => (userId ? personStudentsKey(userId) : MY_STUDENTS_KEY);
+
+/**
+ * Thông tin sinh viên (các MSSV, MSSV chính) của mình hoặc của người khác, lấy từ database trường. Tải riêng với hồ sơ:
+ * database trường lỗi thì chỉ phần này lỗi.
+ * @param userId  id người cần xem; bỏ trống = của mình
+ * @returns       kết quả useQuery; data = { students, mainStudentId }; không có quyền / không có người đó / database trường lỗi thì lỗi 403 / 404 / 503
+ */
+export function useStudentsOf(userId?: string) {
   return useQuery({
-    queryKey: MY_STUDENTS_KEY,
-    queryFn: () => apiFetch<StudentsResponse>(ENDPOINTS.profile.myStudents),
+    queryKey: studentsKeyOf(userId),
+    queryFn: () => apiFetch<StudentsResponse>(userId ? profileStudentsPath(userId) : ENDPOINTS.profile.myStudents),
   });
 }
 
 /**
- * Thông tin sinh viên của người khác (các MSSV, MSSV chính), lấy từ database trường.
- * @param userId  id người dùng cần xem
- * @returns       kết quả useQuery; data = { students, mainStudentId }; không có quyền / không có người đó / database trường lỗi thì lỗi 403 / 404 / 503
+ * Thông tin sinh viên của mình (xem useStudentsOf).
+ * @returns  kết quả useQuery
  */
-export function usePersonStudents(userId: string) {
-  return useQuery({
-    queryKey: personStudentsKey(userId),
-    queryFn: () => apiFetch<StudentsResponse>(profileStudentsPath(userId)),
-  });
-}
+export const useMyStudents = () => useStudentsOf();
+
+/**
+ * Thông tin sinh viên của người khác (xem useStudentsOf).
+ * @param userId  id người dùng cần xem
+ * @returns       kết quả useQuery
+ */
+export const usePersonStudents = (userId: string) => useStudentsOf(userId);
 
 /**
  * Hồ sơ của người khác (cán bộ có quyền viewApplicant xem hồ sơ người nộp đơn). CCCD đã che.
@@ -120,13 +130,20 @@ export function usePersonFullCccd(userId: string, enabled: boolean) {
 }
 
 /**
- * Nguồn bảng "Đơn đã nộp" của một người khác: từng trang trong các đơn người đó đã nộp.
+ * Khóa lưu tạm bảng "Đơn đã nộp" của một người khác.
+ * @param userId  id người đó
+ * @returns       khóa
+ */
+const personFormsKey = (userId: string) => ['profile', 'person', userId, 'forms'] as const;
+
+/**
+ * Nguồn bảng "Đơn đã nộp" của một người khác: từng trang trong các đơn người đó đã nộp bằng MSSV đang dùng của họ.
  * @param userId  id người dùng cần xem
  * @returns       nguồn của bảng (dùng với useServerTable; nhớ giữ nguyên tham chiếu bằng useMemo)
  */
 export function personFormsSource(userId: string): ListSource<FormSummary> {
   return {
-    queryKey: ['profile', 'person', userId, 'forms'],
+    queryKey: personFormsKey(userId),
     fetchPage: async (listQuery) => {
       const { forms, ...pageMeta } = await apiFetch<MyFormsResponse>(listPath(profileFormsPath(userId), listQuery));
       return toListPage(forms, pageMeta);
@@ -151,29 +168,35 @@ export function personHandledFormsSource(userId: string): ListSource<HandledForm
 }
 
 /**
- * Chọn MSSV chính (hiện trên trang thông tin, điền vào file Word khi xuất đơn).
- * @returns  kết quả useMutation; gọi mutateAsync({ studentId }). Thành công thì thông tin sinh viên mới được lưu ngay.
+ * Chọn MSSV chính (MSSV đang dùng: mỗi MSSV như một hồ sơ riêng, có đơn đã nộp, lịch học riêng).
+ * @returns  kết quả useMutation; gọi mutateAsync({ studentId }). Thành công thì thông tin sinh viên mới được lưu ngay, tải lại Đơn đã nộp.
  */
 export function useSetMainStudent() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (body: SetMainStudentRequest) =>
       apiFetch<StudentsResponse>(ENDPOINTS.profile.myMainStudent, { method: 'PUT', body: JSON.stringify(body) }),
-    onSuccess: (studentsResponse) => queryClient.setQueryData(MY_STUDENTS_KEY, studentsResponse),
+    onSuccess: (studentsResponse) => {
+      queryClient.setQueryData(MY_STUDENTS_KEY, studentsResponse);
+      return queryClient.invalidateQueries({ queryKey: MY_FORMS_KEY });
+    },
   });
 }
 
 /**
  * Chọn MSSV chính cho người khác (Admin, quyền editApplicant).
  * @param userId  id người được chọn MSSV chính
- * @returns       kết quả useMutation; gọi mutateAsync({ studentId }). Thành công thì thông tin sinh viên mới của người đó được lưu ngay.
+ * @returns       kết quả useMutation; gọi mutateAsync({ studentId }). Thành công thì thông tin sinh viên mới của người đó được lưu ngay, tải lại Đơn đã nộp của người đó.
  */
 export function useSetPersonMainStudent(userId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (body: SetMainStudentRequest) =>
       apiFetch<StudentsResponse>(profileMainStudentPath(userId), { method: 'PUT', body: JSON.stringify(body) }),
-    onSuccess: (studentsResponse) => queryClient.setQueryData(personStudentsKey(userId), studentsResponse),
+    onSuccess: (studentsResponse) => {
+      queryClient.setQueryData(personStudentsKey(userId), studentsResponse);
+      return queryClient.invalidateQueries({ queryKey: personFormsKey(userId) });
+    },
   });
 }
 

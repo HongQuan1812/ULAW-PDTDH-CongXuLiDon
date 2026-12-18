@@ -3,7 +3,7 @@
 import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import {
@@ -16,9 +16,13 @@ import {
   fileContentPath,
   formDeadline,
   holidayDatesOf,
+  STUDENTS_MESSAGES,
+  StudentsResponseSchema,
   type RoleId,
 } from '@ulaw/shared';
+import { ApiException } from '../src/common/api-exception';
 import { PrismaService } from '../src/common/prisma.service';
+import { StudentDirectoryService } from '../src/student-directory/student-directory.service';
 import { fromDbDate } from '../src/common/db-dates';
 import { createTestApp } from './create-test-app';
 import { removeTestTempUploads, uploadTempFiles } from './temp-uploads';
@@ -122,6 +126,17 @@ describe('form (nộp, chi tiết, sửa)', () => {
     expect(summary.code).toBe(`XMR-${year}-001-${String(highest + 1).padStart(5, '0')}`);
     expect(await prisma.form.count({ where: { code: { startsWith: 'XMR-' } } })).toBe(before + 1);
 
+    // Đơn ghi MSSV đang dùng của người nộp lúc nộp
+    const students = StudentsResponseSchema.parse((await request(server()).get('/api/profile/me/students').set('Cookie', cookie).expect(200)).body);
+    expect((await prisma.form.findUniqueOrThrow({ where: { code: summary.code } })).studentId).toBe(students.mainStudentId);
+
+    // Đang dùng hồ sơ chung thì đơn mới không kèm MSSV
+    await request(server()).put('/api/profile/me/main-student').set('Cookie', cookie).send({ studentId: null }).expect(200);
+    const commonSummary = FormSummarySchema.parse((await expectStatus(submitXmr(cookie, { fileNames: { 'local-1': 'Bảng điểm.pdf' } }), 201)).body);
+    createdCodes.push(commonSummary.code);
+    await request(server()).put('/api/profile/me/main-student').set('Cookie', cookie).send({ studentId: students.mainStudentId }).expect(200);
+    expect((await prisma.form.findUniqueOrThrow({ where: { code: commonSummary.code } })).studentId).toBeNull();
+
     // Chi tiết: tệp có id mới ở máy chủ, tên có dấu giữ nguyên, nội dung xem được qua API files
     const detail = FormDetailSchema.parse((await request(server()).get(`/api/forms/${summary.code}`).set('Cookie', cookie).expect(200)).body);
     const savedFile = (detail.answers['minh-chung'] as { id: string; name: string; sizeBytes: number }[])[0]!;
@@ -135,6 +150,31 @@ describe('form (nộp, chi tiết, sửa)', () => {
     // Đơn hiện trong bảng "Đơn đã nộp"
     const mine = await request(server()).get('/api/forms/mine').query({ search: summary.code }).set('Cookie', cookie).expect(200);
     expect(mine.body.forms.map((form: { code: string }) => form.code)).toEqual([summary.code]);
+  });
+
+  it('database trường lỗi: không kèm MSSV thì 503; MSSV nhập tay hoặc không dùng thông tin sinh viên thì nộp được; đọc được thì bỏ qua MSSV nhập tay', async () => {
+    const cookie = await loginAs('nguoiNopDon');
+    const body = (manualStudentId?: string | null) => ({ formTypeId: 'xmr', answers: answersOf(['local-1']), committed: true, manualStudentId });
+    const studentOf = async (response: request.Response) => {
+      const summary = FormSummarySchema.parse(response.body);
+      createdCodes.push(summary.code);
+      return (await prisma.form.findUniqueOrThrow({ where: { code: summary.code } })).studentId;
+    };
+
+    // Database trường lỗi
+    const schoolDown = vi.spyOn(app.get(StudentDirectoryService), 'findStudents').mockRejectedValue(new ApiException(503, STUDENTS_MESSAGES[503]));
+    try {
+      expect((await expectStatus(submitXmr(cookie, { body: body() }), 503)).body.message).toBe(STUDENTS_MESSAGES[503]);
+      expect((await expectStatus(submitXmr(cookie, { body: body('12345') }), 422)).body.message).toBe(FORM_MESSAGES.invalidBody);
+      expect(await studentOf(await expectStatus(submitXmr(cookie, { body: body(' 2253801019999 ') }), 201))).toBe('2253801019999');
+      expect(await studentOf(await expectStatus(submitXmr(cookie, { body: body(null) }), 201))).toBeNull();
+    } finally {
+      schoolDown.mockRestore();
+    }
+
+    // Đọc được database trường: ghi MSSV đang dùng, không theo MSSV nhập tay
+    const students = StudentsResponseSchema.parse((await request(server()).get('/api/profile/me/students').set('Cookie', cookie).expect(200)).body);
+    expect(await studentOf(await expectStatus(submitXmr(cookie, { body: body('2253801019999') }), 201))).toBe(students.mainStudentId);
   });
 
   it('hạn xử lí: tính theo bản chụp loại đơn và ngày nghỉ; bản chụp không có hạn thì null', async () => {
@@ -216,11 +256,12 @@ describe('form (nộp, chi tiết, sửa)', () => {
     const forbidden = await expectStatus(submitXmr(applicantCookie, { body: { ...body, applicantId: 'cb-1' } }), 403);
     expect(forbidden.body.message).toBe(FORM_MESSAGES.submitForApplicantForbidden);
 
-    // Admin nộp thay: đơn thuộc về người nộp, lịch sử ghi admin là người nộp; không có người đó thì 404
+    // Admin nộp thay: đơn thuộc về người nộp, ghi MSSV đang dùng của người nộp (admin không có MSSV); lịch sử ghi admin là người nộp; không có người đó thì 404
     const adminCookie = await loginAs('admin');
     const summary = FormSummarySchema.parse((await expectStatus(submitXmr(adminCookie, { body }), 201)).body);
     createdCodes.push(summary.code);
-    expect(await prisma.form.findUniqueOrThrow({ where: { code: summary.code } })).toMatchObject({ ownerId: applicantId });
+    const applicantStudents = StudentsResponseSchema.parse((await request(server()).get('/api/profile/me/students').set('Cookie', applicantCookie).expect(200)).body);
+    expect(await prisma.form.findUniqueOrThrow({ where: { code: summary.code } })).toMatchObject({ ownerId: applicantId, studentId: applicantStudents.mainStudentId });
     expect(await prisma.formEvent.findMany({ where: { formCode: summary.code } })).toMatchObject([{ action: 'submit', status: 'nop', actorId: 'cb-3' }]);
     expect((await expectStatus(submitXmr(adminCookie, { body: { ...body, applicantId: 'khong-co' } }), 404)).body.message).toBe(FORM_MESSAGES.applicantNotFound);
   });

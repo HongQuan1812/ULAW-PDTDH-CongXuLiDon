@@ -8,6 +8,10 @@ import { z } from 'zod';
 export const DATA_SOURCE_ENDPOINTS = {
   /** GET → DataSourcesResponse: máy chủ thử kết nối từng nguồn ngay lúc gọi */
   list: '/data-sources',
+  /** PUT SwitchSchoolDatabaseRequest → DataSourcesResponse: ngắt / nối lại kết nối database trường để thử cổng khi database trường lỗi.
+      Chỉ có bản giả dev-school-database-switch (bản thật 501). Ngắt thì thông tin sinh viên, lịch học báo 503 như database trường lỗi thật;
+      chỉ giữ trong bộ nhớ máy chủ, restart backend là nối lại */
+  schoolDatabaseSwitch: '/data-sources/school-database/switch',
 } as const;
 
 /* ---------- Dữ liệu nhận ---------- */
@@ -18,6 +22,7 @@ export const SCHOOL_DATABASE_PROBLEMS = [
   'unreachable', //   không tới được máy chủ (sai địa chỉ, tường lửa, hết thời gian chờ)
   'loginFailed', //   tới được nhưng sai tài khoản / mật khẩu, hoặc tài khoản không được vào database
   'error', //         lỗi khác
+  'switchedOff', //   đã bấm Ngắt kết nối (bản giả dev-school-database-switch)
 ] as const;
 export type SchoolDatabaseProblem = (typeof SCHOOL_DATABASE_PROBLEMS)[number];
 
@@ -48,6 +53,15 @@ export const DataSourcesResponseSchema = z.object({
 });
 export type DataSourcesResponse = z.infer<typeof DataSourcesResponseSchema>;
 
+/* ---------- Dữ liệu gửi ---------- */
+
+/** Body của PUT /data-sources/school-database/switch. */
+export const SwitchSchoolDatabaseRequestSchema = z.object({
+  /** false = ngắt kết nối, true = nối lại */
+  connected: z.boolean(),
+});
+export type SwitchSchoolDatabaseRequest = z.infer<typeof SwitchSchoolDatabaseRequestSchema>;
+
 /* ---------- Câu thông báo ---------- */
 
 export const DATA_SOURCE_MESSAGES = {
@@ -60,5 +74,10 @@ export const DATA_SOURCE_MESSAGES = {
     unreachable: 'Không tới được máy chủ database trường: kiểm tra địa chỉ, cổng, tường lửa, mạng LAN.',
     loginFailed: 'Tới được máy chủ nhưng không đăng nhập được: kiểm tra tài khoản, mật khẩu, quyền vào database.',
     error: 'Database trường báo lỗi khi thử truy vấn. Xem log của backend.',
+    switchedOff: 'Đã ngắt kết nối để thử: cổng coi như không tới được database trường (thông tin sinh viên, lịch học báo lỗi). Bấm Kết nối để nối lại.',
   } satisfies Record<SchoolDatabaseProblem, string>,
+  /** PUT /data-sources/school-database/switch xong (toast) */
+  switched: (connected: boolean) => (connected ? 'Đã kết nối lại database trường.' : 'Đã ngắt kết nối database trường.'),
+  /** PUT /data-sources/school-database/switch body sai (422) */
+  invalidSwitch: 'Dữ liệu không hợp lệ.',
 } as const;

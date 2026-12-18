@@ -119,7 +119,7 @@ export class ProfileController {
   /**
    * Chọn MSSV chính của mình.
    * @param user                  người đang đăng nhập
-   * @param setMainStudentRequest MSSV muốn chọn
+   * @param setMainStudentRequest MSSV muốn chọn; null = hồ sơ chung
    * @returns                     thông tin sinh viên mới
    * @throws                      422 body sai hoặc MSSV không thuộc mình
    */
@@ -130,10 +130,11 @@ export class ProfileController {
     @CurrentUser() user: User,
     @Body(new ZodValidationPipe(SetMainStudentRequestSchema, MAIN_STUDENT_MESSAGES[422])) setMainStudentRequest: SetMainStudentRequest,
   ): Promise<StudentsResponse> {
-    if (!(await this.profileService.ownsStudent(user, setMainStudentRequest.studentId))) {
+    const { studentId } = setMainStudentRequest;
+    if (studentId && !(await this.profileService.ownsStudent(user, studentId))) {
       throw new ApiException(422, MAIN_STUDENT_MESSAGES[422]);
     }
-    return this.profileService.saveMainStudent(user, setMainStudentRequest.studentId);
+    return this.profileService.saveMainStudent(user, studentId);
   }
 
   /**
@@ -184,13 +185,13 @@ export class ProfileController {
     return this.profileService.findStudents(await this.findPersonOrFail(userId));
   }
 
-  /** @returns một trang trong các đơn người đó đã nộp · 422 tham số trang sai */
+  /** @returns một trang trong các đơn người đó đã nộp bằng MSSV đang dùng của họ (đơn ghi MSSV sai tính vào hồ sơ chung, không chuyển) · 422 tham số trang sai */
   @Get(PROFILE_ENDPOINTS.personForms)
   @RequirePermission('viewApplicant', PROFILE_MESSAGES[403])
   @ApiOkResponse({ schema: openApiSchemaOf(MyFormsResponseSchema) })
   async personForms(@Param('userId') userId: string, @Query() queryParams: Record<string, string | undefined>): Promise<MyFormsResponse> {
     const person = await this.findPersonOrFail(userId);
-    return this.formsService.findFormsOf(person.id, this.readListQueryOrFail(queryParams, FORM_LIST_FIELDS));
+    return this.formsService.findFormsOf(person, this.readListQueryOrFail(queryParams, FORM_LIST_FIELDS), false);
   }
 
   /**
@@ -211,7 +212,7 @@ export class ProfileController {
   }
 
   /**
-   * Chọn MSSV chính cho người khác. Ngoài quyền xem hồ sơ, cần thêm quyền editApplicant.
+   * Chọn MSSV chính (hoặc hồ sơ chung) cho người khác. Ngoài quyền xem hồ sơ, cần thêm quyền editApplicant.
    * @throws  403 thiếu editApplicant · 404 không có người này · 422 body sai hoặc MSSV không thuộc người đó
    */
   @Put(PROFILE_ENDPOINTS.personMainStudent)
@@ -224,9 +225,10 @@ export class ProfileController {
   ): Promise<StudentsResponse> {
     const person = await this.findPersonOrFail(userId);
     if (!can(editor.role, 'editApplicant')) throw new ApiException(403, MAIN_STUDENT_MESSAGES[403]);
-    if (!(await this.profileService.ownsStudent(person, setMainStudentRequest.studentId))) {
+    const { studentId } = setMainStudentRequest;
+    if (studentId && !(await this.profileService.ownsStudent(person, studentId))) {
       throw new ApiException(422, MAIN_STUDENT_MESSAGES.personNotOwned);
     }
-    return this.profileService.saveMainStudent(person, setMainStudentRequest.studentId);
+    return this.profileService.saveMainStudent(person, studentId);
   }
 }

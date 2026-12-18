@@ -15,12 +15,15 @@ export const VALIDATION_MESSAGES = {
   phoneRequired: 'Nhập số điện thoại.',
   birthDate: 'Nhập ngày sinh có thật (ngày/tháng/năm), từ năm 1900, không sau hôm nay.',
   birthDateRequired: 'Nhập ngày sinh.',
+  studentId: 'MSSV gồm đúng 13 chữ số.',
 } as const;
 
 /** CCCD: đúng 12 chữ số, bắt đầu bằng 0. */
 export const CCCD_PATTERN = /^0\d{11}$/;
 /** Số điện thoại: 10 chữ số, bắt đầu bằng 03, 05, 07, 08 hoặc 09. */
 export const PHONE_PATTERN = /^0(3|5|7|8|9)\d{8}$/;
+/** MSSV nhập tay (khi không đọc được database trường): đúng 13 chữ số. */
+export const STUDENT_ID_PATTERN = /^\d{13}$/;
 
 /** Ngày sinh sớm nhất nhận. */
 const MIN_BIRTH_DATE = '1900-01-01';

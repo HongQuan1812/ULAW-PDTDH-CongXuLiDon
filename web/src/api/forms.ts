@@ -16,17 +16,22 @@ import {
   type ManagedFormsResponse,
   type MyFormsResponse,
 } from '@ulaw/shared';
+import { createKeyStore } from '../lib/keyStore';
 import { apiFetch } from './client';
 import { listPath, toListPage, useListCounts, type ListSource } from './lists';
 
 /** Khóa lưu tạm các trang đơn của mình trong TanStack Query. */
 export const MY_FORMS_KEY = ['forms', 'mine'] as const;
 
+/** Mã các đơn máy chủ vừa chuyển về hồ sơ chung (ghi MSSV không thuộc mình), chờ trang thông tin cá nhân báo một lần (useMovedToCommonNotice). */
+export const movedToCommonCodes = createKeyStore();
+
 /** Bảng "Đơn đã nộp": từng trang trong các đơn mình đã nộp. */
 export const MY_FORMS_SOURCE: ListSource<FormSummary> = {
   queryKey: MY_FORMS_KEY,
   fetchPage: async (listQuery) => {
-    const { forms, ...pageMeta } = await apiFetch<MyFormsResponse>(listPath(ENDPOINTS.forms.mine, listQuery));
+    const { forms, movedToCommon, ...pageMeta } = await apiFetch<MyFormsResponse>(listPath(ENDPOINTS.forms.mine, listQuery));
+    movedToCommonCodes.add(movedToCommon);
     return toListPage(forms, pageMeta);
   },
 };

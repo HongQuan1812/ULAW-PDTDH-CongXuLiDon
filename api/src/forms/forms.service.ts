@@ -26,8 +26,10 @@ import {
   formTypeStatusOf,
   toVietnamTime,
 } from '@ulaw/shared';
+import { ApiException } from '../common/api-exception';
 import { PrismaService } from '../common/prisma.service';
 import { HolidaysService } from '../holidays/holidays.service';
+import { StudentDirectoryService } from '../student-directory/student-directory.service';
 import type { Form, FormEvent, Prisma, User } from '../generated/prisma/client';
 
 /** Đếm ghi chú nội bộ kèm mỗi đơn (cột Ghi chú). */
@@ -56,6 +58,7 @@ export class FormsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly holidays: HolidaysService,
+    private readonly studentDirectory: StudentDirectoryService,
   ) {}
 
   /**
@@ -130,20 +133,44 @@ export class FormsService {
   }
 
   /**
-   * Một trang trong các đơn một người đã nộp.
-   * @param ownerId    id người nộp
-   * @param listQuery  trang, số dòng, tìm, sắp xếp, lọc
-   * @returns          theo MyFormsResponseSchema
+   * Một trang trong các đơn một người đã nộp bằng MSSV đang dùng (mỗi MSSV như một hồ sơ riêng);
+   * đang dùng hồ sơ chung thì các đơn không kèm MSSV.
+   * Không có thông tin MSSV (người không có MSSV, hoặc không đọc được database trường) thì mọi đơn của người đó.
+   * Đơn ghi MSSV không thuộc người nộp (vd nhập tay sai lúc mất kết nối) tính vào hồ sơ chung; chính người nộp xem thì chuyển hẳn
+   * về hồ sơ chung (bỏ MSSV) và báo lại mã các đơn đó.
+   * @param owner           người nộp
+   * @param listQuery       trang, số dòng, tìm, sắp xếp, lọc
+   * @param moveWrongForms  true = chính người nộp xem: chuyển hẳn đơn ghi MSSV sai về hồ sơ chung
+   * @returns               theo MyFormsResponseSchema
    */
-  async findFormsOf(ownerId: string, listQuery: ListQuery): Promise<MyFormsResponse> {
-    const forms = await this.prisma.form.findMany({ where: { ownerId } });
+  async findFormsOf(owner: User, listQuery: ListQuery, moveWrongForms: boolean): Promise<MyFormsResponse> {
+    // Thông tin MSSV; database trường lỗi (503) thì coi như không có
+    const studentsResponse = await this.studentDirectory.findStudentsResponse(owner).catch((error: unknown) => {
+      if (error instanceof ApiException && error.getStatus() === 503) return null;
+      throw error;
+    });
+
+    // Đơn ghi MSSV không thuộc người nộp; chính người nộp xem thì chuyển hẳn về hồ sơ chung
+    const ownedIds = studentsResponse?.students.map((student) => student.studentId) ?? [];
+    const wrongStudent = { studentId: { not: null, notIn: ownedIds } };
+    let movedToCommon: string[] = [];
+    if (studentsResponse && moveWrongForms) {
+      const wrongForms = await this.prisma.form.findMany({ where: { ownerId: owner.id, ...wrongStudent }, select: { code: true } });
+      movedToCommon = wrongForms.map((form) => form.code);
+      if (movedToCommon.length) await this.prisma.form.updateMany({ where: { code: { in: movedToCommon } }, data: { studentId: null } });
+    }
+
+    // Có MSSV thì lọc theo hồ sơ đang dùng (mainStudentId null = hồ sơ chung: đơn không kèm MSSV, cộng đơn ghi MSSV sai)
+    const mainStudentId = studentsResponse?.mainStudentId;
+    const profileFilter = !ownedIds.length ? {} : mainStudentId ? { studentId: mainStudentId } : { OR: [{ studentId: null }, wrongStudent] };
+    const forms = await this.prisma.form.findMany({ where: { ownerId: owner.id, ...profileFilter } });
     const { rows, ...pageMeta } = applyListQuery(
       forms.map((form) => this.toSummary(form)),
       FORM_LIST_FIELDS,
       listQuery,
       FORM_LIST_DEFAULT_SORTING,
     );
-    return { forms: rows, ...pageMeta };
+    return { forms: rows, ...pageMeta, movedToCommon };
   }
 
   /**

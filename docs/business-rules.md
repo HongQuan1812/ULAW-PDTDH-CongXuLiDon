@@ -29,7 +29,21 @@ tệp này nói luật đó để làm gì và trỏ tới chỗ khai báo. Hai 
 - MSSV, Lớp, Hình thức đào tạo, Ngành, Khóa học hiện tại, Khóa học gốc: lấy từ **database trường** (module `student-directory`), chỉ xem, không sửa trên cổng.
   Khóa gốc khác khóa hiện tại khi sinh viên bảo lưu hoặc học lại khóa sau. Tên và thứ tự các mục: `shared/src/api-contract/profile.ts`.
 - Một email có thể gắn với **nhiều MSSV** (vd học văn bằng 2). Có một **MSSV chính**: mặc định MSSV trùng phần trước @ của email, người dùng đổi được.
-  Chỉ chính người đó hoặc Admin đổi được. MSSV chính là thông tin điền vào file Word khi xuất đơn.
+  Chỉ chính người đó hoặc Admin đổi được.
+- **Mỗi MSSV như một hồ sơ riêng**, cộng một **hồ sơ chung** (đơn không kèm MSSV).
+  - Người có MSSV chọn hồ sơ chung bằng lựa chọn "Không dùng thông tin sinh viên" đầu danh sách MSSV; người không có MSSV thì chỉ có hồ sơ chung.
+  - Trang thông tin cá nhân (Đơn đã nộp, Lịch học) theo hồ sơ đang dùng (nhãn "Đang dùng"). Đơn đã nộp chỉ hiện đơn của hồ sơ đang dùng
+    (hồ sơ chung: đơn không kèm MSSV; không có MSSV thì mọi đơn). Hồ sơ chung không có Lịch học.
+  - Nộp đơn thì lá đơn ghi MSSV chính lúc nộp (hồ sơ chung hoặc không có MSSV thì trống). Đơn nộp bằng hồ sơ nào giữ hồ sơ đó:
+    đổi MSSV chính sau đó không đổi MSSV của đơn cũ, không chọn lại MSSV cho đơn đã nộp.
+  - Xuất file điền MSSV ghi trong lá đơn; đơn không kèm MSSV (hoặc MSSV không tìm thấy trong database trường) thì để trống.
+  - **Database trường không tới được**: bấm Gửi đơn mở hộp "MSSV của đơn": nhập tay MSSV (đúng 13 chữ số) hoặc chọn Không dùng thông tin sinh viên, rồi mới gửi
+    (nộp thay cũng vậy). Máy chủ chỉ nhận MSSV nhập tay khi không đọc được database trường, đọc được thì vẫn ghi MSSV đang dùng.
+    Đơn đã nộp hiện mọi đơn như tài khoản không có MSSV.
+  - **MSSV sai**: đọc được database trường mà MSSV ghi trong đơn không thuộc người nộp (vd nhập tay sai) thì đơn tính vào hồ sơ chung.
+    Chính người nộp mở trang thông tin cá nhân hoặc Đơn đã nộp thì đơn chuyển hẳn về hồ sơ chung (bỏ MSSV), báo lỗi một lần ghi mã các đơn đó,
+    tự chuyển sang "Không dùng thông tin sinh viên" rồi chớp thẻ Đơn đã nộp và dòng các đơn đó. Ở trang khác (vd đang làm đơn) không đổi gì;
+    người khác (vd Admin) xem thì không chuyển.
 - Database trường có MSSV thiếu ngành, khóa hoặc lớp: mục trống ghi "—". Không có MSSV nào (vd cán bộ) thì ẩn cả phần, không báo lỗi.
 - Tra theo **email đăng nhập** trong database trường (SQL Server `CoreUis`, chỉ đọc; bảng, cột: `api/src/student-directory/school-database.json`), không cắt chuỗi email.
   Database trường ghi gì thì hiện đúng như vậy, không ghép thêm mục khác, không tự điền thay (vd khóa gốc trống thì để trống).
@@ -72,7 +86,7 @@ Giao diện ẩn / hiện nút theo quyền; **máy chủ kiểm tra lại mọi
 | Quản lí tài khoản: tạo, sửa thông tin và vai trò | `manageAccounts` | ✗ | ✗ | ✓ |
 | Quản lí loại đơn: tạo, sửa, mở / đóng, xóa | `manageFormTypes` | ✗ | ✓ | ✓ |
 | Cấu hình email | `manageEmail` | ✗ | ✓ | ✓ |
-| Nguồn dữ liệu: xem cấu hình (không có mật khẩu) và tình trạng kết nối database trường | `manageDataSources` | ✗ | ✗ | ✓ |
+| Nguồn dữ liệu: xem tình trạng kết nối database trường (bản thử dev có thêm nút Ngắt kết nối / Kết nối, `dev-school-database-switch`, chỉ trong bộ nhớ, restart backend là nối lại) | `manageDataSources` | ✗ | ✗ | ✓ |
 | Sao lưu: nơi lưu, sao lưu ngay, lịch định kì, lịch sử, tải bản sao lưu về | `manageBackups` | ✗ | ✗ | ✓ |
 | Ngày nghỉ: thêm, sửa, xóa ngày nghỉ (lễ, Tết, nghỉ bù) để tính hạn xử lí | `manageHolidays` | ✗ | ✗ | ✓ |
 
@@ -261,6 +275,7 @@ Hoàn tác, gửi lỗi rồi gỡ mẫu mới hoặc Bỏ thay đổi thì máy
   Chỉ ra file Word; muốn ra PDF cần máy chủ chuyển đổi.
 - Các loại mã (`shared/src/business-rules/exports--tags.ts`):
   - **Mã chung**: thông tin người nộp đơn và thông tin đơn; ngày nộp tách thêm `{ngay}` `{thang}` `{nam}`.
+    MSSV, lớp, khóa, hình thức lấy theo MSSV ghi trong lá đơn; đơn không kèm MSSV thì để trống.
   - **Mã câu hỏi**: ô "Mã dùng trong file Word" của câu hỏi; bỏ trống thì lấy theo nội dung câu hỏi bỏ dấu (`Tệp bảng điểm` → `tep_bang_diem`).
     Mã sai dạng, trùng nhau hoặc trùng mã chung thì không lưu được loại đơn. Đổi tên câu hỏi khi chưa đặt mã riêng thì mã đổi theo.
   - **Câu hỏi dạng bảng**: mã từng cột là mã bảng + tên cột, số thứ tự dòng là `{<mã bảng>_stt}` (vd bảng `ielts` có `{ielts_stt}`, `{ielts_so_hieu}`),

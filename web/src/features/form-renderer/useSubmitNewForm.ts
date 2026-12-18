@@ -1,25 +1,29 @@
 /* Gửi lá đơn mới: đợi tệp vừa chọn tải lên chỗ tạm xong rồi gửi câu trả lời kèm mã tệp tạm. */
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { FormAnswers, FormSummary, FormType } from '@ulaw/shared';
+import type { FormSummary, FormType, SubmitFormRequest } from '@ulaw/shared';
 import { ApiError } from '../../api/client';
 import { submitForm } from '../../api/form';
 import { formTypeDetailKey } from '../../api/form-types';
 import { MY_FORMS_KEY } from '../../api/forms';
+import { studentsKeyOf } from '../../api/profile';
 import { sendWithLocalFiles } from './localFiles';
 
 /**
  * Gửi lá đơn mới của một loại đơn: của mình, hoặc thay cho người khác (Admin).
  * Thành công thì bảng "Đơn đã nộp" (của mình / của người đó) và các bảng đơn của cán bộ tải lại để có đơn mới.
  * Lựa chọn vừa đủ số lượng (409) thì tải lại loại đơn để khóa lựa chọn đó.
+ * Không đọc được database trường (503) thì tải lại thông tin sinh viên: lần gửi sau trang biết để hỏi MSSV nhập tay.
  * @param formType     loại đơn đang nộp
  * @param applicantId  nộp thay: id người nộp đơn; bỏ trống = đơn của mình
- * @returns            kết quả useMutation; gọi mutate({ answers, committed }). data = dòng tóm tắt của đơn mới (có mã đơn)
+ * @returns            kết quả useMutation; gọi mutate({ answers, committed, manualStudentId }) (manualStudentId: xem SubmitFormRequest). data = dòng tóm tắt của đơn mới (có mã đơn)
  */
 export function useSubmitNewForm(formType: FormType, applicantId?: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ answers, committed }: { answers: FormAnswers; committed: boolean }): Promise<FormSummary> =>
-      sendWithLocalFiles(formType.sections, answers, (uploadIds) => submitForm({ formTypeId: formType.id, answers, committed, applicantId, uploadIds })),
+    mutationFn: async ({ answers, committed, manualStudentId }: Pick<SubmitFormRequest, 'answers' | 'committed' | 'manualStudentId'>): Promise<FormSummary> =>
+      sendWithLocalFiles(formType.sections, answers, (uploadIds) =>
+        submitForm({ formTypeId: formType.id, answers, committed, applicantId, uploadIds, manualStudentId }),
+      ),
     onSuccess: () =>
       applicantId
         ? Promise.all([
@@ -29,6 +33,7 @@ export function useSubmitNewForm(formType: FormType, applicantId?: string) {
         : queryClient.invalidateQueries({ queryKey: MY_FORMS_KEY }),
     onError: (error) => {
       if (error instanceof ApiError && error.status === 409) void queryClient.invalidateQueries({ queryKey: formTypeDetailKey(formType.id) });
+      if (error instanceof ApiError && error.status === 503) void queryClient.invalidateQueries({ queryKey: studentsKeyOf(applicantId) });
     },
   });
 }

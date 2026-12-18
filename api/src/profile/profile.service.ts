@@ -69,7 +69,7 @@ export class ProfileService {
    * @returns     theo StudentsResponseSchema
    */
   findStudents(user: User): Promise<StudentsResponse> {
-    return this.studentDirectory.findStudentsResponse(user, user.mainStudentId);
+    return this.studentDirectory.findStudentsResponse(user);
   }
 
   /**
@@ -78,7 +78,7 @@ export class ProfileService {
    * @returns     theo ScheduleResponseSchema
    */
   async findSchedule(user: User): Promise<ScheduleResponse> {
-    return { sessions: await this.studentDirectory.findSchedule(user, user.mainStudentId) };
+    return { sessions: await this.studentDirectory.findSchedule(user) };
   }
 
   /**
@@ -93,14 +93,17 @@ export class ProfileService {
   }
 
   /**
-   * Lưu MSSV chính rồi trả thông tin sinh viên mới.
+   * Lưu MSSV chính (hoặc hồ sơ chung) rồi trả thông tin sinh viên mới.
    * @param user       người dùng
-   * @param studentId  MSSV đã kiểm tra là thuộc người này
+   * @param studentId  MSSV đã kiểm tra là thuộc người này; null = hồ sơ chung (không dùng thông tin sinh viên)
    * @returns          theo StudentsResponseSchema
    */
-  async saveMainStudent(user: User, studentId: string): Promise<StudentsResponse> {
-    await this.prisma.user.update({ where: { id: user.id }, data: { mainStudentId: studentId } });
-    return this.studentDirectory.findStudentsResponse(user, studentId);
+  async saveMainStudent(user: User, studentId: string | null): Promise<StudentsResponse> {
+    const savedUser = await this.prisma.user.update({
+      where: { id: user.id },
+      data: studentId ? { mainStudentId: studentId, usesCommonProfile: false } : { usesCommonProfile: true },
+    });
+    return this.studentDirectory.findStudentsResponse(savedUser);
   }
 
   /**

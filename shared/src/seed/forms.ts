@@ -5,6 +5,7 @@ import { formatFormCode } from '../business-rules';
 import { MAIN_SEED_FORM_TYPE_ID, seedFormTypes } from './form-types';
 import { SAMPLE_SUBJECTS, sampleAnswersFor } from './sample-answers';
 import { cloneSeedValue } from './clone';
+import { STUDENT_DIRECTORY } from './students';
 import { addHours, dateText, twoDigits } from './time';
 
 /** Một dòng lịch sử của đơn mẫu: như FormEvent nhưng người làm, cán bộ nhận chỉ là id. */
@@ -21,6 +22,8 @@ export interface SeedFormEvent {
 /** Lá đơn mẫu: dòng tóm tắt, kèm id người nộp, cán bộ, các mốc thời gian, nội dung và bản chụp loại đơn lúc nộp. */
 export interface SeedForm extends FormSummary {
   ownerId: string;
+  /** MSSV người nộp dùng lúc nộp; null = người nộp không có MSSV (đơn chung) */
+  studentId: string | null;
   /** Lúc ra quyết định gần nhất (Yêu cầu bổ sung / Duyệt / Từ chối; mã {ngay_xu_li} khi xuất file); null = chưa ra quyết định */
   decidedAt: string | null;
   updatedAt: string;
@@ -36,7 +39,7 @@ export interface SeedForm extends FormSummary {
 }
 
 /** Lá đơn mẫu chưa gán cán bộ, chưa có lịch sử. */
-type UnassignedForm = Omit<SeedForm, 'receiverId' | 'handlerId' | 'handlerSince' | 'decidedAt' | 'history'>;
+type UnassignedForm = Omit<SeedForm, 'studentId' | 'receiverId' | 'handlerId' | 'handlerSince' | 'decidedAt' | 'history'>;
 
 /* 3 cán bộ tiếp nhận / xử lí các đơn mẫu. */
 export const SEED_STAFF_IDS = ['cb-1', 'cb-2', 'cb-3'] as const;
@@ -222,7 +225,7 @@ function seedEveryTypeForms(): UnassignedForm[] {
  * @param forms  các đơn chưa gán
  * @returns      các đơn đã gán cán bộ, kèm lúc ra quyết định và lịch sử
  */
-function assignStaff(forms: UnassignedForm[]): SeedForm[] {
+function assignStaff(forms: UnassignedForm[]): Omit<SeedForm, 'studentId'>[] {
   return forms.map((form, i) => {
     // Nộp, sửa đơn (đơn Đã bổ sung thì lần lưu gần nhất là lần bổ sung, dựng ở dưới)
     const history: SeedFormEvent[] = [{ action: 'submit', at: form.submittedAt, actorId: form.ownerId, status: 'nop', note: '', toStaffId: null }];
@@ -257,9 +260,25 @@ function assignStaff(forms: UnassignedForm[]): SeedForm[] {
 }
 
 /**
+ * Gắn MSSV cho các đơn mẫu: người có 2 MSSV thì cứ 3 đơn có 1 đơn nộp bằng MSSV thứ hai, còn lại MSSV đầu; không có MSSV thì null.
+ * @param forms  các đơn chưa gắn MSSV
+ * @returns      các đơn đã gắn MSSV
+ */
+function assignStudentIds(forms: Omit<SeedForm, 'studentId'>[]): SeedForm[] {
+  const formCountByOwner = new Map<string, number>();
+  return forms.map((form) => {
+    const index = formCountByOwner.get(form.ownerId) ?? 0;
+    formCountByOwner.set(form.ownerId, index + 1);
+    const students = STUDENT_DIRECTORY[form.ownerId] ?? [];
+    const student = students.length > 1 && index % 3 === 2 ? students[1] : students[0];
+    return { ...form, studentId: student?.studentId ?? null };
+  });
+}
+
+/**
  * Dựng toàn bộ đơn mẫu.
- * @returns  đơn của sinh viên đăng nhập thử rồi đơn của sinh viên khác, đã gán cán bộ
+ * @returns  đơn của sinh viên đăng nhập thử rồi đơn của sinh viên khác, đã gán cán bộ, đã gắn MSSV
  */
 export function seedForms(): SeedForm[] {
-  return assignStaff([...seedStudentForms(), ...seedOtherStudentForms(), ...seedEveryTypeForms()]);
+  return assignStudentIds(assignStaff([...seedStudentForms(), ...seedOtherStudentForms(), ...seedEveryTypeForms()]));
 }

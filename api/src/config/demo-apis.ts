@@ -20,6 +20,9 @@ export const DEMO_APIS = [
   /** kết nối Google Drive cho nơi lưu sao lưu không qua Google: tài khoản là email gửi kèm (mặc định email người đang đăng nhập),
       không có quyền thật nên sao lưu vào nơi đó báo lỗi trong lịch sử · bản thật: popup sang Google (chưa làm) */
   'dev-google-drive-connect',
+  /** nút Ngắt kết nối / Kết nối database trường ở trang Nguồn dữ liệu, để thử cổng khi database trường lỗi (chỉ trong bộ nhớ, restart là nối lại)
+      · bản thật: không có (501) */
+  'dev-school-database-switch',
 ] as const satisfies readonly `dev-${string}`[];
 export type DemoApi = (typeof DEMO_APIS)[number];
 

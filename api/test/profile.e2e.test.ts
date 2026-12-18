@@ -38,7 +38,7 @@ describe('profile', () => {
     // Trả hồ sơ sv-1 về như seed
     await prisma.user.update({
       where: { id: 'sv-1' },
-      data: { name: 'Nguyễn Minh Anh', birthDate: null, phone: null, cccd: null, completed: false, mainStudentId: null },
+      data: { name: 'Nguyễn Minh Anh', birthDate: null, phone: null, cccd: null, completed: false, mainStudentId: null, usesCommonProfile: false },
     });
     await app.close();
   });
@@ -100,6 +100,22 @@ describe('profile', () => {
 
     const rejected = await request(server()).put('/api/profile/me/main-student').set('Cookie', cookie).send({ studentId: '000' }).expect(422);
     expect(rejected.body.message).toBe(MAIN_STUDENT_MESSAGES[422]);
+  });
+
+  it('PUT /profile/me/main-student null: hồ sơ chung, Đơn đã nộp chỉ đơn không kèm MSSV, Lịch học rỗng; chọn lại MSSV thì về hồ sơ MSSV', async () => {
+    const cookie = await loginAs('nguoiNopDon');
+    const me = (await request(server()).get('/api/auth/me').set('Cookie', cookie).expect(200)).body.user.id as string;
+    const first = StudentsResponseSchema.parse((await request(server()).get('/api/profile/me/students').set('Cookie', cookie)).body).students[0]!.studentId;
+    const common = StudentsResponseSchema.parse((await request(server()).put('/api/profile/me/main-student').set('Cookie', cookie).send({ studentId: null }).expect(200)).body);
+    expect(common.mainStudentId).toBeNull();
+    expect(common.students.length).toBeGreaterThan(0);
+
+    const myForms = MyFormsResponseSchema.parse((await request(server()).get('/api/forms/mine').set('Cookie', cookie).expect(200)).body);
+    expect(myForms.total).toBe(await prisma.form.count({ where: { ownerId: me, studentId: null } }));
+    expect(ScheduleResponseSchema.parse((await request(server()).get('/api/profile/me/schedule').set('Cookie', cookie).expect(200)).body).sessions).toEqual([]);
+
+    const back = StudentsResponseSchema.parse((await request(server()).put('/api/profile/me/main-student').set('Cookie', cookie).send({ studentId: first }).expect(200)).body);
+    expect(back.mainStudentId).toBe(first);
   });
 
   it('PUT /profile/me lưu hồ sơ và trả phiên đã bổ sung thông tin', async () => {

@@ -48,14 +48,14 @@ export class FormsController {
   constructor(private readonly formsService: FormsService) {}
 
   /**
-   * @returns  một trang trong các đơn mình đã nộp
+   * @returns  một trang trong các đơn mình đã nộp bằng MSSV đang dùng; đơn ghi MSSV không thuộc mình thì chuyển về hồ sơ chung
    * @throws   422 tham số trang sai
    */
   @Get(FORMS_ENDPOINTS.mine)
   @RequireLogin()
   @ApiOkResponse({ schema: openApiSchemaOf(MyFormsResponseSchema) })
   mine(@CurrentUser() viewer: User, @Query() queryParams: Record<string, string | undefined>): Promise<MyFormsResponse> {
-    return this.formsService.findFormsOf(viewer.id, readListQueryOrFail(queryParams, FORM_LIST_FIELDS));
+    return this.formsService.findFormsOf(viewer, readListQueryOrFail(queryParams, FORM_LIST_FIELDS), true);
   }
 
   /**

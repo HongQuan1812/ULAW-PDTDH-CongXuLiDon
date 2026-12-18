@@ -287,6 +287,24 @@ describe('exports', () => {
     expect(text).not.toMatch(/\{[#/]?[a-z_]+\}/);
   });
 
+  it('xuất đơn: điền MSSV ghi trong lá đơn lúc nộp, đổi MSSV đang dùng sau đó không đổi', async () => {
+    const cookie = await loginAs('nguoiNopDon');
+    const exportOwnForm = async () =>
+      documentText(
+        (await request(server()).post(`/api${formExportPath(OWN_FORM_CODE)}`).set('Cookie', cookie).send({ templateId: SEED_EXPORT_TEMPLATE.id }).buffer(true).parse(binaryParser).expect(200))
+          .body as Buffer,
+      );
+    const { studentId } = await prisma.form.findUniqueOrThrow({ where: { code: OWN_FORM_CODE } });
+    const otherStudentId = (await prisma.studentInfo.findFirstOrThrow({ where: { userId: 'sv-1', studentId: { not: studentId! } } })).studentId;
+    expect(await exportOwnForm()).toContain(studentId);
+
+    await prisma.user.update({ where: { id: 'sv-1' }, data: { mainStudentId: otherStudentId } });
+    const text = await exportOwnForm();
+    await prisma.user.update({ where: { id: 'sv-1' }, data: { mainStudentId: null } });
+    expect(text).toContain(studentId);
+    expect(text).not.toContain(otherStudentId);
+  });
+
   it('xuất đơn: đơn người khác 404 với người nộp đơn, cán bộ xem mọi đơn thì xuất được', async () => {
     const exportOther = (cookie: string, templateId: string = SEED_EXPORT_TEMPLATE.id) =>
       request(server()).post(`/api${formExportPath(OTHER_FORM_CODE)}`).set('Cookie', cookie).send({ templateId });

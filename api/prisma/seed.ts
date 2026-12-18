@@ -159,6 +159,7 @@ async function seedAll(prisma: PrismaClient): Promise<void> {
     data: forms.map((form) => ({
       code: form.code,
       ownerId: form.ownerId,
+      studentId: form.studentId,
       formTypeId: form.formTypeId,
       formTypeVersion: parseFormCode(form.code).version,
       status: form.status,

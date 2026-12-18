@@ -6,6 +6,7 @@ import { DEADLINE_STATES, DEADLINE_STATE_LABEL, FORM_STATUSES, FORM_STATUS_LABEL
 import type { TableField } from '../business-rules/lists--query';
 import { ListPageMetaSchema } from './common';
 import { FormSummarySchema, StaffRefSchema, type FormSummary } from './form';
+import { COMMON_PROFILE_LABEL } from './profile';
 
 /* ---------- Đường dẫn (phần sau /api) ---------- */
 
@@ -29,7 +30,11 @@ export const FORMS_ENDPOINTS = {
 /* ---------- Dữ liệu gửi / nhận ---------- */
 
 /** Trả về từ GET /forms/mine (và GET /profile/:userId/forms): một trang đơn, kèm tổng số đơn khớp và lựa chọn lọc. */
-export const MyFormsResponseSchema = ListPageMetaSchema.extend({ forms: z.array(FormSummarySchema) });
+export const MyFormsResponseSchema = ListPageMetaSchema.extend({
+  forms: z.array(FormSummarySchema),
+  /** Mã các đơn vừa chuyển về hồ sơ chung trong lần gọi này vì ghi MSSV không thuộc người nộp (chỉ GET /forms/mine); thường [] */
+  movedToCommon: z.array(z.string()),
+});
 export type MyFormsResponse = z.infer<typeof MyFormsResponseSchema>;
 
 /** Tình trạng hạn xử lí của đơn (cột Tình trạng hạn), máy chủ tính lúc trả trang (formDeadline). */
@@ -207,4 +212,7 @@ export const FORMS_MESSAGES = {
   listForbidden: 'Bạn không có quyền xem tất cả đơn.',
   /** GET /forms/stats khi vai trò không được xem mọi đơn (không có quyền viewAll) */
   statsForbidden: 'Bạn không có quyền xem thống kê đơn.',
+  /** GET /forms/mine vừa chuyển đơn ghi MSSV không thuộc mình về hồ sơ chung */
+  movedToCommon: (codes: readonly string[]) =>
+    `Đơn ${codes.join(', ')} ghi MSSV không thuộc tài khoản của bạn nên đã chuyển về "${COMMON_PROFILE_LABEL}".`,
 } as const;

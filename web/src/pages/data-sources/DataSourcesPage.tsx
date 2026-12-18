@@ -1,10 +1,14 @@
 /* Trang Nguồn dữ liệu (#/cau-hinh/nguon-du-lieu, vai trò có quyền manageDataSources: Admin).
-   Các nguồn dữ liệu bên ngoài cổng đọc tới, chỉ xem. Trước mắt có database trường: cấu hình kết nối (không có mật khẩu),
-   đang kết nối được không, mất bao lâu. Máy chủ thử kết nối mỗi lần tải, nút ↻ là kiểm tra lại. */
+   Các nguồn dữ liệu bên ngoài cổng đọc tới, chỉ xem. Trước mắt có database trường: đang kết nối được không, mất bao lâu.
+   Máy chủ thử kết nối mỗi lần tải, nút ↻ là kiểm tra lại. Bản thử (dev) có thêm nút Ngắt kết nối / Kết nối ở góc dưới bên phải thẻ. */
 import { DATA_SOURCE_MESSAGES, type SchoolDatabaseStatus } from '@ulaw/shared';
-import { useDataSources } from '../../api/data-sources';
+import { useDataSources, useSwitchSchoolDatabase } from '../../api/data-sources';
+import { ApiError } from '../../api/client';
+import { Button } from '../../components/Button';
 import { LoadError, loadErrorMessage } from '../../components/LoadError';
 import { RefreshButton } from '../../components/RefreshButton';
+import { useToast } from '../../components/Toast';
+import { SHOW_DEMO } from '../../lib/env';
 import { formatDateTime } from '../../lib/format';
 import { BackToSettings } from '../settings/BackToSettings';
 import profileStyles from '../profile/ProfilePage.module.css';
@@ -42,7 +46,8 @@ export function DataSourcesPage() {
 }
 
 /**
- * Thẻ Database trường: nhãn kết nối và nút kiểm tra lại, lí do chưa kết nối được, cấu hình đang dùng.
+ * Thẻ Database trường: nhãn kết nối và nút kiểm tra lại, lí do chưa kết nối được, thời gian phản hồi, lúc kiểm tra;
+ * bản thử (dev) có nút Ngắt kết nối (đỏ) / Kết nối ở góc dưới bên phải.
  * @param status            cấu hình và kết quả thử kết nối
  * @param dataSourcesQuery  kết quả useDataSources, cho nút ↻ kiểm tra lại
  * @returns                 thẻ
@@ -50,11 +55,8 @@ export function DataSourcesPage() {
 function SchoolDatabaseCard({ status, dataSourcesQuery }: { status: SchoolDatabaseStatus; dataSourcesQuery: ReturnType<typeof useDataSources> }) {
   const checking = dataSourcesQuery.isFetching;
 
-  // Các dòng cấu hình; chưa cấu hình thì ghi "Chưa cấu hình"
+  // Kết quả lần thử kết nối
   const rows: { label: string; text: string }[] = [
-    { label: 'Máy chủ', text: status.host ? `${status.host}:${status.port}` : 'Chưa cấu hình' },
-    { label: 'Database', text: status.database },
-    { label: 'Tài khoản', text: status.user ?? 'Chưa cấu hình' },
     { label: 'Thời gian phản hồi', text: status.latencyMs === null ? '—' : `${status.latencyMs} ms` },
     { label: 'Kiểm tra lúc', text: formatDateTime(status.checkedAt) },
   ];
@@ -97,6 +99,40 @@ function SchoolDatabaseCard({ status, dataSourcesQuery }: { status: SchoolDataba
           </div>
         ))}
       </dl>
+
+      {/* JUST FOR DEMO: START · dev-school-database-switch: nút Ngắt kết nối / Kết nối để thử cổng khi database trường lỗi. Bản thật: không có */}
+      {SHOW_DEMO && <SchoolDatabaseSwitch switchedOff={status.problem === 'switchedOff'} />}
+      {/* JUST FOR DEMO: END */}
     </section>
   );
 }
+
+/* JUST FOR DEMO: START · dev-school-database-switch: nút Ngắt kết nối / Kết nối database trường. Bản thật: không có */
+/**
+ * Nút ở góc dưới bên phải thẻ: đang nối thì nút chữ đỏ Ngắt kết nối, đã ngắt thì nút xanh Kết nối. Xong thì toast báo.
+ * @param switchedOff  đã bấm Ngắt kết nối chưa
+ * @returns            hàng nút
+ */
+function SchoolDatabaseSwitch({ switchedOff }: { switchedOff: boolean }) {
+  const switchSchoolDatabase = useSwitchSchoolDatabase();
+  const toast = useToast();
+
+  /** Bấm nút: đổi kết nối, báo kết quả hoặc lỗi. */
+  const toggle = async () => {
+    try {
+      await switchSchoolDatabase.mutateAsync({ connected: switchedOff });
+      toast(DATA_SOURCE_MESSAGES.switched(switchedOff), 'success');
+    } catch (error) {
+      toast(error instanceof ApiError ? error.message : 'Không đổi được kết nối.', 'error');
+    }
+  };
+
+  return (
+    <div className={styles.cardFoot}>
+      <Button variant={switchedOff ? 'primary' : 'danger'} onClick={() => void toggle()} disabled={switchSchoolDatabase.isPending}>
+        {switchSchoolDatabase.isPending ? 'Đang đổi…' : switchedOff ? 'Kết nối' : 'Ngắt kết nối'}
+      </Button>
+    </div>
+  );
+}
+/* JUST FOR DEMO: END */

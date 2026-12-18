@@ -6,6 +6,19 @@ Các giai đoạn, việc đã xong (✓) đã bỏ khỏi đây; chi tiết xem
 
 Trang Lịch học trong hồ sơ, lịch tuần / tháng / năm chép từ QLCV, lọc theo học kỳ, môn…; thẻ trên trang hồ sơ hiện buổi học hôm nay. Chỉ chính sinh viên xem, chưa có lịch thi. Luật: `docs/business-rules.md` mục Lịch học. Chờ cậu xem rồi mới commit.
 
+## Hồ sơ theo MSSV (xong, nhánh `lich-hoc`)
+
+Mỗi MSSV một hồ sơ, cộng hồ sơ chung (đơn không kèm MSSV). Lá đơn ghi MSSV lúc nộp; Đơn đã nộp theo hồ sơ đang dùng; xuất Word theo MSSV của đơn.
+Mỗi bước xong thì cậu xem, cho phép mới commit.
+
+| # | Bước | Gồm | |
+|---|---|---|---|
+| 1 | Hồ sơ chung | "Không dùng thông tin sinh viên" đầu danh sách MSSV (cột `User.usesCommonProfile`) · Đơn đã nộp: đơn không kèm MSSV · ẩn thẻ Lịch học · đơn mới không kèm MSSV | ✓ |
+| 2 | Nộp khi mất kết nối | không đọc được database trường: bấm Gửi đơn mở hộp "MSSV của đơn" (`ManualStudentDialog`), nhập tay MSSV (13 chữ số) hoặc không dùng thông tin sinh viên · `SubmitFormRequest.manualStudentId`, máy chủ chỉ nhận khi đó · gửi lỗi 503 thì tải lại thông tin sinh viên, lần sau hỏi | ✓ |
+| 3 | MSSV sai về hồ sơ chung | đọc được database trường: đơn ghi MSSV không thuộc người nộp tính vào hồ sơ chung (`findFormsOf`) · chính người nộp tải Đơn đã nộp (`GET /forms/mine`) thì bỏ hẳn MSSV, trả mã đơn trong `movedToCommon` · trang thông tin cá nhân, Đơn đã nộp (`useMovedToCommonNotice`): báo lỗi một lần, chuyển sang "Không dùng thông tin sinh viên", chớp thẻ Đơn đã nộp và dòng đơn · không chọn lại MSSV | ✓ |
+| 4 | Xuất file | đơn không kèm MSSV (hoặc MSSV không tìm thấy) thì để trống MSSV, không hỏi chọn MSSV (đơn nộp bằng hồ sơ nào giữ hồ sơ đó); đã đúng sẵn từ bước 1 | ✓ |
+| 5 | Tài liệu | `docs/business-rules.md`: mục Thông tin sinh viên chia ý (hồ sơ, nộp, xuất file, mất kết nối, MSSV sai), mục Mẫu xuất đơn ghi mã MSSV theo lá đơn · `plan.md` | ✓ |
+
 ## Tải tệp trước (Optimistic Upload) và nháy (đang làm)
 
 Làm như QLCV (commit `fec4ef4`, `9dc99f2`, `dc271bf`, `lib/flash.ts`).

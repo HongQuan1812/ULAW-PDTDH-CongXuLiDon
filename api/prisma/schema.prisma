@@ -58,6 +58,8 @@ model User {
   completed     Boolean  @default(true)
   // MSSV chính người dùng chọn; null = dùng MSSV đầu tiên
   mainStudentId String?
+  // Đang dùng hồ sơ chung (chọn "Không dùng thông tin sinh viên"): Đơn đã nộp hiện đơn không kèm MSSV, đơn mới nộp không kèm MSSV
+  usesCommonProfile Boolean @default(false)
   createdAt     DateTime @default(now()) @db.Timestamptz(3)
 
   students          StudentInfo[]
@@ -145,6 +147,8 @@ model Form {
   code             String     @id
   ownerId          String
   owner            User       @relation("FormOwner", fields: [ownerId], references: [id])
+  // MSSV đang dùng của người nộp lúc nộp (mỗi MSSV như một hồ sơ riêng); null = người nộp không có MSSV
+  studentId        String?
   formTypeId       String
   formType         FormType   @relation(fields: [formTypeId], references: [id])
   formTypeVersion  Int

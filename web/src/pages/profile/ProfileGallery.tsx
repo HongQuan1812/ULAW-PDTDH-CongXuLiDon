@@ -8,9 +8,11 @@ import { DEADLINE_STATES, DEADLINE_STATE_LABEL, FORM_STATUSES, FORM_STATUS_LABEL
 import { DEADLINE_STATE_FILTERS, FORM_STATUS_FILTERS } from '../../api/forms';
 import { useListCounts, type ListSource } from '../../api/lists';
 import { Icon } from '../../app/pageIcons';
+import { FLASH_CLASS, useFlashing } from '../../lib/flash';
 import {
   PROFILE_SUBPAGE_LABEL,
   profileSubpagePath,
+  profileTileFlashKey,
   readPreviousPageLabel,
   type ProfileSubpage,
   type ReturnState,
@@ -66,24 +68,39 @@ export function ProfileGallery({ profilePath, profileLabel, tiles }: { profilePa
   return (
     <nav className={styles.gallery} aria-label="Các mục của trang thông tin">
       {/* nút trong thẻ đặt cạnh link (không lồng nút trong link), đè lên góc phải trên của thẻ */}
-      {tiles.map(({ subpage, total, body, action }) => (
-        <div key={subpage} className={styles.galleryTile}>
-          <Link
-            to={profileSubpagePath(profilePath, subpage)}
-            state={{ previousPageLabel: profileLabel } satisfies ReturnState}
-            className={styles.galleryCard}
-          >
-            <span className={styles.galleryHead}>
-              <span className={styles.galleryIcon}>{PROFILE_SUBPAGE_ICON[subpage]}</span>
-              <strong className={styles.galleryName}>{PROFILE_SUBPAGE_LABEL[subpage]}</strong>
-              <span className={styles.galleryTotal}>{total}</span>
-            </span>
-            {body}
-          </Link>
-          {action && <div className={styles.galleryAction}>{action}</div>}
-        </div>
+      {tiles.map((tile) => (
+        <GalleryTile key={tile.subpage} tile={tile} profilePath={profilePath} profileLabel={profileLabel} />
       ))}
     </nav>
+  );
+}
+
+/**
+ * Một thẻ của lưới: link tới trang con, nút ở góc phải trên (nếu có); chớp khi có flash([profileTileFlashKey(trang con)]).
+ * @param tile          thẻ
+ * @param profilePath   đường dẫn trang thông tin
+ * @param profileLabel  tên trang thông tin, cho nút "‹ Quay lại …" ở trang con
+ * @returns             thẻ
+ */
+function GalleryTile({ tile, profilePath, profileLabel }: { tile: ProfileGalleryTile; profilePath: string; profileLabel: string }) {
+  const { subpage, total, body, action } = tile;
+  const flashing = useFlashing(profileTileFlashKey(subpage));
+  return (
+    <div className={styles.galleryTile}>
+      <Link
+        to={profileSubpagePath(profilePath, subpage)}
+        state={{ previousPageLabel: profileLabel } satisfies ReturnState}
+        className={`${styles.galleryCard} ${flashing ? FLASH_CLASS : ''}`}
+      >
+        <span className={styles.galleryHead}>
+          <span className={styles.galleryIcon}>{PROFILE_SUBPAGE_ICON[subpage]}</span>
+          <strong className={styles.galleryName}>{PROFILE_SUBPAGE_LABEL[subpage]}</strong>
+          <span className={styles.galleryTotal}>{total}</span>
+        </span>
+        {body}
+      </Link>
+      {action && <div className={styles.galleryAction}>{action}</div>}
+    </div>
   );
 }
 

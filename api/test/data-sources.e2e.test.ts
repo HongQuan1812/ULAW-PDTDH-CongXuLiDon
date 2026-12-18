@@ -3,7 +3,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import { DATA_SOURCE_ENDPOINTS, DATA_SOURCE_MESSAGES, DataSourcesResponseSchema, type RoleId } from '@ulaw/shared';
+import { DATA_SOURCE_ENDPOINTS, DATA_SOURCE_MESSAGES, DataSourcesResponseSchema, SCHEDULE_MESSAGES, STUDENTS_MESSAGES, type RoleId } from '@ulaw/shared';
 import { createTestApp } from './create-test-app';
 
 describe('data-sources', () => {
@@ -50,5 +50,26 @@ describe('data-sources', () => {
 
     const password = process.env['SCHOOL_DB_PASSWORD'];
     if (password) expect(JSON.stringify(response.body)).not.toContain(password);
+  });
+
+  it('Ngắt kết nối (bản giả): thông tin sinh viên, lịch học báo 503; nối lại thì đọc được; người không có quyền thì 403', async () => {
+    const admin = await loginAs('admin');
+    const student = await loginAs('nguoiNopDon');
+    const switchUrl = `/api${DATA_SOURCE_ENDPOINTS.schoolDatabaseSwitch}`;
+    await request(server()).put(switchUrl).set('Cookie', student).send({ connected: false }).expect(403);
+    await request(server()).put(switchUrl).set('Cookie', admin).send({ connected: 'no' }).expect(422);
+
+    try {
+      // Ngắt: trang Nguồn dữ liệu báo đã ngắt, thông tin sinh viên và lịch học báo lỗi như database trường lỗi
+      const off = DataSourcesResponseSchema.parse((await request(server()).put(switchUrl).set('Cookie', admin).send({ connected: false }).expect(200)).body);
+      expect(off.schoolDatabase).toMatchObject({ connected: false, problem: 'switchedOff', latencyMs: null });
+      expect((await request(server()).get('/api/profile/me/students').set('Cookie', student).expect(503)).body.message).toBe(STUDENTS_MESSAGES[503]);
+      expect((await request(server()).get('/api/profile/me/schedule').set('Cookie', student).expect(503)).body.message).toBe(SCHEDULE_MESSAGES[503]);
+    } finally {
+      // Nối lại: đọc được như cũ
+      const on = DataSourcesResponseSchema.parse((await request(server()).put(switchUrl).set('Cookie', admin).send({ connected: true }).expect(200)).body);
+      expect(on.schoolDatabase.problem).not.toBe('switchedOff');
+    }
+    await request(server()).get('/api/profile/me/students').set('Cookie', student).expect(200);
   });
 });

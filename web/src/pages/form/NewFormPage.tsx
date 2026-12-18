@@ -7,7 +7,8 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useNavigationType, useParams } from 'react-router';
 import { FORM_MESSAGES, type FormTypeForSubmit } from '@ulaw/shared';
 import { useFormType } from '../../api/form-types';
-import { useMyProfile, usePersonProfile } from '../../api/profile';
+import { ApiError } from '../../api/client';
+import { useMyProfile, usePersonProfile, useStudentsOf } from '../../api/profile';
 import { PAGE_PATH, PROFILE_SUBPAGE_LABEL, personProfilePath, profileSubpagePath, type ReturnState } from '../../app/paths';
 import { Button } from '../../components/Button';
 import { LoadError, loadErrorMessage } from '../../components/LoadError';
@@ -25,6 +26,7 @@ import { cancelUploads, startUploads, useReleaseDroppedUploads } from '../../fea
 import { useMountedRef } from '../../lib/useMountedRef';
 import { SHOW_DEMO } from '../../lib/env';
 import { FormInfoPanel, FormInfoPanelToggle, FormInfoSection, INFO_SECTION_STORAGE_KEY, useFormInfoPanel } from './FormInfoPanel';
+import { ManualStudentDialog } from './ManualStudentDialog';
 import styles from './FormPage.module.css';
 import { SubmitBar, checkBeforeSending, useCommitment } from './SubmitBar';
 import { useLeavePage } from './useLeavePage';
@@ -76,6 +78,7 @@ export function NewFormPage() {
 /**
  * Lá đơn mới: tiêu đề, các phần câu hỏi, khung "Thông tin đơn", hàng nút có ô cam đoan.
  * Bấm Gửi đơn: kiểm tra mọi câu và ô cam đoan; lỗi thì báo dưới từng câu và bằng toast, đưa con trỏ tới chỗ lỗi đầu tiên.
+ * Không đọc được database trường (không biết MSSV đang dùng của người nộp đơn) thì hỏi MSSV nhập tay hoặc không dùng thông tin sinh viên trước.
  * Hợp lệ thì chờ 10 giây (Hoàn tác được, hai nút khóa) rồi gửi lên máy chủ; xong thì bỏ nháp, báo mã đơn mới và rời trang
  * (đã sang trang khác trong lúc chờ thì chỉ báo).
  * Quay lại trang này bằng nút Quay lại / Back (vd từ "Xem hồ sơ ›") thì giữ câu đã điền; mở bằng "Nộp đơn mới" thì đơn trống.
@@ -101,6 +104,9 @@ function NewForm({
   const submitNewForm = useSubmitNewForm(formType, applicantId);
   const undoable = useUndoable();
   const applicantQuery = usePersonProfile(applicantId ?? '', !!applicantId);
+  const studentsQuery = useStudentsOf(applicantId);
+  const schoolDown = studentsQuery.error instanceof ApiError && studentsQuery.error.status === 503;
+  const [askingStudent, setAskingStudent] = useState(false);
   const infoPanel = useFormInfoPanel();
   const navigationType = useNavigationType();
   const draftKey = applicantId ? `${formType.id}@${applicantId}` : formType.id;
@@ -121,12 +127,23 @@ function NewForm({
   useEffect(() => keepNewFormDraft(draftKey, { answers, committed }), [draftKey, answers, committed]);
 
   /**
-   * Bấm Gửi đơn. Còn lỗi thì báo (xem checkBeforeSending); hợp lệ thì chờ 10 giây rồi gửi (đang chờ / đang gửi thì bỏ qua lần bấm thêm).
+   * Bấm Gửi đơn. Còn lỗi thì báo (xem checkBeforeSending); hợp lệ thì gửi (đang chờ / đang gửi thì bỏ qua lần bấm thêm);
+   * không đọc được database trường thì mở hộp hỏi MSSV, chọn xong mới gửi.
    * @param event  sự kiện gửi form (chặn để trang không tải lại)
    */
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (busy || !checkBeforeSending(validate, commitment, toast)) return;
+    if (schoolDown) setAskingStudent(true);
+    else send(undefined);
+  };
+
+  /**
+   * Chờ 10 giây rồi gửi đơn.
+   * @param manualStudentId  MSSV nhập tay, null = không dùng thông tin sinh viên, undefined = MSSV đang dùng (đọc được database trường)
+   */
+  const send = (manualStudentId: string | null | undefined) => {
+    setAskingStudent(false);
 
     // Hợp lệ: tệp vừa chọn tải lên chỗ tạm ngay, song song 10 giây chờ; hết giờ gửi đơn, xong thì bỏ nháp, rời trang, báo mã đơn (nộp thay thì kèm tên người nộp đơn).
     // Hoàn tác: bỏ tệp đang tải, đã tải
@@ -135,7 +152,7 @@ function NewForm({
       key: undoKey,
       message: `Gửi đơn ${formType.name}`,
       perform: async () => {
-        const newForm = await submitNewForm.mutateAsync({ answers, committed });
+        const newForm = await submitNewForm.mutateAsync({ answers, committed, manualStudentId });
         discardNewFormDraft(draftKey);
         if (mountedRef.current) onSubmitted();
         toast(applicantName ? FORM_MESSAGES.submittedFor(newForm.code, applicantName) : FORM_MESSAGES.submitted(newForm.code), 'success');
@@ -197,6 +214,8 @@ function NewForm({
           )}
         </FormInfoPanel>
       </div>
+
+      <ManualStudentDialog open={askingStudent} onClose={() => setAskingStudent(false)} onConfirm={send} />
     </form>
   );
 }

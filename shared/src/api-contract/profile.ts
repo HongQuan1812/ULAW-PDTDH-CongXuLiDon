@@ -15,7 +15,8 @@ export const PROFILE_ENDPOINTS = {
   /** GET → StudentsResponse: các MSSV của mình, lấy từ database trường. Tách khỏi /profile/me để database trường lỗi
       thì chỉ phần thông tin sinh viên báo lỗi, hồ sơ vẫn hiện. Database trường lỗi thì 503 */
   myStudents: '/profile/me/students',
-  /** PUT SetMainStudentRequest → StudentsResponse: chọn MSSV chính (hiện trên trang thông tin, điền vào file Word khi xuất đơn) */
+  /** PUT SetMainStudentRequest → StudentsResponse: chọn MSSV chính (MSSV đang dùng: Đơn đã nộp, Lịch học theo MSSV này; đơn mới nộp bằng MSSV này),
+      hoặc hồ sơ chung (không dùng thông tin sinh viên) */
   myMainStudent: '/profile/me/main-student',
   /** GET → Profile: hồ sơ của người khác (CCCD đã che), chỉ xem. Cần quyền viewApplicant; không có người dùng thì 404.
       Đặt sau /profile/me để 'me' không bị hiểu là id người dùng */
@@ -153,14 +154,15 @@ export const StudentsResponseSchema = z.object({
    * [] = không phải sinh viên, hoặc database trường không có MSSV nào của email này.
    */
   students: z.array(StudentInfoSchema),
-  /** MSSV chính, luôn là một MSSV trong `students` (chưa chọn thì máy chủ trả MSSV đầu); null khi `students` rỗng */
+  /** MSSV chính, luôn là một MSSV trong `students` (chưa chọn thì máy chủ trả MSSV đầu);
+      null khi `students` rỗng, hoặc đang dùng hồ sơ chung (chọn "Không dùng thông tin sinh viên") */
   mainStudentId: z.string().nullable(),
 });
 export type StudentsResponse = z.infer<typeof StudentsResponseSchema>;
 
 /** Body của PUT /profile/me/main-student và /profile/:userId/main-student: MSSV muốn dùng làm MSSV chính,
-    phải thuộc email của người được chọn. */
-export const SetMainStudentRequestSchema = z.object({ studentId: z.string().trim().min(1) });
+    phải thuộc email của người được chọn; null = hồ sơ chung (không dùng thông tin sinh viên). */
+export const SetMainStudentRequestSchema = z.object({ studentId: z.string().trim().min(1).nullable() });
 export type SetMainStudentRequest = z.infer<typeof SetMainStudentRequestSchema>;
 
 /** Body trả về từ GET /profile/me/cccd. */
@@ -194,9 +196,12 @@ export const STUDENTS_MESSAGES = {
   503: 'Chưa lấy được thông tin sinh viên từ hệ thống của trường.',
 } as const;
 
+/** Tên lựa chọn hồ sơ chung ở chỗ chọn MSSV: đơn nộp không kèm MSSV. */
+export const COMMON_PROFILE_LABEL = 'Không dùng thông tin sinh viên';
+
 /** Câu thông báo của PUT /profile/me/main-student và /profile/:userId/main-student. */
 export const MAIN_STUDENT_MESSAGES = {
-  200: (studentId: string) => `Đã chọn MSSV ${studentId} làm thông tin chính`,
+  200: (studentId: string | null) => (studentId ? `Đã chọn MSSV ${studentId} làm thông tin chính` : `Đã chọn ${COMMON_PROFILE_LABEL}`),
   /** /profile/:userId/main-student khi không có quyền editApplicant */
   403: 'Bạn không có quyền đổi MSSV chính của người khác.',
   /** /profile/me/main-student: MSSV gửi lên không thuộc email của mình */

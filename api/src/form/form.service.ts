@@ -37,6 +37,7 @@ import { FileStorageService } from '../files/file-storage.service';
 import { TempUploadsService, claimTempUpload } from '../files/temp-uploads.service';
 import { FormTypesService } from '../form-types/form-types.service';
 import { HolidaysService } from '../holidays/holidays.service';
+import { StudentDirectoryService } from '../student-directory/student-directory.service';
 import type { Prisma, Form, FormEvent as FormEventRow, TempUpload, User } from '../generated/prisma/client';
 import { assertOptionSlotsFree, countOptionUsage, type FormTypeVersionRef } from '../form-types/option-usage';
 import { deleteFormRows } from './delete-forms';
@@ -83,6 +84,7 @@ export class FormService {
     private readonly formTypes: FormTypesService,
     private readonly formEmail: FormEmailService,
     private readonly holidays: HolidaysService,
+    private readonly studentDirectory: StudentDirectoryService,
   ) {}
 
   /**
@@ -221,22 +223,37 @@ export class FormService {
   }
 
   /**
-   * Nộp đơn mới: kiểm tra hết, rồi sinh mã đơn, lưu đơn, bản chụp cấu trúc loại đơn, tệp và dòng lịch sử trong một transaction.
+   * MSSV ghi vào đơn mới: MSSV đang dùng của người nộp đơn. Không đọc được database trường thì lấy MSSV nhập tay
+   * (hoặc null = không kèm MSSV); không gửi kèm thì báo lỗi để người nộp chọn.
+   * @param owner            người nộp đơn
+   * @param manualStudentId  MSSV nhập tay, null = không kèm MSSV, undefined = không gửi
+   * @returns                MSSV của đơn, null = không kèm MSSV
+   * @throws                 503 không đọc được database trường mà không gửi manualStudentId
+   */
+  private async studentOfNewForm(owner: User, manualStudentId: string | null | undefined): Promise<string | null> {
+    return this.studentDirectory.findMainStudentId(owner).catch((error: unknown) => {
+      if (error instanceof ApiException && error.getStatus() === 503 && manualStudentId !== undefined) return manualStudentId;
+      throw error;
+    });
+  }
+
+  /**
+   * Nộp đơn mới: kiểm tra hết, rồi sinh mã đơn, lưu đơn (kèm MSSV đang dùng của người nộp), bản chụp cấu trúc loại đơn, tệp và dòng lịch sử trong một transaction.
    * Sai một chỗ thì không lưu gì (tệp tạm còn nguyên, gửi lại được). Lưu xong thì gửi thư báo đã nhận đơn (không chờ).
    * @param submitter  người đang đăng nhập (cần quyền submit; nộp thay cần submitForApplicant)
    * @param readSubmission  đọc body (gọi sau khi kiểm tra quyền)
    * @returns          dòng tóm tắt của đơn mới
    * @throws           403 thiếu quyền · 404 không có người nộp / loại đơn không nhận đơn · 422 câu trả lời hoặc tệp sai
+   *                   · 503 không đọc được database trường mà không gửi kèm MSSV nhập tay (manualStudentId)
    */
   async submit(submitter: User, readSubmission: ReadSubmission<SubmitFormRequest>): Promise<FormSummary> {
     // Quyền: nộp đơn; rồi mới đọc body (sai thì 422); nộp thay thì người đó phải có
     if (!can(submitter.role, 'submit')) throw new ApiException(403, FORM_MESSAGES.submitForbidden);
     const request = readSubmission();
     const ownerId = request.applicantId ?? submitter.id;
-    if (ownerId !== submitter.id) {
-      if (!can(submitter.role, 'submitForApplicant')) throw new ApiException(403, FORM_MESSAGES.submitForApplicantForbidden);
-      if (!(await this.prisma.user.findUnique({ where: { id: ownerId }, select: { id: true } }))) throw new ApiException(404, FORM_MESSAGES.applicantNotFound);
-    }
+    if (ownerId !== submitter.id && !can(submitter.role, 'submitForApplicant')) throw new ApiException(403, FORM_MESSAGES.submitForApplicantForbidden);
+    const owner = ownerId === submitter.id ? submitter : await this.prisma.user.findUnique({ where: { id: ownerId } });
+    if (!owner) throw new ApiException(404, FORM_MESSAGES.applicantNotFound);
 
     // Loại đơn phải đang mở; câu trả lời, ô cam đoan, tệp phải hợp lệ
     const formType = await this.formTypes.findOpenDetail(request.formTypeId).catch((error: unknown) => {
@@ -247,6 +264,7 @@ export class FormService {
 
     // Đúng hết: lưu đơn, gắn tệp tạm thành tệp của đơn
     const { refs, rows } = this.newFormFiles(temps);
+    const studentId = await this.studentOfNewForm(owner, request.manualStudentId);
     const summary = await this.prisma.$transaction(async (transaction) => {
       // Lựa chọn có giới hạn còn chỗ (khóa theo phiên bản, đếm lại trong transaction); rồi mới cấp mã đơn
       await assertOptionSlotsFree(transaction, { formTypeId: formType.id, version: formType.version, sections: formType.sections }, request.answers, null);
@@ -256,6 +274,7 @@ export class FormService {
         data: {
           code,
           ownerId,
+          studentId,
           formTypeId: formType.id,
           formTypeVersion: formType.version,
           status: 'nop',

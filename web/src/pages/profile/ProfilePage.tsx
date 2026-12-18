@@ -4,6 +4,7 @@ import { useCallback, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import type { UseMutationResult, UseQueryResult } from '@tanstack/react-query';
 import {
+  COMMON_PROFILE_LABEL,
   MAIN_STUDENT_MESSAGES,
   STUDENT_INFO_LABELS,
   type Profile,
@@ -26,6 +27,7 @@ import { HANDLED_FORMS_SOURCE, MY_FORMS_SOURCE } from '../../api/forms';
 import { FormInfoSection, PanelSection, PanelSheet } from '../form/FormInfoPanel';
 import { DEADLINE_STATE_PARTS, FORM_STATUS_PARTS, FormBreakdown, FormTotal, ProfileGallery } from './ProfileGallery';
 import { NewFormButton } from './NewFormButton';
+import { useMovedToCommonNotice } from './useMovedToCommonNotice';
 import { ScheduleTodayBody, ScheduleTodayTotal } from './ScheduleToday';
 import styles from './ProfilePage.module.css';
 import { BackButton } from '../../components/BackButton';
@@ -37,16 +39,18 @@ const LOAD_FAILED_TEXT = 'Không tải được thông tin cá nhân.';
  * Tải hồ sơ của mình rồi vẽ trang. Các bảng đơn tải riêng, không chờ hồ sơ.
  * Đã có hồ sơ thì luôn hiện hồ sơ, kể cả khi lần tải lại sau đó bị lỗi (lỗi đó báo bằng toast).
  * @returns  giao diện trang: thẻ thông tin (đang tải / lỗi / thông tin), lưới thẻ: Đơn đã nộp,
- *           Đơn phụ trách nếu vai trò có quyền decide, Lịch học nếu có MSSV;
- *           mở từ trang đơn ("Xem hồ sơ ›") thì có thêm nút "‹ Quay lại đơn đang soạn" ở đầu trang
+ *           Đơn phụ trách nếu vai trò có quyền decide, Lịch học nếu đang dùng một MSSV (không có ở hồ sơ chung);
+ *           mở từ trang đơn ("Xem hồ sơ ›") thì có thêm nút "‹ Quay lại đơn đang soạn" ở đầu trang;
+ *           có đơn vừa về hồ sơ chung thì báo, chuyển sang "Không dùng thông tin sinh viên" và chớp (useMovedToCommonNotice)
  */
 export function ProfilePage() {
   const profileQuery = useMyProfile();
-  const isStudent = !!useMyStudents().data?.students.length;
+  const usesStudentId = !!useMyStudents().data?.mainStudentId;
   const canHandleForms = useCan('decide');
   const canSubmit = useCan('submit');
   const navigate = useNavigate();
   const previousPageLabel = readPreviousPageLabel(useLocation().state);
+  useMovedToCommonNotice();
 
   return (
     <div className={styles.page}>
@@ -85,7 +89,7 @@ export function ProfilePage() {
                 },
               ]
             : []),
-          ...(isStudent ? [{ subpage: 'schedule' as const, total: <ScheduleTodayTotal />, body: <ScheduleTodayBody /> }] : []),
+          ...(usesStudentId ? [{ subpage: 'schedule' as const, total: <ScheduleTodayTotal />, body: <ScheduleTodayBody /> }] : []),
         ]}
       />
     </div>
@@ -294,8 +298,8 @@ export function EditInfoButton({ onClick }: { onClick: () => void }) {
 }
 
 /**
- * Danh sách mọi MSSV trong phần "Thông tin sinh viên" của khung Thông tin. MSSV chính có nhãn "Đang dùng";
- * bấm MSSV khác thì lưu làm MSSV chính, báo thành công rồi đóng khung.
+ * Danh sách mọi MSSV trong phần "Thông tin sinh viên" của khung Thông tin, đầu danh sách là "Không dùng thông tin sinh viên" (hồ sơ chung).
+ * Lựa chọn đang dùng có nhãn "Đang dùng"; bấm lựa chọn khác thì lưu, báo thành công rồi đóng khung.
  * Không có lệnh lưu (người xem không được đổi MSSV chính của người khác) thì chỉ xem, các thẻ không bấm được.
  * @param studentsResponse  thông tin sinh viên đang xem (các MSSV và MSSV chính): của mình hoặc của người khác
  * @param setMainStudent    lệnh lưu MSSV chính (useSetMainStudent / useSetPersonMainStudent); null = chỉ xem
@@ -314,8 +318,8 @@ function StudentPicker({
   const toast = useToast();
   const savingStudentId = setMainStudent?.isPending ? setMainStudent.variables?.studentId : undefined;
 
-  // Bấm MSSV đang dùng thì chỉ đóng khung; MSSV khác thì lưu lên máy chủ
-  const pick = async (studentId: string) => {
+  // Bấm lựa chọn đang dùng thì chỉ đóng khung; lựa chọn khác thì lưu lên máy chủ (null = hồ sơ chung)
+  const pick = async (studentId: string | null) => {
     if (!setMainStudent) return;
     if (studentId === studentsResponse.mainStudentId) {
       onPicked();
@@ -334,10 +338,25 @@ function StudentPicker({
     <>
       <p className={styles.sheetIntro}>
         {setMainStudent
-          ? 'Chọn MSSV dùng làm thông tin chính. MSSV này được điền vào file Word khi xuất đơn.'
+          ? `Mỗi MSSV như một hồ sơ riêng: Đơn đã nộp, Lịch học theo MSSV đang dùng; đơn mới nộp bằng MSSV này. ${COMMON_PROFILE_LABEL}: hồ sơ chung, đơn nộp không kèm MSSV.`
           : 'MSSV “Đang dùng” là thông tin chính khi xuất file. Chỉ người nộp đơn hoặc Admin mới đổi được.'}
       </p>
       <div className={styles.studentList} role="radiogroup" aria-label={setMainStudent ? 'Chọn MSSV chính' : 'Các MSSV'}>
+        <button
+          type="button"
+          role="radio"
+          aria-checked={studentsResponse.mainStudentId === null}
+          className={`${styles.studentOption} ${setMainStudent ? '' : styles.viewOnly}`}
+          disabled={!setMainStudent || setMainStudent.isPending}
+          onClick={() => pick(null)}
+        >
+          <span className={styles.optionTop}>
+            <span className={styles.optionId}>{COMMON_PROFILE_LABEL}</span>
+            {studentsResponse.mainStudentId === null && <span className={styles.optionTag}>Đang dùng</span>}
+            {savingStudentId === null && <span className={styles.optionSaving}>Đang lưu…</span>}
+          </span>
+          <span className={styles.optionLabel}>Hồ sơ chung: đơn nộp không kèm MSSV</span>
+        </button>
         {studentsResponse.students.map((student) => {
           const isMain = student.studentId === studentsResponse.mainStudentId;
           const isSaving = student.studentId === savingStudentId;
