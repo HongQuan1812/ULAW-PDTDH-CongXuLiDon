@@ -58,9 +58,11 @@ export function TimeInput({ value, onValueChange, disabled, onBlur, ...inputProp
   // Giá trị đổi từ bên ngoài (chọn trên bảng…) thì hiện lại cho khớp
   useEffect(() => setTypedText(value), [value]);
 
-  // Mở bảng: mỗi cột cuộn tới số đang chọn, đặt giữa cột
+  // Mở bảng: ô nằm trong khung cuộn (vd khung Cấu hình thời gian) mà bảng bị che thì cuộn khung vừa đủ để thấy hết bảng;
+  // mỗi cột cuộn tới số đang chọn, đặt giữa cột
   useEffect(() => {
     if (!open || !panelRef.current) return;
+    panelRef.current.scrollIntoView({ block: 'nearest' });
     for (const column of panelRef.current.querySelectorAll<HTMLElement>('[role="listbox"]')) {
       const selected = column.querySelector<HTMLElement>('[aria-selected="true"]');
       if (selected) column.scrollTop = selected.offsetTop - column.clientHeight / 2 + selected.clientHeight / 2;

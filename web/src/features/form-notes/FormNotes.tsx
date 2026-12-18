@@ -16,6 +16,7 @@ import { useAuth } from '../auth/useAuth';
 import { useUndoable } from '../undo/UndoProvider';
 import { formatDateTime } from '../../lib/format';
 import { useCloseOnEscape } from '../../lib/useCloseOnEscape';
+import { useCloseOnOutsidePress } from '../../lib/useCloseOnOutsidePress';
 import { IconButton } from '../../components/IconButton';
 import { useFloatingButtonBottom } from '../../lib/useFloatingButtonBottom';
 import { NoteIcon } from './NoteIcon';
@@ -167,6 +168,7 @@ export function FormNotes({ code, initialOpen = false }: { code: string; initial
   const notesQuery = useFormNotes(code, open);
   const { size, handleProps } = usePanelResize();
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
   const noteCount = notesQuery.data?.length ?? 0;
   const unseenNoteCount = useUnseenNoteCount(code, notesQuery.data, open);
   const fabBottom = useFloatingButtonBottom(buttonRef, NOTES_BUTTON_BOTTOM);
@@ -179,13 +181,15 @@ export function FormNotes({ code, initialOpen = false }: { code: string; initial
     buttonRef.current?.focus();
   };
 
-  // Bấm Esc ở đâu trên trang cũng đóng khung
+  // Bấm Esc ở đâu trên trang cũng đóng khung; bấm ra ngoài khung (trừ nút tròn) cũng đóng, như các popup khác
   useCloseOnEscape(open, closePanel);
+  useCloseOnOutsidePress(open, [panelRef, buttonRef], () => setOpen(false));
 
   return (
     <>
       {open && (
         <section
+          ref={panelRef}
           className={styles.panel}
           style={{ '--panel-width': `${size.width}px`, '--panel-height': `${size.height}px`, ...fabBottomStyle } as CSSProperties}
           aria-label="Ghi chú nội bộ"
