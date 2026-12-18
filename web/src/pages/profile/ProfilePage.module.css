@@ -14,6 +14,9 @@
 .idIconButton{width:40px;padding:0;flex:none}
 /* thẻ khi chưa tải được hồ sơ: câu báo lỗi + nút ↻ */
 .errorCard{display:flex;align-items:center;justify-content:space-between;gap:12px}
+/* họ tên (kèm nút) và dòng hồ sơ đang dùng bên dưới */
+.idText{display:grid;gap:2px;flex:1;min-width:0}
+.idProfile{color:var(--muted);font-size:14px;font-variant-numeric:tabular-nums}
 .idName{min-width:0;font-size:clamp(22px,2.4vw,26px);font-weight:600;line-height:1.2;letter-spacing:-.03em}
 
 /* nút Hiện / Ẩn cạnh số CCCD */

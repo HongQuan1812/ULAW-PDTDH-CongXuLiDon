@@ -99,7 +99,8 @@ export function ProfilePage() {
 }
 
 /**
- * Thẻ thông tin cá nhân: chỉ ảnh đại diện và họ tên.
+ * Thẻ thông tin cá nhân: ảnh đại diện, họ tên; dưới tên là hồ sơ đang dùng: MSSV chính, hoặc "Không dùng thông tin sinh viên"
+ * nếu có MSSV mà chọn hồ sơ chung; người không có MSSV (hoặc chưa tải được) thì không có dòng này.
  * Nút "Thông tin" mở khung gồm thông tin tài khoản và thông tin sinh viên (chọn MSSV chính);
  * nút "Sửa thông tin" mở hộp sửa tài khoản dùng chung (họ tên, CCCD, SĐT; Admin thấy thêm Vai trò, bị khóa).
  * @param profile  hồ sơ của mình
@@ -113,16 +114,25 @@ function IdentityCard({ profile }: { profile: Profile }) {
   const studentsQuery = useMyStudents();
   const setMainStudent = useSetMainStudent();
   const { user } = useAuth();
+  const studentsResponse = studentsQuery.data;
+  const profileLine = !studentsResponse?.students.length
+    ? null
+    : studentsResponse.mainStudentId
+      ? `MSSV ${studentsResponse.mainStudentId}`
+      : COMMON_PROFILE_LABEL;
 
   return (
     <section className={styles.idCard}>
       <div className={styles.idHead}>
         <div className={styles.idIdentity}>
           <Avatar name={profile.name} size="xl" />
-          <div className={styles.titleGroup}>
-            <p className={styles.idName}>{profile.name}</p>
-            <InfoButton onClick={() => setInfoOpen(true)} />
-            <EditInfoButton onClick={() => setEditOpen(true)} />
+          <div className={styles.idText}>
+            <div className={styles.titleGroup}>
+              <p className={styles.idName}>{profile.name}</p>
+              <InfoButton onClick={() => setInfoOpen(true)} />
+              <EditInfoButton onClick={() => setEditOpen(true)} />
+            </div>
+            {profileLine && <p className={styles.idProfile}>{profileLine}</p>}
           </div>
         </div>
       </div>
