@@ -5,6 +5,7 @@ import {
   maskCccd,
   type FullCccdResponse,
   type Profile,
+  type ExamsResponse,
   type ScheduleResponse,
   type Session,
   type StudentsResponse,
@@ -79,6 +80,15 @@ export class ProfileService {
    */
   async findSchedule(user: User): Promise<ScheduleResponse> {
     return { sessions: await this.studentDirectory.findSchedule(user) };
+  }
+
+  /**
+   * Lịch thi của một người dùng, đọc từ database trường.
+   * @param user  người dùng
+   * @returns     theo ExamsResponseSchema
+   */
+  async findExams(user: User): Promise<ExamsResponse> {
+    return { exams: await this.studentDirectory.findExams(user) };
   }
 
   /**

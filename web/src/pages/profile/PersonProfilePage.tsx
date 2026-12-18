@@ -21,6 +21,7 @@ import { AccountDialog } from '../../features/accounts/AccountDialog';
 import { DEADLINE_STATE_PARTS, FORM_STATUS_PARTS, FormBreakdown, FormTotal, ProfileGallery } from './ProfileGallery';
 import { NewFormButton } from './NewFormButton';
 import { CurrentProfileLine, EditInfoButton, InfoButton, ProfileInfoSheet, showsScheduleTile } from './ProfilePage';
+import { ExamsUpcomingBody, ExamsUpcomingTotal } from './ExamsUpcoming';
 import { ScheduleTodayBody, ScheduleTodayTotal } from './ScheduleToday';
 import styles from './ProfilePage.module.css';
 import { BackButton } from '../../components/BackButton';
@@ -115,7 +116,10 @@ export function PersonProfilePage() {
               ]
             : []),
           ...(showsScheduleTile(studentsQuery)
-            ? [{ subpage: 'schedule' as const, total: <ScheduleTodayTotal userId={userId} />, body: <ScheduleTodayBody userId={userId} /> }]
+            ? [
+                { subpage: 'schedule' as const, total: <ScheduleTodayTotal userId={userId} />, body: <ScheduleTodayBody userId={userId} /> },
+                { subpage: 'exams' as const, total: <ExamsUpcomingTotal userId={userId} />, body: <ExamsUpcomingBody userId={userId} /> },
+              ]
             : []),
         ]}
       />

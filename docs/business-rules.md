@@ -33,7 +33,7 @@ tệp này nói luật đó để làm gì và trỏ tới chỗ khai báo. Hai 
 - **Mỗi MSSV như một hồ sơ riêng**, cộng một **hồ sơ chung** (đơn không kèm MSSV).
   - Người có MSSV chọn hồ sơ chung bằng lựa chọn "Không dùng thông tin sinh viên" đầu danh sách MSSV; người không có MSSV thì chỉ có hồ sơ chung.
   - Trang thông tin cá nhân (Đơn đã nộp, Lịch học) theo hồ sơ đang dùng (nhãn "Đang dùng"). Đơn đã nộp chỉ hiện đơn của hồ sơ đang dùng
-    (hồ sơ chung: đơn không kèm MSSV; không có MSSV thì mọi đơn). Hồ sơ chung không có Lịch học.
+    (hồ sơ chung: đơn không kèm MSSV; không có MSSV thì mọi đơn). Hồ sơ chung không có Lịch học, Lịch thi.
   - Nộp đơn thì lá đơn ghi MSSV chính lúc nộp (hồ sơ chung hoặc không có MSSV thì trống). Đơn nộp bằng hồ sơ nào giữ hồ sơ đó:
     đổi MSSV chính sau đó không đổi MSSV của đơn cũ, không chọn lại MSSV cho đơn đã nộp.
   - Xuất file điền MSSV ghi trong lá đơn; đơn không kèm MSSV (hoặc MSSV không tìm thấy trong database trường) thì để trống.
@@ -54,10 +54,23 @@ tệp này nói luật đó để làm gì và trỏ tới chỗ khai báo. Hai 
 - Sinh viên xem lịch học của mình: mọi học kỳ của **MSSV chính**. Cán bộ, Admin (quyền xem hồ sơ người nộp đơn) xem được lịch học của người khác ở trang hồ sơ người đó, theo MSSV chính của người đó; người nộp đơn không xem được lịch người khác. Mỗi MSSV như một hồ sơ riêng: đổi MSSV chính ở khung Thông tin thì lịch đổi theo MSSV đó.
   Không có MSSV (vd cán bộ) thì không có thẻ, danh sách trống.
 - Thẻ "Lịch học" trên trang hồ sơ hiện các buổi học hôm nay (môn, giờ). Trang Lịch học mặc định mở tuần hiện tại; có xem theo tuần, tháng, năm như lịch bên Quản lý công việc.
-- Nút Lọc lọc theo Học kỳ, Môn, Lớp, Phòng, Ngày. Ô tìm và bộ lọc được nhớ khi quay lại trang. Màu gắn với một môn trong một học kỳ: cùng màu ở lịch tuần, tháng, năm; học lại ở học kỳ khác thì có thể màu khác. Các môn cùng học kỳ khác màu nhau (quá 8 môn thì lặp), khác học kỳ thì màu có thể trùng. Lịch tuần, tháng có chú thích màu; lịch năm không có.
+- Nút Lọc lọc theo Học kỳ, Môn, Lớp, Phòng, Ngày. Ô tìm và bộ lọc được nhớ khi quay lại trang. Màu gắn với một môn trong một học kỳ: cùng màu ở lịch tuần, tháng, năm và ở Lịch thi (môn chỉ có lịch thi lấy màu kế tiếp); học lại ở học kỳ khác thì có thể màu khác. Các môn cùng học kỳ khác màu nhau (quá 8 môn thì lặp), khác học kỳ thì màu có thể trùng. Lịch tuần, tháng có chú thích màu; lịch năm không có.
 - Lấy từ database trường (chỉ đọc; bảng, cột: mục `LICH_HOC` trong `school-database.json`). Giờ học theo bậc đào tạo (vd tiết 1 bắt đầu 6h40 hoặc 7h00); thiếu thì lấy giờ tiết chuẩn.
   Buổi nghỉ bị xóa khỏi lịch trường nên không hiện; buổi học bù hiện như buổi thường.
 - Database trường không tới được: báo "Chưa lấy được lịch học từ hệ thống của trường.". Demo `dev-student-schedule` sinh lịch giả theo MSSV.
+
+### Lịch thi
+
+- Ai xem được, theo MSSV nào: như Lịch học (MSSV chính; cán bộ, Admin xem của người khác; không có MSSV hoặc hồ sơ chung thì không có thẻ).
+- Chỉ lấy ca thi trường đánh dấu **đang dùng** (cột `IsUsed` = 1; trống hoặc 0 thì bỏ). Trường không có cột nào đánh dấu lịch thi đã chính thức,
+  nên thẻ và trang ghi "Lịch thi dự kiến, xem thông báo chính thức của trường".
+- Thẻ "Lịch thi" trên trang hồ sơ hiện mọi ca thi sắp tới (ngày, giờ, môn, phòng), gần trước; quá khoảng 3 ca thì cuộn trong thẻ.
+- Trang Lịch thi là lịch Năm / Tháng / Tuần như Lịch học (dùng chung khung), mở ở tháng có ca thi sắp tới gần nhất;
+  ô tìm, nút Lọc theo Học kỳ, Môn, Lớp, Phòng, Ngày thi. Ca chỉ ghi buổi đặt lên lịch: Sáng 07:00–11:30, Chiều 13:00–17:00,
+  Cả ngày hoặc không ghi giờ 07:00–17:00; có giờ bắt đầu mà thiếu giờ kết thúc thì dài 2 tiếng. Chữ giờ trên khối vẫn ghi đúng như trường.
+- Một ca thi nhiều phòng thì ghi hết các phòng. Trường chỉ ghi buổi (Sáng, Chiều, Cả ngày) thì hiện buổi; không ghi giờ thì "Chưa có giờ"; chưa có phòng thì "Chưa xếp phòng".
+- Lấy từ database trường (chỉ đọc; bảng, cột: mục `LICH_THI` trong `school-database.json`). Ngày thi = ngày đầu tuần thi cộng thứ.
+- Database trường không tới được: báo "Chưa lấy được lịch thi từ hệ thống của trường.". Demo `dev-student-schedule` sinh lịch thi giả từ lịch học giả.
 
 ## Vai trò và quyền
 

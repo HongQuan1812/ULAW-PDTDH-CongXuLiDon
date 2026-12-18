@@ -1,6 +1,6 @@
-/* Lịch học: chép cách xem Lịch của app Quản lý công việc (lịch Năm / Tháng / Tuần, đổi cỡ lịch tuần; không có Lịch âm), mỗi buổi học một khối.
-   Khối thu gọn chỉ hiện một phần; di chuột / chọn bằng bàn phím / chạm một lần (lib/tapPeek) thì mở đủ: môn, giờ, tiết, phòng, lớp học phần, học kỳ.
-   Màu vạch trái theo môn (subjectColors), chú thích màu dưới lịch là các môn có buổi trong kì đang xem. */
+/* Lịch học, Lịch thi: chép cách xem Lịch của app Quản lý công việc (lịch Năm / Tháng / Tuần, đổi cỡ lịch tuần; không có Lịch âm), mỗi buổi học / ca thi một khối.
+   Khối thu gọn chỉ hiện một phần; di chuột / chọn bằng bàn phím / chạm một lần (lib/tapPeek) thì mở đủ: môn, giờ, phòng, lớp học phần, học kỳ (chữ do trang truyền vào: textOf).
+   Màu vạch trái theo môn (subjectColors), chú thích màu dưới lịch là các môn có khối trong kì đang xem. */
 import { useRef, type CSSProperties, type ReactNode } from 'react';
 import {
   CALENDAR_MONTH_LANES,
@@ -8,12 +8,9 @@ import {
   calendarDayLanes,
   calendarItemsIn,
   calendarRange,
-  calendarTimeText,
   calendarWeekBars,
   dayMonth,
   minutesOfDay,
-  periodsLabel,
-  roomLabel,
   termLabel,
   vietnamNow,
   type ClassSession,
@@ -32,9 +29,33 @@ const DAY_HOURS = Array.from({ length: 24 }, (_unused, hour) => hour);
 const WEEKDAY_NAMES = ['Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy', 'Chủ Nhật'] as const;
 const WEEKDAY_SHORT = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'] as const;
 
-/** Những gì mọi khối buổi học cần. */
+/** Một khối trên lịch: buổi học hoặc ca thi (start, end chỉ để đặt chỗ). */
+export type CalendarEntry = Pick<ClassSession, 'id' | 'start' | 'end' | 'subjectId' | 'subjectName' | 'schoolYear' | 'term'>;
+
+/** Chữ trên một khối, ngoài tên môn. */
+export interface CalendarEntryText {
+  /** giờ ghép sau tên ở lịch tháng, vd '07:00', 'Sáng' */
+  startTime: string;
+  /** dòng giờ, vd '07:00–09:20 · Tiết 1–3' */
+  time: string;
+  /** dòng phòng, vd 'Phòng B.204' */
+  place: string;
+  /** dòng chỉ hiện khi mở khối, vd 'Lớp LSN30101 · Học kỳ 1 · 2026-2027' */
+  extra: string;
+}
+
+/** Tên một khối khi đếm: 'buổi' / 'ca' (vd "+2 buổi", "12 ca") và khi báo trống: 'buổi học' / 'ca thi'. */
+export interface CalendarUnit {
+  count: string;
+  noun: string;
+}
+
+/** Những gì mọi khối cần. */
 interface CalendarContext {
   now: string;
+  /** chữ trên khối */
+  textOf: (entry: CalendarEntry) => CalendarEntryText;
+  unit: CalendarUnit;
   /** màu của môn theo học kỳ (subjectColors) */
   colorOf: SubjectColorOf;
   /** sang kì khác (bấm số ngày, "+N buổi", thẻ tháng); sang lịch tuần thì ngày vừa bấm chớp lên */
@@ -60,43 +81,40 @@ function DayFlash({ day }: { day: string }) {
 }
 
 /**
- * Nội dung một khối buổi học: tên môn, giờ và tiết, phòng; lớp học phần, học kỳ chỉ hiện khi khối mở ra.
- * @param session  buổi học
+ * Nội dung một khối: tên môn, giờ, phòng; dòng thêm (lớp học phần, học kỳ) chỉ hiện khi khối mở ra.
+ * @param session  buổi học / ca thi
+ * @param text     chữ của khối (CalendarContext.textOf)
  * @param inline   ghép sau tên, chỉ hiện khi thu gọn (giờ bắt đầu ở lịch tháng)
  * @returns        các phần của khối
  */
-function BlockBody({ session, inline }: { session: ClassSession; inline?: ReactNode }) {
+function BlockBody({ session, text, inline }: { session: CalendarEntry; text: CalendarEntryText; inline?: ReactNode }) {
   return (
     <>
       <span className={styles.title}>
         {session.subjectName}
         {inline}
       </span>
-      <span className={styles.time}>
-        {calendarTimeText(session)} · {periodsLabel(session)}
-      </span>
-      <span className={styles.place}>{roomLabel(session)}</span>
-      <span className={styles.extra}>
-        Lớp {session.classCode} · {termLabel(session)}
-      </span>
+      <span className={styles.time}>{text.time}</span>
+      <span className={styles.place}>{text.place}</span>
+      <span className={styles.extra}>{text.extra}</span>
     </>
   );
 }
 
 /**
- * Thuộc tính chung của khối buổi học: màu vạch trái theo môn, mở đủ khi chạm, chọn được bằng bàn phím, chữ đủ ở title.
- * @param session  buổi học
+ * Thuộc tính chung của khối: màu vạch trái theo môn, mở đủ khi chạm, chọn được bằng bàn phím, chữ đủ ở title.
+ * @param session  buổi học / ca thi
  * @param context  xem CalendarContext
  * @returns        thuộc tính của thẻ khối
  */
-const blockProps = (session: ClassSession, context: CalendarContext) => ({
+const blockProps = (session: CalendarEntry, context: CalendarContext) => ({
   'data-peek': true,
   tabIndex: 0,
-  title: `${session.subjectName} · ${calendarTimeText(session)} · ${session.room ? `Phòng ${session.room}` : 'Chưa xếp phòng'}`,
+  title: `${session.subjectName} · ${context.textOf(session).time} · ${context.textOf(session).place}`,
   style: { '--c': context.colorOf(session) } as CSSProperties,
 });
 
-type WeekDaySlots = ReturnType<typeof calendarDayLanes<ClassSession>>[];
+type WeekDaySlots = ReturnType<typeof calendarDayLanes<CalendarEntry>>[];
 
 /**
  * Khối của từng ngày trong tuần, kèm làn (buổi trùng giờ xếp cạnh nhau).
@@ -104,7 +122,7 @@ type WeekDaySlots = ReturnType<typeof calendarDayLanes<ClassSession>>[];
  * @param sessions  buổi học của tuần
  * @returns         7 ngày, mỗi ngày các khối kèm làn
  */
-function weekDaySlots(monday: string, sessions: ClassSession[]): WeekDaySlots {
+function weekDaySlots(monday: string, sessions: CalendarEntry[]): WeekDaySlots {
   return WEEKDAY_NAMES.map((_, index) => {
     const day = addDays(monday, index);
     return calendarDayLanes(sessions.filter((session) => session.start.slice(0, 10) === day));
@@ -189,7 +207,7 @@ function CalendarWeek({ monday, daySlots, zoom, context }: { monday: string; day
                       style={{ ...style, top, height, '--h': `${height}px`, left: `calc(${lane} * 100% / ${lanes})`, width: `calc(100% / ${lanes} - 3px)` } as CSSProperties}
                       {...props}
                     >
-                      <BlockBody session={session} />
+                      <BlockBody session={session} text={context.textOf(session)} />
                     </div>
                   );
                 })}
@@ -211,7 +229,7 @@ function CalendarWeek({ monday, daySlots, zoom, context }: { monday: string; day
  * @param context   xem CalendarContext
  * @returns         lưới tháng
  */
-function CalendarMonth({ range, month, sessions, context }: { range: { from: string; to: string }; month: string; sessions: ClassSession[]; context: CalendarContext }) {
+function CalendarMonth({ range, month, sessions, context }: { range: { from: string; to: string }; month: string; sessions: CalendarEntry[]; context: CalendarContext }) {
   const today = context.now.slice(0, 10);
   const mondays: string[] = [];
   for (let monday = range.from; monday < range.to; monday = addDays(monday, 7)) mondays.push(monday);
@@ -257,7 +275,7 @@ function CalendarMonth({ range, month, sessions, context }: { range: { from: str
                     return (
                       <div key={session.id} className={cellClass} style={{ gridColumn: column + 1, gridRow: lane + 2 }}>
                         <div className={`${styles.block} ${styles.bar} ${styles.short}`} {...blockProps(session, context)}>
-                          <BlockBody session={session} inline={<span className={styles.inlineTime}> {session.start.slice(11)}</span>} />
+                          <BlockBody session={session} text={context.textOf(session)} inline={<span className={styles.inlineTime}> {context.textOf(session).startTime}</span>} />
                         </div>
                       </div>
                     );
@@ -268,7 +286,7 @@ function CalendarMonth({ range, month, sessions, context }: { range: { from: str
                   return hidden ? (
                     <button key={day} type="button" className={styles.more} style={{ gridColumn: index + 1, gridRow: CALENDAR_MONTH_LANES + 2 }} onClick={() => context.goTo('week', day)}>
                       +{hidden}
-                      <span className={styles.moreWord}> buổi</span>
+                      <span className={styles.moreWord}> {context.unit.count}</span>
                     </button>
                   ) : null;
                 })}
@@ -288,7 +306,7 @@ function CalendarMonth({ range, month, sessions, context }: { range: { from: str
  * @param context   xem CalendarContext
  * @returns         lưới năm
  */
-function CalendarYear({ year, sessions, context }: { year: string; sessions: ClassSession[]; context: CalendarContext }) {
+function CalendarYear({ year, sessions, context }: { year: string; sessions: CalendarEntry[]; context: CalendarContext }) {
   return (
     <div className={styles.year}>
       {Array.from({ length: 12 }, (_unused, index) => {
@@ -299,9 +317,9 @@ function CalendarYear({ year, sessions, context }: { year: string; sessions: Cla
             key={month}
             name={`Tháng ${index + 1}`}
             nameNote={termsText(monthSessions)}
-            countText={`${monthSessions.length} buổi`}
+            countText={`${monthSessions.length} ${context.unit.count}`}
             parts={subjectParts(monthSessions, context.colorOf)}
-            empty="Không có buổi học"
+            empty={`Không có ${context.unit.noun}`}
             title={`Xem lịch tháng ${index + 1}/${year}`}
             onClick={() => context.goTo('month', `${month}-01`)}
           />
@@ -316,7 +334,7 @@ function CalendarYear({ year, sessions, context }: { year: string; sessions: Cla
  * @param sessions  các buổi học của tháng
  * @returns         vd 'Học kỳ 2 · 2025-2026'; nhiều học kỳ thì nối bằng dấu phẩy; không có buổi nào thì undefined
  */
-function termsText(sessions: readonly ClassSession[]): string | undefined {
+function termsText(sessions: readonly CalendarEntry[]): string | undefined {
   const labels = [...new Set(sessions.map((session) => termLabel(session)))];
   return labels.length ? labels.join(', ') : undefined;
 }
@@ -327,7 +345,7 @@ function termsText(sessions: readonly ClassSession[]): string | undefined {
  * @param colorOf   màu của môn theo học kỳ
  * @returns         mỗi môn của mỗi học kỳ một phần: khóa, tên, màu, số buổi
  */
-function subjectParts(sessions: readonly ClassSession[], colorOf: SubjectColorOf) {
+function subjectParts(sessions: readonly CalendarEntry[], colorOf: SubjectColorOf) {
   const parts = new Map<string, { key: string; label: string; color: string; count: number }>();
   sessions.forEach((session) => {
     const key = subjectTermKey(session);
@@ -338,9 +356,13 @@ function subjectParts(sessions: readonly ClassSession[], colorOf: SubjectColorOf
   return [...parts.values()];
 }
 
-interface ScheduleCalendarProps {
-  /** buổi học đã tìm, lọc */
-  sessions: readonly ClassSession[];
+interface ScheduleCalendarProps<Entry extends CalendarEntry> {
+  /** buổi học / ca thi đã tìm, lọc */
+  sessions: readonly Entry[];
+  /** chữ trên khối */
+  textOf: (entry: Entry) => CalendarEntryText;
+  /** tên một khối khi đếm, khi báo trống */
+  unit: CalendarUnit;
   /** màu của môn theo học kỳ (subjectColors của mọi buổi học) */
   colorOf: SubjectColorOf;
   /** kì đang xem */
@@ -349,17 +371,20 @@ interface ScheduleCalendarProps {
 }
 
 /**
- * Lịch học: thanh chọn kì, lịch Năm / Tháng / Tuần, chú thích màu môn (lịch tuần, tháng; lịch năm không có).
+ * Lịch học / Lịch thi: thanh chọn kì, lịch Năm / Tháng / Tuần, chú thích màu môn (lịch tuần, tháng; lịch năm không có).
  * @param props  xem ScheduleCalendarProps
  * @returns      lịch
  */
-export function ScheduleCalendar({ sessions, colorOf, period, onPeriodChange }: ScheduleCalendarProps) {
+export function ScheduleCalendar<Entry extends CalendarEntry>({ sessions, textOf, unit, colorOf, period, onPeriodChange }: ScheduleCalendarProps<Entry>) {
   const range = calendarRange(period.view, period.date);
   const shownSessions = calendarItemsIn(sessions, range.from, range.to);
   const daySlots = period.view === 'week' ? weekDaySlots(range.from, shownSessions) : [];
   const weekZoom = useWeekZoom(period.view === 'week', weekLaneCounts(daySlots).reduce((sum, count) => sum + count, 0));
   const context: CalendarContext = {
     now: vietnamNow(),
+    // khối trên lịch luôn là một mục của sessions
+    textOf: (entry) => textOf(entry as Entry),
+    unit,
     colorOf,
     goTo: (view, date) => {
       onPeriodChange({ view, date });
@@ -378,7 +403,7 @@ export function ScheduleCalendar({ sessions, colorOf, period, onPeriodChange }: 
         <CalendarYear year={range.from.slice(0, 4)} sessions={shownSessions} context={context} />
       )}
       {shownSessions.length === 0 ? (
-        <p className={styles.state}>Không có buổi học trong {period.view === 'week' ? 'tuần' : period.view === 'month' ? 'tháng' : 'năm'} này.</p>
+        <p className={styles.state}>Không có {unit.noun} trong {period.view === 'week' ? 'tuần' : period.view === 'month' ? 'tháng' : 'năm'} này.</p>
       ) : period.view !== 'year' && (
         <ul className={styles.key} aria-label="Màu môn học">
           {subjectParts(shownSessions, colorOf).map((part) => (

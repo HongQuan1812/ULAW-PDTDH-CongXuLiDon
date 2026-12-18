@@ -4,6 +4,7 @@ import { AUTH_ENDPOINTS } from './auth';
 import { BACKUP_ENDPOINTS } from './backups';
 import { DATA_SOURCE_ENDPOINTS } from './data-sources';
 import { EMAIL_ENDPOINTS } from './email';
+import { EXAM_ENDPOINTS } from './exams';
 import { EXPORT_ENDPOINTS } from './exports';
 import { FILE_ENDPOINTS } from './files';
 import { FORM_NOTE_ENDPOINTS } from './form-notes';
@@ -22,6 +23,7 @@ export * from './auth';
 export * from './backups';
 export * from './data-sources';
 export * from './email';
+export * from './exams';
 export * from './exports';
 export * from './files';
 export * from './form-notes';
@@ -41,6 +43,7 @@ export const ENDPOINTS = {
   backups: BACKUP_ENDPOINTS,
   dataSources: DATA_SOURCE_ENDPOINTS,
   email: EMAIL_ENDPOINTS,
+  exams: EXAM_ENDPOINTS,
   exports: EXPORT_ENDPOINTS,
   form: FORM_ENDPOINTS,
   formNotes: FORM_NOTE_ENDPOINTS,

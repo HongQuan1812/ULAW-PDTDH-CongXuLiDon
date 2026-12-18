@@ -139,6 +139,70 @@
       }
     }
   },
+  "LICH_THI": {
+    "DATABASE": "CoreUis",
+    "MO_TA": "Lịch thi của SV, mọi học kỳ: SV -> lớp học phần đã đăng ký (DANG_KY_TABLE) -> các ca thi của lớp (CA_THI_TABLE). Các view lịch thi của trường (vd vw_psc_ExaminationStudents) đọc database UIS_SCR, tài khoản đọc không vào được nên đọc bảng gốc. Bảng danh sách thi theo SV (psc_ExaminationStudents) thiếu nhiều nên không dùng. Ngày thi lưu dạng tuần / năm / thứ: ngày đầu tuần ở TUAN_TABLE cộng (thứ - 1), thứ 1 = Thứ Hai … 7 = Chủ nhật (khớp cột ExamDate của view vw_tuln_PscExaminations). Chỉ lấy ca có DANG_DUNG = 1 (trống hoặc 0 thì bỏ). Trường không có cột nào đánh dấu lịch đã chính thức (psc_ExaminationLockings.IsLocked luôn 0, psc_LichThiVaQuyetDinh trống) nên giao diện ghi là lịch dự kiến",
+    "DANG_KY_TABLE": {
+      "NAME": "psc_StudentScheduleStudyUnits",
+      "MO_TA": "Mỗi dòng là một sinh viên trong một lớp học phần",
+      "COLUMNS": {
+        "MSSV": "StudentID",
+        "MA_LOP_HP": "ScheduleStudyUnitID"
+      }
+    },
+    "CA_THI_TABLE": {
+      "NAME": "psc_Examinations",
+      "MO_TA": "Mỗi dòng là một ca thi của một lớp học phần. Giờ ghi dạng chữ: '09g30', '13h30', có khi 'Sáng', 'Chiều', 'Cả ngày', '0', trống; giờ kết thúc phần lớn trống. Phòng ghi nhiều phòng cách nhau dấu chấm phẩy (vd 'C.204NTT;C.205NTT'), có dòng bị cắt cụt cuối",
+      "COLUMNS": {
+        "MA_CA_THI": "Examination",
+        "MA_LOP_HP": "ScheduleStudyUnitID",
+        "LAN_THI": "Times",
+        "THU": "DayOfWeek",
+        "TUAN": "Week",
+        "NAM": "Year",
+        "GIO_BAT_DAU": "BeginTime",
+        "GIO_KET_THUC": "EndTime",
+        "PHONG": "RoomID",
+        "DANG_DUNG": "IsUsed"
+      }
+    },
+    "TUAN_TABLE": {
+      "NAME": "psc_Dic_Weeks",
+      "MO_TA": "Tuần trong năm: ngày đầu tuần (Thứ Hai)",
+      "COLUMNS": {
+        "TUAN": "Week",
+        "NAM": "Year",
+        "NGAY_DAU_TUAN": "BeginDate"
+      }
+    },
+    "LOP_HP_TABLE": {
+      "NAME": "psc_ScheduleStudyUnits",
+      "MO_TA": "Lớp học phần",
+      "COLUMNS": {
+        "MA_LOP_HP": "ScheduleStudyUnitID",
+        "MA_LOP_HP_NGAN": "ScheduleStudyUnitAlias",
+        "MA_HP_THEO_KY": "StudyUnitID"
+      }
+    },
+    "HP_THEO_KY_TABLE": {
+      "NAME": "psc_StudyUnits",
+      "MO_TA": "Học phần mở trong một năm học / học kỳ",
+      "COLUMNS": {
+        "MA_HP_THEO_KY": "StudyUnitID",
+        "MA_MON": "CurriculumID",
+        "NAM_HOC": "YearStudy",
+        "HOC_KY": "TermID"
+      }
+    },
+    "MON_HOC_TABLE": {
+      "NAME": "psc_Curriculums",
+      "MO_TA": "Môn học",
+      "COLUMNS": {
+        "MA_MON": "CurriculumID",
+        "TEN_MON": "CurriculumName"
+      }
+    }
+  },
   "THONG_TIN_SINH_VIEN": {
     "DATABASE": "CoreUis",
     "MO_TA": "Tra thông tin SV theo MSSV hoặc email trường. Chuỗi nối: SV -> lớp SV (MSSV) -> lớp (MA_LOP_SV) -> khóa (MA_KHOA) -> hình thức đào tạo (MA_HINH_THUC) và bậc (MA_BAC). Mỗi MSSV có tối đa 1 lớp nên chỉ có 1 hình thức đào tạo; 1 người học nhiều chương trình (vd Đại học + Cao học) thì mỗi chương trình 1 MSSV riêng. Ngành, khóa: SV -> NGANH_SV_TABLE (MSSV) -> danh mục ngành (MA_NGANH) và khóa (MA_KHOA). Nên lấy khóa (và hình thức đào tạo, bậc) qua NGANH_SV_TABLE thay vì qua lớp: phủ cả SV không có lớp và đúng hơn với SV chuyển khóa",

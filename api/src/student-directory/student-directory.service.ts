@@ -1,12 +1,13 @@
-/* Thông tin sinh viên, lịch học từ database trường (config/demo-apis.ts):
-   bản giả dev-student-directory đọc bảng StudentInfo do seed điền, dev-student-schedule sinh lịch từ mẫu (dev-schedule.ts)
+/* Thông tin sinh viên, lịch học, lịch thi từ database trường (config/demo-apis.ts):
+   bản giả dev-student-directory đọc bảng StudentInfo do seed điền, dev-student-schedule sinh lịch học, lịch thi từ mẫu (dev-schedule.ts, dev-exams.ts)
    · bản thật đọc database trường theo email, lịch theo MSSV (school-database.service.ts). */
 import { Injectable } from '@nestjs/common';
-import { SCHEDULE_MESSAGES, STUDENTS_MESSAGES, type ClassSession, type StudentInfo, type StudentsResponse } from '@ulaw/shared';
+import { EXAM_MESSAGES, SCHEDULE_MESSAGES, STUDENTS_MESSAGES, type ClassSession, type Exam, type StudentInfo, type StudentsResponse } from '@ulaw/shared';
 import { ApiException } from '../common/api-exception';
 import { PrismaService } from '../common/prisma.service';
 import { AppConfig } from '../config/app-config';
 import type { User } from '../generated/prisma/client';
+import { devExams } from './dev-exams';
 import { devSchedule } from './dev-schedule';
 import { SchoolDatabaseService } from './school-database.service';
 
@@ -88,14 +89,43 @@ export class StudentDirectoryService {
     /* JUST FOR DEMO: START · dev-school-database-switch: đã bấm Ngắt kết nối thì báo lỗi. Bản thật: không có */
     this.assertSwitchedOn(SCHEDULE_MESSAGES[503]);
     /* JUST FOR DEMO: END */
-    const mainStudentId = await this.findMainStudentId(owner);
-    const studentIds = mainStudentId ? [mainStudentId] : [];
+    const studentIds = await this.findMainStudentIds(owner);
 
     /* JUST FOR DEMO: START · dev-student-schedule: lịch học sinh từ mẫu. Bản thật: đọc database trường theo MSSV */
     if (this.appConfig.usesDemoApi('dev-student-schedule')) return devSchedule(studentIds);
     /* JUST FOR DEMO: END */
 
     return this.schoolDatabase.findScheduleByStudentIds(studentIds);
+  }
+
+  /**
+   * Lấy lịch thi của một người dùng: mọi học kỳ của MSSV chính, chỉ ca thi trường đánh dấu đang dùng.
+   * @param owner  người dùng (id, email, MSSV đã chọn, hồ sơ chung)
+   * @returns      các ca thi, sớm trước; không phải sinh viên hoặc đang dùng hồ sơ chung thì []
+   * @throws       503 (bản thật) chưa cấu hình hoặc không đọc được database trường · 503 đã bấm Ngắt kết nối (bản giả)
+   */
+  async findExams(owner: ProfileOwner): Promise<Exam[]> {
+    /* JUST FOR DEMO: START · dev-school-database-switch: đã bấm Ngắt kết nối thì báo lỗi. Bản thật: không có */
+    this.assertSwitchedOn(EXAM_MESSAGES[503]);
+    /* JUST FOR DEMO: END */
+    const studentIds = await this.findMainStudentIds(owner);
+
+    /* JUST FOR DEMO: START · dev-student-schedule: lịch thi sinh từ lịch học mẫu. Bản thật: đọc database trường theo MSSV */
+    if (this.appConfig.usesDemoApi('dev-student-schedule')) return devExams(studentIds);
+    /* JUST FOR DEMO: END */
+
+    return this.schoolDatabase.findExamsByStudentIds(studentIds);
+  }
+
+  /**
+   * MSSV dùng để tra lịch học, lịch thi.
+   * @param owner  người dùng
+   * @returns      [MSSV chính]; không có hoặc đang dùng hồ sơ chung thì []
+   * @throws       503 (bản thật) chưa cấu hình hoặc không đọc được database trường
+   */
+  private async findMainStudentIds(owner: ProfileOwner): Promise<string[]> {
+    const mainStudentId = await this.findMainStudentId(owner);
+    return mainStudentId ? [mainStudentId] : [];
   }
 
   /**

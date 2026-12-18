@@ -21,6 +21,7 @@ import {
   PersonHandledFormsPage,
   PersonSubmittedFormsPage,
 } from '../pages/profile/ProfileSubpages';
+import { MyExamsPage, PersonExamsPage } from '../pages/profile/ExamsPage';
 import { MySchedulePage, PersonSchedulePage } from '../pages/profile/SchedulePage';
 import { SettingsPage } from '../pages/settings/SettingsPage';
 import { AppLayout } from './AppLayout';
@@ -55,6 +56,8 @@ export const router = createHashRouter([
       },
       // Lịch học: ai cũng mở được, không phải sinh viên thì lịch trống (máy chủ chỉ trả lịch của MSSV của người đang đăng nhập)
       { path: profileSubpagePath(PAGE_PATH.profile, 'schedule'), element: <PageGuard page="profile"><MySchedulePage /></PageGuard> },
+      // Lịch thi: như Lịch học
+      { path: profileSubpagePath(PAGE_PATH.profile, 'exams'), element: <PageGuard page="profile"><MyExamsPage /></PageGuard> },
       { path: PERSON_PROFILE_ROUTE, element: <PageGuard page="forms" permission="viewApplicant"><PersonProfilePage /></PageGuard> },
       // Trang con của trang thông tin người khác; Đơn phụ trách cần quyền viewAll (máy chủ kiểm tra lại)
       {
@@ -69,6 +72,10 @@ export const router = createHashRouter([
       {
         path: profileSubpagePath(PERSON_PROFILE_ROUTE, 'schedule'),
         element: <PageGuard page="forms" permission="viewApplicant"><PersonSchedulePage /></PageGuard>,
+      },
+      {
+        path: profileSubpagePath(PERSON_PROFILE_ROUTE, 'exams'),
+        element: <PageGuard page="forms" permission="viewApplicant"><PersonExamsPage /></PageGuard>,
       },
       { path: NEW_FORM_ROUTE, element: <PageGuard page="profile" permission="submit"><NewFormPage /></PageGuard> },
       // Nộp đơn thay cho người khác: Admin có quyền submitForApplicant (máy chủ kiểm tra lại)

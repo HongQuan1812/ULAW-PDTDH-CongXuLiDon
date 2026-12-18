@@ -4,6 +4,7 @@ import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import {
   ApiErrorBodySchema,
+  ExamsResponseSchema,
   FullCccdResponseSchema,
   HandledFormsResponseSchema,
   MAIN_STUDENT_MESSAGES,
@@ -193,6 +194,24 @@ describe('profile', () => {
     const denied = await request(server()).get('/api/profile/sv-2/schedule').set('Cookie', studentCookie).expect(403);
     expect(denied.body.message).toBe(PROFILE_MESSAGES[403]);
     await request(server()).get('/api/profile/khong-co/schedule').set('Cookie', staffCookie).expect(404);
+  });
+
+  it('GET /profile/me/exams, /profile/:userId/exams: lịch thi của MSSV chính, sớm trước; cán bộ không có MSSV thì rỗng, xem được của sinh viên; người nộp đơn xem người khác 403', async () => {
+    const studentCookie = await loginAs('nguoiNopDon');
+    const students = StudentsResponseSchema.parse((await request(server()).get('/api/profile/me/students').set('Cookie', studentCookie)).body);
+    const own = ExamsResponseSchema.parse((await request(server()).get('/api/profile/me/exams').set('Cookie', studentCookie).expect(200)).body);
+    expect(own.exams.length).toBeGreaterThan(0);
+    expect(new Set(own.exams.map((exam) => exam.studentId))).toEqual(new Set([students.mainStudentId]));
+    const dates = own.exams.map((exam) => exam.date);
+    expect(dates).toEqual([...dates].sort());
+
+    const staffCookie = await loginAs('nguoiXuLiDon');
+    expect(ExamsResponseSchema.parse((await request(server()).get('/api/profile/me/exams').set('Cookie', staffCookie).expect(200)).body).exams).toEqual([]);
+    expect(ExamsResponseSchema.parse((await request(server()).get('/api/profile/sv-1/exams').set('Cookie', staffCookie).expect(200)).body)).toEqual(own);
+
+    const denied = await request(server()).get('/api/profile/sv-2/exams').set('Cookie', studentCookie).expect(403);
+    expect(denied.body.message).toBe(PROFILE_MESSAGES[403]);
+    await request(server()).get('/api/profile/khong-co/exams').set('Cookie', staffCookie).expect(404);
   });
 
   it('chọn MSSV chính cho người khác: cán bộ 403, Admin được', async () => {

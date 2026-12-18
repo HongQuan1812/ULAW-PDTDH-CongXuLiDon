@@ -4,7 +4,7 @@ Các giai đoạn, việc đã xong (✓) đã bỏ khỏi đây; chi tiết xem
 
 ## Lịch học (đang làm, nhánh `lich-hoc`)
 
-Trang Lịch học trong hồ sơ, lịch tuần / tháng / năm chép từ QLCV, lọc theo học kỳ, môn…; thẻ trên trang hồ sơ hiện buổi học hôm nay. Chỉ chính sinh viên xem, chưa có lịch thi. Luật: `docs/business-rules.md` mục Lịch học. Chờ cậu xem rồi mới commit.
+Trang Lịch học trong hồ sơ, lịch tuần / tháng / năm chép từ QLCV, lọc theo học kỳ, môn…; thẻ trên trang hồ sơ hiện buổi học hôm nay. Lịch thi: thẻ + trang riêng, chỉ ca thi `IsUsed` = 1, ghi rõ là lịch dự kiến. Luật: `docs/business-rules.md` mục Lịch học, Lịch thi. Chờ cậu xem rồi mới commit.
 
 ## Hồ sơ theo MSSV (xong, nhánh `lich-hoc`)
 

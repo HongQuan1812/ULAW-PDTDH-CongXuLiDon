@@ -44,6 +44,13 @@ const PROFILE_SUBPAGE_ICON: Record<ProfileSubpage, ReactNode> = {
       <path d="M3.5 10h17M8 3v4M16 3v4M7.5 14h3M13.5 14h3M7.5 17.5h3" />
     </Icon>
   ),
+  // bảng kẹp giấy thi có dấu tích
+  exams: (
+    <Icon>
+      <rect x="5" y="4" width="14" height="17" rx="2" />
+      <path d="M9 4V3h6v1M9 12.5l2 2 4-4M9 18h6" />
+    </Icon>
+  ),
 };
 
 /** Một thẻ trong lưới. */

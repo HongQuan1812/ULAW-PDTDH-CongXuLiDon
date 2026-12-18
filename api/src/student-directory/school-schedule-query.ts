@@ -73,11 +73,11 @@ export function buildScheduleQuery(studentCount: number): string {
 
 /**
  * Đổi giờ dạng database trường sang 'HH:mm'.
- * @param time  vd '6h40', '18h15'
+ * @param time  vd '6h40', '18h15' (lịch học), '09g30' (lịch thi)
  * @returns     vd '06:40'; không đúng dạng thì null
  */
 export function toClockTime(time: string | null): string | null {
-  const match = /^\s*(\d{1,2})\s*h\s*(\d{2})\s*$/i.exec(time ?? '');
+  const match = /^\s*(\d{1,2})\s*[hg]\s*(\d{2})\s*$/i.exec(time ?? '');
   if (!match || Number(match[1]) > 23 || Number(match[2]) > 59) return null;
   return `${match[1]!.padStart(2, '0')}:${match[2]}`;
 }
@@ -87,7 +87,7 @@ export function toClockTime(time: string | null): string | null {
  * @param text  chữ đọc từ database trường
  * @returns     chữ đã cắt, hoặc null
  */
-function trimmedOrNull(text: string | null): string | null {
+export function trimmedOrNull(text: string | null): string | null {
   const trimmed = text?.trim() ?? '';
   return trimmed === '' ? null : trimmed;
 }

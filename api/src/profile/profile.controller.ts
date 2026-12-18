@@ -1,8 +1,10 @@
-/* Nhóm API profile: hồ sơ của mình, hồ sơ người khác (chỉ xem), thông tin sinh viên, lịch học của mình, CCCD đầy đủ, đơn của một người. */
+/* Nhóm API profile: hồ sơ của mình, hồ sơ người khác (chỉ xem), thông tin sinh viên, lịch học, lịch thi, CCCD đầy đủ, đơn của một người. */
 import { Body, Controller, Get, Param, Put, Query } from '@nestjs/common';
 import { ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import {
   COMMON_MESSAGES,
+  EXAM_ENDPOINTS,
+  ExamsResponseSchema,
   FullCccdResponseSchema,
   HandledFormsResponseSchema,
   MAIN_STUDENT_MESSAGES,
@@ -20,6 +22,7 @@ import {
   parseListQuery,
   FORM_LIST_FIELDS,
   HANDLED_FORM_LIST_FIELDS,
+  type ExamsResponse,
   type FullCccdResponse,
   type HandledFormsResponse,
   type ListQuery,
@@ -117,6 +120,19 @@ export class ProfileController {
   }
 
   /**
+   * Lịch thi của mình: mọi học kỳ của MSSV chính, đọc từ database trường, chỉ ca thi đang dùng.
+   * @param user  người đang đăng nhập
+   * @returns     các ca thi; không phải sinh viên thì rỗng
+   * @throws      503 database trường lỗi
+   */
+  @Get(EXAM_ENDPOINTS.myExams)
+  @RequireLogin()
+  @ApiOkResponse({ schema: openApiSchemaOf(ExamsResponseSchema) })
+  myExams(@CurrentUser() user: User): Promise<ExamsResponse> {
+    return this.profileService.findExams(user);
+  }
+
+  /**
    * Chọn MSSV chính của mình.
    * @param user                  người đang đăng nhập
    * @param setMainStudentRequest MSSV muốn chọn; null = hồ sơ chung
@@ -191,6 +207,14 @@ export class ProfileController {
   @ApiOkResponse({ schema: openApiSchemaOf(ScheduleResponseSchema) })
   async personSchedule(@Param('userId') userId: string): Promise<ScheduleResponse> {
     return this.profileService.findSchedule(await this.findPersonOrFail(userId));
+  }
+
+  /** @returns lịch thi của người khác theo MSSV chính của người đó (hồ sơ chung, không có MSSV thì rỗng) · 503 database trường lỗi */
+  @Get(EXAM_ENDPOINTS.personExams)
+  @RequirePermission('viewApplicant', PROFILE_MESSAGES[403])
+  @ApiOkResponse({ schema: openApiSchemaOf(ExamsResponseSchema) })
+  async personExams(@Param('userId') userId: string): Promise<ExamsResponse> {
+    return this.profileService.findExams(await this.findPersonOrFail(userId));
   }
 
   /** @returns một trang trong các đơn người đó đã nộp bằng MSSV đang dùng của họ (đơn ghi MSSV sai tính vào hồ sơ chung, không chuyển) · 422 tham số trang sai */

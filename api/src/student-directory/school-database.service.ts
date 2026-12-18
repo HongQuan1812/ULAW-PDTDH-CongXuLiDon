@@ -1,10 +1,11 @@
 /* Kết nối tới database trường (SQL Server), chỉ đọc. Một pool dùng chung, kết nối lần đầu khi cần, đóng khi tắt backend.
    Database trường chưa cấu hình, không tới được hoặc lỗi: trả 503, các trang khác vẫn chạy. */
 import { Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
-import { SCHEDULE_MESSAGES, STUDENTS_MESSAGES, type ClassSession, type SchoolDatabaseProblem, type StudentInfo } from '@ulaw/shared';
+import { EXAM_MESSAGES, SCHEDULE_MESSAGES, STUDENTS_MESSAGES, type ClassSession, type Exam, type SchoolDatabaseProblem, type StudentInfo } from '@ulaw/shared';
 import sql from 'mssql';
 import { ApiException } from '../common/api-exception';
 import { AppConfig } from '../config/app-config';
+import { buildExamsQuery, toExams, type SchoolExamRow } from './school-exams-query';
 import { buildScheduleQuery, studentParameter, toClassSessions, type SchoolSessionRow } from './school-schedule-query';
 import { buildStudentsByEmailQuery, EMAIL_PARAMETER, SCHOOL_DATABASE_NAME, toStudentInfos, type SchoolStudentRow } from './school-students-query';
 
@@ -74,6 +75,24 @@ export class SchoolDatabaseService implements OnModuleDestroy {
       studentIds.forEach((studentId, index) => request.input(studentParameter(index), sql.VarChar(sql.MAX), studentId));
       const queryResult = await request.query<SchoolSessionRow>(buildScheduleQuery(studentIds.length));
       return toClassSessions(queryResult.recordset);
+    });
+  }
+
+  /**
+   * Đọc lịch thi, mọi học kỳ, của các MSSV: chỉ ca thi trường đánh dấu đang dùng.
+   * @param studentIds  các MSSV của một người
+   * @returns           các ca thi, sớm trước; không có MSSV nào thì [] (không hỏi database trường)
+   * @throws            503 chưa cấu hình SCHOOL_DB_HOST, hoặc database trường không tới được / lỗi
+   */
+  async findExamsByStudentIds(studentIds: readonly string[]): Promise<Exam[]> {
+    if (!studentIds.length) return [];
+
+    // Mỗi MSSV một tham số (không nối vào câu SQL)
+    return this.read(EXAM_MESSAGES[503], async (pool) => {
+      const request = pool.request();
+      studentIds.forEach((studentId, index) => request.input(studentParameter(index), sql.VarChar(sql.MAX), studentId));
+      const queryResult = await request.query<SchoolExamRow>(buildExamsQuery(studentIds.length));
+      return toExams(queryResult.recordset);
     });
   }
 
