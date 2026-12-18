@@ -36,8 +36,7 @@
 .headActions+.headAdd{margin-left:0}
 
 /* ---------- lưới thẻ dưới thẻ thông tin (ProfileGallery), theo thẻ số liệu của app Quản lý công việc ---------- */
-/* phần cao thêm (vd thẻ Lịch thi dài) dồn hết xuống hàng cuối, để thanh chia đoạn luôn sát danh sách số */
-.gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));grid-auto-rows:auto auto 1fr;gap:16px}
+.gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:16px}
 /* mỗi thẻ: link + nút ở góc phải trên; 3 dòng (đầu thẻ · thanh · danh sách) theo lưới cha để các thẻ cùng hàng thẳng hàng */
 .galleryTile{position:relative;display:grid;grid-template-columns:minmax(0,1fr);grid-row:span 3;grid-template-rows:subgrid}
 .galleryCard{grid-row:1/-1;display:grid;grid-template-rows:subgrid;gap:12px;align-content:start;padding:18px 20px 20px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);color:var(--fg);text-decoration:none;transition:border-color .15s,box-shadow .15s}
@@ -54,6 +53,8 @@
 /* nút chỉ có icon: tròn như nút + khi hẹp */
 .galleryAction>button{padding:0 12px;flex:none}
 /* thanh chia đoạn: mỗi trạng thái một đoạn dài theo số đơn */
+/* thẻ đơn: thanh chia đoạn + danh sách gộp một khối chiếm 2 dòng dưới (như .todayList), thẻ cùng hàng cao hơn thì phần thừa nằm dưới, thanh luôn sát danh sách */
+.galleryBody{grid-row:span 2;display:grid;gap:12px;align-content:start}
 .galleryBar{display:flex;gap:2px;height:8px;border-radius:999px;overflow:hidden;align-self:center}
 .galleryBar i{min-width:4px}
 .galleryBarEmpty{background:var(--surface-2)}

@@ -173,15 +173,15 @@ export function FormBreakdown<Row>({ source, parts }: { source: ListSource<Row>;
   const emptyText = isPending ? 'Đang tải…' : isError ? 'Không tải được số đơn' : shownParts.length ? null : 'Chưa có đơn nào';
   if (emptyText) {
     return (
-      <>
+      <span className={styles.galleryBody}>
         <span className={`${styles.galleryBar} ${styles.galleryBarEmpty}`} aria-hidden="true" />
         <span className={styles.galleryEmpty}>{emptyText}</span>
-      </>
+      </span>
     );
   }
 
   return (
-    <>
+    <span className={styles.galleryBody}>
       <span className={styles.galleryBar} aria-hidden="true">
         {shownParts.map(({ key, color, count }) => (
           <i key={key} style={{ flex: count, background: color }} />
@@ -196,7 +196,7 @@ export function FormBreakdown<Row>({ source, parts }: { source: ListSource<Row>;
           </span>
         ))}
       </span>
-    </>
+    </span>
   );
 }
 
