@@ -84,3 +84,15 @@ export function useUpdateAccount() {
     onSuccess: () => refreshAfterAccountChange(queryClient),
   });
 }
+
+/**
+ * Xóa tài khoản (không xóa được tài khoản của mình). Đơn Đã nộp chưa ai tiếp nhận của người đó bị xóa, đơn người đó đang xử lí bỏ người xử lí.
+ * @returns  kết quả useMutation; gọi mutateAsync(userId)
+ */
+export function useDeleteAccount() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (userId: string) => apiFetch<void>(accountPath(userId), { method: 'DELETE' }),
+    onSuccess: () => refreshAfterAccountChange(queryClient),
+  });
+}

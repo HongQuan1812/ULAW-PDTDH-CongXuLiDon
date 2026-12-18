@@ -61,6 +61,8 @@ model User {
   // Đang dùng hồ sơ chung (chọn "Không dùng thông tin sinh viên"): Đơn đã nộp hiện đơn không kèm MSSV, đơn mới nộp không kèm MSSV
   usesCommonProfile Boolean @default(false)
   createdAt     DateTime @default(now()) @db.Timestamptz(3)
+  // Lúc Admin xóa tài khoản; null = chưa xóa. Xóa thì giữ dòng (đơn, lịch sử đơn còn trỏ tới), tên thêm " (đã xóa)", email đổi để email cũ tạo lại được
+  deletedAt     DateTime? @db.Timestamptz(3)
 
   students          StudentInfo[]
   forms             Form[]            @relation("FormOwner")

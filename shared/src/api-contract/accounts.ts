@@ -21,7 +21,10 @@ export const ACCOUNT_ENDPOINTS = {
   cccds: '/accounts/cccds',
   /** PUT UpdateAccountRequest → Account: sửa họ tên, CCCD, SĐT, vai trò của một tài khoản. Email không đổi được.
       Ngoại lệ của nhóm: quyền editApplicant (nút "Sửa thông tin" ở trang thông tin người khác) cũng sửa được,
-      nhưng đổi vai trò vẫn cần manageAccounts */
+      nhưng đổi vai trò vẫn cần manageAccounts.
+      DELETE → 204: xóa tài khoản (chỉ manageAccounts, không xóa được tài khoản của mình). Đơn còn Đã nộp, chưa ai tiếp nhận của người này
+      bị xóa luôn, đơn khác giữ lại; đơn người này đang xử lí bỏ người xử lí (Đang xét về Đã nộp). Tài khoản giữ dòng, tên thêm " (đã xóa)",
+      không còn trong bảng, email cũ tạo lại được */
   account: '/accounts/:userId',
 } as const;
 
@@ -118,9 +121,13 @@ export const ACCOUNT_MESSAGES = {
   401: 'Bạn chưa đăng nhập.',
   /** Mọi API của nhóm khi không có quyền manageAccounts (PUT: không có cả editApplicant) */
   403: 'Bạn không có quyền quản lí tài khoản.',
+  /** DELETE /accounts/:userId thành công */
+  deleted: (name: string) => `Đã xóa tài khoản ${name}`,
+  /** DELETE /accounts/:userId: Admin xóa tài khoản của chính mình (422) */
+  deleteSelf: 'Bạn không xóa được tài khoản của mình.',
   /** PUT /accounts/:userId: có editApplicant nhưng không có manageAccounts mà đổi vai trò (403) */
   roleForbidden: 'Bạn không có quyền đổi vai trò tài khoản.',
-  /** PUT /accounts/:userId khi không có tài khoản này */
+  /** PUT, DELETE /accounts/:userId khi không có tài khoản này (hoặc đã xóa) */
   404: 'Không có tài khoản này.',
   /** POST /accounts: email đã có tài khoản (409) */
   emailTaken: 'Email này đã có tài khoản.',

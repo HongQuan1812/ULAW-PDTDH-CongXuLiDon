@@ -99,14 +99,14 @@ export class AuthService {
   /* JUST FOR DEMO: START · chọn tài khoản để đăng nhập thử theo vai trò, bản thật thay bằng Google OAuth */
   /**
    * Chọn tài khoản đăng nhập thử cho một vai trò: tài khoản mẫu của vai trò đó; nếu Admin đã đổi vai trò của nó
-   * thì lấy tài khoản đầu tiên (theo ngày tạo) đang có vai trò này.
+   * (hoặc đã xóa nó) thì lấy tài khoản đầu tiên (theo ngày tạo) chưa xóa đang có vai trò này.
    * @param role  vai trò muốn thử
    * @returns     người dùng; không còn ai có vai trò này thì null
    */
   async findDemoUser(role: RoleId): Promise<User | null> {
     const demoUser = await this.prisma.user.findUnique({ where: { id: DEMO_USER_IDS[role] } });
-    if (demoUser?.role === role) return demoUser;
-    return this.prisma.user.findFirst({ where: { role }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] });
+    if (demoUser?.role === role && !demoUser.deletedAt) return demoUser;
+    return this.prisma.user.findFirst({ where: { role, deletedAt: null }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] });
   }
   /* JUST FOR DEMO: END */
 }

@@ -1,4 +1,4 @@
-/* Test nhóm API accounts. Cần database đã migrate và seed. Test tạo, sửa tài khoản rồi xóa những tài khoản đã tạo và trả cb-2 về như seed. */
+/* Test nhóm API accounts. Cần database đã migrate và seed. Test tạo, sửa, xóa tài khoản rồi xóa những tài khoản, đơn đã tạo và trả cb-2 về như seed. */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
@@ -15,6 +15,11 @@ import { PrismaService } from '../src/common/prisma.service';
 import { createTestApp } from './create-test-app';
 
 const TEST_EMAIL = 'tai.khoan.thu@hcmulaw.edu.vn';
+
+/** Tài khoản, đơn tạo riêng cho test xóa tài khoản. */
+const DELETE_APPLICANT_ID = 'test-xoa-sv';
+const DELETE_STAFF_ID = 'test-xoa-cb';
+const DELETE_FORM_CODES = { nop: 'TESTXOA-2026-001-00001', duyet: 'TESTXOA-2026-001-00002', xet: 'TESTXOA-2026-001-00003' };
 
 describe('accounts', () => {
   let app: INestApplication;
@@ -34,7 +39,8 @@ describe('accounts', () => {
   });
 
   afterAll(async () => {
-    await prisma.user.deleteMany({ where: { email: TEST_EMAIL } });
+    await prisma.form.deleteMany({ where: { code: { in: Object.values(DELETE_FORM_CODES) } } });
+    await prisma.user.deleteMany({ where: { OR: [{ email: TEST_EMAIL }, { id: { in: [DELETE_APPLICANT_ID, DELETE_STAFF_ID] } }] } });
     await prisma.user.update({ where: { id: 'cb-2' }, data: { name: 'Trần Quốc Việt', birthDate: null, phone: null, cccd: null, role: 'nguoiXuLiDon' } });
     await app.close();
   });
@@ -44,13 +50,14 @@ describe('accounts', () => {
     expect(ApiErrorBodySchema.parse(response.body).message).toBe(ACCOUNT_MESSAGES[401]);
   });
 
-  it('thiếu quyền manageAccounts: 403 ở danh sách, tạo, CCCD, sửa', async () => {
+  it('thiếu quyền manageAccounts: 403 ở danh sách, tạo, CCCD, sửa, xóa', async () => {
     const cookie = await loginAs('nguoiXuLiDon');
     for (const call of [
       request(server()).get('/api/accounts').set('Cookie', cookie),
       request(server()).get('/api/accounts/cccds?userIds=sv-1').set('Cookie', cookie),
       request(server()).post('/api/accounts').set('Cookie', cookie).send({}),
       request(server()).put('/api/accounts/sv-2').set('Cookie', cookie).send({}),
+      request(server()).delete('/api/accounts/sv-2').set('Cookie', cookie),
     ]) {
       const response = await call.expect(403);
       expect(ApiErrorBodySchema.parse(response.body).message).toBe(ACCOUNT_MESSAGES[403]);
@@ -125,5 +132,55 @@ describe('accounts', () => {
     const response = await request(server()).put('/api/accounts/cb-3').set('Cookie', cookie).send(own).expect(422);
     expect(ApiErrorBodySchema.parse(response.body).message).toBe(ACCOUNT_MESSAGES.ownRole);
     await request(server()).put('/api/accounts/cb-3').set('Cookie', cookie).send({ ...own, role: 'admin' }).expect(200);
+  });
+
+  it('DELETE /accounts/:userId: xóa đơn Đã nộp của người đó, giữ đơn khác; đơn người đó đang xét về Đã nộp; tài khoản ẩn khỏi bảng, email dùng lại được', async () => {
+    // Một người nộp đơn, một cán bộ; ba đơn chép từ một đơn mẫu
+    const cookie = await loginAs('admin');
+    await prisma.user.createMany({
+      data: [
+        { id: DELETE_APPLICANT_ID, email: 'xoa.sv@hcmulaw.edu.vn', role: 'nguoiNopDon', name: 'Người Nộp Xóa', cccd: '079199998888' },
+        { id: DELETE_STAFF_ID, email: 'xoa.cb@hcmulaw.edu.vn', role: 'nguoiXuLiDon', name: 'Cán Bộ Xóa' },
+      ],
+    });
+    const { formTypeId, formTypeVersion, answers, formTypeSnapshot, submittedAt } = await prisma.form.findFirstOrThrow();
+    const base = { formTypeId, formTypeVersion, answers: answers as object, formTypeSnapshot: formTypeSnapshot as object, submittedAt, updatedAt: submittedAt };
+    const now = new Date();
+    await prisma.form.createMany({
+      data: [
+        { ...base, code: DELETE_FORM_CODES.nop, ownerId: DELETE_APPLICANT_ID, status: 'nop' },
+        { ...base, code: DELETE_FORM_CODES.duyet, ownerId: DELETE_APPLICANT_ID, status: 'duyet', receiverId: DELETE_STAFF_ID, handlerId: DELETE_STAFF_ID },
+        { ...base, code: DELETE_FORM_CODES.xet, ownerId: 'sv-1', status: 'xet', receiverId: DELETE_STAFF_ID, receivedAt: now, handlerId: DELETE_STAFF_ID, handlerSince: now },
+      ],
+    });
+
+    // Không xóa được tài khoản của mình, tài khoản không có
+    const self = await request(server()).delete('/api/accounts/cb-3').set('Cookie', cookie).expect(422);
+    expect(ApiErrorBodySchema.parse(self.body).message).toBe(ACCOUNT_MESSAGES.deleteSelf);
+    await request(server()).delete('/api/accounts/khong-co').set('Cookie', cookie).expect(404);
+
+    // Xóa cả hai
+    await request(server()).delete(`/api/accounts/${DELETE_APPLICANT_ID}`).set('Cookie', cookie).expect(204);
+    await request(server()).delete(`/api/accounts/${DELETE_STAFF_ID}`).set('Cookie', cookie).expect(204);
+    await request(server()).delete(`/api/accounts/${DELETE_STAFF_ID}`).set('Cookie', cookie).expect(404);
+
+    // Đơn: Đã nộp bị xóa, Đã duyệt giữ, Đang xét về Đã nộp không còn người xử lí
+    const forms = await prisma.form.findMany({ where: { code: { in: Object.values(DELETE_FORM_CODES) } }, orderBy: { code: 'asc' } });
+    expect(forms.map((form) => [form.code, form.status, form.handlerId])).toEqual([
+      [DELETE_FORM_CODES.duyet, 'duyet', DELETE_STAFF_ID],
+      [DELETE_FORM_CODES.xet, 'nop', null],
+    ]);
+
+    // Tài khoản: giữ dòng, tên thêm " (đã xóa)", CCCD bỏ; không còn trong bảng; email cũ tạo lại được
+    const deleted = await prisma.user.findUniqueOrThrow({ where: { id: DELETE_APPLICANT_ID } });
+    expect([deleted.name, deleted.cccd, deleted.deletedAt !== null]).toEqual(['Người Nộp Xóa (đã xóa)', null, true]);
+    const page = AccountsResponseSchema.parse((await request(server()).get('/api/accounts').query({ search: 'Xóa' }).set('Cookie', cookie).expect(200)).body);
+    expect(page.accounts).toEqual([]);
+    const created = await request(server())
+      .post('/api/accounts')
+      .set('Cookie', cookie)
+      .send({ name: 'Người Nộp Mới', email: 'xoa.sv@hcmulaw.edu.vn', role: 'nguoiNopDon', birthDate: '', cccd: '079199998888', phone: '' })
+      .expect(201);
+    await prisma.user.delete({ where: { id: AccountSchema.parse(created.body).id } });
   });
 });

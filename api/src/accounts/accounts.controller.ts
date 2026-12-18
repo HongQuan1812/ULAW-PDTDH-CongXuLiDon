@@ -1,7 +1,7 @@
-/* Nhóm API accounts: Quản lí tài khoản (danh sách, CCCD đầy đủ, tạo, sửa). Cần quyền manageAccounts;
+/* Nhóm API accounts: Quản lí tài khoản (danh sách, CCCD đầy đủ, tạo, sửa, xóa). Cần quyền manageAccounts;
    riêng sửa thì quyền editApplicant cũng được, nhưng không được đổi vai trò. */
-import { Body, Controller, Get, Param, Post, Put, Query } from '@nestjs/common';
-import { ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
+import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
+import { ApiCreatedResponse, ApiNoContentResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import {
   ACCOUNT_ENDPOINTS,
   ACCOUNT_LIST_FIELDS,
@@ -25,13 +25,20 @@ import { ApiException } from '../common/api-exception';
 import { openApiSchemaOf } from '../common/swagger';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import type { User } from '../generated/prisma/client';
+import { AccountDeletionService } from './account-deletion.service';
 import { AccountsService } from './accounts.service';
 
 @ApiTags('accounts')
 @Controller()
 export class AccountsController {
-  /** @param accountsService  đọc, ghi tài khoản trong database */
-  constructor(private readonly accountsService: AccountsService) {}
+  /**
+   * @param accountsService  đọc, ghi tài khoản trong database
+   * @param accountDeletion  xóa tài khoản
+   */
+  constructor(
+    private readonly accountsService: AccountsService,
+    private readonly accountDeletion: AccountDeletionService,
+  ) {}
 
   /**
    * @returns  một trang tài khoản, CCCD che nhưng tìm được theo số đầy đủ
@@ -99,5 +106,19 @@ export class AccountsController {
     }
 
     return this.accountsService.update(userId, parsed.data, editor);
+  }
+
+  /**
+   * Xóa tài khoản (xem AccountDeletionService).
+   * @param editor  Admin đang xóa
+   * @param userId  id tài khoản cần xóa
+   * @throws        403 không có manageAccounts · 422 tài khoản của mình · 404 không có tài khoản, hoặc đã xóa
+   */
+  @Delete(ACCOUNT_ENDPOINTS.account)
+  @HttpCode(204)
+  @RequirePermission('manageAccounts', ACCOUNT_MESSAGES[403])
+  @ApiNoContentResponse()
+  async remove(@CurrentUser() editor: User, @Param('userId') userId: string): Promise<void> {
+    await this.accountDeletion.deleteAccount(userId, editor.id);
   }
 }

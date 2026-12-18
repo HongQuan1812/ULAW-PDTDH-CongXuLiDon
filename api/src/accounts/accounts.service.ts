@@ -44,12 +44,12 @@ export class AccountsService {
   }
 
   /**
-   * Lấy một trang tài khoản. Tìm được theo số CCCD đầy đủ dù bảng chỉ hiện CCCD che.
+   * Lấy một trang tài khoản (không tính tài khoản đã xóa). Tìm được theo số CCCD đầy đủ dù bảng chỉ hiện CCCD che.
    * @param listQuery  trang, số dòng, chữ tìm, sắp xếp, lọc
    * @returns          theo AccountsResponseSchema
    */
   async findPage(listQuery: ListQuery): Promise<AccountsResponse> {
-    const users = await this.prisma.user.findMany();
+    const users = await this.prisma.user.findMany({ where: { deletedAt: null } });
     const fullCccdByAccount = new Map(users.map((user) => [user.id, user.cccd ?? '']));
     const { rows, ...pageMeta } = applyListQuery(
       users.map((user) => this.toAccount(user)),
@@ -116,11 +116,11 @@ export class AccountsService {
    * @param accountInput  dữ liệu đã kiểm tra
    * @param editor        người đang sửa: không được đổi vai trò của chính mình
    * @returns             tài khoản sau khi sửa
-   * @throws              404 không có tài khoản · 422 tự đổi vai trò · 409 CCCD đã thuộc tài khoản khác
+   * @throws              404 không có tài khoản, hoặc đã xóa · 422 tự đổi vai trò · 409 CCCD đã thuộc tài khoản khác
    */
   async update(userId: string, accountInput: UpdateAccountRequest, editor: User): Promise<Account> {
     // Kiểm tra theo thứ tự: có tài khoản, không tự đổi vai trò, CCCD không trùng
-    const current = await this.prisma.user.findUnique({ where: { id: userId } });
+    const current = await this.findUser(userId);
     if (!current) throw new ApiException(404, ACCOUNT_MESSAGES[404]);
     if (userId === editor.id && accountInput.role !== current.role) throw new ApiException(422, ACCOUNT_MESSAGES.ownRole);
     if (accountInput.cccd) {
@@ -148,11 +148,11 @@ export class AccountsService {
   }
 
   /**
-   * Tìm tài khoản theo id (để controller biết vai trò hiện tại trước khi sửa).
+   * Tìm tài khoản chưa xóa theo id (để controller biết vai trò hiện tại trước khi sửa).
    * @param userId  id tài khoản
-   * @returns       người dùng; không có thì null
+   * @returns       người dùng; không có hoặc đã xóa thì null
    */
   findUser(userId: string): Promise<User | null> {
-    return this.prisma.user.findUnique({ where: { id: userId } });
+    return this.prisma.user.findFirst({ where: { id: userId, deletedAt: null } });
   }
 }

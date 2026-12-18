@@ -22,7 +22,12 @@ tệp này nói luật đó để làm gì và trỏ tới chỗ khai báo. Hai 
 - **Email không đổi được sau khi tạo**: email là tài khoản Google để đăng nhập.
 - **Đơn lưu theo id tài khoản**, không chép tên, email vào đơn. Đổi tên cán bộ thì tên mới hiện ở mọi đơn họ tiếp nhận / xử lí.
 - **CCCD là dữ liệu nhạy cảm**: mặc định trả về dạng che; chỉ trả số đầy đủ khi người dùng có quyền và yêu cầu (nút Hiện CCCD).
-- Chưa có xóa hay khóa tài khoản.
+- **Xóa tài khoản** (chỉ Admin, nút Xóa ở cuối dòng bảng Quản lí tài khoản; không xóa được tài khoản của mình; chờ 10 giây, Hoàn tác được):
+  - đơn người đó nộp còn **Đã nộp**, chưa ai tiếp nhận: xóa luôn (kèm tệp); đơn khác của người đó giữ lại;
+  - đơn người đó đang xử lí: bỏ người xử lí; **Đang xét** về **Đã nộp** để người khác tiếp nhận, Cần bổ sung / Đã bổ sung giữ trạng thái;
+  - tài khoản giữ lại để đơn, lịch sử đơn còn tên: tên thêm " (đã xóa)", không còn trong bảng, không đăng nhập được; email cũ tạo lại được tài khoản mới;
+    CCCD, SĐT, ngày sinh, MSSV bị xóa; không gửi thư cho người đã xóa.
+- Chưa có khóa tài khoản.
 
 ### Thông tin sinh viên
 

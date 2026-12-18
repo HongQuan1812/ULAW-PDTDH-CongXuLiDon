@@ -59,7 +59,8 @@ export class FormEmailService {
    */
   async sendStatusEmail(code: string, status: EmailEventStatus): Promise<boolean> {
     const form = await this.prisma.form.findUnique({ where: { code }, include: { owner: true } });
-    if (!form) return false;
+    // Người nộp đã bị xóa tài khoản: không gửi
+    if (!form || form.owner.deletedAt) return false;
     return (await this.sendFormEmail(code, status, [form.owner.email])) === 'sent';
   }
 

@@ -1,12 +1,12 @@
 /* Trang Quản lí tài khoản (#/cau-hinh/tai-khoan, trong Cấu hình, chỉ Admin).
    Bảng mọi tài khoản (người nộp đơn và cán bộ): họ tên (tài khoản của mình có nhãn "Bạn"), email, vai trò, SĐT, CCCD;
    tìm kiếm / Sắp xếp / Lọc / phân trang dùng chung với các bảng khác, mặc định xếp theo họ tên A → Z.
-   Bấm một dòng: mở trang thông tin của tài khoản đó (dòng của mình → Thông tin cá nhân). Nút Sửa cuối dòng, nút "+ Tạo tài khoản" ở đầu thẻ,
-   nút Hiện CCCD cạnh nút đó. */
+   Bấm một dòng: mở trang thông tin của tài khoản đó (dòng của mình → Thông tin cá nhân). Nút Sửa, Xóa cuối dòng (dòng của mình không có Xóa;
+   bấm Xóa thì chờ 10 giây, Hoàn tác được, rồi mới xóa), nút "+ Tạo tài khoản" ở đầu thẻ, nút Hiện CCCD cạnh nút đó. */
 import { useMemo, useState, type KeyboardEvent } from 'react';
 import { useNavigate } from 'react-router';
-import { ACCOUNT_LIST_FIELDS, ROLES, type Account, type RoleId } from '@ulaw/shared';
-import { ACCOUNTS_SOURCE, useAccountCccds } from '../../api/accounts';
+import { ACCOUNT_LIST_FIELDS, ACCOUNT_MESSAGES, ROLES, type Account, type RoleId } from '@ulaw/shared';
+import { ACCOUNTS_SOURCE, useAccountCccds, useDeleteAccount } from '../../api/accounts';
 import { PAGE_LABEL, PAGE_PATH, personProfilePath, type ReturnState } from '../../app/paths';
 import { AddIcon, Button, ButtonLabel } from '../../components/Button';
 import { LoadError } from '../../components/LoadError';
@@ -18,9 +18,11 @@ import { TableToolbar } from '../../components/table/TableToolbar';
 import { createFilterGroup, displayText, type TableField } from '../../components/table/tableTools';
 import { useCccdToggle } from '../../components/table/CccdToggleButton';
 import { useServerTable } from '../../components/table/useServerTable';
+import { useToast } from '../../components/Toast';
 import { BackToSettings } from '../settings/BackToSettings';
 import { AccountDialog } from '../../features/accounts/AccountDialog';
 import { useAuth } from '../../features/auth/useAuth';
+import { useUndoable } from '../../features/undo/UndoProvider';
 import { EMPTY_TEXT } from '../../lib/format';
 import { IconButton } from '../../components/IconButton';
 import tableStyles from '../../components/table/table.module.css';
@@ -33,7 +35,7 @@ const PAGE_SIZE = 10;
 /** Tên bảng, để nhớ cách xem khi đi qua trang khác rồi quay lại. */
 const TABLE_ID = 'accounts.all';
 
-/** Số cột của bảng: các cột dữ liệu (ACCOUNT_LIST_FIELDS) và cột nút Sửa. */
+/** Số cột của bảng: các cột dữ liệu (ACCOUNT_LIST_FIELDS) và cột nút Sửa, Xóa. */
 const COLUMN_COUNT = ACCOUNT_LIST_FIELDS.length + 1;
 
 /**
@@ -47,6 +49,23 @@ export function AccountsPage() {
   const { searchText: query, sorting, filters, hasCriteria, isPageLoading, errorMessage } = accountsTable;
   // Hộp tạo / sửa: null = đóng; account null = tạo mới
   const [dialog, setDialog] = useState<{ account: Account | null } | null>(null);
+  const deleteAccount = useDeleteAccount();
+  const undoable = useUndoable();
+  const toast = useToast();
+
+  /**
+   * Chờ 10 giây (Hoàn tác được) rồi xóa tài khoản, xong thì báo.
+   * @param account  tài khoản cần xóa
+   */
+  const removeAccount = (account: Account) =>
+    undoable.run({
+      key: `account:${account.id}`,
+      message: `Xóa tài khoản ${account.name}`,
+      perform: async () => {
+        await deleteAccount.mutateAsync(account.id);
+        toast(ACCOUNT_MESSAGES.deleted(account.name), 'success');
+      },
+    });
 
   // Hiện CCCD: chỉ tải CCCD của các tài khoản đang có trên trang bảng
   const pageAccounts = accountsTable.rows;
@@ -126,7 +145,7 @@ export function AccountsPage() {
                   <HeaderCell key={field.key} field={field} sorting={sorting} filters={filters} />
                 ))}
                 <th>
-                  <span className="sr-only">Sửa tài khoản</span>
+                  <span className="sr-only">Sửa, xóa tài khoản</span>
                 </th>
               </tr>
             </thead>
@@ -154,14 +173,27 @@ export function AccountsPage() {
                       <AccountCell key={field.key} field={field} account={account} query={query} isMe={account.id === user.id} />
                     ))}
                     <td className={tableStyles.goCell}>
-                      <IconButton
-                        icon="edit"
-                        label={`Sửa tài khoản ${account.name}`}
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          setDialog({ account });
-                        }}
-                      />
+                      <span className={tableStyles.goGroup}>
+                        <IconButton
+                          icon="edit"
+                          label={`Sửa tài khoản ${account.name}`}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            setDialog({ account });
+                          }}
+                        />
+                        {account.id !== user.id && (
+                          <IconButton
+                            icon="delete"
+                            label={`Xóa tài khoản ${account.name}`}
+                            disabled={undoable.isPending(`account:${account.id}`)}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              removeAccount(account);
+                            }}
+                          />
+                        )}
+                      </span>
                     </td>
                   </tr>
                 ))
