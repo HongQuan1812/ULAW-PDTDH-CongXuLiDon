@@ -2,9 +2,10 @@
    Bấm thì thanh menu trượt từ dưới lên ngay trên nút, mỗi ô vuông bo góc, số ở góc ô; bấm ô thì thanh đóng rồi làm việc của ô.
    Thanh dính đáy chồng lên chỗ của nút thì nút đứng lên trên (useFloatingButtonBottom); nút Lên đầu trang đứng bên trái nút (FLOATING_BUTTON_ATTRIBUTE).
    Khung nổi do các ô mở ra đặt trong children để dùng chung --fab-bottom (chỗ đứng của nút). Dùng: trình soạn loại đơn (EditorDock.tsx). */
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useFloatingButtonBottom } from '../lib/useFloatingButtonBottom';
 import { useCloseOnEscape } from '../lib/useCloseOnEscape';
+import { useCloseOnOutsidePress } from '../lib/useCloseOnOutsidePress';
 import { CloseIcon } from './CloseIcon';
 import { FLOATING_BUTTON_ATTRIBUTE } from './ScrollToTopButton';
 import styles from './FloatingMenu.module.css';
@@ -54,15 +55,7 @@ export function FloatingMenu({ items, label, children }: FloatingMenuProps) {
   const hasUnsaved = items.some((item) => item.unsaved);
 
   // Đang mở: nhấn ra ngoài (nút, thanh) hoặc Esc thì đóng
-  useEffect(() => {
-    if (!open) return;
-    const closeOnOutsidePress = (event: PointerEvent) => {
-      const target = event.target as Node;
-      if (!barRef.current?.contains(target) && !buttonRef.current?.contains(target)) setOpen(false);
-    };
-    document.addEventListener('pointerdown', closeOnOutsidePress);
-    return () => document.removeEventListener('pointerdown', closeOnOutsidePress);
-  }, [open]);
+  useCloseOnOutsidePress(open, [barRef, buttonRef], () => setOpen(false));
   useCloseOnEscape(open, () => setOpen(false));
 
   return (

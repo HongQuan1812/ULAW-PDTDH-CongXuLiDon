@@ -3,6 +3,7 @@
    Bấm ra ngoài hoặc Esc thì đóng (như menu tài khoản). Đầu menu có thể có dòng thông tin (vd cỡ tệp ở trình xem tệp). */
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useCloseOnEscape } from '../lib/useCloseOnEscape';
+import { useCloseOnOutsidePress } from '../lib/useCloseOnOutsidePress';
 import styles from './MoreMenu.module.css';
 
 /** Một mục của menu. */
@@ -40,14 +41,7 @@ export function MoreMenu({ items, label, note }: { items: readonly MoreMenuItem[
   const menuRef = useRef<HTMLDivElement>(null);
 
   // Đang mở: bấm ra ngoài thì đóng
-  useEffect(() => {
-    if (!open) return;
-    const onPointerDown = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
-    };
-    document.addEventListener('pointerdown', onPointerDown);
-    return () => document.removeEventListener('pointerdown', onPointerDown);
-  }, [open]);
+  useCloseOnOutsidePress(open, [rootRef], () => setOpen(false));
 
   // Mở bằng bàn phím hay chuột đều đưa con trỏ bàn phím vào mục đầu tiên bấm được
   useEffect(() => {

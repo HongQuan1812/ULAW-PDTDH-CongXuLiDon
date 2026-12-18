@@ -7,3 +7,9 @@
 .calendarButton:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
 /* ô ngày gốc: ẩn dưới nút lịch, để lịch bật ra đúng chỗ */
 .picker{position:absolute;right:6px;bottom:0;width:32px;height:1px;padding:0;border:0;opacity:0;pointer-events:none}
+/* Màn hình cảm ứng: ô ngày gốc (trong suốt) đè lên đúng nút lịch, ngón tay chạm thẳng vào nó thì điện thoại tự mở lịch
+   (Safari trên iPhone không mở lịch bằng showPicker). Chữ 16px: iPhone không phóng to trang khi chạm */
+@media (hover:none) and (pointer:coarse){
+  .picker{top:50%;bottom:auto;transform:translateY(-50%);height:32px;min-width:0;min-height:0;margin:0;font-size:16px;-webkit-appearance:none;appearance:none;pointer-events:auto;cursor:pointer}
+  .picker:disabled{pointer-events:none}
+}

@@ -1,0 +1,8 @@
+/* Bảng chọn giờ (chép từ Quản lý công việc): hai cột trượt riêng (giờ, phút); canh mép phải ô giờ (ô giờ nằm bên phải ô ngày). */
+.panel{position:absolute;top:calc(100% + 6px);right:0;z-index:30;display:grid;grid-template-columns:repeat(2,64px);gap:4px;padding:6px;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow-lg);animation:pop .12s ease-out}
+@keyframes pop{from{opacity:0;transform:translateY(8px) scale(.985)}}
+.column{display:grid;align-content:start;gap:2px;max-height:240px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.column+.column{padding-left:4px;border-left:1px solid var(--line)}
+.cell{display:flex;align-items:center;justify-content:center;width:100%;min-height:36px;padding:7px 10px;border:0;border-radius:8px;background:transparent;color:var(--fg);font-size:14px;font-variant-numeric:tabular-nums;cursor:pointer}
+.cell:hover,.cell:focus-visible{outline:none;background:var(--hover)}
+.cell[aria-selected="true"]{background:var(--accent-soft);font-weight:600}

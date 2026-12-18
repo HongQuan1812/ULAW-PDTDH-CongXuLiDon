@@ -12,7 +12,7 @@
 /* một giờ hẹn: ngày · giờ · nút bỏ hẹn · dấu đã chạy */
 .scheduleRow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-weight:400}
 .scheduleRow>:first-child{flex:0 1 180px}
-.timeInput{flex:0 1 120px;width:auto}
+.scheduleRow>:nth-child(2){flex:0 1 120px}
 .versionSelect{max-width:360px}
 .dateInput{width:100%}
 .done{font-size:13px;font-weight:600;color:var(--ok);white-space:nowrap}

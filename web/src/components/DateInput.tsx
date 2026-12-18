@@ -77,13 +77,14 @@ export function DateInput({ value, onValueChange, className, disabled, ...inputP
           <path d="M16 3v4M8 3v4M3 10h18" />
         </svg>
       </button>
-      {/* Ô ngày gốc của trình duyệt, ẩn đi, chỉ để mở lịch */}
+      {/* Ô ngày gốc của trình duyệt, ẩn đi, chỉ để mở lịch (màn hình cảm ứng: đè lên nút lịch, chạm thẳng vào) */}
       <input
         ref={pickerRef}
         type="date"
         className={styles.picker}
         tabIndex={-1}
         aria-hidden="true"
+        disabled={disabled}
         value={isIsoDate(value) ? value : ''}
         onChange={(event) => event.target.value && onValueChange(event.target.value)}
       />

@@ -12,6 +12,7 @@ import {
   type FormTypeTimeSettings,
 } from '@ulaw/shared';
 import { DateInput } from '../../components/DateInput';
+import { TimeInput } from '../../components/TimeInput';
 import { Field } from '../../components/Field';
 import { LoadError, loadErrorMessage } from '../../components/LoadError';
 import { RefreshButton } from '../../components/RefreshButton';
@@ -200,13 +201,11 @@ function ScheduleField({ label, hint, action, input, isDone, error, onInputChang
           aria-invalid={timeInvalid || undefined}
           onValueChange={(date) => onInputChange({ ...input, date })}
         />
-        <input
-          type="time"
-          className={styles.timeInput}
+        <TimeInput
           value={input.time}
           aria-label={`Giờ tự ${action}`}
           aria-invalid={timeInvalid || undefined}
-          onChange={(event) => onInputChange({ ...input, time: event.target.value })}
+          onValueChange={(time) => onInputChange({ ...input, time })}
         />
         {hasSchedule && <IconButton icon="remove" label={`Bỏ hẹn giờ ${action}`} onClick={() => onInputChange(NO_SCHEDULE)} />}
         {isDone && <span className={styles.done}>✓ đã {action}</span>}

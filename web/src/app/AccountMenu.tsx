@@ -1,12 +1,13 @@
 /* Menu tài khoản: bấm vào hình tròn có chữ cái đại diện thì thả xuống tên, email, đổi vai trò (JUST FOR DEMO)
    và nút đăng xuất. Nằm cuối menu ngang, hoặc trên thanh trên cùng khi dùng menu trượt.
    Mở / đóng do AppLayout giữ, nên đổi kiểu menu (ngang ↔ trượt) thì menu đang mở vẫn mở. */
-import { useEffect, useId, useRef } from 'react';
+import { useId, useRef } from 'react';
 import type { SessionUser } from '@ulaw/shared';
 import { Avatar } from '../components/Avatar';
 import { DemoRoleSwitch } from '../features/auth/DemoRoleSwitch';
 import { SHOW_DEMO } from '../lib/env';
 import { useCloseOnEscape } from '../lib/useCloseOnEscape';
+import { useCloseOnOutsidePress } from '../lib/useCloseOnOutsidePress';
 import styles from './AccountMenu.module.css';
 
 /**
@@ -36,14 +37,7 @@ export function AccountMenu({
   const buttonRef = useRef<HTMLButtonElement>(null);
 
   // Đang mở: bấm ra ngoài thì đóng
-  useEffect(() => {
-    if (!open) return;
-    const onPointerDown = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
-    };
-    document.addEventListener('pointerdown', onPointerDown);
-    return () => document.removeEventListener('pointerdown', onPointerDown);
-  }, [open, setOpen]);
+  useCloseOnOutsidePress(open, [rootRef], () => setOpen(false));
 
   // Bấm Esc thì đóng và trả con trỏ bàn phím về nút
   useCloseOnEscape(open, () => {

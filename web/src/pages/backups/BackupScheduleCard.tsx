@@ -16,6 +16,7 @@ import { useSaveBackupSchedule } from '../../api/backups';
 import { Button } from '../../components/Button';
 import { Modal } from '../../components/Modal';
 import { Switch } from '../../components/Switch';
+import { TimeInput } from '../../components/TimeInput';
 import { useToast } from '../../components/Toast';
 import { IconButton } from '../../components/IconButton';
 import { errorText, isTargetUsable } from './BackupTargetsCard';
@@ -175,7 +176,7 @@ function ScheduleForm({ overview, schedule, onClose }: { overview: BackupsRespon
           )}
           <label className={styles.fieldLabel}>
             Lúc
-            <input type="time" value={draft.time} onChange={(event) => change({ time: event.target.value })} required />
+            <TimeInput value={draft.time} onValueChange={(time) => change({ time })} required />
           </label>
         </div>
 

@@ -1,8 +1,9 @@
 /* Nút công cụ của bảng (Sắp xếp, Lọc) kèm bảng nổi bên dưới.
    Bảng nổi canh mép phải theo nút; nút nằm gần mép trái mà bảng rộng hơn chỗ trống thì đẩy bảng sang phải cho nằm gọn trong màn hình.
    Bấm ra ngoài hoặc Esc thì đóng. */
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { useCloseOnEscape } from '../../lib/useCloseOnEscape';
+import { useCloseOnOutsidePress } from '../../lib/useCloseOnOutsidePress';
 import styles from './table.module.css';
 
 /** Khoảng cách tối thiểu từ bảng nổi tới mép màn hình (px), như calc(100vw - 32px) của CSS. */
@@ -55,15 +56,7 @@ export function ToolPopover({ label, icon, count, open, onToggle, onClose, wide 
   }, [open]);
 
   // Đang mở: nhấn chuột ra ngoài thì đóng; Esc thì đóng và trả con trỏ về nút
-  // (nghe lúc nhấn chuột xuống, khi phần tử được bấm còn nằm trong trang, chưa bị vẽ lại)
-  useEffect(() => {
-    if (!open) return;
-    const closeOnOutsidePress = (event: PointerEvent) => {
-      if (!wrapRef.current?.contains(event.target as Node)) onClose();
-    };
-    document.addEventListener('pointerdown', closeOnOutsidePress);
-    return () => document.removeEventListener('pointerdown', closeOnOutsidePress);
-  }, [open, onClose]);
+  useCloseOnOutsidePress(open, [wrapRef], onClose);
   useCloseOnEscape(open, () => {
     onClose();
     buttonRef.current?.focus();
