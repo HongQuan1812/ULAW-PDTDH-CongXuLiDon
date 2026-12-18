@@ -46,8 +46,7 @@ const LOAD_FAILED_TEXT = 'Không tải được thông tin cá nhân.';
  */
 export function ProfilePage() {
   const profileQuery = useMyProfile();
-  const studentsQuery = useMyStudents();
-  const showsSchedule = !studentsQuery.isSuccess || !!studentsQuery.data.mainStudentId;
+  const showsSchedule = showsScheduleTile(useMyStudents());
   const canHandleForms = useCan('decide');
   const canSubmit = useCan('submit');
   const navigate = useNavigate();
@@ -99,8 +98,28 @@ export function ProfilePage() {
 }
 
 /**
- * Thẻ thông tin cá nhân: ảnh đại diện, họ tên; dưới tên là hồ sơ đang dùng: MSSV chính, hoặc "Không dùng thông tin sinh viên"
- * nếu có MSSV mà chọn hồ sơ chung; người không có MSSV (hoặc chưa tải được) thì không có dòng này.
+ * Có hiện thẻ Lịch học trong lưới thẻ không (trang của mình và trang xem người khác).
+ * @param studentsQuery  kết quả useMyStudents / usePersonStudents
+ * @returns              true khi đang dùng một MSSV, hoặc chưa biết (đang tải / mất kết nối DB trường: thẻ hiện, lỗi thì báo đỏ);
+ *                       false khi không có MSSV hoặc dùng hồ sơ chung
+ */
+export function showsScheduleTile(studentsQuery: UseQueryResult<StudentsResponse>): boolean {
+  return !studentsQuery.isSuccess || !!studentsQuery.data.mainStudentId;
+}
+
+/**
+ * Dòng dưới họ tên: hồ sơ đang dùng (trang của mình và trang xem người khác).
+ * @param studentsResponse  thông tin sinh viên; chưa tải được thì undefined
+ * @returns                 "MSSV …"; có MSSV mà dùng hồ sơ chung thì "Không dùng thông tin sinh viên";
+ *                          không có MSSV hoặc chưa tải được thì không có gì
+ */
+export function CurrentProfileLine({ studentsResponse }: { studentsResponse: StudentsResponse | undefined }) {
+  if (!studentsResponse?.students.length) return null;
+  return <p className={styles.idProfile}>{studentsResponse.mainStudentId ? `MSSV ${studentsResponse.mainStudentId}` : COMMON_PROFILE_LABEL}</p>;
+}
+
+/**
+ * Thẻ thông tin cá nhân: ảnh đại diện, họ tên, dòng hồ sơ đang dùng (CurrentProfileLine).
  * Nút "Thông tin" mở khung gồm thông tin tài khoản và thông tin sinh viên (chọn MSSV chính);
  * nút "Sửa thông tin" mở hộp sửa tài khoản dùng chung (họ tên, CCCD, SĐT; Admin thấy thêm Vai trò, bị khóa).
  * @param profile  hồ sơ của mình
@@ -114,13 +133,6 @@ function IdentityCard({ profile }: { profile: Profile }) {
   const studentsQuery = useMyStudents();
   const setMainStudent = useSetMainStudent();
   const { user } = useAuth();
-  const studentsResponse = studentsQuery.data;
-  const profileLine = !studentsResponse?.students.length
-    ? null
-    : studentsResponse.mainStudentId
-      ? `MSSV ${studentsResponse.mainStudentId}`
-      : COMMON_PROFILE_LABEL;
-
   return (
     <section className={styles.idCard}>
       <div className={styles.idHead}>
@@ -132,7 +144,7 @@ function IdentityCard({ profile }: { profile: Profile }) {
               <InfoButton onClick={() => setInfoOpen(true)} />
               <EditInfoButton onClick={() => setEditOpen(true)} />
             </div>
-            {profileLine && <p className={styles.idProfile}>{profileLine}</p>}
+            <CurrentProfileLine studentsResponse={studentsQuery.data} />
           </div>
         </div>
       </div>

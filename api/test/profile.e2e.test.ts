@@ -181,6 +181,20 @@ describe('profile', () => {
     await request(server()).get('/api/profile/sv-2/forms?page=abc').set('Cookie', cookie).expect(422);
   });
 
+  it('GET /profile/:userId/schedule: cán bộ xem được lịch học của sinh viên (theo MSSV chính của sinh viên đó), người nộp đơn 403', async () => {
+    const studentCookie = await loginAs('nguoiNopDon');
+    const own = ScheduleResponseSchema.parse((await request(server()).get('/api/profile/me/schedule').set('Cookie', studentCookie).expect(200)).body);
+    expect(own.sessions.length).toBeGreaterThan(0);
+
+    const staffCookie = await loginAs('nguoiXuLiDon');
+    const seenByStaff = ScheduleResponseSchema.parse((await request(server()).get('/api/profile/sv-1/schedule').set('Cookie', staffCookie).expect(200)).body);
+    expect(seenByStaff).toEqual(own);
+
+    const denied = await request(server()).get('/api/profile/sv-2/schedule').set('Cookie', studentCookie).expect(403);
+    expect(denied.body.message).toBe(PROFILE_MESSAGES[403]);
+    await request(server()).get('/api/profile/khong-co/schedule').set('Cookie', staffCookie).expect(404);
+  });
+
   it('chọn MSSV chính cho người khác: cán bộ 403, Admin được', async () => {
     const staffCookie = await loginAs('nguoiXuLiDon');
     const denied = await request(server()).put('/api/profile/sv-2/main-student').set('Cookie', staffCookie).send({ studentId: 'x' }).expect(403);

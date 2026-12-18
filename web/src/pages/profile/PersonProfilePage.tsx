@@ -4,8 +4,10 @@
    (dùng chung với trang của mình; thông tin sinh viên tải riêng, database trường lỗi thì chỉ phần đó báo lỗi).
    Có quyền editApplicant (Admin) thì có nút "Sửa thông tin" (cùng hộp với nút Sửa ở Quản lí tài khoản)
    và chọn được MSSV chính trong khung "Thông tin".
+   Dưới họ tên là hồ sơ đang dùng của người đó (MSSV / "Không dùng thông tin sinh viên"), như trang của mình.
    Dưới thẻ là lưới thẻ dẫn tới trang con "Đơn đã nộp" (Admin có nút "Nộp đơn mới" để nộp thay cho người đó),
-   và "Đơn phụ trách" khi người đó là cán bộ (vai trò có quyền decide) và người xem có quyền viewAll. */
+   "Đơn phụ trách" khi người đó là cán bộ (vai trò có quyền decide) và người xem có quyền viewAll,
+   và "Lịch học" khi người đó đang dùng một MSSV (như trang của mình). */
 import { useMemo, useState } from 'react';
 import { useNavigate, useLocation, useParams } from 'react-router';
 import { can, type Account, type Profile } from '@ulaw/shared';
@@ -18,7 +20,8 @@ import { useCan } from '../../features/auth/useAuth';
 import { AccountDialog } from '../../features/accounts/AccountDialog';
 import { DEADLINE_STATE_PARTS, FORM_STATUS_PARTS, FormBreakdown, FormTotal, ProfileGallery } from './ProfileGallery';
 import { NewFormButton } from './NewFormButton';
-import { EditInfoButton, InfoButton, ProfileInfoSheet } from './ProfilePage';
+import { CurrentProfileLine, EditInfoButton, InfoButton, ProfileInfoSheet, showsScheduleTile } from './ProfilePage';
+import { ScheduleTodayBody, ScheduleTodayTotal } from './ScheduleToday';
 import styles from './ProfilePage.module.css';
 import { BackButton } from '../../components/BackButton';
 
@@ -62,10 +65,13 @@ export function PersonProfilePage() {
             <div className={styles.idHead}>
               <div className={styles.idIdentity}>
                 <Avatar name={profile.name} size="xl" />
-                <div className={styles.titleGroup}>
-                  <p className={styles.idName}>{profile.name}</p>
-                  <InfoButton onClick={() => setInfoOpen(true)} />
-                  {canEdit && <EditInfoButton onClick={() => setEditOpen(true)} />}
+                <div className={styles.idText}>
+                  <div className={styles.titleGroup}>
+                    <p className={styles.idName}>{profile.name}</p>
+                    <InfoButton onClick={() => setInfoOpen(true)} />
+                    {canEdit && <EditInfoButton onClick={() => setEditOpen(true)} />}
+                  </div>
+                  <CurrentProfileLine studentsResponse={studentsQuery.data} />
                 </div>
               </div>
             </div>
@@ -107,6 +113,9 @@ export function PersonProfilePage() {
                   body: <FormBreakdown source={handledFormsSource} parts={DEADLINE_STATE_PARTS} />,
                 },
               ]
+            : []),
+          ...(showsScheduleTile(studentsQuery)
+            ? [{ subpage: 'schedule' as const, total: <ScheduleTodayTotal userId={userId} />, body: <ScheduleTodayBody userId={userId} /> }]
             : []),
         ]}
       />

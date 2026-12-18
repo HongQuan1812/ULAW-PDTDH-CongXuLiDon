@@ -9,7 +9,19 @@ export const SCHEDULE_ENDPOINTS = {
   /** GET → ScheduleResponse: lịch học của mình, mọi học kỳ của MSSV chính, đọc từ database trường.
       Không phải sinh viên thì sessions rỗng. Database trường lỗi thì 503 */
   mySchedule: '/profile/me/schedule',
+  /** GET → ScheduleResponse: lịch học của người khác (MSSV chính của người đó), cần quyền viewApplicant như xem thông tin sinh viên.
+      403 thiếu quyền · 404 không có người này · 503 database trường lỗi */
+  personSchedule: '/profile/:userId/schedule',
 } as const;
+
+/**
+ * Đường dẫn API lịch học của một người dùng khác.
+ * @param userId  id người dùng
+ * @returns       vd '/profile/sv-2/schedule'
+ */
+export function personSchedulePath(userId: string): string {
+  return SCHEDULE_ENDPOINTS.personSchedule.replace(':userId', encodeURIComponent(userId));
+}
 
 /* ---------- Dữ liệu ---------- */
 

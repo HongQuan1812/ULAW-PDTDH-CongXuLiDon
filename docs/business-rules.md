@@ -51,7 +51,7 @@ tệp này nói luật đó để làm gì và trỏ tới chỗ khai báo. Hai 
 
 ### Lịch học
 
-- Chỉ chính sinh viên xem được lịch học của mình: mọi học kỳ của **MSSV chính**. Mỗi MSSV như một hồ sơ riêng: đổi MSSV chính ở khung Thông tin thì lịch đổi theo MSSV đó.
+- Sinh viên xem lịch học của mình: mọi học kỳ của **MSSV chính**. Cán bộ, Admin (quyền xem hồ sơ người nộp đơn) xem được lịch học của người khác ở trang hồ sơ người đó, theo MSSV chính của người đó; người nộp đơn không xem được lịch người khác. Mỗi MSSV như một hồ sơ riêng: đổi MSSV chính ở khung Thông tin thì lịch đổi theo MSSV đó.
   Không có MSSV (vd cán bộ) thì không có thẻ, danh sách trống.
 - Thẻ "Lịch học" trên trang hồ sơ hiện các buổi học hôm nay (môn, giờ). Trang Lịch học mặc định mở tuần hiện tại; có xem theo tuần, tháng, năm như lịch bên Quản lý công việc.
 - Nút Lọc lọc theo Học kỳ, Môn, Lớp, Phòng, Ngày. Ô tìm và bộ lọc được nhớ khi quay lại trang. Màu gắn với một môn trong một học kỳ: cùng màu ở lịch tuần, tháng, năm; học lại ở học kỳ khác thì có thể màu khác. Các môn cùng học kỳ khác màu nhau (quá 8 môn thì lặp), khác học kỳ thì màu có thể trùng. Lịch tuần, tháng có chú thích màu; lịch năm không có.

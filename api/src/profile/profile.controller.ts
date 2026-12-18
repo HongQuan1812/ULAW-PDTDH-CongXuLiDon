@@ -185,6 +185,14 @@ export class ProfileController {
     return this.profileService.findStudents(await this.findPersonOrFail(userId));
   }
 
+  /** @returns lịch học của người khác theo MSSV chính của người đó (hồ sơ chung, không có MSSV thì rỗng) · 503 database trường lỗi */
+  @Get(SCHEDULE_ENDPOINTS.personSchedule)
+  @RequirePermission('viewApplicant', PROFILE_MESSAGES[403])
+  @ApiOkResponse({ schema: openApiSchemaOf(ScheduleResponseSchema) })
+  async personSchedule(@Param('userId') userId: string): Promise<ScheduleResponse> {
+    return this.profileService.findSchedule(await this.findPersonOrFail(userId));
+  }
+
   /** @returns một trang trong các đơn người đó đã nộp bằng MSSV đang dùng của họ (đơn ghi MSSV sai tính vào hồ sơ chung, không chuyển) · 422 tham số trang sai */
   @Get(PROFILE_ENDPOINTS.personForms)
   @RequirePermission('viewApplicant', PROFILE_MESSAGES[403])

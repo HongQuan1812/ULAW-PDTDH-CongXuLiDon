@@ -21,7 +21,7 @@ import {
   PersonHandledFormsPage,
   PersonSubmittedFormsPage,
 } from '../pages/profile/ProfileSubpages';
-import { MySchedulePage } from '../pages/profile/SchedulePage';
+import { MySchedulePage, PersonSchedulePage } from '../pages/profile/SchedulePage';
 import { SettingsPage } from '../pages/settings/SettingsPage';
 import { AppLayout } from './AppLayout';
 import { HomeRedirect, PageGuard } from './guards';
@@ -64,6 +64,11 @@ export const router = createHashRouter([
       {
         path: profileSubpagePath(PERSON_PROFILE_ROUTE, 'handled'),
         element: <PageGuard page="forms" permission="viewAll"><PersonHandledFormsPage /></PageGuard>,
+      },
+      // Lịch học của người khác: cùng quyền xem thông tin sinh viên (máy chủ kiểm tra lại)
+      {
+        path: profileSubpagePath(PERSON_PROFILE_ROUTE, 'schedule'),
+        element: <PageGuard page="forms" permission="viewApplicant"><PersonSchedulePage /></PageGuard>,
       },
       { path: NEW_FORM_ROUTE, element: <PageGuard page="profile" permission="submit"><NewFormPage /></PageGuard> },
       // Nộp đơn thay cho người khác: Admin có quyền submitForApplicant (máy chủ kiểm tra lại)
