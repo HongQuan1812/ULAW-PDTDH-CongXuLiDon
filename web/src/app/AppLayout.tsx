@@ -13,6 +13,7 @@ import { CloseIcon } from '../components/CloseIcon';
 import { LoadError } from '../components/LoadError';
 import { RefreshButton } from '../components/RefreshButton';
 import { ScrollToTopButton } from '../components/ScrollToTopButton';
+import { PullToRefresh } from '../components/PullToRefresh';
 import { AccountMenu } from './AccountMenu';
 import { DemoRoleSwitch } from '../features/auth/DemoRoleSwitch';
 import { useLogoutAction } from '../features/auth/useLogoutAction';
@@ -246,6 +247,7 @@ export function AppLayout() {
       </div>
       {/* cuộn xuống sâu thì hiện nút lên đầu trang, mọi trang */}
       <ScrollToTopButton />
+      <PullToRefresh />
       <FormModalHost />
       {/* hồ sơ còn thiếu ô bắt buộc: hộp Bổ sung thông tin tự hiện ở mọi trang */}
       <RequiredProfilePrompt />
