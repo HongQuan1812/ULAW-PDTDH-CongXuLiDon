@@ -102,6 +102,7 @@ describe('forms (danh sách đơn)', () => {
     const adminCookie = await loginAs('admin');
     const me = (await request(server()).get('/api/auth/me').set('Cookie', cookie).expect(200)).body.user.id as string;
     const form = await prisma.form.findFirstOrThrow({ where: { ownerId: me, studentId: { not: null } } });
+    const profileBefore = await prisma.user.findUniqueOrThrow({ where: { id: me }, select: { mainStudentId: true, usesCommonProfile: true } });
     const mine = async () => MyFormsResponseSchema.parse((await request(server()).get('/api/forms/mine?pageSize=100').set('Cookie', cookie).expect(200)).body);
     const asAdmin = async () =>
       MyFormsResponseSchema.parse((await request(server()).get(`/api/profile/${me}/forms?pageSize=100`).set('Cookie', adminCookie).expect(200)).body);
@@ -119,7 +120,7 @@ describe('forms (danh sách đơn)', () => {
       expect((await mine()).movedToCommon).toEqual([]);
     } finally {
       await prisma.form.update({ where: { code: form.code }, data: { studentId: form.studentId } });
-      await request(server()).put('/api/profile/me/main-student').set('Cookie', cookie).send({ studentId: form.studentId }).expect(200);
+      await prisma.user.update({ where: { id: me }, data: profileBefore });
     }
   });
 
