@@ -54,10 +54,10 @@ export function AppLayout() {
   const unforceTimerRef = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(unforceTimerRef.current), []);
 
-  // Mở menu: đưa con trỏ bàn phím vào mục đầu tiên; bấm Esc thì đóng
+  // Mở menu: đưa con trỏ bàn phím vào cả khung menu (không vẽ viền như khi vào một mục; Tab một lần là tới mục đầu tiên); bấm Esc thì đóng
   useEffect(() => {
     if (!drawerOpen) return;
-    navRef.current?.querySelector('a')?.focus();
+    drawerRef.current?.focus();
   }, [drawerOpen]);
   useCloseOnEscape(drawerOpen, () => closeDrawer());
 
@@ -163,6 +163,7 @@ export function AppLayout() {
         id="drawer"
         className={`${styles.drawer} ${drawerOpen ? styles.open : ''}`}
         aria-label="Menu"
+        tabIndex={-1}
         inert={narrow && !open}
       >
         {/* Chỉ hiện ở menu ngang: mở menu trượt (có thêm mục Cấu hình) */}
