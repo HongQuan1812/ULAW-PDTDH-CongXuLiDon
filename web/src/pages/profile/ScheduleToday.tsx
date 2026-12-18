@@ -56,7 +56,12 @@ export function ScheduleTodayBody() {
   return (
     <span className={styles.todayList}>
       {emptyText ? (
-        <span className={styles.galleryEmpty}>{emptyText}</span>
+        <span
+          className={isError ? styles.galleryError : styles.galleryEmpty}
+          role={isError ? "alert" : undefined}
+        >
+          {emptyText}
+        </span>
       ) : (
         <>
           {todaySessions.map((session) => (

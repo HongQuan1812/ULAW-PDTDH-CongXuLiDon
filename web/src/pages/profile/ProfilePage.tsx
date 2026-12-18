@@ -39,13 +39,15 @@ const LOAD_FAILED_TEXT = 'Không tải được thông tin cá nhân.';
  * Tải hồ sơ của mình rồi vẽ trang. Các bảng đơn tải riêng, không chờ hồ sơ.
  * Đã có hồ sơ thì luôn hiện hồ sơ, kể cả khi lần tải lại sau đó bị lỗi (lỗi đó báo bằng toast).
  * @returns  giao diện trang: thẻ thông tin (đang tải / lỗi / thông tin), lưới thẻ: Đơn đã nộp,
- *           Đơn phụ trách nếu vai trò có quyền decide, Lịch học nếu đang dùng một MSSV (không có ở hồ sơ chung);
+ *           Đơn phụ trách nếu vai trò có quyền decide, Lịch học nếu đang dùng một MSSV (không có ở hồ sơ chung)
+ *           hoặc chưa biết (đang tải / mất kết nối DB trường: thẻ vẫn hiện, lỗi thì báo đỏ);
  *           mở từ trang đơn ("Xem hồ sơ ›") thì có thêm nút "‹ Quay lại đơn đang soạn" ở đầu trang;
  *           có đơn vừa về hồ sơ chung thì báo, chuyển sang "Không dùng thông tin sinh viên" và chớp (useMovedToCommonNotice)
  */
 export function ProfilePage() {
   const profileQuery = useMyProfile();
-  const usesStudentId = !!useMyStudents().data?.mainStudentId;
+  const studentsQuery = useMyStudents();
+  const showsSchedule = !studentsQuery.isSuccess || !!studentsQuery.data.mainStudentId;
   const canHandleForms = useCan('decide');
   const canSubmit = useCan('submit');
   const navigate = useNavigate();
@@ -89,7 +91,7 @@ export function ProfilePage() {
                 },
               ]
             : []),
-          ...(usesStudentId ? [{ subpage: 'schedule' as const, total: <ScheduleTodayTotal />, body: <ScheduleTodayBody /> }] : []),
+          ...(showsSchedule ? [{ subpage: 'schedule' as const, total: <ScheduleTodayTotal />, body: <ScheduleTodayBody /> }] : []),
         ]}
       />
     </div>
