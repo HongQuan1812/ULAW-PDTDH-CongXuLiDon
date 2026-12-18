@@ -182,7 +182,10 @@ export function AccountsPage() {
                             setDialog({ account });
                           }}
                         />
-                        {account.id !== user.id && (
+                        {/* Dòng của mình không có Xóa: chừa chỗ trống cỡ nút để nút Sửa thẳng cột với các dòng khác */}
+                        {account.id === user.id ? (
+                          <span className={styles.iconSlot} aria-hidden="true" />
+                        ) : (
                           <IconButton
                             icon="delete"
                             label={`Xóa tài khoản ${account.name}`}

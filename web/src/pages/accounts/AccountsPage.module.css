@@ -12,3 +12,5 @@
 .role_nguoiXuLiDon{background:var(--accent-soft);color:var(--accent)}
 .role_admin{background:var(--accent);color:var(--on-accent)}
 /* nút Sửa cuối dòng: nhỏ hơn nút thường */
+/* chỗ trống cỡ một nút biểu tượng (IconButton 34px), giữ các nút cuối dòng thẳng cột */
+.iconSlot{width:34px;flex:none}
