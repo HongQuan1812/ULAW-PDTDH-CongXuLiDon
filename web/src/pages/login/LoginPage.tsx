@@ -13,6 +13,7 @@ import {
   type RoleId,
 } from '@ulaw/shared';
 import { useLogin, useSession } from '../../api/auth';
+import { APP_NAME, UNIT_NAME } from '../../app/appName';
 import { homePath, readReturnPath } from '../../app/paths';
 import { useToast } from '../../components/Toast';
 import { SHOW_DEMO } from '../../lib/env';
@@ -98,8 +99,8 @@ export function LoginPage() {
     <main className={styles.login}>
       <section className={styles.signin}>
         <img className={styles.logo} src="/assets/logo.png" alt="Logo Trường Đại học Luật TP. Hồ Chí Minh" />
-        <p className={styles.school}>Trường Đại học Luật TP. Hồ Chí Minh</p>
-        <h1>Cổng xử lí đơn</h1>
+        <p className={styles.school}>{UNIT_NAME}</p>
+        <h1>{APP_NAME}</h1>
         <p className={styles.lead}>Đăng nhập để đăng ký xét miễn môn học và theo dõi trạng thái đơn của bạn.</p>
 
         <button

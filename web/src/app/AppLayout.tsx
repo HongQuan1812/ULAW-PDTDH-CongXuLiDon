@@ -18,6 +18,7 @@ import { DemoRoleSwitch } from '../features/auth/DemoRoleSwitch';
 import { useLogoutAction } from '../features/auth/useLogoutAction';
 import { RequiredProfilePrompt } from '../features/accounts/RequiredProfilePrompt';
 import { FormModalHost } from '../features/undo/FormModal';
+import { APP_NAME, UNIT_NAME } from './appName';
 import { SHOW_DEMO } from '../lib/env';
 import { useCloseOnEscape } from '../lib/useCloseOnEscape';
 import { Icon, PAGE_ICON } from './pageIcons';
@@ -128,7 +129,10 @@ export function AppLayout() {
           <MenuIcon />
         </button>
         <img src="/assets/logo.png" alt="" />
-        <span ref={appNameRef} className={styles.appName}>Cổng xử lí đơn</span>
+        <div ref={appNameRef} className={styles.title}>
+          <p className={styles.school}>{UNIT_NAME}</p>
+          <p className={styles.appName}>{APP_NAME}</p>
+        </div>
 
         {/* Các trang dạng icon (rê chuột hiện tên trang), để chuyển trang nhanh mà không cần mở menu trượt */}
         <nav ref={iconNavRef} className={styles.iconNav} aria-label="Chuyển trang nhanh">
@@ -175,8 +179,8 @@ export function AppLayout() {
         <div className={styles.brand}>
           <img src="/assets/logo.png" alt="Logo Trường Đại học Luật TP. Hồ Chí Minh" />
           <div>
-            <p className={styles.school}>Trường ĐH Luật TP.HCM</p>
-            <p className={styles.appName}>Cổng xử lí đơn</p>
+            <p className={styles.school}>{UNIT_NAME}</p>
+            <p className={styles.appName}>{APP_NAME}</p>
           </div>
           <button type="button" className={`${styles.iconButton} ${styles.close}`} aria-label="Đóng menu" onClick={() => closeDrawer()}>
             <CloseIcon />
@@ -274,7 +278,7 @@ const DRAWER_STAGES: readonly MenuStage[] = ['drawer', 'drawerNoIcons', 'drawerM
 function useMenuStage(role: string | undefined, drawerForced: boolean) {
   const navRef = useRef<HTMLElement>(null);
   const iconNavRef = useRef<HTMLElement>(null);
-  const appNameRef = useRef<HTMLElement>(null);
+  const appNameRef = useRef<HTMLDivElement>(null);
   const [stage, setStage] = useState<MenuStage>('full');
   const measuredWidthRef = useRef(window.innerWidth);
 

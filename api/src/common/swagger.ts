@@ -21,8 +21,8 @@ export function openApiSchemaOf(schema: z.ZodType): SchemaObject {
  */
 export function setUpSwagger(app: INestApplication): void {
   const documentConfig = new DocumentBuilder()
-    .setTitle('Cổng xử lí đơn')
-    .setDescription('API của Cổng xử lí đơn. Hợp đồng gốc: shared/src/api-contract/.')
+    .setTitle('Open Gate')
+    .setDescription('API của Open Gate. Hợp đồng gốc: shared/src/api-contract/.')
     .build();
   SwaggerModule.setup(SWAGGER_PATH, app, () => SwaggerModule.createDocument(app, documentConfig));
 }

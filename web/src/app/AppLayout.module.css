@@ -2,8 +2,8 @@
 .shell{min-height:100vh}
 .main{min-width:0}
 .error{padding:80px 16px;display:grid;justify-items:center;gap:14px}
-.school{display:none;font-size:12px;color:var(--muted);font-weight:500}
-.appName{font-weight:600;font-size:15px;letter-spacing:-.01em;color:var(--side-strong);white-space:nowrap}
+.school{font-size:12px;color:var(--muted);font-weight:500}
+.appName{font-weight:700;font-size:18px;letter-spacing:-.01em;color:var(--side-strong);white-space:nowrap}
 .iconButton{display:inline-grid;place-items:center;width:36px;height:36px;border-radius:50%;border:0;background:transparent;color:var(--side-fg);cursor:pointer;flex:none}
 .iconButton:hover{background:var(--side-2);color:var(--side-strong)}
 .iconButton:disabled{opacity:.35;cursor:not-allowed}
@@ -40,7 +40,8 @@
   background:color-mix(in srgb,var(--surface) 94%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);color:var(--fg)}
 [data-menu="drawer"] .topbar img{width:30px;height:30px;flex:none}
 /* tên ứng dụng co được (min-width:0) và giấu phần tràn, để AppLayout đo thấy thiếu chỗ */
-[data-menu="drawer"] .topbar .appName{color:var(--fg);min-width:0;overflow:hidden}
+[data-menu="drawer"] .topbar .title{min-width:0;overflow:hidden;line-height:1.25}
+[data-menu="drawer"] .topbar .appName{color:var(--fg)}
 /* icon các trang trên thanh trên cùng, nằm ngay sau tên ứng dụng (nav chiếm phần trống còn lại nên avatar vẫn ở mép phải);
    trang đang mở tô màu như menu ngang. Nav co được (min-width:0) và giấu phần tràn, để AppLayout đo thấy thiếu chỗ
    chứ không đẩy avatar ra ngoài; icon giữ nguyên cỡ */
@@ -52,7 +53,7 @@
 /* thanh trên cùng thiếu chỗ (AppLayout đo, gắn data-topbar): ẩn dải icon trước, vẫn thiếu thì ẩn cả tên ứng dụng.
    Dải icon ẩn bằng visibility để vẫn chiếm phần trống, giữ avatar ở mép phải */
 [data-topbar="noIcons"] .iconNav,[data-topbar="minimal"] .iconNav{visibility:hidden}
-[data-topbar="minimal"] .topbar .appName{display:none}
+[data-topbar="minimal"] .topbar .title{display:none}
 [data-menu="drawer"] .menuButton{flex:none;display:grid;place-items:center;width:40px;height:40px;border:0;border-radius:50%;background:transparent;color:var(--fg);cursor:pointer}
 [data-menu="drawer"] .menuButton:hover{background:var(--hover)}
 
@@ -60,7 +61,6 @@
   background:var(--surface);backdrop-filter:none;border-bottom:0;box-shadow:var(--shadow-lg);overflow-y:auto;transform:translateX(-102%);transition:transform .22s ease}
 [data-menu="drawer"] .drawer.open{transform:none}
 [data-menu="drawer"] .brand{margin:0;padding:20px 16px 16px}
-[data-menu="drawer"] .school{display:block}
 [data-menu="drawer"] .close{display:inline-grid}
 [data-menu="drawer"] .nav{flex-direction:column;align-items:stretch;padding:4px 12px;gap:2px}
 [data-menu="drawer"] .nav a{height:44px;border-radius:12px;gap:12px}

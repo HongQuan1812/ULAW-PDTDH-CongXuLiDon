@@ -4,7 +4,7 @@
 .top{display:flex;align-items:center;gap:12px;max-width:600px;margin:0 auto 32px}
 .top img{width:40px;height:40px}
 .school{font-size:12px;color:var(--muted);font-weight:500}
-.appName{font-weight:600;font-size:15px;letter-spacing:-.01em;color:var(--side-strong);white-space:nowrap}
+.appName{font-weight:700;font-size:18px;letter-spacing:-.01em;color:var(--side-strong);white-space:nowrap}
 .onb{max-width:600px;margin:0 auto;display:grid;gap:20px}
 
 /* các bước: Đăng nhập → Bổ sung thông tin → Bắt đầu sử dụng */

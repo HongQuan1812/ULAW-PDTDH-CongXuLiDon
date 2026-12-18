@@ -12,6 +12,7 @@ import { DateInput } from '../../components/DateInput';
 import { Field } from '../../components/Field';
 import { useLogoutAction } from '../../features/auth/useLogoutAction';
 import { useToast } from '../../components/Toast';
+import { APP_NAME, UNIT_NAME } from '../../app/appName';
 import styles from './OnboardingPage.module.css';
 
 /**
@@ -80,8 +81,8 @@ function OnboardingForm({ session }: { session: Session }) {
       <header className={styles.top}>
         <img src="/assets/logo.png" alt="" />
         <div>
-          <p className={styles.school}>Trường Đại học Luật TP. Hồ Chí Minh</p>
-          <p className={styles.appName}>Cổng xử lí đơn</p>
+          <p className={styles.school}>{UNIT_NAME}</p>
+          <p className={styles.appName}>{APP_NAME}</p>
         </div>
       </header>
 
