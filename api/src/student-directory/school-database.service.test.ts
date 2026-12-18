@@ -37,4 +37,8 @@ describe.runIf(process.env['SCHOOL_DB_HOST'])('SchoolDatabaseService, kết nố
   it('email không có trong database trường: []', async () => {
     expect(await service.findStudentsByEmail('khong.co.ai@email.hcmulaw.edu.vn')).toEqual([]);
   });
+
+  it('MSSV không có trong database trường: lịch học rỗng', async () => {
+    expect(await service.findScheduleByStudentIds(['khong-co-mssv'])).toEqual([]);
+  });
 });

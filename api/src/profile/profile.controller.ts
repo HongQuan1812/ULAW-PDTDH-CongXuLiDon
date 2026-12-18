@@ -1,4 +1,4 @@
-/* Nhóm API profile: hồ sơ của mình, hồ sơ người khác (chỉ xem), thông tin sinh viên, CCCD đầy đủ, đơn của một người. */
+/* Nhóm API profile: hồ sơ của mình, hồ sơ người khác (chỉ xem), thông tin sinh viên, lịch học của mình, CCCD đầy đủ, đơn của một người. */
 import { Body, Controller, Get, Param, Put, Query } from '@nestjs/common';
 import { ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import {
@@ -10,6 +10,8 @@ import {
   PROFILE_ENDPOINTS,
   PROFILE_MESSAGES,
   ProfileSchema,
+  SCHEDULE_ENDPOINTS,
+  ScheduleResponseSchema,
   SessionSchema,
   SetMainStudentRequestSchema,
   StudentsResponseSchema,
@@ -23,6 +25,7 @@ import {
   type ListQuery,
   type MyFormsResponse,
   type Profile,
+  type ScheduleResponse,
   type Session,
   type SetMainStudentRequest,
   type StudentsResponse,
@@ -98,6 +101,19 @@ export class ProfileController {
   @ApiOkResponse({ schema: openApiSchemaOf(StudentsResponseSchema) })
   myStudents(@CurrentUser() user: User): Promise<StudentsResponse> {
     return this.profileService.findStudents(user);
+  }
+
+  /**
+   * Lịch học của mình: mọi học kỳ của mọi MSSV, đọc từ database trường.
+   * @param user  người đang đăng nhập
+   * @returns     các buổi học; không phải sinh viên thì rỗng
+   * @throws      503 database trường lỗi
+   */
+  @Get(SCHEDULE_ENDPOINTS.mySchedule)
+  @RequireLogin()
+  @ApiOkResponse({ schema: openApiSchemaOf(ScheduleResponseSchema) })
+  mySchedule(@CurrentUser() user: User): Promise<ScheduleResponse> {
+    return this.profileService.findSchedule(user);
   }
 
   /**

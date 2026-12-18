@@ -21,7 +21,7 @@ export type SchoolStudentRow = { [key in keyof StudentInfo]: string | null };
  * @param name  tên bảng hoặc cột, vd 'psc_StudentInfo'
  * @returns     vd '[psc_StudentInfo]'
  */
-function quoted(name: string): string {
+export function quoted(name: string): string {
   if (!/^\w+$/.test(name)) throw new Error(`Tên bảng / cột không hợp lệ trong school-database.json: ${name}`);
   return `[${name}]`;
 }

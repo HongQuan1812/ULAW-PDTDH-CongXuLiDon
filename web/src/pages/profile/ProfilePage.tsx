@@ -1,5 +1,5 @@
 /* Trang Thông tin cá nhân (bước 3): thẻ ảnh đại diện + họ tên (thông tin khác trong khung "Thông tin"),
-   dưới là lưới thẻ dẫn tới trang con "Đơn đã nộp" và "Đơn phụ trách" (chỉ vai trò được xử lí đơn). */
+   dưới là lưới thẻ dẫn tới trang con "Đơn đã nộp", "Đơn phụ trách" (chỉ vai trò được xử lí đơn) và "Lịch học" (chỉ người có MSSV). */
 import { useCallback, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import type { UseMutationResult, UseQueryResult } from '@tanstack/react-query';
@@ -26,6 +26,7 @@ import { HANDLED_FORMS_SOURCE, MY_FORMS_SOURCE } from '../../api/forms';
 import { FormInfoSection, PanelSection, PanelSheet } from '../form/FormInfoPanel';
 import { DEADLINE_STATE_PARTS, FORM_STATUS_PARTS, FormBreakdown, FormTotal, ProfileGallery } from './ProfileGallery';
 import { NewFormButton } from './NewFormButton';
+import { ScheduleTodayBody, ScheduleTodayTotal } from './ScheduleToday';
 import styles from './ProfilePage.module.css';
 import { BackButton } from '../../components/BackButton';
 
@@ -36,11 +37,12 @@ const LOAD_FAILED_TEXT = 'Không tải được thông tin cá nhân.';
  * Tải hồ sơ của mình rồi vẽ trang. Các bảng đơn tải riêng, không chờ hồ sơ.
  * Đã có hồ sơ thì luôn hiện hồ sơ, kể cả khi lần tải lại sau đó bị lỗi (lỗi đó báo bằng toast).
  * @returns  giao diện trang: thẻ thông tin (đang tải / lỗi / thông tin), lưới thẻ: Đơn đã nộp,
- *           và Đơn phụ trách nếu vai trò có quyền decide;
+ *           Đơn phụ trách nếu vai trò có quyền decide, Lịch học nếu có MSSV;
  *           mở từ trang đơn ("Xem hồ sơ ›") thì có thêm nút "‹ Quay lại đơn đang soạn" ở đầu trang
  */
 export function ProfilePage() {
   const profileQuery = useMyProfile();
+  const isStudent = !!useMyStudents().data?.students.length;
   const canHandleForms = useCan('decide');
   const canSubmit = useCan('submit');
   const navigate = useNavigate();
@@ -83,6 +85,7 @@ export function ProfilePage() {
                 },
               ]
             : []),
+          ...(isStudent ? [{ subpage: 'schedule' as const, total: <ScheduleTodayTotal />, body: <ScheduleTodayBody /> }] : []),
         ]}
       />
     </div>

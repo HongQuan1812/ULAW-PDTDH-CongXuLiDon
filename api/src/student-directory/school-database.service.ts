@@ -1,10 +1,11 @@
 /* Kết nối tới database trường (SQL Server), chỉ đọc. Một pool dùng chung, kết nối lần đầu khi cần, đóng khi tắt backend.
    Database trường chưa cấu hình, không tới được hoặc lỗi: trả 503, các trang khác vẫn chạy. */
 import { Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
-import { STUDENTS_MESSAGES, type SchoolDatabaseProblem, type StudentInfo } from '@ulaw/shared';
+import { SCHEDULE_MESSAGES, STUDENTS_MESSAGES, type ClassSession, type SchoolDatabaseProblem, type StudentInfo } from '@ulaw/shared';
 import sql from 'mssql';
 import { ApiException } from '../common/api-exception';
 import { AppConfig } from '../config/app-config';
+import { buildScheduleQuery, studentParameter, toClassSessions, type SchoolSessionRow } from './school-schedule-query';
 import { buildStudentsByEmailQuery, EMAIL_PARAMETER, SCHOOL_DATABASE_NAME, toStudentInfos, type SchoolStudentRow } from './school-students-query';
 
 /** Chờ kết nối / chờ trả kết quả tối đa bao lâu, để trang không treo khi database trường chậm. */
@@ -52,14 +53,44 @@ export class SchoolDatabaseService implements OnModuleDestroy {
    */
   async findStudentsByEmail(email: string): Promise<StudentInfo[]> {
     // Email là tham số (không nối vào câu SQL); kiểu VarChar cho khớp kiểu cột, SQL Server khỏi đổi kiểu từng dòng
-    try {
-      const pool = await this.pool();
+    return this.read(STUDENTS_MESSAGES[503], async (pool) => {
       const queryResult = await pool.request().input(EMAIL_PARAMETER, sql.VarChar(sql.MAX), email).query<SchoolStudentRow>(STUDENTS_BY_EMAIL_QUERY);
       return toStudentInfos(queryResult.recordset, email);
+    });
+  }
+
+  /**
+   * Đọc lịch học, mọi học kỳ, của các MSSV.
+   * @param studentIds  các MSSV của một người
+   * @returns           các buổi học, sớm trước; không có MSSV nào thì [] (không hỏi database trường)
+   * @throws            503 chưa cấu hình SCHOOL_DB_HOST, hoặc database trường không tới được / lỗi
+   */
+  async findScheduleByStudentIds(studentIds: readonly string[]): Promise<ClassSession[]> {
+    if (!studentIds.length) return [];
+
+    // Mỗi MSSV một tham số (không nối vào câu SQL)
+    return this.read(SCHEDULE_MESSAGES[503], async (pool) => {
+      const request = pool.request();
+      studentIds.forEach((studentId, index) => request.input(studentParameter(index), sql.VarChar(sql.MAX), studentId));
+      const queryResult = await request.query<SchoolSessionRow>(buildScheduleQuery(studentIds.length));
+      return toClassSessions(queryResult.recordset);
+    });
+  }
+
+  /**
+   * Đọc database trường; lỗi kết nối / truy vấn thì ghi log và báo 503 với câu cho người dùng.
+   * @param unavailableMessage  câu báo khi không đọc được, vd STUDENTS_MESSAGES[503]
+   * @param readRows            hàm đọc bằng pool đã kết nối
+   * @returns                   kết quả của readRows
+   * @throws                    503 chưa cấu hình SCHOOL_DB_HOST, hoặc database trường không tới được / lỗi
+   */
+  private async read<Result>(unavailableMessage: string, readRows: (pool: sql.ConnectionPool) => Promise<Result>): Promise<Result> {
+    try {
+      return await readRows(await this.pool(unavailableMessage));
     } catch (error) {
       if (error instanceof ApiException) throw error;
       this.logger.error(`Không đọc được database trường: ${error instanceof Error ? error.message : String(error)}`);
-      throw new ApiException(503, STUDENTS_MESSAGES[503]);
+      throw new ApiException(503, unavailableMessage);
     }
   }
 
@@ -84,15 +115,16 @@ export class SchoolDatabaseService implements OnModuleDestroy {
 
   /**
    * Lấy pool dùng chung, kết nối lần đầu khi cần. Kết nối lỗi thì bỏ pool đó, lần gọi sau thử lại.
-   * @returns  pool đã kết nối
-   * @throws   503 chưa cấu hình SCHOOL_DB_HOST · lỗi của mssql khi không kết nối được
+   * @param unavailableMessage  câu báo 503 khi chưa cấu hình (mặc định câu của thông tin sinh viên)
+   * @returns                    pool đã kết nối
+   * @throws                     503 chưa cấu hình SCHOOL_DB_HOST · lỗi của mssql khi không kết nối được
    */
-  private pool(): Promise<sql.ConnectionPool> {
+  private pool(unavailableMessage: string = STUDENTS_MESSAGES[503]): Promise<sql.ConnectionPool> {
     // Chưa cấu hình: ghi rõ vào log cho người quản trị, người dùng chỉ thấy câu thông báo chung
     const config = this.appConfig.schoolDatabase;
     if (!config) {
       this.logger.error('Chưa cấu hình database trường (SCHOOL_DB_HOST trống trong .env.dev / .env.prod).');
-      throw new ApiException(503, STUDENTS_MESSAGES[503]);
+      throw new ApiException(503, unavailableMessage);
     }
 
     // Kết nối một lần, các request sau dùng lại; lỗi thì xóa để lần sau kết nối lại

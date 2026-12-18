@@ -4,9 +4,8 @@
    - Thư nhắc Sắp tới hạn, Quá hạn: gửi người xử lí; đơn chưa tiếp nhận (chưa có người xử lí) thì gửi mọi Admin.
    Thư gửi sau khi đơn đã lưu: thư lỗi chỉ ghi log, không làm hỏng việc nộp đơn, ra quyết định, chuyển giao. */
 import { Injectable, Logger } from '@nestjs/common';
-import { formDeadline, formEmailTagValues, type DeadlineReminderKind, type EmailEventKind, type EmailEventStatus, type FormType } from '@ulaw/shared';
+import { toVietnamTime, formDeadline, formEmailTagValues, type DeadlineReminderKind, type EmailEventKind, type EmailEventStatus, type FormType } from '@ulaw/shared';
 import { PrismaService } from '../common/prisma.service';
-import { toVietnamTime } from '../common/vietnam-time';
 import { AppConfig } from '../config/app-config';
 import { buildEmailContent, type EmailContent } from './email-content';
 import { HolidaysService } from '../holidays/holidays.service';

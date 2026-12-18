@@ -1,5 +1,5 @@
 /* Các trang con của trang thông tin, mở từ lưới thẻ (ProfileGallery):
-   - của mình: #/thong-tin-ca-nhan/don-da-nop, #/thong-tin-ca-nhan/don-phu-trach (vai trò có quyền decide)
+   - của mình: #/thong-tin-ca-nhan/don-da-nop, #/thong-tin-ca-nhan/don-phu-trach (vai trò có quyền decide), #/thong-tin-ca-nhan/lich-hoc (SchedulePage.tsx)
    - của người khác: #/ho-so/<id>/don-da-nop, #/ho-so/<id>/don-phu-trach (người xem có quyền viewAll) */
 import { useMemo } from 'react';
 import { useParams } from 'react-router';

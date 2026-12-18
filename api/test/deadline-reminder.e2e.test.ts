@@ -7,7 +7,7 @@ import type { INestApplication } from '@nestjs/common';
 import type { FormEventAction, FormStatus } from '@ulaw/shared';
 import { PrismaService } from '../src/common/prisma.service';
 import { AppConfig } from '../src/config/app-config';
-import { fromVietnamTime } from '../src/common/vietnam-time';
+import { fromVietnamTime } from '@ulaw/shared';
 import { DeadlineReminderService } from '../src/email/deadline-reminder.service';
 import { MailSenderService, type OutgoingEmail } from '../src/email/mail-sender.service';
 import type { Prisma } from '../src/generated/prisma/client';

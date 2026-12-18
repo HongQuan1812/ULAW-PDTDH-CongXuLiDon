@@ -1,4 +1,4 @@
-/* Đổi thời điểm trong database (UTC) sang giờ Việt Nam theo dạng hợp đồng API dùng. */
+/* Giờ Việt Nam (UTC+7) dạng 'YYYY-MM-DDTHH:mm' (chép từ app Quản lý công việc): Lịch học lấy ngày, giờ hiện tại theo giờ Việt Nam. */
 
 const VIETNAM_OFFSET_MS = 7 * 3_600_000;
 
@@ -27,4 +27,12 @@ export function toVietnamSeconds(moment: Date): string {
  */
 export function fromVietnamTime(vietnamTime: string): Date {
   return new Date(Date.parse(`${vietnamTime.length === 16 ? `${vietnamTime}:00` : vietnamTime}Z`) - VIETNAM_OFFSET_MS);
+}
+
+/**
+ * Giờ Việt Nam hiện tại.
+ * @returns  'YYYY-MM-DDTHH:mm'
+ */
+export function vietnamNow(): string {
+  return toVietnamTime(new Date());
 }

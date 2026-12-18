@@ -1,10 +1,12 @@
-/* Thông tin sinh viên từ database trường (config/demo-apis.ts):
-   bản giả dev-student-directory đọc bảng StudentInfo do seed điền · bản thật đọc database trường theo email (school-database.service.ts). */
+/* Thông tin sinh viên, lịch học từ database trường (config/demo-apis.ts):
+   bản giả dev-student-directory đọc bảng StudentInfo do seed điền, dev-student-schedule sinh lịch từ mẫu (dev-schedule.ts)
+   · bản thật đọc database trường theo email, lịch theo MSSV (school-database.service.ts). */
 import { Injectable } from '@nestjs/common';
-import type { StudentInfo, StudentsResponse } from '@ulaw/shared';
+import type { ClassSession, StudentInfo, StudentsResponse } from '@ulaw/shared';
 import { PrismaService } from '../common/prisma.service';
 import { AppConfig } from '../config/app-config';
 import type { User } from '../generated/prisma/client';
+import { devSchedule } from './dev-schedule';
 import { SchoolDatabaseService } from './school-database.service';
 
 /** Người cần tra thông tin sinh viên: bản giả tra theo id, bản thật tra theo email. */
@@ -54,6 +56,24 @@ export class StudentDirectoryService {
     }));
   }
   /* JUST FOR DEMO: END */
+
+  /**
+   * Lấy lịch học của một người dùng: mọi học kỳ của MSSV chính (mỗi MSSV như một hồ sơ riêng).
+   * @param owner                người dùng (id, email)
+   * @param chosenMainStudentId  MSSV chính người dùng đã chọn; null = chưa chọn (lấy như findStudentsResponse)
+   * @returns                    các buổi học, sớm trước; không phải sinh viên thì []
+   * @throws       503 (bản thật) chưa cấu hình hoặc không đọc được database trường
+   */
+  async findSchedule(owner: StudentOwner, chosenMainStudentId: string | null): Promise<ClassSession[]> {
+    const { mainStudentId } = await this.findStudentsResponse(owner, chosenMainStudentId);
+    const studentIds = mainStudentId ? [mainStudentId] : [];
+
+    /* JUST FOR DEMO: START · dev-student-schedule: lịch học sinh từ mẫu. Bản thật: đọc database trường theo MSSV */
+    if (this.appConfig.usesDemoApi('dev-student-schedule')) return devSchedule(studentIds);
+    /* JUST FOR DEMO: END */
+
+    return this.schoolDatabase.findScheduleByStudentIds(studentIds);
+  }
 
   /**
    * Lấy các MSSV kèm MSSV chính, theo hợp đồng StudentsResponse.

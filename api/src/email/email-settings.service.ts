@@ -12,10 +12,10 @@ import {
   type EmailSettingsResponse,
   type SendTestEmailRequest,
   type SendTestEmailResponse,
+  toVietnamTime,
 } from '@ulaw/shared';
 import { ApiException } from '../common/api-exception';
 import { PrismaService } from '../common/prisma.service';
-import { toVietnamTime } from '../common/vietnam-time';
 import { AppConfig } from '../config/app-config';
 import type { Prisma, User } from '../generated/prisma/client';
 import { buildEmailContent } from './email-content';

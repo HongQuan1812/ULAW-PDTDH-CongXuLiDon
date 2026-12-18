@@ -10,6 +10,7 @@ import {
   MyFormsResponseSchema,
   PROFILE_MESSAGES,
   ProfileSchema,
+  ScheduleResponseSchema,
   SessionSchema,
   StudentsResponseSchema,
   type RoleId,
@@ -67,6 +68,25 @@ describe('profile', () => {
     const students = StudentsResponseSchema.parse(response.body);
     expect(students.students.length).toBeGreaterThan(0);
     expect(students.mainStudentId).toBe(students.students[0]!.studentId);
+  });
+
+  it('GET /profile/me/schedule: sinh viên có lịch học của MSSV chính, sớm trước, đổi MSSV chính thì đổi lịch; cán bộ không có MSSV thì rỗng', async () => {
+    const studentCookie = await loginAs('nguoiNopDon');
+    const mySchedule = async () => ScheduleResponseSchema.parse((await request(server()).get('/api/profile/me/schedule').set('Cookie', studentCookie).expect(200)).body);
+    const students = StudentsResponseSchema.parse((await request(server()).get('/api/profile/me/students').set('Cookie', studentCookie)).body);
+    const schedule = await mySchedule();
+    expect(new Set(schedule.sessions.map((session) => session.studentId))).toEqual(new Set([students.mainStudentId]));
+    const starts = schedule.sessions.map((session) => session.start);
+    expect(starts).toEqual([...starts].sort());
+
+    const second = students.students.find((student) => student.studentId !== students.mainStudentId)!.studentId;
+    await request(server()).put('/api/profile/me/main-student').set('Cookie', studentCookie).send({ studentId: second }).expect(200);
+    expect(new Set((await mySchedule()).sessions.map((session) => session.studentId))).toEqual(new Set([second]));
+    await request(server()).put('/api/profile/me/main-student').set('Cookie', studentCookie).send({ studentId: students.mainStudentId }).expect(200);
+
+    const staffCookie = await loginAs('nguoiXuLiDon');
+    const staffSchedule = ScheduleResponseSchema.parse((await request(server()).get('/api/profile/me/schedule').set('Cookie', staffCookie).expect(200)).body);
+    expect(staffSchedule.sessions).toEqual([]);
   });
 
   it('PUT /profile/me/main-student: chọn MSSV của mình được, MSSV lạ thì 422', async () => {

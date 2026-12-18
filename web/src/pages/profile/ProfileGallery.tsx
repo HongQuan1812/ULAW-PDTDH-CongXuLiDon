@@ -1,6 +1,6 @@
 /* Lưới thẻ dưới thẻ thông tin (trang của mình và trang người khác): mỗi thẻ dẫn tới một trang con (Đơn đã nộp, Đơn phụ trách…).
    Thẻ theo kiểu thẻ số liệu của app Quản lý công việc: biểu tượng · tên · tổng, thanh chia đoạn, danh sách số từng phần.
-   Sau này thêm trang con (Điểm, Thời khóa biểu) chỉ cần thêm đường dẫn ở PROFILE_SUBPAGES, biểu tượng ở PROFILE_SUBPAGE_ICON
+   Sau này thêm trang con (vd Điểm) chỉ cần thêm đường dẫn ở PROFILE_SUBPAGES, biểu tượng ở PROFILE_SUBPAGE_ICON
    và một thẻ ở trang thông tin. */
 import type { ReactNode } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router';
@@ -33,6 +33,13 @@ const PROFILE_SUBPAGE_ICON: Record<ProfileSubpage, ReactNode> = {
     <Icon>
       <path d="M22 12h-6l-2 3h-4l-2-3H2" />
       <path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" />
+    </Icon>
+  ),
+  // tờ lịch có các buổi học
+  schedule: (
+    <Icon>
+      <rect x="3.5" y="5" width="17" height="15.5" rx="2" />
+      <path d="M3.5 10h17M8 3v4M16 3v4M7.5 14h3M13.5 14h3M7.5 17.5h3" />
     </Icon>
   ),
 };

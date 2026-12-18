@@ -30,11 +30,11 @@ import {
   type BackupTargetInput,
   type ListQuery,
   type RoleId,
+  fromVietnamTime,
 } from '@ulaw/shared';
 import { BackupsService } from '../src/backups/backups.service';
 import { AppConfig } from '../src/config/app-config';
 import { PrismaService } from '../src/common/prisma.service';
-import { fromVietnamTime } from '../src/common/vietnam-time';
 import { DRIVE_CONNECT_RESULT_ID } from '../src/backups/drive-connect-page';
 import { createTestApp } from './create-test-app';
 

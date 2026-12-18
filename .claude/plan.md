@@ -2,6 +2,10 @@
 
 Các giai đoạn, việc đã xong (✓) đã bỏ khỏi đây; chi tiết xem git log và code.
 
+## Lịch học (đang làm, nhánh `lich-hoc`)
+
+Trang Lịch học trong hồ sơ, lịch tuần / tháng / năm chép từ QLCV, lọc theo học kỳ, môn…; thẻ trên trang hồ sơ hiện buổi học hôm nay. Chỉ chính sinh viên xem, chưa có lịch thi. Luật: `docs/business-rules.md` mục Lịch học. Chờ cậu xem rồi mới commit.
+
 ## Tải tệp trước (Optimistic Upload) và nháy (đang làm)
 
 Làm như QLCV (commit `fec4ef4`, `9dc99f2`, `dc271bf`, `lib/flash.ts`).

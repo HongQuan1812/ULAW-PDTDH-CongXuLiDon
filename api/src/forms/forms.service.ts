@@ -24,9 +24,9 @@ import {
   type ManagedFormsResponse,
   type MyFormsResponse,
   formTypeStatusOf,
+  toVietnamTime,
 } from '@ulaw/shared';
 import { PrismaService } from '../common/prisma.service';
-import { toVietnamTime } from '../common/vietnam-time';
 import { HolidaysService } from '../holidays/holidays.service';
 import type { Form, FormEvent, Prisma, User } from '../generated/prisma/client';
 

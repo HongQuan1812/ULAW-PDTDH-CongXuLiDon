@@ -35,6 +35,16 @@ tệp này nói luật đó để làm gì và trỏ tới chỗ khai báo. Hai 
   Database trường ghi gì thì hiện đúng như vậy, không ghép thêm mục khác, không tự điền thay (vd khóa gốc trống thì để trống).
 - Database trường không tới được: trang hồ sơ báo "Chưa lấy được thông tin sinh viên từ hệ thống của trường.", các trang khác vẫn dùng được.
 
+### Lịch học
+
+- Chỉ chính sinh viên xem được lịch học của mình: mọi học kỳ của **MSSV chính**. Mỗi MSSV như một hồ sơ riêng: đổi MSSV chính ở khung Thông tin thì lịch đổi theo MSSV đó.
+  Không có MSSV (vd cán bộ) thì không có thẻ, danh sách trống.
+- Thẻ "Lịch học" trên trang hồ sơ hiện các buổi học hôm nay (môn, giờ). Trang Lịch học mặc định mở tuần hiện tại; có xem theo tuần, tháng, năm như lịch bên Quản lý công việc.
+- Nút Lọc lọc theo Học kỳ, Môn, Lớp, Phòng, Ngày. Ô tìm và bộ lọc được nhớ khi quay lại trang. Màu gắn với một môn trong một học kỳ: cùng màu ở lịch tuần, tháng, năm; học lại ở học kỳ khác thì có thể màu khác. Các môn cùng học kỳ khác màu nhau (quá 8 môn thì lặp), khác học kỳ thì màu có thể trùng. Lịch tuần, tháng có chú thích màu; lịch năm không có.
+- Lấy từ database trường (chỉ đọc; bảng, cột: mục `LICH_HOC` trong `school-database.json`). Giờ học theo bậc đào tạo (vd tiết 1 bắt đầu 6h40 hoặc 7h00); thiếu thì lấy giờ tiết chuẩn.
+  Buổi nghỉ bị xóa khỏi lịch trường nên không hiện; buổi học bù hiện như buổi thường.
+- Database trường không tới được: báo "Chưa lấy được lịch học từ hệ thống của trường.". Demo `dev-student-schedule` sinh lịch giả theo MSSV.
+
 ## Vai trò và quyền
 
 Ba vai trò: **Người nộp đơn**, **Người xử lí đơn**, **Admin**. Vai trò nào có quyền gì, thấy trang nào: `ROLES` trong

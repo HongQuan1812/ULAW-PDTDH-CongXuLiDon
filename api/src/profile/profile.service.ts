@@ -1,10 +1,11 @@
-/* Hồ sơ cá nhân: đọc, lưu họ tên / CCCD / SĐT, chọn MSSV chính. Chỉ làm việc với database,
+/* Hồ sơ cá nhân: đọc, lưu họ tên / CCCD / SĐT, chọn MSSV chính, lịch học. Chỉ làm việc với database,
    việc kiểm tra quyền nằm ở controller. */
 import { Injectable } from '@nestjs/common';
 import {
   maskCccd,
   type FullCccdResponse,
   type Profile,
+  type ScheduleResponse,
   type Session,
   type StudentsResponse,
   type UpdateProfileRequest,
@@ -69,6 +70,15 @@ export class ProfileService {
    */
   findStudents(user: User): Promise<StudentsResponse> {
     return this.studentDirectory.findStudentsResponse(user, user.mainStudentId);
+  }
+
+  /**
+   * Lấy lịch học của một người: mọi học kỳ của MSSV chính.
+   * @param user  người dùng
+   * @returns     theo ScheduleResponseSchema
+   */
+  async findSchedule(user: User): Promise<ScheduleResponse> {
+    return { sessions: await this.studentDirectory.findSchedule(user, user.mainStudentId) };
   }
 
   /**

@@ -13,6 +13,7 @@ import { FORMS_ENDPOINTS } from './forms';
 import { HEALTH_ENDPOINTS } from './health';
 import { HOLIDAY_ENDPOINTS } from './holidays';
 import { PROFILE_ENDPOINTS } from './profile';
+import { SCHEDULE_ENDPOINTS } from './schedule';
 import { UPLOAD_ENDPOINTS } from './uploads';
 
 export * from './common';
@@ -30,6 +31,7 @@ export * from './forms';
 export * from './health';
 export * from './holidays';
 export * from './profile';
+export * from './schedule';
 export * from './uploads';
 
 /** Mọi đường dẫn API, theo nhóm. Vd ENDPOINTS.auth.me */
@@ -48,5 +50,6 @@ export const ENDPOINTS = {
   health: HEALTH_ENDPOINTS,
   holidays: HOLIDAY_ENDPOINTS,
   profile: PROFILE_ENDPOINTS,
+  schedule: SCHEDULE_ENDPOINTS,
   uploads: UPLOAD_ENDPOINTS,
 } as const;

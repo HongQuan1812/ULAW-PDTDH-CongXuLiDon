@@ -107,19 +107,21 @@ export function personProfilePath(userId: string): string {
 }
 
 /** Các trang con của trang thông tin (của mình hoặc của người khác), mở từ thẻ trong lưới dưới thẻ thông tin. */
-export const PROFILE_SUBPAGES = ['submitted', 'handled'] as const;
+export const PROFILE_SUBPAGES = ['submitted', 'handled', 'schedule'] as const;
 export type ProfileSubpage = (typeof PROFILE_SUBPAGES)[number];
 
 /** Phần đuôi đường dẫn của trang con, vd /thong-tin-ca-nhan/don-da-nop, /ho-so/sv-2/don-da-nop. */
 export const PROFILE_SUBPAGE_SEGMENT: Record<ProfileSubpage, string> = {
   submitted: 'don-da-nop',
   handled: 'don-phu-trach',
+  schedule: 'lich-hoc',
 };
 
 /** Tên trang con: tiêu đề thẻ, tiêu đề trang, nút "‹ Quay lại …" của trang chi tiết đơn mở từ đó. */
 export const PROFILE_SUBPAGE_LABEL: Record<ProfileSubpage, string> = {
   submitted: 'Đơn đã nộp',
   handled: 'Đơn phụ trách',
+  schedule: 'Lịch học',
 };
 
 /**

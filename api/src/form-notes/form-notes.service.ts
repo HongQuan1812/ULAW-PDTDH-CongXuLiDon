@@ -2,10 +2,9 @@
    ở đây kiểm tra đơn có tồn tại và người sửa, xóa là người viết (canEditFormNote). */
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { FORM_NOTE_MESSAGES, canEditFormNote, type FormNote, type FormNotesResponse, type RichTextDoc } from '@ulaw/shared';
+import { toVietnamTime, FORM_NOTE_MESSAGES, canEditFormNote, type FormNote, type FormNotesResponse, type RichTextDoc } from '@ulaw/shared';
 import { ApiException } from '../common/api-exception';
 import { PrismaService } from '../common/prisma.service';
-import { toVietnamTime } from '../common/vietnam-time';
 import type { Prisma, User } from '../generated/prisma/client';
 
 /** Lấy kèm người viết khi đọc ghi chú. */

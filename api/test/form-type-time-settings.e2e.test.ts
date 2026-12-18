@@ -17,9 +17,9 @@ import {
   type RoleId,
   type SaveFormTypeTimeSettingsRequest,
   type SaveFormTypeVersionRequest,
+  fromVietnamTime,
 } from '@ulaw/shared';
 import { PrismaService } from '../src/common/prisma.service';
-import { fromVietnamTime } from '../src/common/vietnam-time';
 import { FormTypeScheduleService } from '../src/form-types/form-type-schedule.service';
 import { createTestApp } from './create-test-app';
 
