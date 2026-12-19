@@ -106,8 +106,10 @@
 /* chữ tự do (tên loại đơn, họ tên, người xử lí, email…): cột rộng theo chữ nhưng có giới hạn,
    tới 320px thì xuống dòng (chữ liền dài cũng ngắt); không hẹp hơn 120px để bảng chật thì cuộn ngang chứ không bóp cột */
 .wrapText{display:block;min-width:120px;max-width:320px;white-space:normal;overflow-wrap:break-word}
-/* cột Loại đơn, Họ và tên: rộng hơn để chữ ít phải xuống dòng */
+/* cột Loại đơn, Họ và tên, Tên loại đơn: rộng hơn để chữ ít phải xuống dòng */
 .wrapText.wideText{min-width:200px}
+/* cột tên người (vd Người cập nhật): vừa họ tên 4 chữ như "Lâm Nguyên Gia Trân" trên một hàng */
+.wrapText.personText{min-width:152px}
 .dash{color:var(--faint)}
 /* đường kẻ dọc mở đầu nhóm cột bên phải (vd Người tiếp nhận / Người xử lí) */
 .table .groupStart{border-left:1px solid var(--line)}

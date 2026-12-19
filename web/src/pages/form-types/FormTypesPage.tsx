@@ -308,8 +308,8 @@ function FormTypeCell({
       {!text ? (
         <span className={tableStyles.dash}>{EMPTY_TEXT}</span>
       ) : field.key === 'name' || field.key === 'updatedBy' ? (
-        // Tên loại đơn, người cập nhật: dài quá thì xuống dòng (ghi chú "Có thay đổi chưa lưu" đi liền sau tên)
-        <span className={tableStyles.wrapText}>
+        // Tên loại đơn, người cập nhật: cột rộng để ít xuống dòng, dài quá thì xuống dòng (ghi chú "Có thay đổi chưa lưu" đi liền sau tên)
+        <span className={`${tableStyles.wrapText} ${field.key === 'name' ? tableStyles.wideText : tableStyles.personText}`}>
           <Highlight text={text} query={query} />
           {field.key === 'name' && showUnsavedNote && hasUnsavedEdit(formType.id) && <span className={styles.draftNote}>Có thay đổi chưa lưu</span>}
         </span>
