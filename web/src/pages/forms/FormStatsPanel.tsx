@@ -4,6 +4,7 @@
    Số liệu đếm trên TẤT CẢ đơn, không đổi theo ô tìm kiếm / bộ lọc của bảng.
    Khung Theo trạng thái (StatusStatsCard), Theo tình trạng hạn (DeadlineStatsCard) dùng lại ở trang Đơn đã nộp, Đơn phụ trách,
    đếm trên các đơn của riêng danh sách đó; ở đó chỉ một khung nên luôn hiện, không có nút Thống kê.
+   Khung Theo loại đơn (FormTypeStatsCard) dùng lại ở trang Quản lí loại đơn, cũng một khung, luôn hiện.
    Bấm một ô trạng thái, một loại đơn hoặc một ô tình trạng hạn thì lọc bảng bên dưới; bấm lại để bỏ lọc.
    Màn hình hẹp (dưới 960 px, ba khung sẽ xếp thành ba hàng) thì ẩn đi như Quản lý công việc: nút Thống kê ở đầu khung Quản lí đơn
    mở ba khung trong khung trượt từ phải (đang lọc theo một ô thống kê thì nút có chấm xanh). Màn hình rộng ra thì khung trượt tự đóng. */
@@ -232,6 +233,32 @@ export function DeadlineStatsCard({
 }
 
 /**
+ * Khung "Theo loại đơn": vành khuyên và chú thích; bấm một loại đơn để lọc bảng.
+ * @param query              query của số liệu (nút ↻, câu lỗi); trang Quản lí đơn: cả ba khung dùng chung một lần tải
+ * @param activeFormTypeId   loại đơn đang lọc ở bảng (null = không lọc)
+ * @param onToggleFormType   bấm một loại đơn (lát hoặc dòng chú thích)
+ * @returns                  khung
+ */
+export function FormTypeStatsCard({
+  query,
+  activeFormTypeId,
+  onToggleFormType,
+}: {
+  query: UseQueryResult<FormStats>;
+  activeFormTypeId: string | null;
+  onToggleFormType: (formTypeId: string) => void;
+}) {
+  const stats = query.data;
+  return (
+    <section className={`${styles.card} ${styles.typeCard}`} aria-labelledby="stats-type-title">
+      <StatsHead titleId="stats-type-title" title="Theo loại đơn" query={query} total={stats?.byType.length} unit="loại đơn" />
+      <StatsLoadState query={query} hasData={!!stats} />
+      {stats ? <FormTypeDonut stats={stats} activeFormTypeId={activeFormTypeId} onToggleFormType={onToggleFormType} /> : null}
+    </section>
+  );
+}
+
+/**
  * Ba khung thống kê của trang Quản lí đơn; màn hình hẹp: khung trượt Thống kê.
  * @param props  xem FormStatsPanelProps
  * @returns      hàng ba khung (đang tải hiện khung trống, lỗi hiện câu báo kèm nút ↻), hoặc khung trượt
@@ -251,12 +278,8 @@ export function FormStatsPanel({
     <StatsPanel layout={layout}>
       <StatusStatsCard query={statsQuery} byStatus={stats?.byStatus} activeStatus={activeStatus} onToggleStatus={onToggleStatus} />
 
-      <section className={`${styles.card} ${styles.typeCard}`} aria-labelledby="stats-type-title">
-        {/* Ba khung dùng chung một lần tải, nên bấm ↻ ở khung nào cũng tải lại cả ba */}
-        <StatsHead titleId="stats-type-title" title="Theo loại đơn" query={statsQuery} total={stats?.byType.length} unit="loại đơn" />
-        <StatsLoadState query={statsQuery} hasData={!!stats} />
-        {stats ? <FormTypeDonut stats={stats} activeFormTypeId={activeFormTypeId} onToggleFormType={onToggleFormType} /> : null}
-      </section>
+      {/* Ba khung dùng chung một lần tải, nên bấm ↻ ở khung nào cũng tải lại cả ba */}
+      <FormTypeStatsCard query={statsQuery} activeFormTypeId={activeFormTypeId} onToggleFormType={onToggleFormType} />
 
       <DeadlineStatsCard
         query={statsQuery}
