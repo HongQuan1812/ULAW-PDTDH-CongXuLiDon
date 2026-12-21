@@ -110,6 +110,8 @@ tệp này nói luật đó để làm gì và trỏ tới chỗ khai báo. Hai 
 - **Học kỳ**: chọn trong nút Lọc (điều kiện Học kỳ, có sẵn khi mở bảng Lọc); mỗi lần chỉ xem một học kỳ, có nhiều điều kiện Học kỳ thì lấy điều kiện
   "Học kỳ bằng …" đầu tiên. Không chọn thì là **học kỳ đang học**: học kỳ có nhiều buổi học nhất trong khoảng hôm nay ± 14 ngày (`CURRENT_TERM_WINDOW_DAYS`;
   ngày đầu / cuối học kỳ của trường không dùng được vì có buổi lệch sang năm sau). Tên học kỳ đang xem ở đầu thẻ.
+- **Chưa tìm, chưa lọc thì không hiện lớp nào** (cả Danh sách lẫn Lịch), chỉ có câu "Hãy sử dụng ô tìm hoặc bộ lọc để tìm thứ bạn muốn.":
+  người xem thường chỉ cần vài môn, không cần cả học kỳ. Chỉ chọn Học kỳ cũng tính là chưa lọc.
 - Nút **Danh sách / Lịch** (như Quản lý công việc):
   - **Danh sách**: nhóm theo môn (mã môn, số tín chỉ), đóng / mở; tối đa 3 môn thì mở sẵn hết. Mỗi lớp học phần: mã lớp, giảng viên giảng chính
     (chưa có thì "Chưa phân công giảng viên"), các khung học (thứ, tiết, giờ, phòng hoặc "Trực tuyến", từ ngày – đến ngày, số buổi),
