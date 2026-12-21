@@ -1,7 +1,7 @@
 /* Tra lịch học trong database trường theo MSSV: dựng câu SELECT, chuyển dòng kết quả thành ClassSession[].
    Tên bảng, view, cột lấy từ school-database.json (mục LICH_HOC), không chép lại ở đây.
    Phần này không kết nối database, nên test được không cần database trường. */
-import type { ClassSession } from '@ulaw/shared';
+import { ONLINE_ROOM, type ClassSession } from '@ulaw/shared';
 import schoolDatabase from './school-database.json';
 import { quoted } from './school-students-query';
 
@@ -92,6 +92,20 @@ export function trimmedOrNull(text: string | null): string | null {
   return trimmed === '' ? null : trimmed;
 }
 
+/** Tên các phòng trực tuyến của trường (school-database.json). */
+const ONLINE_ROOM_NAMES: readonly string[] = schoolDatabase.LICH_HOC.PHONG_TRUC_TUYEN.TEN_PHONG;
+
+/**
+ * Phòng của buổi học theo hợp đồng: bỏ khoảng trắng; phòng trực tuyến của trường thì đổi thành ONLINE_ROOM.
+ * Lịch học của sinh viên và Lịch học toàn trường cùng dùng.
+ * @param rawRoom  tên phòng đọc từ database trường, vd 'B.101 ', 'PhongTT'
+ * @returns        vd 'B.101', 'Trực tuyến'; trống thì null (chưa xếp phòng)
+ */
+export function toRoom(rawRoom: string | null): string | null {
+  const room = trimmedOrNull(rawRoom);
+  return room !== null && ONLINE_ROOM_NAMES.includes(room) ? ONLINE_ROOM : room;
+}
+
 /**
  * Chuyển các dòng kết quả thành danh sách buổi học theo hợp đồng ClassSession.
  * @param rows  dòng trả về từ câu của buildScheduleQuery
@@ -118,7 +132,7 @@ export function toClassSessions(rows: readonly SchoolSessionRow[]): ClassSession
       start: `${day}T${beginTime}`,
       end: `${day}T${endTime}`,
       periods: trimmedOrNull(row.periods) ?? '',
-      room: trimmedOrNull(row.room),
+      room: toRoom(row.room),
       subjectId,
       subjectName: trimmedOrNull(row.subjectName) ?? subjectId,
       classCode: trimmedOrNull(row.classCode) ?? classId,

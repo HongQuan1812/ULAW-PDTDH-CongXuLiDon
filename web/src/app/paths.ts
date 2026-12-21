@@ -22,6 +22,7 @@ export function readReturnPath(locationState: unknown): string | undefined {
 
 export const PAGE_PATH: Record<Page, string> = {
   profile: '/thong-tin-ca-nhan',
+  schoolSchedule: '/lich-hoc-toan-truong',
   forms: '/quan-li-don',
   formTypes: '/quan-li-loai-don',
   // Các trang trong Cấu hình nằm dưới /cau-hinh, nên mục Cấu hình trên menu sáng khi đang ở các trang này
@@ -196,6 +197,7 @@ export function readPreviousPageLabel(locationState: unknown): string | undefine
 
 export const PAGE_LABEL: Record<Page, string> = {
   profile: 'Thông tin cá nhân',
+  schoolSchedule: 'Lịch học toàn trường',
   forms: 'Quản lí đơn',
   formTypes: 'Quản lí loại đơn',
   accounts: 'Quản lí tài khoản',

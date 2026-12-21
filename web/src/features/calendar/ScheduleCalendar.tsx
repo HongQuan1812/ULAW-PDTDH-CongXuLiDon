@@ -14,6 +14,7 @@ import {
   termLabel,
   vietnamNow,
   type ClassSession,
+  type PeriodView,
 } from '@ulaw/shared';
 import { PeriodNav, type Period } from '../../components/PeriodNav';
 import { StatTile } from '../../components/StatTile';
@@ -368,6 +369,10 @@ interface ScheduleCalendarProps<Entry extends CalendarEntry> {
   /** kì đang xem */
   period: Period;
   onPeriodChange: (period: Period) => void;
+  /** các kiểu xem có nút; mặc định Năm / Tháng / Tuần */
+  views?: readonly PeriodView[];
+  /** câu thay cho câu báo trống và chú thích màu dưới lịch, vd 'Đang tải buổi học…' */
+  status?: string;
 }
 
 /**
@@ -375,7 +380,16 @@ interface ScheduleCalendarProps<Entry extends CalendarEntry> {
  * @param props  xem ScheduleCalendarProps
  * @returns      lịch
  */
-export function ScheduleCalendar<Entry extends CalendarEntry>({ sessions, textOf, unit, colorOf, period, onPeriodChange }: ScheduleCalendarProps<Entry>) {
+export function ScheduleCalendar<Entry extends CalendarEntry>({
+  sessions,
+  textOf,
+  unit,
+  colorOf,
+  period,
+  onPeriodChange,
+  views,
+  status,
+}: ScheduleCalendarProps<Entry>) {
   const range = calendarRange(period.view, period.date);
   const shownSessions = calendarItemsIn(sessions, range.from, range.to);
   const daySlots = period.view === 'week' ? weekDaySlots(range.from, shownSessions) : [];
@@ -394,7 +408,7 @@ export function ScheduleCalendar<Entry extends CalendarEntry>({ sessions, textOf
 
   return (
     <div className={styles.calendar}>
-      <PeriodNav name="scheduleView" period={period} onChange={onPeriodChange} />
+      <PeriodNav name="scheduleView" period={period} onChange={onPeriodChange} views={views} />
       {period.view === 'week' ? (
         <CalendarWeek monday={range.from} daySlots={daySlots} zoom={weekZoom} context={context} />
       ) : period.view === 'month' ? (
@@ -402,7 +416,9 @@ export function ScheduleCalendar<Entry extends CalendarEntry>({ sessions, textOf
       ) : (
         <CalendarYear year={range.from.slice(0, 4)} sessions={shownSessions} context={context} />
       )}
-      {shownSessions.length === 0 ? (
+      {status ? (
+        <p className={styles.state}>{status}</p>
+      ) : shownSessions.length === 0 ? (
         <p className={styles.state}>Không có {unit.noun} trong {period.view === 'week' ? 'tuần' : period.view === 'month' ? 'tháng' : 'năm'} này.</p>
       ) : period.view !== 'year' && (
         <ul className={styles.key} aria-label="Màu môn học">

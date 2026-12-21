@@ -24,6 +24,14 @@ export const PAGE_ICON: Record<Page, ReactNode> = {
       <path d="M4 21c0-4 4-6 8-6s8 2 8 6" />
     </Icon>
   ),
+  // Lịch học toàn trường: tờ lịch có lưới ô ngày
+  schoolSchedule: (
+    <Icon>
+      <rect x="3" y="4.5" width="18" height="16.5" rx="2" />
+      <path d="M3 9.5h18M8 2.5v4M16 2.5v4" />
+      <path d="M7.5 13.5h.01M12 13.5h.01M16.5 13.5h.01M7.5 17.5h.01M12 17.5h.01M16.5 17.5h.01" strokeWidth="2.6" />
+    </Icon>
+  ),
   forms: (
     <Icon>
       <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />

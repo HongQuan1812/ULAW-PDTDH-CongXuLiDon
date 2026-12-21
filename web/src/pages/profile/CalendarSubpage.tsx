@@ -8,8 +8,8 @@ import { LoadError, loadErrorMessage } from '../../components/LoadError';
 import type { Period } from '../../components/PeriodNav';
 import { RefreshButton } from '../../components/RefreshButton';
 import { TableToolbar } from '../../components/table/TableToolbar';
-import { readTableState, saveTableState } from '../../components/table/tableStateStore';
-import { createFilterGroup, toListFilters, type FilterGroup } from '../../components/table/tableTools';
+import { toListFilters } from '../../components/table/tableTools';
+import { useRememberedSearch } from '../../components/table/useRememberedSearch';
 import { ScheduleCalendar, type CalendarEntry, type CalendarEntryText, type CalendarUnit } from '../../features/calendar/ScheduleCalendar';
 import { subjectColors, type SubjectColorOf } from '../../features/calendar/subjectColors';
 import { ProfileSubpageLayout } from './ProfileGallery';
@@ -66,18 +66,7 @@ export function CalendarSubpage<Entry extends CalendarEntry>({
   const allEntries = useMemo(() => entries ?? [], [entries]);
 
   // Ô tìm, bộ lọc: nhớ khi đi trang khác rồi quay lại (như các bảng); kì xem: chưa đổi thì theo defaultPeriod
-  const [saved] = useState(() => readTableState(tableId));
-  const [query, setQueryState] = useState(saved?.query ?? '');
-  const [filters, setFiltersState] = useState<FilterGroup>(() => saved?.filters ?? createFilterGroup());
-  const remember = (nextQuery: string, nextFilters: FilterGroup) => saveTableState(tableId, { query: nextQuery, sorting: [], filters: nextFilters, pageIndex: 0 });
-  const setQuery = (nextQuery: string) => {
-    setQueryState(nextQuery);
-    remember(nextQuery, filters);
-  };
-  const setFilters = (nextFilters: FilterGroup) => {
-    setFiltersState(nextFilters);
-    remember(query, nextFilters);
-  };
+  const { query, setQuery, filters, setFilters } = useRememberedSearch(tableId);
   const [chosenPeriod, setPeriod] = useState<Period | null>(null);
 
   // Khối khớp ô tìm, bộ lọc; lựa chọn lọc và màu môn lấy từ mọi khối (không đổi theo bộ lọc)

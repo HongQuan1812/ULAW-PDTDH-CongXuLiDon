@@ -1,0 +1,38 @@
+/* Trang Lịch học toàn trường. Khung trang, thẻ dùng chung ProfilePage.module.css; thanh tìm, lọc của components/table; nhóm của components/CollapsibleGroup. */
+
+/* đầu trang: tên trang, câu giới thiệu */
+.head{display:grid;gap:4px;min-width:0}
+.title{font-size:clamp(24px,2.6vw,30px);line-height:1.2;font-weight:600;letter-spacing:-.03em}
+.subtitle{font-size:13px;color:var(--muted);max-width:760px}
+
+/* đầu thẻ: học kỳ đang xem + ↻ bên trái, Danh sách / Lịch bên phải */
+.viewSwitch{margin-left:auto}
+
+/* phần thân: danh sách / lịch */
+.body{display:grid;gap:12px;padding:0 24px 24px;min-width:0}
+/* dạng Lịch: khung lịch (features/calendar) đã tự cách viền thẻ 24px, nên phần thân không cách thêm; câu báo thì cách như lịch */
+.calendarBody{display:grid;gap:12px;min-width:0}
+.calendarNote{margin:0 24px}
+.empty{margin:0;color:var(--muted)}
+
+/* mã môn, tín chỉ bên phải hàng tên nhóm */
+.subjectCode{font-size:12.5px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+
+/* các lớp của một môn: mỗi lớp một ô trắng bo góc trên nền xám của nhóm (như bảng điểm ở trang Điểm) */
+.classes{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.classItem{display:grid;gap:8px;padding:12px 16px;background:var(--surface);border:1px solid var(--line);border-radius:12px;min-width:0}
+.classHead{display:flex;align-items:baseline;gap:4px 12px;flex-wrap:wrap}
+.classCode{font-size:14px;font-weight:650}
+.lecturers{font-size:13px;color:var(--fg);overflow-wrap:anywhere}
+.faint{font-size:13px;color:var(--faint)}
+/* khung học: một dòng thứ · tiết · giờ · phòng, ngày đầu – cuối và số buổi bên phải (hẹp thì xuống dòng) */
+.slots{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.slot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 16px;font-size:13.5px;font-variant-numeric:tabular-nums}
+.slotDays{color:var(--muted);font-size:12.5px;white-space:nowrap}
+.studentClasses{margin:0;font-size:12.5px;color:var(--muted);overflow-wrap:anywhere}
+
+@media (max-width:620px){
+  .body{padding:0 16px 16px}
+  .calendarNote{margin:0 16px}
+  .classItem{padding:10px 12px}
+}

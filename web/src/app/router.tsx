@@ -24,6 +24,7 @@ import {
 import { MyExamsPage, PersonExamsPage } from '../pages/profile/ExamsPage';
 import { MyGradesPage, PersonGradesPage } from '../pages/profile/GradesPage';
 import { MySchedulePage, PersonSchedulePage } from '../pages/profile/SchedulePage';
+import { SchoolSchedulePage } from '../pages/school-schedule/SchoolSchedulePage';
 import { SettingsPage } from '../pages/settings/SettingsPage';
 import { AppLayout } from './AppLayout';
 import { HomeRedirect, PageGuard } from './guards';
@@ -61,6 +62,8 @@ export const router = createHashRouter([
       { path: profileSubpagePath(PAGE_PATH.profile, 'schedule'), element: <PageGuard page="profile"><MySchedulePage /></PageGuard> },
       // Lịch thi: như Lịch học
       { path: profileSubpagePath(PAGE_PATH.profile, 'exams'), element: <PageGuard page="profile"><MyExamsPage /></PageGuard> },
+      // Lịch học toàn trường: mọi vai trò, chỉ xem
+      { path: PAGE_PATH.schoolSchedule, element: <PageGuard page="schoolSchedule"><SchoolSchedulePage /></PageGuard> },
       { path: PERSON_PROFILE_ROUTE, element: <PageGuard page="forms" permission="viewApplicant"><PersonProfilePage /></PageGuard> },
       // Trang con của trang thông tin người khác; Đơn phụ trách cần quyền viewAll (máy chủ kiểm tra lại)
       {

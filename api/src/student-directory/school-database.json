@@ -119,6 +119,10 @@
         "HOC_KY": "TermID"
       }
     },
+    "PHONG_TRUC_TUYEN": {
+      "MO_TA": "Tên phòng (cột PHONG của BUOI_HOC_VIEW) dùng cho buổi học trực tuyến; trường xác nhận PhongTT là phòng trực tuyến. Database không có cột hình thức học, loại phòng của PhongTT vẫn ghi 'Phòng học bình thường'. Giao diện ghi 'Trực tuyến' thay cho tên phòng",
+      "TEN_PHONG": ["PhongTT"]
+    },
     "GIO_THEO_BAC_VIEW": {
       "NAME": "vw_tuln_Sch_WeekScheduleStudyUnits",
       "MO_TA": "Buổi học kèm giờ bắt đầu, kết thúc theo thang giờ của bậc / hệ (bảng psc_Dic_Periods_PeriodLevel). View do cán bộ trường tạo (tên có tuln); không đọc được định nghĩa view nên chưa biết cách chọn thang giờ",

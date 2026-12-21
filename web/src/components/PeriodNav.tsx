@@ -16,6 +16,8 @@ interface PeriodNavProps {
   name: string;
   period: Period;
   onChange: (period: Period) => void;
+  /** các kiểu xem có nút; mặc định Năm / Tháng / Tuần */
+  views?: readonly PeriodView[];
 }
 
 /**
@@ -23,7 +25,7 @@ interface PeriodNavProps {
  * @param props  xem PeriodNavProps
  * @returns      thanh
  */
-export function PeriodNav({ name, period, onChange }: PeriodNavProps) {
+export function PeriodNav({ name, period, onChange, views = PERIOD_VIEWS }: PeriodNavProps) {
   const today = vietnamNow().slice(0, 10);
   const unit = PERIOD_VIEW_LABEL[period.view];
   const step = (count: number) => onChange({ ...period, date: stepPeriod(period.view, period.date, count) });
@@ -33,7 +35,7 @@ export function PeriodNav({ name, period, onChange }: PeriodNavProps) {
       <Segmented
         name={name}
         label="Kiểu xem"
-        options={PERIOD_VIEWS.map((view) => [view, PERIOD_VIEW_LABEL[view]] as const)}
+        options={views.map((view) => [view, PERIOD_VIEW_LABEL[view]] as const)}
         value={period.view}
         onChange={(view) => onChange({ ...period, view })}
       />

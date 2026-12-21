@@ -3,7 +3,7 @@
    Phần này không kết nối database, nên test được không cần database trường. */
 import { CURRENT_TERM_WINDOW_DAYS, SCHOOL_SCHEDULE_PAST_YEARS, addDays, type SchoolClass, type SchoolSession, type SchoolTerm, type SchoolTermsResponse } from '@ulaw/shared';
 import schoolDatabase from './school-database.json';
-import { toClockTime, trimmedOrNull } from './school-schedule-query';
+import { toClockTime, toRoom, trimmedOrNull } from './school-schedule-query';
 import { quoted } from './school-students-query';
 
 const {
@@ -384,7 +384,7 @@ export function toSchoolClasses(
       periods: trimmedOrNull(row.periods) ?? '',
       startTime,
       endTime,
-      room: trimmedOrNull(row.room),
+      room: toRoom(row.room),
       firstDay: row.firstDay.toISOString().slice(0, 10),
       lastDay: row.lastDay.toISOString().slice(0, 10),
       sessionCount: row.sessionCount,
@@ -417,7 +417,7 @@ export function toSchoolSessions(rows: readonly SchoolMonthSessionRow[]): School
     const id = `${row.sessionId}@${classId}`;
     if (sessionsById.has(id)) continue;
     const day = row.day.toISOString().slice(0, 10);
-    sessionsById.set(id, { id, classId, start: `${day}T${beginTime}`, end: `${day}T${endTime}`, periods: trimmedOrNull(row.periods) ?? '', room: trimmedOrNull(row.room) });
+    sessionsById.set(id, { id, classId, start: `${day}T${beginTime}`, end: `${day}T${endTime}`, periods: trimmedOrNull(row.periods) ?? '', room: toRoom(row.room) });
   }
   return [...sessionsById.values()].sort((first, second) => first.start.localeCompare(second.start) || first.id.localeCompare(second.id));
 }

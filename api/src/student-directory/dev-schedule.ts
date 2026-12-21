@@ -1,7 +1,7 @@
 /* JUST FOR DEMO: START · dev-student-schedule: lịch học sinh từ mẫu, không đọc database trường. Bản thật: school-schedule-query.ts
    Mỗi MSSV, mỗi học kỳ của 3 năm học gần nhất: 5 môn, mỗi môn một buổi mỗi tuần (thứ, ca, phòng cố định), 18 tuần.
    Học kỳ 1 bắt đầu thứ Hai đầu tiên của tháng 9, học kỳ 2 thứ Hai đầu tiên của tháng 2. Cùng MSSV, cùng ngày thì ra cùng lịch. */
-import { addDays, vietnamNow, weekStart, type ClassSession } from '@ulaw/shared';
+import { ONLINE_ROOM, addDays, vietnamNow, weekStart, type ClassSession } from '@ulaw/shared';
 
 /** Các môn mẫu: mã, tên. */
 export const DEMO_SUBJECTS = [
@@ -31,8 +31,8 @@ export const DEMO_SHIFTS = [
   ['13 - 15', '18:15', '20:30'],
 ] as const;
 
-/** Các phòng mẫu. */
-export const DEMO_ROOMS = ['B.101', 'B.204', 'C.204NTT', 'C.303NTT', 'A.305', 'D.402'] as const;
+/** Các phòng mẫu, có cả học trực tuyến. */
+export const DEMO_ROOMS = ['B.101', 'B.204', 'C.204NTT', 'C.303NTT', 'A.305', 'D.402', ONLINE_ROOM] as const;
 
 /** Số môn mỗi học kỳ, số tuần học. */
 const SUBJECTS_PER_TERM = 5;

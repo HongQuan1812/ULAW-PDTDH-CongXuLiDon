@@ -4,6 +4,10 @@
    Danh sách lớp lấy cả học kỳ nhưng chỉ gửi các khung học đã gom (cùng thứ, tiết, giờ, phòng thành một khung);
    từng buổi (cho dạng Lịch) lấy theo tháng. */
 import { z } from 'zod';
+import { addDays } from '../business-rules/periods';
+import type { TableField } from '../business-rules/lists--query';
+import { WEEKDAY_LABEL } from './backups';
+import { STUDY_MODE_OPTIONS, physicalRoomOf, studyModeLabel, studyModeOf } from './schedule';
 
 /* ---------- Đường dẫn (phần sau /api) ---------- */
 
@@ -64,7 +68,7 @@ export const SchoolClassSlotSchema = z.object({
   startTime: z.string(),
   /** 'HH:mm' */
   endTime: z.string(),
-  /** phòng, vd 'B.101'; null = chưa xếp phòng */
+  /** phòng, vd 'B.101'; ONLINE_ROOM = học trực tuyến; null = chưa xếp phòng */
   room: z.string().nullable(),
   /** ngày buổi đầu, buổi cuối của khung, 'YYYY-MM-DD' */
   firstDay: z.string(),
@@ -116,7 +120,7 @@ export const SchoolSessionSchema = z.object({
   end: z.string(),
   /** các tiết, vd '13 - 15' */
   periods: z.string(),
-  /** phòng; null = chưa xếp phòng */
+  /** phòng; ONLINE_ROOM = học trực tuyến; null = chưa xếp phòng */
   room: z.string().nullable(),
 });
 export type SchoolSession = z.infer<typeof SchoolSessionSchema>;
@@ -146,6 +150,101 @@ export function schoolClassesPath(term: SchoolTerm): string {
  */
 export function schoolSessionsPath(query: SchoolSessionsQuery): string {
   return `${SCHOOL_SCHEDULE_ENDPOINTS.sessions}?${new URLSearchParams({ schoolYear: query.schoolYear, term: query.term, month: query.month }).toString()}`;
+}
+
+/* ---------- Tìm, lọc ---------- */
+
+/**
+ * Các giá trị khác nhau, bỏ ô trống, giữ thứ tự gặp.
+ * @param values  các giá trị
+ * @returns       mảng mới
+ */
+const distinctOf = <Value>(values: readonly (Value | null)[]): Value[] => [...new Set(values.filter((value): value is Value => value !== null && value !== ''))];
+
+/**
+ * Các thứ có học của lớp.
+ * @param schoolClass  lớp học phần
+ * @returns            vd [1, 4], Thứ Hai trước
+ */
+export const classWeekdays = (schoolClass: SchoolClass): number[] => distinctOf(schoolClass.slots.map((slot) => slot.weekday)).sort((first, second) => first - second);
+
+/**
+ * Các phòng học của lớp.
+ * @param schoolClass  lớp học phần
+ * @returns            vd ['B.101', 'C.204'], theo khung học; khung trực tuyến, chưa xếp phòng thì không có
+ */
+export const classRooms = (schoolClass: SchoolClass): string[] => distinctOf(schoolClass.slots.map(physicalRoomOf));
+
+/**
+ * Các hình thức học của lớp.
+ * @param schoolClass  lớp học phần
+ * @returns            vd ['inPerson', 'online'] khi có cả khung ở phòng và khung trực tuyến
+ */
+export const classStudyModes = (schoolClass: SchoolClass) => distinctOf(schoolClass.slots.map(studyModeOf));
+
+/**
+ * Chữ cả ô của một cột nhiều giá trị.
+ * @param values  các giá trị
+ * @returns       các giá trị nối bằng ', '; không có giá trị nào thì null (ô trống)
+ */
+const joinedOrNull = (values: readonly string[]): string | null => (values.length ? values.join(', ') : null);
+
+/** Các cột của Lịch học toàn trường để tìm, lọc (ô tìm kiếm tìm trong chữ của các cột này). Giảng viên, lớp sinh hoạt, thứ, phòng: một lớp nhiều giá trị, lọc khớp khi một giá trị bằng. */
+export const SCHOOL_CLASS_FIELDS: readonly TableField<SchoolClass>[] = [
+  { key: 'subject', label: 'Môn học', type: 'select', getValue: (schoolClass) => schoolClass.subjectId, getLabel: (schoolClass) => schoolClass.subjectName },
+  { key: 'classCode', label: 'Lớp học phần', type: 'text', getValue: (schoolClass) => schoolClass.classCode },
+  {
+    key: 'lecturer',
+    label: 'Giảng viên',
+    type: 'select',
+    getValue: (schoolClass) => joinedOrNull(schoolClass.lecturers),
+    getValues: (schoolClass) => schoolClass.lecturers,
+  },
+  {
+    key: 'studentClass',
+    label: 'Lớp sinh hoạt',
+    type: 'select',
+    getValue: (schoolClass) => joinedOrNull(schoolClass.studentClasses),
+    getValues: (schoolClass) => schoolClass.studentClasses,
+  },
+  {
+    key: 'weekday',
+    label: 'Thứ',
+    type: 'select',
+    options: Object.entries(WEEKDAY_LABEL).map(([weekday, label]) => ({ value: weekday, label })),
+    getValue: (schoolClass) => joinedOrNull(classWeekdays(schoolClass).map(String)),
+    getLabel: (schoolClass) => classWeekdays(schoolClass).map((weekday) => WEEKDAY_LABEL[weekday]).join(', '),
+    getValues: (schoolClass) => classWeekdays(schoolClass).map(String),
+  },
+  {
+    key: 'room',
+    label: 'Phòng',
+    type: 'select',
+    getValue: (schoolClass) => joinedOrNull(classRooms(schoolClass)),
+    getValues: classRooms,
+  },
+  {
+    key: 'studyMode',
+    label: 'Hình thức học',
+    type: 'select',
+    options: STUDY_MODE_OPTIONS,
+    getValue: (schoolClass) => joinedOrNull(classStudyModes(schoolClass)),
+    getLabel: (schoolClass) => classStudyModes(schoolClass).map(studyModeLabel).join(', '),
+    getValues: classStudyModes,
+  },
+];
+
+/**
+ * Khoảng ngày có lịch của các lớp: từ buổi đầu sớm nhất tới buổi cuối muộn nhất.
+ * @param classes  các lớp học phần
+ * @returns        from (gồm), to (ngày sau buổi cuối, không gồm) 'YYYY-MM-DD'; không có khung học nào thì null
+ */
+export function classesDateSpan(classes: readonly SchoolClass[]): { from: string; to: string } | null {
+  const slots = classes.flatMap((schoolClass) => schoolClass.slots);
+  if (!slots.length) return null;
+  const from = slots.reduce((earliest, slot) => (slot.firstDay < earliest ? slot.firstDay : earliest), slots[0]!.firstDay);
+  const last = slots.reduce((latest, slot) => (slot.lastDay > latest ? slot.lastDay : latest), slots[0]!.lastDay);
+  return { from, to: addDays(last, 1) };
 }
 
 /* ---------- Câu thông báo, theo mã HTTP ---------- */

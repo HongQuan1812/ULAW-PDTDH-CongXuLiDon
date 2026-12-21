@@ -28,6 +28,7 @@ export type Permission = (typeof PERMISSIONS)[number];
 /* Các trang có trong menu. Tên trùng với thư mục trang trong web/src/pages/. */
 export const PAGES = [
   'profile', //    Trang thông tin (hồ sơ cá nhân, đơn của mình)
+  'schoolSchedule', // Lịch học toàn trường: lịch mọi lớp học phần của một học kỳ, mọi vai trò
   'forms', //      Quản lí đơn (tất cả đơn)
   'formTypes', // Quản lí loại đơn
   'accounts', //   Quản lí tài khoản
