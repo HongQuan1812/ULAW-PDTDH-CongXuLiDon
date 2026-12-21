@@ -420,7 +420,7 @@ function StudentPicker({
     <>
       <p className={styles.sheetIntro}>
         {setMainStudent
-          ? `Mỗi MSSV như một hồ sơ riêng: Đơn đã nộp, Lịch học, Lịch thi theo MSSV đang dùng; đơn mới nộp bằng MSSV này. ${COMMON_PROFILE_LABEL}: hồ sơ chung, đơn nộp không kèm MSSV.`
+          ? `Mỗi MSSV như một hồ sơ riêng: Đơn đã nộp, Điểm, Lịch học, Lịch thi theo MSSV đang dùng; đơn mới nộp bằng MSSV này. ${COMMON_PROFILE_LABEL}: hồ sơ chung, đơn nộp không kèm MSSV.`
           : 'MSSV “Đang dùng” là thông tin chính khi xuất file. Chỉ người nộp đơn hoặc Admin mới đổi được.'}
       </p>
       <div className={styles.studentList} role="radiogroup" aria-label={setMainStudent ? 'Chọn MSSV chính' : 'Các MSSV'}>
