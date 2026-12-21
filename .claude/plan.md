@@ -15,7 +15,7 @@ Mỗi bước xong thì báo cậu xem, cậu cho phép mới làm bước sau, 
 |---|---|---|---|
 | 1 | Đọc lịch (backend) | `shared/src/api-contract/school-schedule.ts` · `GET /school-schedule/terms` (học kỳ, học kỳ đang học = nhiều buổi nhất quanh hôm nay ± 14 ngày) · `GET /school-schedule/classes` (danh sách lớp: khung học gom bằng GROUP BY lớp, thứ, tiết, giờ, phòng; giảng viên giảng chính; lớp sinh hoạt; không có sĩ số) · `GET /school-schedule/sessions` (từng buổi theo tháng, cho dạng Lịch) · cache 10 phút (`school-schedule.service.ts`) · bản giả `dev-school-schedule.ts` · test | ✓ |
 | 2 | Trang Lịch học toàn trường | mục menu sau Thông tin cá nhân · chọn học kỳ trong nút Lọc (điều kiện Học kỳ đầu tiên; không có thì học kỳ đang học) · nút chuyển Danh sách / Lịch (như QLCV) · Danh sách: nhóm theo môn, đóng / mở, mỗi lớp một dòng (khung học, giảng viên, lớp sinh hoạt) · Lịch: mở ra là lịch tháng (có cả tuần), tải theo tháng, vẽ mọi lớp đã tìm, lọc, không giới hạn số lớp · tìm, lọc (môn, lớp học phần, giảng viên, lớp sinh hoạt, thứ, phòng; cột nhiều giá trị: `TableField.getValues`) · `pages/school-schedule/` (Danh sách `ClassList`, Lịch `ClassCalendar` dùng lại `ScheduleCalendar`) · 390 / 360 / desktop | ✓ |
-| 3 | Tài liệu | `docs/business-rules.md` mục Lịch học toàn trường (cập nhật trễ tối đa 10 phút) · `plan.md` | |
+| 3 | Tài liệu | `docs/business-rules.md` mục Lịch học toàn trường (cập nhật trễ tối đa 10 phút; học kỳ đang học; Danh sách / Lịch; bộ lọc) · mục Lịch học: học trực tuyến (`PhongTT`, viền đậm, bộ lọc Hình thức học) · bảng quyền · `plan.md` | ✓ |
 
 ## Điểm (đang làm, nhánh `diem`)
 
