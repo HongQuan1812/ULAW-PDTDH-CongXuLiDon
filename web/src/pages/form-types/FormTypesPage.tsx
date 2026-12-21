@@ -2,11 +2,13 @@
    Bảng mọi loại đơn, mỗi mã đơn một dòng theo phiên bản mới nhất: tên, mã đơn, phiên bản, trạng thái, lần lưu gần nhất;
    tìm kiếm / Sắp xếp / Lọc / phân trang dùng chung với các bảng khác. Nút › đầu dòng xổ ra các phiên bản cũ hơn.
    Mặc định xếp theo trạng thái (Đang mở → Nháp → Đã đóng) rồi theo tên. Bấm một dòng để mở trình soạn ở phiên bản đó;
-   "+ Tạo loại đơn" mở trình soạn trống. */
+   "+ Tạo loại đơn" mở trình soạn trống.
+   Trên bảng: khung "Theo loại đơn" (số đơn của từng loại, như trang Quản lí đơn); bấm một loại đơn thì lọc bảng theo Mã đơn của loại đó, bấm lại để bỏ lọc. */
 import { Fragment, useMemo, useState, type KeyboardEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { FORM_TYPE_STATUSES, FORM_TYPE_STATUS_LABEL, type FormTypeStatus, type FormTypeSummary } from '@ulaw/shared';
 import { useFormTypes } from '../../api/form-types';
+import { useFormStats } from '../../api/forms';
 import { NEW_FORM_TYPE_ID, PAGE_LABEL, formTypeEditorPath, type ReturnState } from '../../app/paths';
 import { AddIcon, Button, ButtonLabel } from '../../components/Button';
 import { LoadError, loadErrorMessage } from '../../components/LoadError';
@@ -17,12 +19,13 @@ import { HeaderCell } from '../../components/table/HeaderCell';
 import { Highlight } from '../../components/table/Highlight';
 import { Pager } from '../../components/table/Pager';
 import { TableToolbar } from '../../components/table/TableToolbar';
-import { displayText, filterOptionsOf, type SortRules, type TableField } from '../../components/table/tableTools';
+import { displayText, equalsFilterValue, filterOptionsOf, toggleEqualsFilter, type SortRules, type TableField } from '../../components/table/tableTools';
 import { useTableTools } from '../../components/table/useTableTools';
 import { EMPTY_TEXT } from '../../lib/format';
 import tableStyles from '../../components/table/table.module.css';
 import profileStyles from '../profile/ProfilePage.module.css';
 import quickStyles from '../profile/QuickView.module.css';
+import { FormTypeStatsCard, StatsPanel } from '../forms/FormStatsPanel';
 import styles from './FormTypesPage.module.css';
 
 /** Thứ tự trạng thái khi sắp xếp tăng dần: Đang mở → Nháp → Đã đóng. */
@@ -81,6 +84,16 @@ export function FormTypesPage() {
   const errorMessage = loadErrorMessage(formTypesQuery);
   // Bảng này tải hết một lượt (ít loại đơn), nên tự lấy lựa chọn lọc từ dữ liệu
   const filterOptions = useMemo(() => filterOptionsOf(FORM_TYPE_FIELDS, formTypesQuery.data ?? NO_FORM_TYPES), [formTypesQuery.data]);
+  // Khung Theo loại đơn: bấm một loại đơn thì lọc bảng theo Mã đơn (mỗi loại đơn một mã đơn riêng); đang lọc mã nào thì loại đó sáng lên
+  const statsQuery = useFormStats();
+  const formTypes = formTypesQuery.data ?? NO_FORM_TYPES;
+  const filteredPrefix = equalsFilterValue(filters, 'prefix');
+  const activeFormTypeId = formTypes.find((formType) => formType.prefix === filteredPrefix)?.id ?? null;
+  const toggleFormTypeFilter = (formTypeId: string) => {
+    const prefix = formTypes.find((formType) => formType.id === formTypeId)?.prefix;
+    if (prefix) setFilters(toggleEqualsFilter(filters, 'prefix', prefix));
+  };
+
   // Các loại đơn đang xổ ra phiên bản cũ
   const [expandedIds, setExpandedIds] = useState<ReadonlySet<string>>(new Set());
 
@@ -117,6 +130,10 @@ export function FormTypesPage() {
 
   return (
     <div className={profileStyles.page}>
+      <StatsPanel>
+        <FormTypeStatsCard query={statsQuery} activeFormTypeId={activeFormTypeId} onToggleFormType={toggleFormTypeFilter} />
+      </StatsPanel>
+
       <section className={`${profileStyles.card} ${profileStyles.tableCard}`} aria-labelledby="form-types-title">
         <div className={profileStyles.sectionHead}>
           <div className={profileStyles.titleGroup}>
@@ -308,8 +325,8 @@ function FormTypeCell({
       {!text ? (
         <span className={tableStyles.dash}>{EMPTY_TEXT}</span>
       ) : field.key === 'name' || field.key === 'updatedBy' ? (
-        // Tên loại đơn, người cập nhật: dài quá thì xuống dòng (ghi chú "Có thay đổi chưa lưu" đi liền sau tên)
-        <span className={tableStyles.wrapText}>
+        // Tên loại đơn, người cập nhật: cột rộng để ít xuống dòng, dài quá thì xuống dòng (ghi chú "Có thay đổi chưa lưu" đi liền sau tên)
+        <span className={`${tableStyles.wrapText} ${field.key === 'name' ? tableStyles.wideText : tableStyles.personText}`}>
           <Highlight text={text} query={query} />
           {field.key === 'name' && showUnsavedNote && hasUnsavedEdit(formType.id) && <span className={styles.draftNote}>Có thay đổi chưa lưu</span>}
         </span>

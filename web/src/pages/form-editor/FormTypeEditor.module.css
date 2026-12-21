@@ -178,6 +178,11 @@
 @media (max-width:560px){
   .fileSettings{grid-template-columns:minmax(0,1fr)}
   .fileSettings .fileColumn:last-child{max-width:160px}
+  /* lựa chọn trên điện thoại: hai hàng, ô chữ rộng hết hàng trên; ô Tối đa và nút xóa xuống hàng dưới, dồn sang phải */
+  .options{gap:12px}
+  .option{flex-wrap:wrap;row-gap:6px}
+  .option>.growing{flex:1 1 calc(100% - 24px)}
+  .optionLimit{margin-left:auto}
 }
 .addButton{justify-self:start}
 /* Câu hỏi, đầu phần vừa đưa lên / xuống (nháy, cuộn tới): dừng ngay dưới thanh trên cùng và đầu trang dính, không bị che */
