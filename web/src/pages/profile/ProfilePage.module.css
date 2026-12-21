@@ -73,6 +73,12 @@
 /* thẻ Lịch thi: danh sách ca sắp tới cao tối đa khoảng 3 ca, dài hơn thì cuộn trong thẻ; câu ghi lịch dự kiến (cả trên trang Lịch thi) */
 .examScroll{display:grid;gap:8px;align-content:start;max-height:262px;overflow-y:auto;overscroll-behavior:contain}
 .examsNotice{font-size:12.5px;color:var(--muted);font-style:italic}
+/* thẻ Điểm: GPA tích lũy thang 4 chữ lớn, thang 10 nhỏ bên dưới; chiếm 2 dòng dưới như .todayList */
+.gpaSummary{grid-row:span 2;display:grid;gap:2px;align-content:start}
+.gpaLabel{font-size:13px;color:var(--muted)}
+.gpaMain{font-size:15px;color:var(--muted);font-variant-numeric:tabular-nums}
+.gpaMain b{font-size:36px;line-height:1.15;font-weight:700;color:var(--fg)}
+.gpaSub{font-size:14px;font-weight:500;font-variant-numeric:tabular-nums}
 /* trang lịch: câu ghi chú giữa thanh tìm và lịch */
 .calendarNotice{padding:0 24px 4px}
 /* trang Lịch học: chỗ báo đang tải / lỗi, cách viền thẻ như lịch */

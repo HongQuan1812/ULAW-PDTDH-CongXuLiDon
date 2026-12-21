@@ -1,5 +1,5 @@
 /* Trang Thông tin cá nhân (bước 3): thẻ ảnh đại diện + họ tên (thông tin khác trong khung "Thông tin"),
-   dưới là lưới thẻ dẫn tới trang con "Đơn đã nộp", "Đơn phụ trách" (chỉ vai trò được xử lí đơn), "Lịch học" và "Lịch thi" (chỉ người có MSSV). */
+   dưới là lưới thẻ dẫn tới trang con "Đơn đã nộp", "Đơn phụ trách" (chỉ vai trò được xử lí đơn), "Điểm", "Lịch học" và "Lịch thi" (chỉ người có MSSV). */
 import { useCallback, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import type { UseMutationResult, UseQueryResult } from '@tanstack/react-query';
@@ -29,6 +29,7 @@ import { DEADLINE_STATE_PARTS, FORM_STATUS_PARTS, FormBreakdown, FormTotal, Prof
 import { NewFormButton } from './NewFormButton';
 import { useMovedToCommonNotice } from './useMovedToCommonNotice';
 import { ExamsUpcomingBody, ExamsUpcomingTotal } from './ExamsUpcoming';
+import { GradesSummaryBody, GradesSummaryTotal } from './GradesSummary';
 import { ScheduleTodayBody, ScheduleTodayTotal } from './ScheduleToday';
 import styles from './ProfilePage.module.css';
 import { BackButton } from '../../components/BackButton';
@@ -40,7 +41,7 @@ const LOAD_FAILED_TEXT = 'Không tải được thông tin cá nhân.';
  * Tải hồ sơ của mình rồi vẽ trang. Các bảng đơn tải riêng, không chờ hồ sơ.
  * Đã có hồ sơ thì luôn hiện hồ sơ, kể cả khi lần tải lại sau đó bị lỗi (lỗi đó báo bằng toast).
  * @returns  giao diện trang: thẻ thông tin (đang tải / lỗi / thông tin), lưới thẻ: Đơn đã nộp,
- *           Đơn phụ trách nếu vai trò có quyền decide, Lịch học, Lịch thi nếu đang dùng một MSSV (không có ở hồ sơ chung)
+ *           Đơn phụ trách nếu vai trò có quyền decide, Điểm, Lịch học, Lịch thi nếu đang dùng một MSSV (không có ở hồ sơ chung)
  *           hoặc chưa biết (đang tải / mất kết nối DB trường: thẻ vẫn hiện, lỗi thì báo đỏ);
  *           mở từ trang đơn ("Xem hồ sơ ›") thì có thêm nút "‹ Quay lại đơn đang soạn" ở đầu trang;
  *           có đơn vừa về hồ sơ chung thì báo, chuyển sang "Không dùng thông tin sinh viên" và chớp (useMovedToCommonNotice)
@@ -93,6 +94,7 @@ export function ProfilePage() {
             : []),
           ...(showsSchedule
             ? [
+                { subpage: 'grades' as const, total: <GradesSummaryTotal />, body: <GradesSummaryBody /> },
                 { subpage: 'schedule' as const, total: <ScheduleTodayTotal />, body: <ScheduleTodayBody /> },
                 { subpage: 'exams' as const, total: <ExamsUpcomingTotal />, body: <ExamsUpcomingBody /> },
               ]
@@ -104,7 +106,7 @@ export function ProfilePage() {
 }
 
 /**
- * Có hiện thẻ Lịch học, Lịch thi trong lưới thẻ không (trang của mình và trang xem người khác).
+ * Có hiện thẻ Điểm, Lịch học, Lịch thi trong lưới thẻ không (trang của mình và trang xem người khác).
  * @param studentsQuery  kết quả useMyStudents / usePersonStudents
  * @returns              true khi đang dùng một MSSV, hoặc chưa biết (đang tải / mất kết nối DB trường: thẻ hiện, lỗi thì báo đỏ);
  *                       false khi không có MSSV hoặc dùng hồ sơ chung

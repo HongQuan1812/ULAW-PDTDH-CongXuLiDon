@@ -37,6 +37,13 @@ const PROFILE_SUBPAGE_ICON: Record<ProfileSubpage, ReactNode> = {
       <path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" />
     </Icon>
   ),
+  // mũ tốt nghiệp
+  grades: (
+    <Icon>
+      <path d="M22 10 12 5 2 10l10 5 10-5z" />
+      <path d="M6 12v5c3 2 9 2 12 0v-5M22 10v6" />
+    </Icon>
+  ),
   // tờ lịch có các buổi học
   schedule: (
     <Icon>

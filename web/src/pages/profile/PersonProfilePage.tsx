@@ -7,7 +7,7 @@
    Dưới họ tên là hồ sơ đang dùng của người đó (MSSV / "Không dùng thông tin sinh viên"), như trang của mình.
    Dưới thẻ là lưới thẻ dẫn tới trang con "Đơn đã nộp" (Admin có nút "Nộp đơn mới" để nộp thay cho người đó),
    "Đơn phụ trách" khi người đó là cán bộ (vai trò có quyền decide) và người xem có quyền viewAll,
-   và "Lịch học" khi người đó đang dùng một MSSV (như trang của mình). */
+   và "Điểm", "Lịch học", "Lịch thi" khi người đó đang dùng một MSSV (như trang của mình). */
 import { useMemo, useState } from 'react';
 import { useNavigate, useLocation, useParams } from 'react-router';
 import { can, type Account, type Profile } from '@ulaw/shared';
@@ -22,6 +22,7 @@ import { DEADLINE_STATE_PARTS, FORM_STATUS_PARTS, FormBreakdown, FormTotal, Prof
 import { NewFormButton } from './NewFormButton';
 import { CurrentProfileLine, EditInfoButton, InfoButton, ProfileInfoSheet, showsScheduleTile } from './ProfilePage';
 import { ExamsUpcomingBody, ExamsUpcomingTotal } from './ExamsUpcoming';
+import { GradesSummaryBody, GradesSummaryTotal } from './GradesSummary';
 import { ScheduleTodayBody, ScheduleTodayTotal } from './ScheduleToday';
 import styles from './ProfilePage.module.css';
 import { BackButton } from '../../components/BackButton';
@@ -117,6 +118,7 @@ export function PersonProfilePage() {
             : []),
           ...(showsScheduleTile(studentsQuery)
             ? [
+                { subpage: 'grades' as const, total: <GradesSummaryTotal userId={userId} />, body: <GradesSummaryBody userId={userId} /> },
                 { subpage: 'schedule' as const, total: <ScheduleTodayTotal userId={userId} />, body: <ScheduleTodayBody userId={userId} /> },
                 { subpage: 'exams' as const, total: <ExamsUpcomingTotal userId={userId} />, body: <ExamsUpcomingBody userId={userId} /> },
               ]
