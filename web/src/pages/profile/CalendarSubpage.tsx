@@ -10,7 +10,7 @@ import { RefreshButton } from '../../components/RefreshButton';
 import { TableToolbar } from '../../components/table/TableToolbar';
 import { toListFilters } from '../../components/table/tableTools';
 import { useRememberedSearch } from '../../components/table/useRememberedSearch';
-import { ScheduleCalendar, type CalendarEntry, type CalendarEntryText, type CalendarUnit } from '../../features/calendar/ScheduleCalendar';
+import { ScheduleCalendar, type CalendarEntry, type CalendarEntryText, type CalendarOutline, type CalendarUnit } from '../../features/calendar/ScheduleCalendar';
 import { subjectColors, type SubjectColorOf } from '../../features/calendar/subjectColors';
 import { ProfileSubpageLayout } from './ProfileGallery';
 import styles from './ProfilePage.module.css';
@@ -34,6 +34,8 @@ interface CalendarSubpageProps<Entry extends CalendarEntry> {
   colorOf?: SubjectColorOf;
   /** câu ghi chú trên lịch (vd lịch thi dự kiến) */
   notice?: ReactNode;
+  /** khối nào có viền đậm (vd buổi học trực tuyến) */
+  outlined?: CalendarOutline<Entry>;
   /** kì xem khi mở trang, vd tuần hiện tại */
   defaultPeriod: Period;
   /** đường dẫn, tên trang thông tin để quay lại */
@@ -58,6 +60,7 @@ export function CalendarSubpage<Entry extends CalendarEntry>({
   searchLabel,
   colorOf: givenColorOf,
   notice,
+  outlined,
   defaultPeriod,
   profilePath,
   profileLabel,
@@ -106,6 +109,7 @@ export function CalendarSubpage<Entry extends CalendarEntry>({
             colorOf={colorOf}
             period={chosenPeriod ?? defaultPeriod}
             onPeriodChange={setPeriod}
+            outlined={outlined}
           />
         ) : (
           <div className={styles.scheduleState}>{loadError ? <LoadError message={loadError} /> : <p className={styles.muted}>Đang tải {title.toLowerCase()}…</p>}</div>

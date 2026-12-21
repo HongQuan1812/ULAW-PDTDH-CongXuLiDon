@@ -18,7 +18,7 @@ import {
 import { useSchoolSessions } from '../../api/school-schedule';
 import { LoadError, loadErrorMessage } from '../../components/LoadError';
 import type { Period } from '../../components/PeriodNav';
-import { ScheduleCalendar, type CalendarEntry, type CalendarEntryText } from '../../features/calendar/ScheduleCalendar';
+import { ONLINE_OUTLINE, ScheduleCalendar, type CalendarEntry, type CalendarEntryText } from '../../features/calendar/ScheduleCalendar';
 import { subjectColors } from '../../features/calendar/subjectColors';
 import styles from './SchoolSchedulePage.module.css';
 
@@ -128,6 +128,7 @@ export function ClassCalendar({ term, allClasses, classes, period: chosenPeriod,
         onPeriodChange={onPeriodChange}
         views={CALENDAR_VIEWS}
         status={loading ? 'Đang tải buổi học…' : undefined}
+        outlined={ONLINE_OUTLINE}
       />
     </>
   );

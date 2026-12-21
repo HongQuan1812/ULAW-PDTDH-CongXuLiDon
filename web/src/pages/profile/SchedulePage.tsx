@@ -6,7 +6,7 @@ import { SCHEDULE_FIELDS, calendarTimeText, periodsLabel, roomLabel, termLabel, 
 import { useParams } from 'react-router';
 import { useScheduleOf } from '../../api/schedule';
 import { PAGE_LABEL, PAGE_PATH, PERSON_PROFILE_LABEL, PROFILE_SUBPAGE_LABEL, personProfilePath } from '../../app/paths';
-import type { CalendarEntryText } from '../../features/calendar/ScheduleCalendar';
+import { ONLINE_OUTLINE, type CalendarEntryText } from '../../features/calendar/ScheduleCalendar';
 import { CalendarSubpage } from './CalendarSubpage';
 
 /**
@@ -57,6 +57,7 @@ function SchedulePage({ userId, profilePath, profileLabel, tableId }: { userId?:
       textOf={sessionText}
       unit={{ count: 'buổi', noun: 'buổi học' }}
       searchLabel="Tìm buổi học"
+      outlined={ONLINE_OUTLINE}
       defaultPeriod={{ view: 'week', date: vietnamNow().slice(0, 10) }}
       profilePath={profilePath}
       profileLabel={profileLabel}

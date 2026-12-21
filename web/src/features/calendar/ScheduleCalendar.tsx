@@ -11,6 +11,8 @@ import {
   calendarWeekBars,
   dayMonth,
   minutesOfDay,
+  studyModeLabel,
+  studyModeOf,
   termLabel,
   vietnamNow,
   type ClassSession,
@@ -59,6 +61,8 @@ interface CalendarContext {
   unit: CalendarUnit;
   /** màu của môn theo học kỳ (subjectColors) */
   colorOf: SubjectColorOf;
+  /** khối có viền đậm không (ScheduleCalendarProps.outlined) */
+  isOutlined: (entry: CalendarEntry) => boolean;
   /** sang kì khác (bấm số ngày, "+N buổi", thẻ tháng); sang lịch tuần thì ngày vừa bấm chớp lên */
   goTo: (view: 'month' | 'week', date: string) => void;
 }
@@ -103,12 +107,13 @@ function BlockBody({ session, text, inline }: { session: CalendarEntry; text: Ca
 }
 
 /**
- * Thuộc tính chung của khối: màu vạch trái theo môn, mở đủ khi chạm, chọn được bằng bàn phím, chữ đủ ở title.
+ * Thuộc tính chung của khối: màu vạch trái theo môn, viền đậm (data-outlined), mở đủ khi chạm, chọn được bằng bàn phím, chữ đủ ở title.
  * @param session  buổi học / ca thi
  * @param context  xem CalendarContext
  * @returns        thuộc tính của thẻ khối
  */
 const blockProps = (session: CalendarEntry, context: CalendarContext) => ({
+  'data-outlined': context.isOutlined(session) || undefined,
   'data-peek': true,
   tabIndex: 0,
   title: `${session.subjectName} · ${context.textOf(session).time} · ${context.textOf(session).place}`,
@@ -357,6 +362,20 @@ function subjectParts(sessions: readonly CalendarEntry[], colorOf: SubjectColorO
   return [...parts.values()];
 }
 
+/** Nhóm khối có viền đậm. */
+export interface CalendarOutline<Entry extends CalendarEntry> {
+  /** khối có thuộc nhóm không */
+  of: (entry: Entry) => boolean;
+  /** tên nhóm ở chú thích dưới lịch, vd 'Trực tuyến' */
+  label: string;
+}
+
+/** Buổi học trực tuyến có viền đậm, để phân biệt với buổi học trực tiếp. */
+export const ONLINE_OUTLINE: CalendarOutline<CalendarEntry & Pick<ClassSession, 'room'>> = {
+  of: (entry) => studyModeOf(entry) === 'online',
+  label: studyModeLabel('online'),
+};
+
 interface ScheduleCalendarProps<Entry extends CalendarEntry> {
   /** buổi học / ca thi đã tìm, lọc */
   sessions: readonly Entry[];
@@ -373,6 +392,8 @@ interface ScheduleCalendarProps<Entry extends CalendarEntry> {
   views?: readonly PeriodView[];
   /** câu thay cho câu báo trống và chú thích màu dưới lịch, vd 'Đang tải buổi học…' */
   status?: string;
+  /** khối nào có viền đậm (như hạn chót bên Quản lý công việc), kèm tên ở chú thích; vd buổi học trực tuyến */
+  outlined?: CalendarOutline<Entry>;
 }
 
 /**
@@ -389,6 +410,7 @@ export function ScheduleCalendar<Entry extends CalendarEntry>({
   onPeriodChange,
   views,
   status,
+  outlined,
 }: ScheduleCalendarProps<Entry>) {
   const range = calendarRange(period.view, period.date);
   const shownSessions = calendarItemsIn(sessions, range.from, range.to);
@@ -400,6 +422,7 @@ export function ScheduleCalendar<Entry extends CalendarEntry>({
     textOf: (entry) => textOf(entry as Entry),
     unit,
     colorOf,
+    isOutlined: (entry) => outlined?.of(entry as Entry) ?? false,
     goTo: (view, date) => {
       onPeriodChange({ view, date });
       if (view === 'week') flash([dayFlashKey(date)], true);
@@ -428,6 +451,13 @@ export function ScheduleCalendar<Entry extends CalendarEntry>({
               {part.label}
             </li>
           ))}
+          {/* tên nhóm viền đậm, chỉ khi kì đang xem có khối của nhóm */}
+          {outlined && shownSessions.some(outlined.of) && (
+            <li className={styles.outlinedKey}>
+              <i />
+              {outlined.label}
+            </li>
+          )}
         </ul>
       )}
     </div>
