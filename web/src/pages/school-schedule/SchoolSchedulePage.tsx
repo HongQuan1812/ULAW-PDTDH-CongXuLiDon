@@ -4,6 +4,7 @@
    rồi Danh sách (ClassList: nhóm theo môn) hoặc Lịch (ClassCalendar: tuần / tháng, chỉ các lớp đã tìm, lọc).
    Học kỳ chọn trong nút Lọc (điều kiện Học kỳ, mở bảng Lọc là có sẵn): mỗi lần chỉ tải một học kỳ từ máy chủ, nên lấy điều kiện
    "Học kỳ bằng …" đầu tiên (không tính điều kiện "không"); không có thì học kỳ đang học. Các điều kiện khác lọc ngay trên trình duyệt.
+   Chưa tìm, chưa lọc gì (chỉ chọn Học kỳ cũng tính là chưa) thì không hiện lớp nào, chỉ có câu nhắc tìm, lọc: cả học kỳ có hàng nghìn lớp.
    Ô tìm, bộ lọc nhớ khi đi trang khác rồi quay lại; đổi học kỳ thì kì xem của Lịch về mặc định. */
 import { useMemo, useState } from 'react';
 import {
@@ -90,6 +91,9 @@ export function SchoolSchedulePage() {
   const shownClasses = useMemo(() => filterRows(allClasses, SCHOOL_CLASS_FIELDS, query, listFilters), [allClasses, query, listFilters]);
   const filterOptions = useMemo(() => filterOptionsOf(SCHOOL_CLASS_FIELDS, allClasses), [allClasses]);
 
+  // Đã tìm hoặc lọc gì chưa: điều kiện Học kỳ chỉ chọn học kỳ cần tải nên không tính
+  const hasSearch = query.trim() !== '' || activeFilterRules(listFilters).some((rule) => rule.fieldKey !== TERM_FIELD_KEY);
+
   const loadError = loadErrorMessage(termsQuery) ?? loadErrorMessage(classesQuery);
 
   return (
@@ -118,7 +122,7 @@ export function SchoolSchedulePage() {
           defaultFilterKey={TERM_FIELD_KEY}
         />
 
-        {/* phần thân: đang tải / lỗi, hoặc Danh sách / Lịch */}
+        {/* phần thân: đang tải / lỗi, câu nhắc khi chưa tìm, lọc, hoặc Danh sách / Lịch */}
         {!classes || !term ? (
           <div className={styles.body}>
             {loadError ? (
@@ -126,6 +130,10 @@ export function SchoolSchedulePage() {
             ) : (
               <p className={profileStyles.muted}>{termsQuery.data && !term ? 'Chưa có lịch học nào.' : 'Đang tải lịch học…'}</p>
             )}
+          </div>
+        ) : !hasSearch ? (
+          <div className={styles.body}>
+            <p className={styles.empty}>Hãy sử dụng ô tìm hoặc bộ lọc để tìm thứ bạn muốn.</p>
           </div>
         ) : (
           // dạng Lịch: khung lịch tự cách viền thẻ (như trang Lịch học), phần thân không cách thêm
