@@ -42,7 +42,7 @@ const classes = [
  * @param value     giá trị
  * @returns         nhóm lọc
  */
-const equalsFilter = (fieldKey: string, value: string) => ({ join: 'and' as const, children: [{ fieldKey, operator: 'equals' as const, value }] });
+const equalsFilter = (fieldKey: string, value: string) => ({ join: 'and' as const, children: [{ fieldKey, operator: 'equals' as const, value, from: '', to: '' }] });
 
 describe('lọc Lịch học toàn trường', () => {
   it('cột nhiều giá trị: lọc khớp khi một giá trị bằng', () => {
