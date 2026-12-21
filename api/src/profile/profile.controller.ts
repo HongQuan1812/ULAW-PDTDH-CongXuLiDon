@@ -1,4 +1,4 @@
-/* Nhóm API profile: hồ sơ của mình, hồ sơ người khác (chỉ xem), thông tin sinh viên, lịch học, lịch thi, CCCD đầy đủ, đơn của một người. */
+/* Nhóm API profile: hồ sơ của mình, hồ sơ người khác (chỉ xem), thông tin sinh viên, lịch học, lịch thi, điểm, CCCD đầy đủ, đơn của một người. */
 import { Body, Controller, Get, Param, Put, Query } from '@nestjs/common';
 import { ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import {
@@ -6,6 +6,8 @@ import {
   EXAM_ENDPOINTS,
   ExamsResponseSchema,
   FullCccdResponseSchema,
+  GRADE_ENDPOINTS,
+  GradesResponseSchema,
   HandledFormsResponseSchema,
   MAIN_STUDENT_MESSAGES,
   MyFormsResponseSchema,
@@ -24,6 +26,7 @@ import {
   HANDLED_FORM_LIST_FIELDS,
   type ExamsResponse,
   type FullCccdResponse,
+  type GradesResponse,
   type HandledFormsResponse,
   type ListQuery,
   type MyFormsResponse,
@@ -133,6 +136,19 @@ export class ProfileController {
   }
 
   /**
+   * Điểm của mình theo MSSV chính, đọc từ database trường: điểm từng môn, GPA từng học kỳ, GPA tích lũy.
+   * @param user  người đang đăng nhập
+   * @returns     điểm; không phải sinh viên hoặc đang dùng hồ sơ chung thì rỗng
+   * @throws      503 database trường lỗi
+   */
+  @Get(GRADE_ENDPOINTS.myGrades)
+  @RequireLogin()
+  @ApiOkResponse({ schema: openApiSchemaOf(GradesResponseSchema) })
+  myGrades(@CurrentUser() user: User): Promise<GradesResponse> {
+    return this.profileService.findGrades(user);
+  }
+
+  /**
    * Chọn MSSV chính của mình.
    * @param user                  người đang đăng nhập
    * @param setMainStudentRequest MSSV muốn chọn; null = hồ sơ chung
@@ -215,6 +231,14 @@ export class ProfileController {
   @ApiOkResponse({ schema: openApiSchemaOf(ExamsResponseSchema) })
   async personExams(@Param('userId') userId: string): Promise<ExamsResponse> {
     return this.profileService.findExams(await this.findPersonOrFail(userId));
+  }
+
+  /** @returns điểm của người khác theo MSSV chính của người đó (hồ sơ chung, không có MSSV thì rỗng) · 503 database trường lỗi */
+  @Get(GRADE_ENDPOINTS.personGrades)
+  @RequirePermission('viewApplicant', PROFILE_MESSAGES[403])
+  @ApiOkResponse({ schema: openApiSchemaOf(GradesResponseSchema) })
+  async personGrades(@Param('userId') userId: string): Promise<GradesResponse> {
+    return this.profileService.findGrades(await this.findPersonOrFail(userId));
   }
 
   /** @returns một trang trong các đơn người đó đã nộp bằng MSSV đang dùng của họ (đơn ghi MSSV sai tính vào hồ sơ chung, không chuyển) · 422 tham số trang sai */

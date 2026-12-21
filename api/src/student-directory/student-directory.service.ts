@@ -1,13 +1,24 @@
-/* Thông tin sinh viên, lịch học, lịch thi từ database trường (config/demo-apis.ts):
-   bản giả dev-student-directory đọc bảng StudentInfo do seed điền, dev-student-schedule sinh lịch học, lịch thi từ mẫu (dev-schedule.ts, dev-exams.ts)
+/* Thông tin sinh viên, lịch học, lịch thi, điểm từ database trường (config/demo-apis.ts):
+   bản giả dev-student-directory đọc bảng StudentInfo do seed điền, dev-student-schedule sinh lịch học, lịch thi, điểm từ mẫu (dev-schedule.ts, dev-exams.ts, dev-grades.ts)
    · bản thật đọc database trường theo email, lịch theo MSSV (school-database.service.ts). */
 import { Injectable } from '@nestjs/common';
-import { EXAM_MESSAGES, SCHEDULE_MESSAGES, STUDENTS_MESSAGES, type ClassSession, type Exam, type StudentInfo, type StudentsResponse } from '@ulaw/shared';
+import {
+  EXAM_MESSAGES,
+  GRADE_MESSAGES,
+  SCHEDULE_MESSAGES,
+  STUDENTS_MESSAGES,
+  type ClassSession,
+  type Exam,
+  type GradesResponse,
+  type StudentInfo,
+  type StudentsResponse,
+} from '@ulaw/shared';
 import { ApiException } from '../common/api-exception';
 import { PrismaService } from '../common/prisma.service';
 import { AppConfig } from '../config/app-config';
 import type { User } from '../generated/prisma/client';
 import { devExams } from './dev-exams';
+import { devGrades } from './dev-grades';
 import { devSchedule } from './dev-schedule';
 import { SchoolDatabaseService } from './school-database.service';
 
@@ -118,7 +129,26 @@ export class StudentDirectoryService {
   }
 
   /**
-   * MSSV dùng để tra lịch học, lịch thi.
+   * Lấy điểm của một người dùng theo MSSV chính: điểm từng môn, GPA từng học kỳ, GPA tích lũy (trường tính sẵn).
+   * @param owner  người dùng (id, email, MSSV đã chọn, hồ sơ chung)
+   * @returns      theo GradesResponse; không phải sinh viên hoặc đang dùng hồ sơ chung thì rỗng
+   * @throws       503 (bản thật) chưa cấu hình hoặc không đọc được database trường · 503 đã bấm Ngắt kết nối (bản giả)
+   */
+  async findGrades(owner: ProfileOwner): Promise<GradesResponse> {
+    /* JUST FOR DEMO: START · dev-school-database-switch: đã bấm Ngắt kết nối thì báo lỗi. Bản thật: không có */
+    this.assertSwitchedOn(GRADE_MESSAGES[503]);
+    /* JUST FOR DEMO: END */
+    const studentIds = await this.findMainStudentIds(owner);
+
+    /* JUST FOR DEMO: START · dev-student-schedule: điểm sinh từ lịch học mẫu. Bản thật: đọc database trường theo MSSV */
+    if (this.appConfig.usesDemoApi('dev-student-schedule')) return devGrades(studentIds);
+    /* JUST FOR DEMO: END */
+
+    return this.schoolDatabase.findGradesByStudentIds(studentIds);
+  }
+
+  /**
+   * MSSV dùng để tra lịch học, lịch thi, điểm.
    * @param owner  người dùng
    * @returns      [MSSV chính]; không có hoặc đang dùng hồ sơ chung thì []
    * @throws       503 (bản thật) chưa cấu hình hoặc không đọc được database trường

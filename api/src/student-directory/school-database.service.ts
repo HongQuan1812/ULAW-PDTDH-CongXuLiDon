@@ -1,11 +1,23 @@
 /* Kết nối tới database trường (SQL Server), chỉ đọc. Một pool dùng chung, kết nối lần đầu khi cần, đóng khi tắt backend.
    Database trường chưa cấu hình, không tới được hoặc lỗi: trả 503, các trang khác vẫn chạy. */
 import { Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
-import { EXAM_MESSAGES, SCHEDULE_MESSAGES, STUDENTS_MESSAGES, type ClassSession, type Exam, type SchoolDatabaseProblem, type StudentInfo } from '@ulaw/shared';
+import {
+  EMPTY_GRADES,
+  EXAM_MESSAGES,
+  GRADE_MESSAGES,
+  SCHEDULE_MESSAGES,
+  STUDENTS_MESSAGES,
+  type ClassSession,
+  type Exam,
+  type GradesResponse,
+  type SchoolDatabaseProblem,
+  type StudentInfo,
+} from '@ulaw/shared';
 import sql from 'mssql';
 import { ApiException } from '../common/api-exception';
 import { AppConfig } from '../config/app-config';
 import { buildExamsQuery, toExams, type SchoolExamRow } from './school-exams-query';
+import { buildGradesQueries, toGrades, type SchoolOverallGpaRow, type SchoolSubjectGradeRow, type SchoolTermGpaRow } from './school-grades-query';
 import { buildScheduleQuery, studentParameter, toClassSessions, type SchoolSessionRow } from './school-schedule-query';
 import { buildStudentsByEmailQuery, EMAIL_PARAMETER, SCHOOL_DATABASE_NAME, toStudentInfos, type SchoolStudentRow } from './school-students-query';
 
@@ -93,6 +105,32 @@ export class SchoolDatabaseService implements OnModuleDestroy {
       studentIds.forEach((studentId, index) => request.input(studentParameter(index), sql.VarChar(sql.MAX), studentId));
       const queryResult = await request.query<SchoolExamRow>(buildExamsQuery(studentIds.length));
       return toExams(queryResult.recordset);
+    });
+  }
+
+  /**
+   * Đọc điểm của các MSSV: điểm từng môn, GPA tích lũy, GPA từng học kỳ (ba câu chạy song song).
+   * @param studentIds  các MSSV của một người
+   * @returns           theo GradesResponse; không có MSSV nào thì rỗng (không hỏi database trường)
+   * @throws            503 chưa cấu hình SCHOOL_DB_HOST, hoặc database trường không tới được / lỗi
+   */
+  async findGradesByStudentIds(studentIds: readonly string[]): Promise<GradesResponse> {
+    if (!studentIds.length) return EMPTY_GRADES;
+
+    // Mỗi câu một request, mỗi MSSV một tham số (không nối vào câu SQL)
+    const queries = buildGradesQueries(studentIds.length);
+    return this.read(GRADE_MESSAGES[503], async (pool) => {
+      const requestWithStudents = () => {
+        const request = pool.request();
+        studentIds.forEach((studentId, index) => request.input(studentParameter(index), sql.VarChar(sql.MAX), studentId));
+        return request;
+      };
+      const [subjects, overall, terms] = await Promise.all([
+        requestWithStudents().query<SchoolSubjectGradeRow>(queries.subjects),
+        requestWithStudents().query<SchoolOverallGpaRow>(queries.overall),
+        requestWithStudents().query<SchoolTermGpaRow>(queries.terms),
+      ]);
+      return toGrades(subjects.recordset, overall.recordset, terms.recordset);
     });
   }
 

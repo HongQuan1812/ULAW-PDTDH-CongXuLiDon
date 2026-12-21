@@ -7,6 +7,7 @@ import { EMAIL_ENDPOINTS } from './email';
 import { EXAM_ENDPOINTS } from './exams';
 import { EXPORT_ENDPOINTS } from './exports';
 import { FILE_ENDPOINTS } from './files';
+import { GRADE_ENDPOINTS } from './grades';
 import { FORM_NOTE_ENDPOINTS } from './form-notes';
 import { FORM_TYPE_ENDPOINTS } from './form-types';
 import { FORM_ENDPOINTS } from './form';
@@ -26,6 +27,7 @@ export * from './email';
 export * from './exams';
 export * from './exports';
 export * from './files';
+export * from './grades';
 export * from './form-notes';
 export * from './form-types';
 export * from './form';
@@ -49,6 +51,7 @@ export const ENDPOINTS = {
   formNotes: FORM_NOTE_ENDPOINTS,
   files: FILE_ENDPOINTS,
   forms: FORMS_ENDPOINTS,
+  grades: GRADE_ENDPOINTS,
   formTypes: FORM_TYPE_ENDPOINTS,
   health: HEALTH_ENDPOINTS,
   holidays: HOLIDAY_ENDPOINTS,

@@ -1,4 +1,4 @@
-/* Hồ sơ cá nhân: đọc, lưu họ tên / CCCD / SĐT, chọn MSSV chính, lịch học. Chỉ làm việc với database,
+/* Hồ sơ cá nhân: đọc, lưu họ tên / CCCD / SĐT, chọn MSSV chính, lịch học, lịch thi, điểm. Chỉ làm việc với database,
    việc kiểm tra quyền nằm ở controller. */
 import { Injectable } from '@nestjs/common';
 import {
@@ -6,6 +6,7 @@ import {
   type FullCccdResponse,
   type Profile,
   type ExamsResponse,
+  type GradesResponse,
   type ScheduleResponse,
   type Session,
   type StudentsResponse,
@@ -89,6 +90,15 @@ export class ProfileService {
    */
   async findExams(user: User): Promise<ExamsResponse> {
     return { exams: await this.studentDirectory.findExams(user) };
+  }
+
+  /**
+   * Điểm của một người dùng, đọc từ database trường.
+   * @param user  người dùng
+   * @returns     theo GradesResponseSchema
+   */
+  findGrades(user: User): Promise<GradesResponse> {
+    return this.studentDirectory.findGrades(user);
   }
 
   /**
