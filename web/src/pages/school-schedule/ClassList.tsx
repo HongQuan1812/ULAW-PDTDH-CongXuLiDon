@@ -102,14 +102,20 @@ function ClassItem({ schoolClass }: { schoolClass: SchoolClass }) {
 /**
  * Một khung học.
  * @param slot  khung học
- * @returns     <li>: "Thứ Hai · Tiết 1–3 · 07:00–09:25 · Phòng B.101", dưới là "07/09 – 28/12 · 16 buổi" (một buổi thì chỉ ngày đó)
+ * @returns     <li>: "Thứ Hai · Tiết 1–3 · 07:00–09:25 · Phòng B.101", dưới là "07/09 – 28/12 · 16 buổi" (một buổi thì chỉ ngày đó);
+ *              khổ hẹp thì "Thứ Hai · Tiết 1–3" và "07:00–09:25 · Phòng B.101" mỗi phần một dòng
  */
 function SlotLine({ slot }: { slot: SchoolClassSlot }) {
   const days = slot.sessionCount === 1 ? dayMonth(slot.firstDay) : `${dayMonth(slot.firstDay)} – ${dayMonth(slot.lastDay)} · ${slot.sessionCount} buổi`;
   return (
     <li className={styles.slot}>
-      <span>
-        <b>{WEEKDAY_LABEL[slot.weekday]}</b> · {periodsLabel(slot)} · {slot.startTime}–{slot.endTime} · {roomLabel(slot)}
+      <span className={styles.slotMain}>
+        <span>
+          <b>{WEEKDAY_LABEL[slot.weekday]}</b> · {periodsLabel(slot)}
+        </span>
+        <span className={styles.slotTime}>
+          {slot.startTime}–{slot.endTime} · {roomLabel(slot)}
+        </span>
       </span>
       <span className={styles.slotDays}>{days}</span>
     </li>

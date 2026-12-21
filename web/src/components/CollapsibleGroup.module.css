@@ -18,10 +18,15 @@
 .chevronSpace{width:14px;flex:none}
 .headOnly .head{cursor:default}
 .headOnly .head:hover{background:var(--surface)}
-/* khổ hẹp: số / chữ sau tên xuống dòng, thẳng với tên; tên dài thì xuống dòng trong chỗ của tên, không rớt cả tên xuống dòng dưới chỗ mũi tên */
-/* khổ hẹp: phần bên phải không đủ chỗ thì xuống dòng dưới, vẫn sát phải */
-@media(max-width:560px){.head{flex-wrap:wrap;row-gap:2px}}
-@media(max-width:560px){.headOnly .head{flex-wrap:wrap;row-gap:2px}.headOnly .head h3{flex:1 1 0}.headOnly .count{order:3;flex-basis:100%;padding-left:24px}}
+/* khổ hẹp: luôn hai dòng như nhau dù tên dài hay ngắn: dòng 1 mũi tên + tên (tên dài xuống dòng trong cột của tên, mũi tên thẳng dòng đầu);
+   dòng 2 số (vd "2 lớp") thẳng với tên, phần bên phải sát phải */
+@media(max-width:560px){
+  .head{display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:10px;row-gap:2px}
+  .chevron,.chevronSpace,.dot{align-self:start;margin-top:3px}
+  .head h3{grid-column:2 / -1}
+  .count{grid-column:2;grid-row:2}
+  .aside{grid-column:3;grid-row:2;margin-left:0;justify-self:end}
+}
 .group[open] > .head{border-bottom:1px solid var(--line);transition:background .15s,box-shadow .15s}
 /* đang cuộn trong nhóm: tên nhóm đổ bóng, để thẻ trắng không lẫn vào phần tên nhóm trắng */
 .scrolled > .head{box-shadow:0 6px 10px -6px rgba(16,24,40,.22)}
