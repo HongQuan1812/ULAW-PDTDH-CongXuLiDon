@@ -14,8 +14,8 @@ Mỗi bước xong thì báo cậu xem, cậu cho phép mới làm bước sau, 
 | # | Bước | Gồm | |
 |---|---|---|---|
 | 1 | Đọc điểm (backend) | `school-database.json` mục `DIEM` · `shared/src/api-contract/grades.ts` · `GET /profile/me/grades`, `/profile/:userId/grades` (quyền như lịch thi) · nhiều chương trình đào tạo: lấy chương trình nhiều tín chỉ tích lũy nhất · bản giả `dev-grades.ts` (điểm sinh từ lịch học mẫu) · test | ✓ |
-| 2 | Thẻ Điểm ở trang hồ sơ | **trước thẻ Lịch học** · GPA tích lũy thang 4 lớn, thang 10, tín chỉ tích lũy · hồ sơ chung thì ẩn như Lịch học · `GradesSummary.tsx`, hook `web/src/api/grades.ts` | ✓ |
-| 3 | Trang Điểm | chép khung nhóm đóng / mở của Danh sách công việc (QLCV) · GPA tích lũy ở đầu · mỗi học kỳ một nhóm, mới trên cùng, GPA học kỳ bên phải · dòng môn: tên, tín chỉ, điểm 10, 4, chữ · chưa có điểm ghi "Chưa có điểm"; P ghi "Đạt", không tính GPA · 390 / 360 / desktop | |
+| 2 | Thẻ Điểm ở trang hồ sơ | **trước thẻ Lịch học** · GPA tích lũy chữ lớn, nút chuyển Thang 4 / Thang 10 ở góc phải (như Danh sách / Lịch của QLCV), tín chỉ tích lũy · hồ sơ chung thì ẩn như Lịch học · `GradesSummary.tsx`, hook `web/src/api/grades.ts` | ✓ |
+| 3 | Trang Điểm | chép khung nhóm đóng / mở của Danh sách công việc (QLCV) · GPA tích lũy ở đầu · mỗi học kỳ một nhóm, mới trên cùng, GPA học kỳ bên phải · dòng môn: tên, tín chỉ, điểm 10, 4, chữ · chưa có điểm ghi "Chưa có điểm"; P ghi "Đạt", không tính GPA · 390 / 360 / desktop · `GradesPage.tsx`, `components/CollapsibleGroup` (chép từ QLCV) · mở trang thì mở sẵn học kỳ mới nhất đã có điểm | ✓ |
 | 4 | Tài liệu | `docs/business-rules.md` mục Điểm · `plan.md` | |
 
 ## Hồ sơ theo MSSV (xong, nhánh `lich-hoc`)

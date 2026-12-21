@@ -79,6 +79,9 @@
 .gpaMain{font-size:15px;color:var(--muted);font-variant-numeric:tabular-nums}
 .gpaMain b{font-size:36px;line-height:1.15;font-weight:700;color:var(--fg)}
 .gpaSub{font-size:14px;font-weight:500;font-variant-numeric:tabular-nums}
+/* nút Thang 4 / Thang 10 ở góc phải trên thẻ: rộng hơn nút chỉ có icon nên chừa chỗ nhiều hơn; nút cao ngang ô biểu tượng */
+.galleryTile:has(.gpaScaleSwitch) .galleryHead{padding-right:170px}
+.gpaScaleSwitch{display:flex;min-height:40px;align-items:center}
 /* trang lịch: câu ghi chú giữa thanh tìm và lịch */
 .calendarNotice{padding:0 24px 4px}
 /* trang Lịch học: chỗ báo đang tải / lỗi, cách viền thẻ như lịch */

@@ -1,0 +1,300 @@
+/* Trang con "Điểm" của trang thông tin cá nhân (#/thong-tin-ca-nhan/diem) hoặc của trang xem người khác (#/ho-so/<id>/diem),
+   mở từ thẻ Điểm: điểm theo MSSV chính của người đó. Xem người khác cần quyền viewApplicant (cán bộ, Admin).
+   Thẻ gồm tiêu đề + nút ↻, nút Thang 4 / Thang 10 (GpaScaleSwitch, chung lựa chọn với thẻ Điểm), GPA tích lũy theo thang đó,
+   rồi các học kỳ theo khung nhóm đóng / mở của Danh sách công việc (app Quản lý công việc):
+   mỗi học kỳ một nhóm, mới trên cùng; mở trang thì chỉ học kỳ mới nhất đã có điểm mở. Đóng: GPA học kỳ bên phải hàng tên; mở: bảng điểm, GPA học kỳ là dòng cuối.
+   Bảng: môn (tên, mã), tín chỉ, điểm theo thang đang chọn, điểm chữ; chưa có điểm ghi "Chưa có điểm"; môn chỉ chấm Đạt / Không đạt không tính GPA. */
+import { useMemo, useState, type ReactNode } from 'react';
+import { useParams } from 'react-router';
+import { groupGradesByTerm, markLabel, subjectGradeKind, type GradeTerm, type OverallGpa, type SubjectGrade, type TermGpa } from '@ulaw/shared';
+import { useGradesOf } from '../../api/grades';
+import { PAGE_LABEL, PAGE_PATH, PERSON_PROFILE_LABEL, PROFILE_SUBPAGE_LABEL, personProfilePath } from '../../app/paths';
+import { CollapsibleGroup, CollapsibleGroupBox } from '../../components/CollapsibleGroup';
+import { LoadError, loadErrorMessage } from '../../components/LoadError';
+import { RefreshButton } from '../../components/RefreshButton';
+import { formatDate } from '../../lib/format';
+import { GpaScaleSwitch, useGpaScale, type GpaScale } from './GpaScale';
+import { ProfileSubpageLayout } from './ProfileGallery';
+import profileStyles from './ProfilePage.module.css';
+import styles from './GradesPage.module.css';
+
+/**
+ * Trang Điểm của mình.
+ * @returns  trang: nút quay lại, thẻ Điểm
+ */
+export function MyGradesPage() {
+  return <GradesPage profilePath={PAGE_PATH.profile} profileLabel={PAGE_LABEL.profile} />;
+}
+
+/**
+ * Trang Điểm của người trong đường dẫn.
+ * @returns  trang: nút quay lại, thẻ Điểm
+ */
+export function PersonGradesPage() {
+  const { userId = '' } = useParams();
+  return <GradesPage userId={userId} profilePath={personProfilePath(userId)} profileLabel={PERSON_PROFILE_LABEL} />;
+}
+
+/**
+ * Trang Điểm: tải điểm, gom theo học kỳ rồi hiện.
+ * @param userId        id người đang xem; bỏ trống = của mình
+ * @param profilePath   đường dẫn trang thông tin để quay lại
+ * @param profileLabel  tên trang thông tin trên nút quay lại
+ * @returns             trang
+ */
+function GradesPage({ userId, profilePath, profileLabel }: { userId?: string; profilePath: string; profileLabel: string }) {
+  const gradesQuery = useGradesOf(userId);
+  const grades = gradesQuery.data;
+  const terms = useMemo(() => (grades ? groupGradesByTerm(grades) : []), [grades]);
+  const loadError = loadErrorMessage(gradesQuery);
+  const title = PROFILE_SUBPAGE_LABEL.grades;
+
+  return (
+    <ProfileSubpageLayout profilePath={profilePath} profileLabel={profileLabel}>
+      <section className={`${profileStyles.card} ${profileStyles.tableCard}`} aria-labelledby="grades-title">
+        <div className={profileStyles.sectionHead}>
+          <div className={profileStyles.titleGroup}>
+            <h1 id="grades-title">{title}</h1>
+            <RefreshButton query={gradesQuery} label={title} size="small" />
+          </div>
+          <GpaScaleSwitch name="gpa-scale-page" />
+        </div>
+        {grades ? (
+          <div className={styles.body}>
+            <OverallSummary overall={grades.overall} />
+            {terms.length ? <TermGroups terms={terms} /> : <p className={profileStyles.muted}>Chưa có điểm môn nào.</p>}
+          </div>
+        ) : (
+          <div className={styles.body}>{loadError ? <LoadError message={loadError} /> : <p className={profileStyles.muted}>Đang tải điểm…</p>}</div>
+        )}
+      </section>
+    </ProfileSubpageLayout>
+  );
+}
+
+/**
+ * GPA tích lũy ở đầu thẻ: GPA theo thang đang chọn (nút Thang 4 / Thang 10 ở đầu thẻ), tín chỉ tích lũy, ngày trường tính lại.
+ * @param overall  GPA tích lũy; null = trường chưa tính
+ * @returns        hàng số liệu; chưa có thì một câu
+ */
+function OverallSummary({ overall }: { overall: OverallGpa | null }) {
+  const [scale] = useGpaScale();
+  const gpa = overall ? (scale === '10' ? overall.gpa10 : overall.gpa4) : null;
+  if (!overall || gpa === null) return <p className={profileStyles.muted}>Chưa có GPA tích lũy.</p>;
+  return (
+    <div className={styles.overall}>
+      <div className={styles.overallStat}>
+        <span>GPA tích lũy</span>
+        <b>
+          {markLabel(gpa)} <small>/ {scale}</small>
+        </b>
+      </div>
+      <div className={styles.overallStat}>
+        <span>Tín chỉ tích lũy</span>
+        <b>{overall.credits ?? '–'}</b>
+      </div>
+      {overall.updatedAt && <p className={styles.updated}>Trường cập nhật ngày {formatDate(overall.updatedAt)}</p>}
+    </div>
+  );
+}
+
+/**
+ * Các học kỳ, mỗi học kỳ một nhóm đóng / mở. Mở trang thì chỉ học kỳ mới nhất đã có điểm mở.
+ * @param terms  các học kỳ, mới trước
+ * @returns      khung các nhóm
+ */
+function TermGroups({ terms }: { terms: GradeTerm[] }) {
+  // Mở sẵn học kỳ mới nhất đã có điểm (học kỳ đang học chưa có điểm thì bỏ qua); chưa có học kỳ nào có điểm thì học kỳ mới nhất
+  const [openKeys, setOpenKeys] = useState<ReadonlySet<string>>(() => {
+    const firstGraded = terms.find((term) => term.subjects.some((subject) => subjectGradeKind(subject) !== 'pending')) ?? terms[0];
+    return new Set(firstGraded ? [firstGraded.key] : []);
+  });
+
+  /**
+   * Mở / đóng một học kỳ.
+   * @param key     khóa học kỳ
+   * @param isOpen  trạng thái mới
+   */
+  function toggleTerm(key: string, isOpen: boolean) {
+    setOpenKeys((current) => {
+      const next = new Set(current);
+      if (isOpen) next.add(key);
+      else next.delete(key);
+      return next;
+    });
+  }
+
+  const [scale] = useGpaScale();
+
+  return (
+    <CollapsibleGroupBox>
+      {terms.map((term) => {
+        const open = openKeys.has(term.key);
+        return (
+          <CollapsibleGroup
+            key={term.key}
+            open={open}
+            onToggle={(isOpen) => toggleTerm(term.key, isOpen)}
+            title={term.label}
+            count={`${term.subjects.length} môn`}
+            // đang mở thì GPA học kỳ nằm ở dòng cuối bảng, không hiện trên hàng tên
+            aside={open && term.subjects.length ? undefined : <TermGpaLabel gpa={term.gpa} scale={scale} />}
+            muted={!term.subjects.length}
+            listLabel={`Điểm ${term.label}`}
+          >
+            {term.subjects.length ? <TermTable term={term} scale={scale} /> : undefined}
+          </CollapsibleGroup>
+        );
+      })}
+    </CollapsibleGroupBox>
+  );
+}
+
+/**
+ * Điểm theo thang đang chọn.
+ * @param scale  thang đang chọn
+ * @param mark4  điểm thang 4
+ * @param mark10 điểm thang 10
+ * @returns      điểm của thang đó
+ */
+function markOfScale(scale: GpaScale, mark4: number | null, mark10: number | null): number | null {
+  return scale === '10' ? mark10 : mark4;
+}
+
+/**
+ * GPA học kỳ bên phải hàng tên nhóm, theo thang đang chọn.
+ * @param gpa    GPA học kỳ; null = trường chưa tính (thường là học kỳ đang học)
+ * @param scale  thang đang chọn
+ * @returns      vd "GPA 3.2"; chưa tính thì "Chưa có GPA"
+ */
+function TermGpaLabel({ gpa, scale }: { gpa: TermGpa | null; scale: GpaScale }) {
+  const termGpa = gpa && markOfScale(scale, gpa.gpa4, gpa.gpa10);
+  if (termGpa === null) return <span className={styles.termGpaEmpty}>Chưa có GPA</span>;
+  return (
+    <span className={styles.termGpa}>
+      GPA <b>{markLabel(termGpa)}</b>
+    </span>
+  );
+}
+
+/**
+ * Bảng điểm một học kỳ: mỗi môn một dòng, dòng cuối là GPA học kỳ; cột điểm số theo thang đang chọn.
+ * @param term   học kỳ (có ít nhất một môn)
+ * @param scale  thang đang chọn
+ * @returns      <table>
+ */
+function TermTable({ term, scale }: { term: GradeTerm; scale: GpaScale }) {
+  return (
+    <table className={styles.table}>
+      <thead>
+        <tr>
+          <th>Môn học</th>
+          <ColumnHead long="Tín chỉ" short="TC" />
+          <ColumnHead long={`Thang ${scale}`} short={`Hệ ${scale}`} />
+          <ColumnHead long="Điểm chữ" short="Chữ" />
+        </tr>
+      </thead>
+      <tbody>
+        {term.subjects.map((subject) => (
+          <SubjectRow key={subject.id} subject={subject} scale={scale} />
+        ))}
+      </tbody>
+      <tfoot>
+        <TermGpaRow gpa={term.gpa} scale={scale} />
+      </tfoot>
+    </table>
+  );
+}
+
+/**
+ * Tên cột số: máy tính ghi đủ, điện thoại ghi tắt (bảng hẹp).
+ * @param long   vd 'Tín chỉ'
+ * @param short  vd 'TC'
+ * @returns      <th>
+ */
+function ColumnHead({ long, short }: { long: string; short: string }) {
+  return (
+    <th className={styles.number}>
+      <span className={styles.longLabel}>{long}</span>
+      <abbr className={styles.shortLabel} title={long}>
+        {short}
+      </abbr>
+    </th>
+  );
+}
+
+/**
+ * Một dòng môn, kết quả theo subjectGradeKind.
+ * @param subject  điểm một môn
+ * @param scale    thang đang chọn
+ * @returns        <tr>: tên + mã môn, tín chỉ, rồi ·
+ *                 có điểm: điểm theo thang, chữ (rớt thì đỏ) · chưa có điểm: "Chưa có điểm" ·
+ *                 Đạt / Không đạt: "Không tính GPA" và chữ đó · điểm đặc biệt (I, R, M, T…): "–" và điểm chữ
+ */
+function SubjectRow({ subject, scale }: { subject: SubjectGrade; scale: GpaScale }) {
+  const kind = subjectGradeKind(subject);
+  const failed = subject.passed === false;
+
+  // Hai ô điểm (điểm số, điểm chữ) theo loại kết quả
+  let markCells: ReactNode;
+  if (kind === 'pending') {
+    markCells = (
+      <td colSpan={2} className={`${styles.number} ${styles.note}`}>
+        Chưa có điểm
+      </td>
+    );
+  } else if (kind === 'passFail') {
+    markCells = (
+      <>
+        <td className={`${styles.number} ${styles.note}`}>Không tính GPA</td>
+        <td className={`${styles.number} ${failed ? styles.failed : styles.passed}`}>{failed ? 'Không đạt' : 'Đạt'}</td>
+      </>
+    );
+  } else {
+    markCells = (
+      <>
+        <td className={styles.number}>{markLabel(markOfScale(scale, subject.mark4, subject.mark10))}</td>
+        <td className={`${styles.number} ${styles.letter}`}>{subject.letter ?? '–'}</td>
+      </>
+    );
+  }
+
+  return (
+    <tr className={failed ? styles.failed : undefined}>
+      <td>
+        <span className={styles.subjectName}>{subject.subjectName}</span>
+        <span className={styles.subjectCode}>{subject.subjectId}</span>
+      </td>
+      <td className={styles.number}>{subject.credits ?? '–'}</td>
+      {markCells}
+    </tr>
+  );
+}
+
+/**
+ * Dòng cuối bảng: GPA học kỳ theo thang đang chọn.
+ * @param gpa    GPA học kỳ; null = trường chưa tính (thường là học kỳ đang học)
+ * @param scale  thang đang chọn
+ * @returns      <tr>: "GPA học kỳ", tín chỉ tính GPA, GPA; chưa tính thì "Chưa có GPA"
+ */
+function TermGpaRow({ gpa, scale }: { gpa: TermGpa | null; scale: GpaScale }) {
+  const termGpa = gpa && markOfScale(scale, gpa.gpa4, gpa.gpa10);
+  if (termGpa === null) {
+    return (
+      <tr>
+        <th scope="row">GPA học kỳ</th>
+        <td colSpan={3} className={`${styles.number} ${styles.note}`}>
+          Chưa có GPA
+        </td>
+      </tr>
+    );
+  }
+  return (
+    <tr>
+      <th scope="row">GPA học kỳ</th>
+      <td className={styles.number}>{gpa?.credits ?? '–'}</td>
+      <td className={styles.number}>{markLabel(termGpa)}</td>
+      <td />
+    </tr>
+  );
+}

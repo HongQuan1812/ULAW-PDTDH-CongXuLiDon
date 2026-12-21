@@ -22,7 +22,8 @@ import { DEADLINE_STATE_PARTS, FORM_STATUS_PARTS, FormBreakdown, FormTotal, Prof
 import { NewFormButton } from './NewFormButton';
 import { CurrentProfileLine, EditInfoButton, InfoButton, ProfileInfoSheet, showsScheduleTile } from './ProfilePage';
 import { ExamsUpcomingBody, ExamsUpcomingTotal } from './ExamsUpcoming';
-import { GradesSummaryBody, GradesSummaryTotal } from './GradesSummary';
+import { GradesSummaryBody } from './GradesSummary';
+import { GpaScaleSwitch } from './GpaScale';
 import { ScheduleTodayBody, ScheduleTodayTotal } from './ScheduleToday';
 import styles from './ProfilePage.module.css';
 import { BackButton } from '../../components/BackButton';
@@ -118,7 +119,7 @@ export function PersonProfilePage() {
             : []),
           ...(showsScheduleTile(studentsQuery)
             ? [
-                { subpage: 'grades' as const, total: <GradesSummaryTotal userId={userId} />, body: <GradesSummaryBody userId={userId} /> },
+                { subpage: 'grades' as const, total: null, body: <GradesSummaryBody userId={userId} />, action: <GpaScaleSwitch name="gpa-scale-tile" /> },
                 { subpage: 'schedule' as const, total: <ScheduleTodayTotal userId={userId} />, body: <ScheduleTodayBody userId={userId} /> },
                 { subpage: 'exams' as const, total: <ExamsUpcomingTotal userId={userId} />, body: <ExamsUpcomingBody userId={userId} /> },
               ]

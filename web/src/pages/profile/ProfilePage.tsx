@@ -29,7 +29,8 @@ import { DEADLINE_STATE_PARTS, FORM_STATUS_PARTS, FormBreakdown, FormTotal, Prof
 import { NewFormButton } from './NewFormButton';
 import { useMovedToCommonNotice } from './useMovedToCommonNotice';
 import { ExamsUpcomingBody, ExamsUpcomingTotal } from './ExamsUpcoming';
-import { GradesSummaryBody, GradesSummaryTotal } from './GradesSummary';
+import { GradesSummaryBody } from './GradesSummary';
+import { GpaScaleSwitch } from './GpaScale';
 import { ScheduleTodayBody, ScheduleTodayTotal } from './ScheduleToday';
 import styles from './ProfilePage.module.css';
 import { BackButton } from '../../components/BackButton';
@@ -94,7 +95,7 @@ export function ProfilePage() {
             : []),
           ...(showsSchedule
             ? [
-                { subpage: 'grades' as const, total: <GradesSummaryTotal />, body: <GradesSummaryBody /> },
+                { subpage: 'grades' as const, total: null, body: <GradesSummaryBody />, action: <GpaScaleSwitch name="gpa-scale-tile" /> },
                 { subpage: 'schedule' as const, total: <ScheduleTodayTotal />, body: <ScheduleTodayBody /> },
                 { subpage: 'exams' as const, total: <ExamsUpcomingTotal />, body: <ExamsUpcomingBody /> },
               ]
