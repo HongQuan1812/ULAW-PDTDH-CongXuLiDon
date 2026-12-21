@@ -394,6 +394,8 @@ interface ScheduleCalendarProps<Entry extends CalendarEntry> {
   status?: string;
   /** khối nào có viền đậm (như hạn chót bên Quản lý công việc), kèm tên ở chú thích; vd buổi học trực tuyến */
   outlined?: CalendarOutline<Entry>;
+  /** có chú thích màu môn dưới lịch không (mặc định có); không thì chú thích chỉ còn ô viền đậm. Lịch toàn trường tắt vì quá nhiều môn */
+  subjectKey?: boolean;
 }
 
 /**
@@ -411,9 +413,11 @@ export function ScheduleCalendar<Entry extends CalendarEntry>({
   views,
   status,
   outlined,
+  subjectKey = true,
 }: ScheduleCalendarProps<Entry>) {
   const range = calendarRange(period.view, period.date);
   const shownSessions = calendarItemsIn(sessions, range.from, range.to);
+  const showOutlinedKey = !!outlined && shownSessions.some(outlined.of);
   const daySlots = period.view === 'week' ? weekDaySlots(range.from, shownSessions) : [];
   const weekZoom = useWeekZoom(period.view === 'week', weekLaneCounts(daySlots).reduce((sum, count) => sum + count, 0));
   const context: CalendarContext = {
@@ -443,16 +447,16 @@ export function ScheduleCalendar<Entry extends CalendarEntry>({
         <p className={styles.state}>{status}</p>
       ) : shownSessions.length === 0 ? (
         <p className={styles.state}>Không có {unit.noun} trong {period.view === 'week' ? 'tuần' : period.view === 'month' ? 'tháng' : 'năm'} này.</p>
-      ) : period.view !== 'year' && (
-        <ul className={styles.key} aria-label="Màu môn học">
-          {subjectParts(shownSessions, colorOf).map((part) => (
+      ) : period.view !== 'year' && (subjectKey || showOutlinedKey) && (
+        <ul className={styles.key} aria-label={subjectKey ? 'Màu môn học' : 'Chú thích'}>
+          {subjectKey && subjectParts(shownSessions, colorOf).map((part) => (
             <li key={part.key}>
               <i style={{ background: part.color }} />
               {part.label}
             </li>
           ))}
           {/* tên nhóm viền đậm, chỉ khi kì đang xem có khối của nhóm */}
-          {outlined && shownSessions.some(outlined.of) && (
+          {showOutlinedKey && (
             <li className={styles.outlinedKey}>
               <i />
               {outlined.label}
