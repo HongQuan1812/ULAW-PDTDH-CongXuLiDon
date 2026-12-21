@@ -6,6 +6,18 @@ Các giai đoạn, việc đã xong (✓) đã bỏ khỏi đây; chi tiết xem
 
 Trang Lịch học trong hồ sơ, lịch tuần / tháng / năm chép từ QLCV, lọc theo học kỳ, môn…; thẻ trên trang hồ sơ hiện buổi học hôm nay. Lịch thi: thẻ + trang riêng, chỉ ca thi `IsUsed` = 1, ghi rõ là lịch dự kiến. Luật: `docs/business-rules.md` mục Lịch học, Lịch thi. Chờ cậu xem rồi mới commit.
 
+## Điểm (đang làm, nhánh `diem`)
+
+Điểm của MSSV đang dùng, đọc từ database trường (mục `DIEM` của `school-database.json`): điểm từng môn `psc_StudentStudyUnits`, GPA học kỳ `psc_StudentAverageScoresByTerms`, GPA tích lũy `psc_StudentAverageScores`. Dùng số trường đã tính, không tự tính lại.
+Mỗi bước xong thì báo cậu xem, cậu cho phép mới làm bước sau, mới commit.
+
+| # | Bước | Gồm | |
+|---|---|---|---|
+| 1 | Đọc điểm (backend) | `school-database.json` mục `DIEM` · `shared/src/api-contract/grades.ts` · `GET /profile/me/grades`, `/profile/:userId/grades` (quyền như lịch thi) · nhiều chương trình đào tạo: lấy chương trình nhiều tín chỉ tích lũy nhất · bản giả `dev-grades.ts` (điểm sinh từ lịch học mẫu) · test | ✓ |
+| 2 | Thẻ Điểm ở trang hồ sơ | **trước thẻ Lịch học** · GPA tích lũy chữ lớn, nút chuyển Thang 4 / Thang 10 ở góc phải (như Danh sách / Lịch của QLCV), tín chỉ tích lũy · hồ sơ chung thì ẩn như Lịch học · `GradesSummary.tsx`, hook `web/src/api/grades.ts` | ✓ |
+| 3 | Trang Điểm | chép khung nhóm đóng / mở của Danh sách công việc (QLCV) · GPA tích lũy ở đầu · mỗi học kỳ một nhóm, mới trên cùng, GPA học kỳ bên phải · dòng môn: tên, tín chỉ, điểm 10, 4, chữ · chưa có điểm ghi "Chưa có điểm"; P ghi "Đạt", không tính GPA · 390 / 360 / desktop · `GradesPage.tsx`, `components/CollapsibleGroup` (chép từ QLCV) · mở trang thì mở sẵn học kỳ mới nhất đã có điểm | ✓ |
+| 4 | Tài liệu | `docs/business-rules.md` mục Điểm (sau Lịch thi); câu "Hồ sơ chung không có Lịch học, Lịch thi" thêm Điểm · `plan.md` | ✓ |
+
 ## Hồ sơ theo MSSV (xong, nhánh `lich-hoc`)
 
 Mỗi MSSV một hồ sơ, cộng hồ sơ chung (đơn không kèm MSSV). Lá đơn ghi MSSV lúc nộp; Đơn đã nộp theo hồ sơ đang dùng; xuất Word theo MSSV của đơn.

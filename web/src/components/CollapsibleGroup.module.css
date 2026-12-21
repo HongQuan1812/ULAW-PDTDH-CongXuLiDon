@@ -1,0 +1,31 @@
+/* Khung các nhóm đóng / mở được, mỗi nhóm cuộn riêng (chép từ danh sách việc của app Quản lý công việc). */
+.box{border:1px solid var(--line);border-radius:12px;overflow:hidden}
+
+/* một nhóm: hàng tên (bấm để mở / đóng), phần thân cuộn riêng */
+.group + .group{border-top:1px solid var(--line)}
+.head{position:relative;z-index:1;background:var(--surface);display:flex;align-items:center;gap:10px;padding:11px 16px;cursor:pointer;list-style:none;user-select:none;transition:background .15s}
+.head::-webkit-details-marker{display:none}
+.head:hover{background:var(--hover)}
+.head:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.head h3{margin:0;color:var(--fg);font-size:13.5px;font-weight:600;min-width:0;overflow-wrap:anywhere}
+.head h3 small{color:var(--muted);font-weight:400}
+.dot{width:8px;height:8px;border-radius:50%;flex:none}
+.count{min-width:0;color:var(--muted);font-size:12.5px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;white-space:nowrap}
+.aside{margin-left:auto;flex:none}
+.chevron{color:var(--faint);flex:none;transition:transform .16s}
+.group[open] .chevron{transform:rotate(90deg)}
+/* nhóm không có thân: hàng tên không bấm được */
+.chevronSpace{width:14px;flex:none}
+.headOnly .head{cursor:default}
+.headOnly .head:hover{background:var(--surface)}
+/* khổ hẹp: số / chữ sau tên xuống dòng, thẳng với tên; tên dài thì xuống dòng trong chỗ của tên, không rớt cả tên xuống dòng dưới chỗ mũi tên */
+/* khổ hẹp: phần bên phải không đủ chỗ thì xuống dòng dưới, vẫn sát phải */
+@media(max-width:560px){.head{flex-wrap:wrap;row-gap:2px}}
+@media(max-width:560px){.headOnly .head{flex-wrap:wrap;row-gap:2px}.headOnly .head h3{flex:1 1 0}.headOnly .count{order:3;flex-basis:100%;padding-left:24px}}
+.group[open] > .head{border-bottom:1px solid var(--line);transition:background .15s,box-shadow .15s}
+/* đang cuộn trong nhóm: tên nhóm đổ bóng, để thẻ trắng không lẫn vào phần tên nhóm trắng */
+.scrolled > .head{box-shadow:0 6px 10px -6px rgba(16,24,40,.22)}
+.muted .head h3,.muted .count{color:var(--faint)}
+.muted .dot{opacity:.45}
+.list{display:grid;grid-auto-rows:max-content;gap:8px;max-height:640px;overflow-y:auto;overscroll-behavior:auto;padding:10px 12px;background:var(--surface-2);scrollbar-color:var(--line-2) transparent;scrollbar-width:thin}
+.list:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}

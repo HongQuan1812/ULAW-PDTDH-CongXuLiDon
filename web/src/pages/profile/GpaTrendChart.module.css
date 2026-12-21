@@ -1,0 +1,33 @@
+/* Biểu đồ đường GPA từng học kỳ (GpaTrendChart.tsx): thẻ Điểm (.tile) và thẻ Thống kê GPA của trang Điểm (.page, khung vẽ cao hơn) */
+.chart{display:grid;gap:6px;min-width:0}
+.tile{margin-top:12px}
+.title{font-size:13px;color:var(--muted)}
+/* cột trục dọc · khung vẽ; dưới là trục ngang */
+.frame{display:grid;grid-template-columns:30px minmax(0,1fr);grid-template-rows:88px auto;column-gap:8px;row-gap:6px}
+.page .frame{grid-template-rows:150px auto}
+.yAxis{position:relative}
+.tick{position:absolute;right:0;transform:translateY(-50%);font-size:11px;line-height:1;color:var(--faint);font-variant-numeric:tabular-nums}
+.plot{position:relative;margin:0 5px}
+.lines{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.grid{stroke:var(--line);stroke-width:1}
+.area{fill:var(--accent);opacity:.1}
+.line{fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+/* chấm 8px, viền màu nền 2px để tách khỏi đường */
+.dot{position:absolute;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px var(--surface);pointer-events:none}
+.dotHovered{width:10px;height:10px;margin:-5px 0 0 -5px}
+.crosshair{position:absolute;top:0;bottom:0;width:1px;margin-left:-.5px;background:var(--line-2);pointer-events:none}
+/* chữ nổi trên khung vẽ, giữa theo học kỳ; hai đầu canh theo mép */
+.tooltip{position:absolute;bottom:calc(100% + 6px);transform:translateX(-50%);display:grid;gap:2px;padding:6px 10px;white-space:nowrap;background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow);font-size:12.5px;color:var(--muted);pointer-events:none;z-index:1}
+.alignStart{transform:translateX(-10px)}
+.alignEnd{transform:translateX(calc(-100% + 10px))}
+.tooltipTerm{font-weight:600;color:var(--fg)}
+.tooltipValue{display:flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums}
+.tooltipValue b{color:var(--fg)}
+.lineKey{width:12px;height:2px;border-radius:1px;background:var(--accent)}
+.xAxis{grid-column:2;display:flex;justify-content:space-between;font-size:11px;color:var(--faint);font-variant-numeric:tabular-nums}
+.xAxis span:only-child{margin:0 auto}
+/* trang Điểm: nhãn đặt dưới từng chấm (cùng lề 5px với khung vẽ); hai đầu canh theo mép như chữ nổi */
+.xAxisPlaced{grid-column:2;position:relative;height:14px;margin:0 5px;font-size:11px;line-height:14px;color:var(--faint);font-variant-numeric:tabular-nums}
+.xLabel{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap}
+.xLabel.alignStart{transform:translateX(-5px)}
+.xLabel.alignEnd{transform:translateX(calc(-100% + 5px))}

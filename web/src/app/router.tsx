@@ -22,6 +22,7 @@ import {
   PersonSubmittedFormsPage,
 } from '../pages/profile/ProfileSubpages';
 import { MyExamsPage, PersonExamsPage } from '../pages/profile/ExamsPage';
+import { MyGradesPage, PersonGradesPage } from '../pages/profile/GradesPage';
 import { MySchedulePage, PersonSchedulePage } from '../pages/profile/SchedulePage';
 import { SettingsPage } from '../pages/settings/SettingsPage';
 import { AppLayout } from './AppLayout';
@@ -54,6 +55,8 @@ export const router = createHashRouter([
         path: profileSubpagePath(PAGE_PATH.profile, 'handled'),
         element: <PageGuard page="profile" permission="decide"><MyHandledFormsPage /></PageGuard>,
       },
+      // Điểm: như Lịch học
+      { path: profileSubpagePath(PAGE_PATH.profile, 'grades'), element: <PageGuard page="profile"><MyGradesPage /></PageGuard> },
       // Lịch học: ai cũng mở được, không phải sinh viên thì lịch trống (máy chủ chỉ trả lịch của MSSV của người đang đăng nhập)
       { path: profileSubpagePath(PAGE_PATH.profile, 'schedule'), element: <PageGuard page="profile"><MySchedulePage /></PageGuard> },
       // Lịch thi: như Lịch học
@@ -67,6 +70,10 @@ export const router = createHashRouter([
       {
         path: profileSubpagePath(PERSON_PROFILE_ROUTE, 'handled'),
         element: <PageGuard page="forms" permission="viewAll"><PersonHandledFormsPage /></PageGuard>,
+      },
+      {
+        path: profileSubpagePath(PERSON_PROFILE_ROUTE, 'grades'),
+        element: <PageGuard page="forms" permission="viewApplicant"><PersonGradesPage /></PageGuard>,
       },
       // Lịch học của người khác: cùng quyền xem thông tin sinh viên (máy chủ kiểm tra lại)
       {
