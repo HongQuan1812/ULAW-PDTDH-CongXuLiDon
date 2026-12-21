@@ -129,6 +129,7 @@ export function ClassCalendar({ term, allClasses, classes, period: chosenPeriod,
         views={CALENDAR_VIEWS}
         status={loading ? 'Đang tải buổi học…' : undefined}
         outlined={ONLINE_OUTLINE}
+        subjectKey={false}
       />
     </>
   );

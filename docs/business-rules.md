@@ -117,7 +117,7 @@ tệp này nói luật đó để làm gì và trỏ tới chỗ khai báo. Hai 
   - **Lịch**: lịch Tháng / Tuần dùng chung khung với Lịch học (không có lịch Năm vì quá nhiều buổi), mở ra là tháng hiện tại
     (hôm nay ngoài học kỳ thì tháng đầu học kỳ). Buổi học **tải theo tháng**: kì đang xem chạm tháng nào trong học kỳ thì tải tháng đó, tháng đã tải thì dùng lại.
     Vẽ mọi lớp khớp ô tìm, bộ lọc, **không giới hạn số lớp**. Khối ghi môn, giờ, tiết, mã lớp, phòng; mở khối thì thêm giảng viên.
-    Màu theo môn, buổi trực tuyến có viền đậm (như Lịch học). Đổi học kỳ thì lịch về tháng mặc định.
+    Màu theo môn, buổi trực tuyến có viền đậm (như Lịch học); không có chú thích màu môn (một ngày tới cả trăm buổi, chú thích quá dài), chú thích chỉ có ô "Trực tuyến". Đổi học kỳ thì lịch về tháng mặc định.
 - Ô tìm (môn, lớp, giảng viên, phòng) và nút Lọc: Học kỳ, Môn, Lớp học phần, Giảng viên, Lớp sinh hoạt, Thứ, Phòng, Hình thức học
   (một lớp nhiều giảng viên / lớp sinh hoạt / phòng / thứ thì khớp khi có một giá trị trùng). Ô tìm, bộ lọc nhớ khi đi trang khác rồi quay lại.
 - Database trường không tới được: báo "Chưa lấy được lịch học toàn trường từ hệ thống của trường.". Demo `dev-student-schedule` sinh lịch giả (`dev-school-schedule.ts`), có cả buổi trực tuyến.
