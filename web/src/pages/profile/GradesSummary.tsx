@@ -1,13 +1,15 @@
 /* Thẻ Điểm ở lưới thẻ của trang thông tin: GPA tích lũy tới hiện tại do trường tính, chữ lớn, theo thang đang chọn
-   (nút Thang 4 / Thang 10 ở góc phải trên thẻ: GpaScaleSwitch, dùng chung lựa chọn với trang Điểm); dưới là số tín chỉ tích lũy.
+   (nút Thang 4 / Thang 10 ở góc phải trên thẻ: GpaScaleSwitch, dùng chung lựa chọn với trang Điểm); số tín chỉ tích lũy cùng hàng chữ "GPA tích lũy",
+   dưới là biểu đồ đường GPA từng học kỳ (GpaTrendChart).
    Phần thân dùng cùng lần tải điểm với trang Điểm (useGradesOf). Dùng ở trang của mình và trang xem người khác (userId). */
-import { markLabel } from '@ulaw/shared';
+import { groupGradesByTerm, markLabel } from '@ulaw/shared';
 import { useGradesOf } from '../../api/grades';
 import { useGpaScale } from './GpaScale';
+import { GpaTrendChart } from './GpaTrendChart';
 import styles from './ProfilePage.module.css';
 
 /**
- * Phần thân thẻ: GPA tích lũy theo thang đang chọn, chữ lớn; dưới là số tín chỉ tích lũy.
+ * Phần thân thẻ: GPA tích lũy theo thang đang chọn, chữ lớn; số tín chỉ tích lũy cùng hàng chữ "GPA tích lũy"; dưới là biểu đồ GPA từng học kỳ.
  * @param userId  id người đang xem; bỏ trống = của mình
  * @returns       khối GPA; đang tải / lỗi / chưa có GPA thì một câu
  */
@@ -31,11 +33,15 @@ export function GradesSummaryBody({ userId }: { userId?: string }) {
 
   return (
     <span className={styles.gpaSummary}>
-      <span className={styles.gpaLabel}>GPA tích lũy</span>
+      {/* hàng đầu: chữ GPA tích lũy bên trái, số tín chỉ tích lũy bên phải */}
+      <span className={styles.gpaHeadRow}>
+        <span className={styles.gpaLabel}>GPA tích lũy</span>
+        {overall.credits !== null && <span className={styles.gpaSub}>{overall.credits} tín chỉ tích lũy</span>}
+      </span>
       <span className={styles.gpaMain}>
         <b>{markLabel(gpa)}</b> / {scale}
       </span>
-      {overall.credits !== null && <span className={styles.gpaSub}>{overall.credits} tín chỉ tích lũy</span>}
+      {data && <GpaTrendChart terms={groupGradesByTerm(data)} scale={scale} variant="tile" />}
     </span>
   );
 }

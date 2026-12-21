@@ -1,6 +1,7 @@
 /* Trang con "Điểm" của trang thông tin cá nhân (#/thong-tin-ca-nhan/diem) hoặc của trang xem người khác (#/ho-so/<id>/diem),
    mở từ thẻ Điểm: điểm theo MSSV chính của người đó. Xem người khác cần quyền viewApplicant (cán bộ, Admin).
-   Thẻ gồm tiêu đề + nút ↻, nút Thang 4 / Thang 10 (GpaScaleSwitch, chung lựa chọn với thẻ Điểm), GPA tích lũy theo thang đó,
+   Trên cùng là thẻ Thống kê GPA (GPA tích lũy theo thang đang chọn, biểu đồ GPA từng học kỳ), dưới là thẻ Điểm từng học kỳ:
+   tiêu đề + nút ↻. Cả hai thẻ có nút Thang 4 / Thang 10 (GpaScaleSwitch, chung một lựa chọn với nhau và với thẻ Điểm ở trang thông tin),
    rồi các học kỳ theo khung nhóm đóng / mở của Danh sách công việc (app Quản lý công việc):
    mỗi học kỳ một nhóm, mới trên cùng; mở trang thì chỉ học kỳ mới nhất đã có điểm mở. Đóng: GPA học kỳ bên phải hàng tên; mở: bảng điểm, GPA học kỳ là dòng cuối.
    Bảng: môn (tên, mã), tín chỉ, điểm theo thang đang chọn, điểm chữ; chưa có điểm ghi "Chưa có điểm"; môn chỉ chấm Đạt / Không đạt không tính GPA. */
@@ -8,12 +9,13 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { useParams } from 'react-router';
 import { groupGradesByTerm, markLabel, subjectGradeKind, type GradeTerm, type OverallGpa, type SubjectGrade, type TermGpa } from '@ulaw/shared';
 import { useGradesOf } from '../../api/grades';
-import { PAGE_LABEL, PAGE_PATH, PERSON_PROFILE_LABEL, PROFILE_SUBPAGE_LABEL, personProfilePath } from '../../app/paths';
+import { PAGE_LABEL, PAGE_PATH, PERSON_PROFILE_LABEL, personProfilePath } from '../../app/paths';
 import { CollapsibleGroup, CollapsibleGroupBox } from '../../components/CollapsibleGroup';
 import { LoadError, loadErrorMessage } from '../../components/LoadError';
 import { RefreshButton } from '../../components/RefreshButton';
 import { formatDate } from '../../lib/format';
 import { GpaScaleSwitch, useGpaScale, type GpaScale } from './GpaScale';
+import { GpaTrendChart } from './GpaTrendChart';
 import { ProfileSubpageLayout } from './ProfileGallery';
 import profileStyles from './ProfilePage.module.css';
 import styles from './GradesPage.module.css';
@@ -47,10 +49,11 @@ function GradesPage({ userId, profilePath, profileLabel }: { userId?: string; pr
   const grades = gradesQuery.data;
   const terms = useMemo(() => (grades ? groupGradesByTerm(grades) : []), [grades]);
   const loadError = loadErrorMessage(gradesQuery);
-  const title = PROFILE_SUBPAGE_LABEL.grades;
+  const title = 'Điểm từng học kỳ';
 
   return (
     <ProfileSubpageLayout profilePath={profilePath} profileLabel={profileLabel}>
+      {grades && <GpaStatsCard overall={grades.overall} terms={terms} />}
       <section className={`${profileStyles.card} ${profileStyles.tableCard}`} aria-labelledby="grades-title">
         <div className={profileStyles.sectionHead}>
           <div className={profileStyles.titleGroup}>
@@ -61,7 +64,6 @@ function GradesPage({ userId, profilePath, profileLabel }: { userId?: string; pr
         </div>
         {grades ? (
           <div className={styles.body}>
-            <OverallSummary overall={grades.overall} />
             {terms.length ? <TermGroups terms={terms} /> : <p className={profileStyles.muted}>Chưa có điểm môn nào.</p>}
           </div>
         ) : (
@@ -73,28 +75,47 @@ function GradesPage({ userId, profilePath, profileLabel }: { userId?: string; pr
 }
 
 /**
- * GPA tích lũy ở đầu thẻ: GPA theo thang đang chọn (nút Thang 4 / Thang 10 ở đầu thẻ), tín chỉ tích lũy, ngày trường tính lại.
+ * Thẻ Thống kê GPA, thẻ riêng nằm trên thẻ Điểm từng học kỳ: GPA tích lũy theo thang đang chọn (nút Thang 4 / Thang 10 ở đầu thẻ), tín chỉ tích lũy,
+ * ngày trường tính lại; bên phải (điện thoại: bên dưới) là biểu đồ đường GPA từng học kỳ.
  * @param overall  GPA tích lũy; null = trường chưa tính
- * @returns        hàng số liệu; chưa có thì một câu
+ * @param terms    các học kỳ, mới trước (vẽ biểu đồ)
+ * @returns        thẻ thống kê
  */
-function OverallSummary({ overall }: { overall: OverallGpa | null }) {
+function GpaStatsCard({ overall, terms }: { overall: OverallGpa | null; terms: GradeTerm[] }) {
   const [scale] = useGpaScale();
   const gpa = overall ? (scale === '10' ? overall.gpa10 : overall.gpa4) : null;
-  if (!overall || gpa === null) return <p className={profileStyles.muted}>Chưa có GPA tích lũy.</p>;
   return (
-    <div className={styles.overall}>
-      <div className={styles.overallStat}>
-        <span>GPA tích lũy</span>
-        <b>
-          {markLabel(gpa)} <small>/ {scale}</small>
-        </b>
+    <section className={`${profileStyles.card} ${styles.statsCard}`} aria-labelledby="gpa-stats-title">
+      {/* tiêu đề + nút Thang 4 / Thang 10 (cùng lựa chọn với nút ở thẻ Điểm từng học kỳ: đổi một nút là đổi cả trang) */}
+      <div className={styles.statsHead}>
+        <h2 id="gpa-stats-title" className={styles.statsTitle}>
+          Thống kê GPA
+        </h2>
+        <GpaScaleSwitch name="gpa-scale-stats" />
       </div>
-      <div className={styles.overallStat}>
-        <span>Tín chỉ tích lũy</span>
-        <b>{overall.credits ?? '–'}</b>
-      </div>
-      {overall.updatedAt && <p className={styles.updated}>Trường cập nhật ngày {formatDate(overall.updatedAt)}</p>}
-    </div>
+
+      {/* số liệu tích lũy */}
+      {overall && gpa !== null ? (
+        <div className={styles.overall}>
+          <div className={styles.overallStat}>
+            <span>GPA tích lũy</span>
+            <b>
+              {markLabel(gpa)} <small>/ {scale}</small>
+            </b>
+          </div>
+          <div className={styles.overallStat}>
+            <span>Tín chỉ tích lũy</span>
+            <b>{overall.credits ?? '–'}</b>
+          </div>
+          {overall.updatedAt && <p className={styles.updated}>Trường cập nhật ngày {formatDate(overall.updatedAt)}</p>}
+        </div>
+      ) : (
+        <p className={profileStyles.muted}>Chưa có GPA tích lũy.</p>
+      )}
+
+      {/* biểu đồ GPA từng học kỳ */}
+      <GpaTrendChart terms={terms} scale={scale} variant="page" />
+    </section>
   );
 }
 

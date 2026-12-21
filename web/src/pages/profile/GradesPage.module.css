@@ -1,13 +1,19 @@
 /* Trang Điểm: GPA tích lũy ở đầu thẻ, các học kỳ theo khung nhóm đóng / mở (CollapsibleGroup), mở ra là bảng điểm của học kỳ. */
 .body{display:grid;gap:16px;padding:16px 24px 24px}
 
+/* thẻ Thống kê GPA (thẻ riêng trên thẻ Điểm, khung .card chung): số liệu tích lũy bên trái, biểu đồ GPA từng học kỳ bên phải (hẹp thì xếp dọc) */
+.statsCard{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px 72px;align-items:start}
+.statsHead{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 12px}
+.statsTitle{margin:0;font-size:17px;font-weight:600}
+@media (max-width:700px){.statsCard{grid-template-columns:minmax(0,1fr)}}
+
 /* GPA tích lũy: các ô số cạnh nhau, ngày cập nhật bên dưới */
-.overall{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 32px}
+.overall{display:grid;grid-template-columns:repeat(2,max-content);align-items:end;gap:12px 32px}
 .overallStat{display:grid;gap:2px}
 .overallStat span{font-size:13px;color:var(--muted)}
 .overallStat b{font-size:26px;line-height:1.2;font-weight:700;font-variant-numeric:tabular-nums}
 .overallStat small{font-size:15px;font-weight:400;color:var(--muted)}
-.updated{flex-basis:100%;margin:0;font-size:12.5px;color:var(--faint)}
+.updated{grid-column:1/-1;margin:0;font-size:12.5px;color:var(--faint)}
 
 /* GPA học kỳ bên phải hàng tên nhóm */
 .termGpa{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
