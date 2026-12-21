@@ -83,11 +83,15 @@ tệp này nói luật đó để làm gì và trỏ tới chỗ khai báo. Hai 
 - Lấy từ database trường (chỉ đọc; bảng, cột: mục `DIEM` trong `school-database.json`): điểm từng môn, GPA từng học kỳ, GPA tích lũy.
   **Dùng số trường đã tính**, cổng không tự tính lại GPA hay tín chỉ.
 - Một MSSV học nhiều chương trình đào tạo: lấy GPA của chương trình có **nhiều tín chỉ tích lũy nhất**.
-- Thẻ "Điểm" nằm trước thẻ Lịch học, hiện GPA tích lũy (chữ lớn) và số tín chỉ tích lũy. Nút **Thang 4 / Thang 10** có ở thẻ và ở trang Điểm, dùng chung một lựa chọn:
-  chọn thang nào thì cả thẻ và trang chỉ hiện điểm thang đó. Lựa chọn giữ khi chuyển trang, tải lại trang thì về Thang 4.
-- Trang Điểm: đầu trang có GPA tích lũy, tín chỉ tích lũy, ngày trường cập nhật. Mỗi học kỳ một nhóm đóng / mở, học kỳ mới ở trên;
-  mở trang thì chỉ mở sẵn học kỳ mới nhất đã có điểm. Nhóm đang đóng ghi GPA học kỳ ở cuối thanh tiêu đề; mở ra thì là bảng môn (Môn học, Tín chỉ, điểm theo thang đang chọn, Điểm chữ),
-  dòng cuối tô xanh là GPA học kỳ.
+- Thẻ "Điểm" nằm trước thẻ Lịch học, hiện GPA tích lũy (chữ lớn), số tín chỉ tích lũy (cùng hàng chữ "GPA tích lũy") và biểu đồ đường GPA từng học kỳ.
+- Biểu đồ GPA từng học kỳ: học kỳ cũ bên trái, chỉ các học kỳ trường đã tính GPA (học kỳ đang học chưa có); trục dọc theo khoảng GPA, không từ 0.
+  Rê chuột hiện tên học kỳ và GPA. Ở thẻ Điểm trục ngang chỉ ghi học kỳ đầu và cuối; ở trang Điểm ghi dưới từng chấm, thiếu chỗ thì ghi cách đều, luôn có đầu và cuối.
+- Nút **Thang 4 / Thang 10** có ở thẻ Điểm và ở cả hai thẻ của trang Điểm, dùng chung một lựa chọn: bấm nút nào cũng đổi cả trang,
+  chọn thang nào thì mọi chỗ chỉ hiện điểm thang đó. Lựa chọn giữ khi chuyển trang, tải lại trang thì về Thang 4.
+- Trang Điểm có hai thẻ:
+  - **Thống kê GPA**: GPA tích lũy, tín chỉ tích lũy, ngày trường cập nhật; bên phải (điện thoại: bên dưới) là biểu đồ GPA từng học kỳ.
+  - **Điểm từng học kỳ**: mỗi học kỳ một nhóm đóng / mở, học kỳ mới ở trên; mở trang thì chỉ mở sẵn học kỳ mới nhất đã có điểm.
+    Nhóm đang đóng ghi GPA học kỳ ở cuối thanh tiêu đề; mở ra thì là bảng môn (Môn học, Tín chỉ, điểm theo thang đang chọn, Điểm chữ), dòng cuối tô xanh là GPA học kỳ.
 - Từng môn: chưa có điểm chữ thì ghi "Chưa có điểm"; môn chỉ chấm Đạt / Không đạt (P, F) ghi "Không tính GPA" và "Đạt" (xanh) hoặc "Không đạt";
   điểm đặc biệt (vd I, R, M) hiện đúng chữ trường ghi; môn không đạt tô đỏ. Học kỳ chưa có GPA ghi "Chưa có GPA".
 - Database trường không tới được: báo "Chưa lấy được điểm từ hệ thống của trường.". Demo `dev-grades` sinh điểm giả từ lịch học giả.
