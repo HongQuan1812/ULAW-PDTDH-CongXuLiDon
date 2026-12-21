@@ -80,12 +80,15 @@ export interface ProfileGalleryTile {
  */
 export function ProfileGallery({ profilePath, profileLabel, tiles }: { profilePath: string; profileLabel: string; tiles: ProfileGalleryTile[] }) {
   return (
-    <nav className={styles.gallery} aria-label="Các mục của trang thông tin">
-      {/* nút trong thẻ đặt cạnh link (không lồng nút trong link), đè lên góc phải trên của thẻ */}
-      {tiles.map((tile) => (
-        <GalleryTile key={tile.subpage} tile={tile} profilePath={profilePath} profileLabel={profileLabel} />
-      ))}
-    </nav>
+    // khối bọc đo độ rộng chỗ đặt lưới (container query) để chọn 1, 2 hoặc 4 cột, không có 3 cột
+    <div className={styles.galleryWrap}>
+      <nav className={styles.gallery} aria-label="Các mục của trang thông tin">
+        {/* nút trong thẻ đặt cạnh link (không lồng nút trong link), đè lên góc phải trên của thẻ */}
+        {tiles.map((tile) => (
+          <GalleryTile key={tile.subpage} tile={tile} profilePath={profilePath} profileLabel={profileLabel} />
+        ))}
+      </nav>
+    </div>
   );
 }
 

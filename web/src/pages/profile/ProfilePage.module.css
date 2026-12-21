@@ -2,6 +2,9 @@
 .page{display:grid;gap:24px;max-width:1320px;margin:0 auto;padding:40px 16px 64px}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:28px;min-width:0}
 .muted{color:var(--muted)}
+/* dưới phần ảnh + họ tên; màn hình rộng: lưới thẻ và thẻ "Thông tin" bên phải, rộng như khung "Thông tin đơn" */
+.columns{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;align-items:start}
+.withSide{grid-template-columns:minmax(0,1fr) 360px}
 
 /* ---------- phần thông tin cá nhân: nằm thẳng trên nền trang, không khung (chỉ có tên + nút, khung thì như khung chồng khung) ---------- */
 .idCard{display:grid;gap:24px}
@@ -36,7 +39,11 @@
 .headActions+.headAdd{margin-left:0}
 
 /* ---------- lưới thẻ dưới thẻ thông tin (ProfileGallery), theo thẻ số liệu của app Quản lý công việc ---------- */
-.gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:16px}
+/* số cột theo chỗ đặt lưới (thẻ "Thông tin" bên phải chiếm bớt chỗ): 1 cột, đủ 2 thẻ 300px thì 2 cột, đủ 4 thẻ thì 4 cột; không có 3 cột */
+.galleryWrap{container-type:inline-size;min-width:0}
+.gallery{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+@container (min-width:616px){.gallery{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container (min-width:1248px){.gallery{grid-template-columns:repeat(4,minmax(0,1fr))}}
 /* mỗi thẻ: link + nút ở góc phải trên; 3 dòng (đầu thẻ · thanh · danh sách) theo lưới cha để các thẻ cùng hàng thẳng hàng */
 .galleryTile{position:relative;display:grid;grid-template-columns:minmax(0,1fr);grid-row:span 3;grid-template-rows:subgrid}
 .galleryCard{grid-row:1/-1;display:grid;grid-template-rows:subgrid;gap:12px;align-content:start;padding:18px 20px 20px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);color:var(--fg);text-decoration:none;transition:border-color .15s,box-shadow .15s}
@@ -115,7 +122,8 @@
 @media (min-width:961px){.page{padding-left:32px;padding-right:32px}}
 /* màn hình hẹp: thẻ sát hơn; nút trên đầu thẻ chỉ còn icon; tên không bị bóp, không đủ chỗ thì cụm nút xuống hàng */
 @media (max-width:620px){
-  .page{gap:18px;padding-top:24px}
+  .page,.columns{gap:18px}
+  .page{padding-top:24px}
   .card{padding:20px}
   .tableCard{padding:0}
   .sectionHead{padding:20px 16px 0}
