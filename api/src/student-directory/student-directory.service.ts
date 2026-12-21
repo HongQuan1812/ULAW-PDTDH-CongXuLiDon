@@ -6,10 +6,16 @@ import {
   EXAM_MESSAGES,
   GRADE_MESSAGES,
   SCHEDULE_MESSAGES,
+  SCHOOL_SCHEDULE_MESSAGES,
   STUDENTS_MESSAGES,
   type ClassSession,
   type Exam,
   type GradesResponse,
+  type SchoolClass,
+  type SchoolSession,
+  type SchoolSessionsQuery,
+  type SchoolTerm,
+  type SchoolTermsResponse,
   type StudentInfo,
   type StudentsResponse,
 } from '@ulaw/shared';
@@ -19,6 +25,7 @@ import { AppConfig } from '../config/app-config';
 import type { User } from '../generated/prisma/client';
 import { devExams } from './dev-exams';
 import { devGrades } from './dev-grades';
+import { devMonthSessions, devSchoolTerms, devTermClasses } from './dev-school-schedule';
 import { devSchedule } from './dev-schedule';
 import { SchoolDatabaseService } from './school-database.service';
 
@@ -39,7 +46,7 @@ export class StudentDirectoryService {
    * @param message  câu báo 503
    * @throws         503 khi đã ngắt kết nối
    */
-  private assertSwitchedOn(message: string): void {
+  assertSwitchedOn(message: string): void {
     if (this.switchedOff) throw new ApiException(503, message);
   }
   /* JUST FOR DEMO: END */
@@ -145,6 +152,51 @@ export class StudentDirectoryService {
     /* JUST FOR DEMO: END */
 
     return this.schoolDatabase.findGradesByStudentIds(studentIds);
+  }
+
+  /**
+   * Lấy các học kỳ có lịch học (lịch học toàn trường), kèm học kỳ đang học.
+   * @param today  'YYYY-MM-DD' giờ Việt Nam
+   * @returns      theo SchoolTermsResponse
+   * @throws       503 (bản thật) chưa cấu hình hoặc không đọc được database trường · 503 đã bấm Ngắt kết nối (bản giả)
+   */
+  async findSchoolTerms(today: string): Promise<SchoolTermsResponse> {
+    /* JUST FOR DEMO: START · dev-school-database-switch + dev-student-schedule: Ngắt kết nối thì báo lỗi; học kỳ sinh từ mẫu. Bản thật: đọc database trường */
+    this.assertSwitchedOn(SCHOOL_SCHEDULE_MESSAGES[503]);
+    if (this.appConfig.usesDemoApi('dev-student-schedule')) return devSchoolTerms(today);
+    /* JUST FOR DEMO: END */
+
+    return this.schoolDatabase.findSchoolTerms(today);
+  }
+
+  /**
+   * Lấy danh sách lớp của một học kỳ (lịch học toàn trường), mỗi lớp kèm các khung học.
+   * @param term  học kỳ
+   * @returns     lớp theo tên môn rồi mã lớp
+   * @throws      503 (bản thật) chưa cấu hình hoặc không đọc được database trường · 503 đã bấm Ngắt kết nối (bản giả)
+   */
+  async findTermClasses(term: SchoolTerm): Promise<SchoolClass[]> {
+    /* JUST FOR DEMO: START · dev-school-database-switch + dev-student-schedule: Ngắt kết nối thì báo lỗi; lớp sinh từ mẫu. Bản thật: đọc database trường */
+    this.assertSwitchedOn(SCHOOL_SCHEDULE_MESSAGES[503]);
+    if (this.appConfig.usesDemoApi('dev-student-schedule')) return devTermClasses(term);
+    /* JUST FOR DEMO: END */
+
+    return this.schoolDatabase.findTermClasses(term);
+  }
+
+  /**
+   * Lấy các buổi học của một học kỳ trong một tháng (lịch học toàn trường, dạng Lịch).
+   * @param query  học kỳ, tháng
+   * @returns      buổi sớm trước
+   * @throws       503 (bản thật) chưa cấu hình hoặc không đọc được database trường · 503 đã bấm Ngắt kết nối (bản giả)
+   */
+  async findMonthSessions(query: SchoolSessionsQuery): Promise<SchoolSession[]> {
+    /* JUST FOR DEMO: START · dev-school-database-switch + dev-student-schedule: Ngắt kết nối thì báo lỗi; buổi sinh từ mẫu. Bản thật: đọc database trường */
+    this.assertSwitchedOn(SCHOOL_SCHEDULE_MESSAGES[503]);
+    if (this.appConfig.usesDemoApi('dev-student-schedule')) return devMonthSessions(query);
+    /* JUST FOR DEMO: END */
+
+    return this.schoolDatabase.findMonthSessions(query);
   }
 
   /**

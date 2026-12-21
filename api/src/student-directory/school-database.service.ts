@@ -6,11 +6,17 @@ import {
   EXAM_MESSAGES,
   GRADE_MESSAGES,
   SCHEDULE_MESSAGES,
+  SCHOOL_SCHEDULE_MESSAGES,
   STUDENTS_MESSAGES,
   type ClassSession,
   type Exam,
   type GradesResponse,
+  type SchoolClass,
   type SchoolDatabaseProblem,
+  type SchoolSession,
+  type SchoolSessionsQuery,
+  type SchoolTerm,
+  type SchoolTermsResponse,
   type StudentInfo,
 } from '@ulaw/shared';
 import sql from 'mssql';
@@ -19,6 +25,24 @@ import { AppConfig } from '../config/app-config';
 import { buildExamsQuery, toExams, type SchoolExamRow } from './school-exams-query';
 import { buildGradesQueries, toGrades, type SchoolOverallGpaRow, type SchoolSubjectGradeRow, type SchoolTermGpaRow } from './school-grades-query';
 import { buildScheduleQuery, studentParameter, toClassSessions, type SchoolSessionRow } from './school-schedule-query';
+import {
+  TERM_PARAMETERS,
+  buildMonthSessionsQuery,
+  buildTermLecturersQuery,
+  buildTermSlotsQuery,
+  buildTermStudentClassesQuery,
+  buildTermsQuery,
+  monthRange,
+  termsQueryParameters,
+  toSchoolClasses,
+  toSchoolSessions,
+  toSchoolTerms,
+  type SchoolClassLecturerRow,
+  type SchoolClassStudentClassRow,
+  type SchoolMonthSessionRow,
+  type SchoolSlotRow,
+  type SchoolTermRow,
+} from './school-term-schedule-query';
 import { buildStudentsByEmailQuery, EMAIL_PARAMETER, SCHOOL_DATABASE_NAME, toStudentInfos, type SchoolStudentRow } from './school-students-query';
 
 /** Chờ kết nối / chờ trả kết quả tối đa bao lâu, để trang không treo khi database trường chậm. */
@@ -27,6 +51,11 @@ const REQUEST_TIMEOUT_MS = 10000;
 
 /** Câu SELECT dựng một lần, chỉ phụ thuộc school-database.json. */
 const STUDENTS_BY_EMAIL_QUERY = buildStudentsByEmailQuery();
+const TERMS_QUERY = buildTermsQuery();
+const TERM_SLOTS_QUERY = buildTermSlotsQuery();
+const MONTH_SESSIONS_QUERY = buildMonthSessionsQuery();
+const TERM_LECTURERS_QUERY = buildTermLecturersQuery();
+const TERM_STUDENT_CLASSES_QUERY = buildTermStudentClassesQuery();
 
 /** Kết quả thử kết nối database trường. */
 export interface SchoolDatabaseConnectionCheck {
@@ -132,6 +161,70 @@ export class SchoolDatabaseService implements OnModuleDestroy {
       ]);
       return toGrades(subjects.recordset, overall.recordset, terms.recordset);
     });
+  }
+
+  /**
+   * Đọc các học kỳ có lịch học (lịch học toàn trường), kèm học kỳ đang học.
+   * @param today  'YYYY-MM-DD' giờ Việt Nam
+   * @returns      theo SchoolTermsResponse
+   * @throws       503 chưa cấu hình SCHOOL_DB_HOST, hoặc database trường không tới được / lỗi
+   */
+  async findSchoolTerms(today: string): Promise<SchoolTermsResponse> {
+    // Ngày gửi kiểu Date (không gửi chữ 'YYYY-MM-DD': SQL Server đọc chữ ngày theo cài đặt ngôn ngữ)
+    const parameters = termsQueryParameters(today);
+    return this.read(SCHOOL_SCHEDULE_MESSAGES[503], async (pool) => {
+      const queryResult = await pool
+        .request()
+        .input(TERM_PARAMETERS.fromSchoolYear, sql.VarChar(sql.MAX), parameters.fromSchoolYear)
+        .input(TERM_PARAMETERS.nearFrom, sql.Date, new Date(`${parameters.nearFrom}T00:00:00Z`))
+        .input(TERM_PARAMETERS.nearTo, sql.Date, new Date(`${parameters.nearTo}T00:00:00Z`))
+        .query<SchoolTermRow>(TERMS_QUERY);
+      return toSchoolTerms(queryResult.recordset, today);
+    });
+  }
+
+  /**
+   * Đọc danh sách lớp của một học kỳ (lịch học toàn trường): khung học (GROUP BY), giảng viên, lớp sinh hoạt (ba câu chạy song song).
+   * @param term  học kỳ
+   * @returns     các lớp học phần có lịch, theo tên môn rồi mã lớp
+   * @throws      503 chưa cấu hình SCHOOL_DB_HOST, hoặc database trường không tới được / lỗi
+   */
+  async findTermClasses(term: SchoolTerm): Promise<SchoolClass[]> {
+    return this.read(SCHOOL_SCHEDULE_MESSAGES[503], async (pool) => {
+      const [slots, lecturers, studentClasses] = await Promise.all([
+        this.termRequest(pool, term).query<SchoolSlotRow>(TERM_SLOTS_QUERY),
+        this.termRequest(pool, term).query<SchoolClassLecturerRow>(TERM_LECTURERS_QUERY),
+        this.termRequest(pool, term).query<SchoolClassStudentClassRow>(TERM_STUDENT_CLASSES_QUERY),
+      ]);
+      return toSchoolClasses(slots.recordset, lecturers.recordset, studentClasses.recordset);
+    });
+  }
+
+  /**
+   * Đọc các buổi học của một học kỳ trong một tháng (lịch học toàn trường, dạng Lịch).
+   * @param query  học kỳ, tháng
+   * @returns      các buổi học, sớm trước
+   * @throws       503 chưa cấu hình SCHOOL_DB_HOST, hoặc database trường không tới được / lỗi
+   */
+  async findMonthSessions(query: SchoolSessionsQuery): Promise<SchoolSession[]> {
+    const { monthStart, monthEnd } = monthRange(query.month);
+    return this.read(SCHOOL_SCHEDULE_MESSAGES[503], async (pool) => {
+      const queryResult = await this.termRequest(pool, query)
+        .input(TERM_PARAMETERS.monthStart, sql.Date, new Date(`${monthStart}T00:00:00Z`))
+        .input(TERM_PARAMETERS.monthEnd, sql.Date, new Date(`${monthEnd}T00:00:00Z`))
+        .query<SchoolMonthSessionRow>(MONTH_SESSIONS_QUERY);
+      return toSchoolSessions(queryResult.recordset);
+    });
+  }
+
+  /**
+   * Tạo request có sẵn tham số năm học, học kỳ (không nối vào câu SQL).
+   * @param pool  pool đã kết nối
+   * @param term  học kỳ
+   * @returns     request
+   */
+  private termRequest(pool: sql.ConnectionPool, term: SchoolTerm): sql.Request {
+    return pool.request().input(TERM_PARAMETERS.schoolYear, sql.VarChar(sql.MAX), term.schoolYear).input(TERM_PARAMETERS.term, sql.VarChar(sql.MAX), term.term);
   }
 
   /**

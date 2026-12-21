@@ -6,6 +6,17 @@ Các giai đoạn, việc đã xong (✓) đã bỏ khỏi đây; chi tiết xem
 
 Trang Lịch học trong hồ sơ, lịch tuần / tháng / năm chép từ QLCV, lọc theo học kỳ, môn…; thẻ trên trang hồ sơ hiện buổi học hôm nay. Lịch thi: thẻ + trang riêng, chỉ ca thi `IsUsed` = 1, ghi rõ là lịch dự kiến. Luật: `docs/business-rules.md` mục Lịch học, Lịch thi. Chờ cậu xem rồi mới commit.
 
+## Lịch học toàn trường (đang làm, nhánh `lich-toan-truong`)
+
+Trang mới trên menu, ngay sau Thông tin cá nhân, mọi vai trò: lịch học mọi lớp học phần của một học kỳ, để sinh viên muốn chuyển lớp, chuyển ngành biết có lớp nào. Chỉ lịch học, không có lịch thi. Đọc từ database trường (mục `LICH_TOAN_TRUONG` của `school-database.json`); máy chủ giữ kết quả 10 phút trong bộ nhớ.
+Mỗi bước xong thì báo cậu xem, cậu cho phép mới làm bước sau, mới commit.
+
+| # | Bước | Gồm | |
+|---|---|---|---|
+| 1 | Đọc lịch (backend) | `shared/src/api-contract/school-schedule.ts` · `GET /school-schedule/terms` (học kỳ, học kỳ đang học = nhiều buổi nhất quanh hôm nay ± 14 ngày) · `GET /school-schedule/classes` (danh sách lớp: khung học gom bằng GROUP BY lớp, thứ, tiết, giờ, phòng; giảng viên giảng chính; lớp sinh hoạt; không có sĩ số) · `GET /school-schedule/sessions` (từng buổi theo tháng, cho dạng Lịch) · cache 10 phút (`school-schedule.service.ts`) · bản giả `dev-school-schedule.ts` · test | ✓ |
+| 2 | Trang Lịch học toàn trường | mục menu sau Thông tin cá nhân · chọn học kỳ · nút chuyển Danh sách / Lịch (như QLCV) · Danh sách: nhóm theo môn, đóng / mở, mỗi lớp một dòng (khung học, giảng viên, lớp sinh hoạt) · Lịch: tuần / tháng, tải theo tháng, chỉ lớp đã lọc, lọc chưa đủ hẹp thì nhắc lọc thêm · tìm, lọc (môn, lớp sinh hoạt, giảng viên, thứ, phòng) · 390 / 360 / desktop | |
+| 3 | Tài liệu | `docs/business-rules.md` mục Lịch học toàn trường (cập nhật trễ tối đa 10 phút) · `plan.md` | |
+
 ## Điểm (đang làm, nhánh `diem`)
 
 Điểm của MSSV đang dùng, đọc từ database trường (mục `DIEM` của `school-database.json`): điểm từng môn `psc_StudentStudyUnits`, GPA học kỳ `psc_StudentAverageScoresByTerms`, GPA tích lũy `psc_StudentAverageScores`. Dùng số trường đã tính, không tự tính lại.
