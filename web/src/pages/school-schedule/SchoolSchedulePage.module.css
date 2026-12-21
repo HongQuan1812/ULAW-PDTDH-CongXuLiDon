@@ -1,10 +1,5 @@
 /* Trang Lịch học toàn trường. Khung trang, thẻ dùng chung ProfilePage.module.css; thanh tìm, lọc của components/table; nhóm của components/CollapsibleGroup. */
 
-/* đầu trang: tên trang, câu giới thiệu */
-.head{display:grid;gap:4px;min-width:0}
-.title{font-size:clamp(24px,2.6vw,30px);line-height:1.2;font-weight:600;letter-spacing:-.03em}
-.subtitle{font-size:13px;color:var(--muted);max-width:760px}
-
 /* đầu thẻ: học kỳ đang xem + ↻ bên trái, Danh sách / Lịch bên phải */
 .viewSwitch{margin-left:auto}
 

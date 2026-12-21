@@ -8,7 +8,6 @@
 import { useMemo, useState } from 'react';
 import {
   SCHOOL_CLASS_FIELDS,
-  SCHOOL_SCHEDULE_CACHE_MINUTES,
   activeFilterRules,
   filterOptionsOf,
   filterRows,
@@ -95,14 +94,6 @@ export function SchoolSchedulePage() {
 
   return (
     <div className={profileStyles.page}>
-      <div className={styles.head}>
-        <h1 className={styles.title}>{PAGE_LABEL.schoolSchedule}</h1>
-        <p className={styles.subtitle}>
-          Lịch học mọi lớp học phần của trường, để xem còn lớp nào khi muốn chuyển lớp, chuyển ngành. Lịch lấy từ hệ thống của trường, trường sửa lịch thì
-          trễ tối đa {SCHOOL_SCHEDULE_CACHE_MINUTES} phút mới thấy.
-        </p>
-      </div>
-
       <section className={`${profileStyles.card} ${profileStyles.tableCard}`} aria-labelledby="school-schedule-term">
         {/* đầu thẻ: học kỳ đang xem + ↻ bên trái, Danh sách / Lịch bên phải */}
         <div className={profileStyles.sectionHead}>
