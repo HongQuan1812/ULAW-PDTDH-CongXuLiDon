@@ -26,6 +26,10 @@ export interface TableField<Row> {
   getValue: (row: Row) => string | number | null;
   /** Chỉ cột select: tên hiển thị của giá trị trong dòng, vd 'xet' → 'Đang xét' */
   getLabel?: (row: Row) => string;
+  /** Chỉ cột select có nhiều giá trị trong một dòng (vd một lớp nhiều giảng viên): các giá trị của dòng.
+      Có thì lọc khớp khi một giá trị bằng giá trị đã chọn; lựa chọn lọc lấy từng giá trị (tên là chính giá trị, trừ khi có options), xếp theo tên.
+      getValue, getLabel vẫn trả chữ cả ô (các giá trị nối lại) để hiện, tìm, sắp xếp */
+  getValues?: (row: Row) => readonly string[];
   /** Chỉ cột select: các lựa chọn cố định khi lọc. Không có thì lấy từ dữ liệu (máy chủ gửi kèm trang, xem filterOptionsOf) */
   options?: readonly FieldOption[];
   /** Chỉ cột select: thứ tự khi sắp xếp tăng dần (số nhỏ trước), vd Đang mở → Nháp → Đã đóng. Không có thì xếp theo tên hiển thị */
@@ -55,6 +59,16 @@ export function displayText<Row>(field: TableField<Row>, row: Row): string {
  */
 export function selectOptions<Row>(field: TableField<Row>, rows: readonly Row[]): FieldOption[] {
   if (field.options) return [...field.options];
+
+  // Cột nhiều giá trị: mỗi giá trị một lựa chọn, tên là chính giá trị, xếp theo tên
+  if (field.getValues) {
+    const distinctValues = new Set(rows.flatMap((row) => field.getValues!(row).filter((value) => value !== '')));
+    return [...distinctValues]
+      .sort((first, second) => first.localeCompare(second, 'vi', { numeric: true, sensitivity: 'base' }))
+      .map((value) => ({ value, label: value }));
+  }
+
+  // Cột một giá trị: theo thứ tự gặp
   const labelsByValue = new Map<string, string>();
   rows.forEach((row) => {
     const value = field.getValue(row);
@@ -158,8 +172,8 @@ function matchesFilter<Row>(field: TableField<Row>, filter: ListFilter, row: Row
   const rawValue = field.getValue(row);
   if (rawValue === null || rawValue === '') return false;
 
-  // Lựa chọn: phải bằng
-  if (field.type === 'select') return String(rawValue) === filter.value;
+  // Lựa chọn: phải bằng (cột nhiều giá trị: một giá trị bằng)
+  if (field.type === 'select') return field.getValues ? field.getValues(row).includes(filter.value) : String(rawValue) === filter.value;
 
   // Chữ: bằng, chứa, bắt đầu bằng hoặc kết thúc bằng
   if (field.type === 'text') {

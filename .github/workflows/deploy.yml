@@ -81,9 +81,11 @@ jobs:
       - name: Cài thư viện
         run: pnpm install --frozen-lockfile
 
-      # Test sao lưu cần pg_dump cùng bản với Postgres (18); máy của GitHub chỉ có bản cũ hơn
+      # Test sao lưu cần pg_dump cùng bản với Postgres (18); máy của GitHub chỉ có bản cũ hơn.
+      # Bỏ kho gói Microsoft có sẵn trên máy của GitHub trước: kho đó có lúc trả 403 làm apt-get update đổ cả bước (CI không dùng gói nào của nó)
       - name: Cài pg_dump 18
         run: |
+          grep -rl packages.microsoft.com /etc/apt/sources.list.d | xargs -r sudo rm -f
           sudo apt-get install -y postgresql-common
           sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
           sudo apt-get install -y --no-install-recommends postgresql-client-18

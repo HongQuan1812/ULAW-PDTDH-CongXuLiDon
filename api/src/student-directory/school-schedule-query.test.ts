@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { buildScheduleQuery, toClassSessions, toClockTime, type SchoolSessionRow } from './school-schedule-query';
+import { ONLINE_ROOM } from '@ulaw/shared';
+import { buildScheduleQuery, toClassSessions, toClockTime, toRoom, type SchoolSessionRow } from './school-schedule-query';
 
 /** Một dòng kết quả đủ cột, sửa từng cột khi cần. */
 function rowOf(overrides: Partial<SchoolSessionRow>): SchoolSessionRow {
@@ -57,5 +58,14 @@ describe('toClassSessions', () => {
       ['5257918@25138LDD0302', '2025-10-22T18:15', '2025-10-22T20:30', 'C.303NTT'],
     ]);
     expect(sessions[1]).toMatchObject({ subjectName: 'Luật Đất đai', classCode: 'LDD0302', schoolYear: '2025-2026', term: 'HK01', periods: '13 - 15' });
+  });
+});
+
+describe('toRoom', () => {
+  it('phòng trực tuyến của trường thành ONLINE_ROOM, phòng khác giữ tên, trống thì null', () => {
+    expect(toRoom('PhongTT')).toBe(ONLINE_ROOM);
+    expect(toRoom(' B.101 ')).toBe('B.101');
+    expect(toRoom('  ')).toBeNull();
+    expect(toRoom(null)).toBeNull();
   });
 });

@@ -41,4 +41,19 @@ describe.runIf(process.env['SCHOOL_DB_HOST'])('SchoolDatabaseService, kết nố
   it('MSSV không có trong database trường: lịch học rỗng', async () => {
     expect(await service.findScheduleByStudentIds(['khong-co-mssv'])).toEqual([]);
   });
+
+  it('lịch học toàn trường: có học kỳ đang học; danh sách lớp có khung học; buổi học trong tháng thuộc các lớp đó', async () => {
+    const { terms, currentTerm } = await service.findSchoolTerms(new Date().toISOString().slice(0, 10));
+    expect(terms).toContainEqual(currentTerm);
+
+    const classes = await service.findTermClasses(currentTerm!);
+    expect(classes.length).toBeGreaterThan(0);
+    expect(classes.every((schoolClass) => schoolClass.slots.length > 0)).toBe(true);
+
+    const month = classes[0]!.slots[0]!.firstDay.slice(0, 7);
+    const sessions = await service.findMonthSessions({ ...currentTerm!, month });
+    const classIds = new Set(classes.map((schoolClass) => schoolClass.id));
+    expect(sessions.length).toBeGreaterThan(0);
+    expect(sessions.every((session) => classIds.has(session.classId) && session.start.startsWith(month))).toBe(true);
+  }, 30000);
 });

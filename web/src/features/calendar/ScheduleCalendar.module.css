@@ -146,3 +146,6 @@
 .key{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px 16px;margin:0;padding:0;list-style:none;font-size:12.5px;color:var(--muted)}
 .key li{display:inline-flex;align-items:center;gap:6px}
 .key i{width:4px;height:14px;border-radius:2px}
+/* khối viền đậm (ScheduleCalendar outlined, như hạn chót bên Quản lý công việc): viền màu chữ ba cạnh, cạnh trái giữ màu môn; ô chú thích cùng kiểu */
+.block[data-outlined]{border-top:2px solid var(--fg);border-right:2px solid var(--fg);border-bottom:2px solid var(--fg)}
+.key .outlinedKey i{width:14px;height:14px;box-sizing:border-box;border:2px solid var(--fg);border-left:4px solid var(--muted);border-radius:3px;background:var(--surface)}

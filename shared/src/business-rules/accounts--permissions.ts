@@ -17,19 +17,19 @@ export interface Role {
 export const ROLES: Record<RoleId, Role> = {
   nguoiNopDon: {
     name: 'Người nộp đơn',
-    pages: ['profile', 'settings', 'appearance'],
+    pages: ['profile', 'schoolSchedule', 'settings', 'appearance'],
     home: 'profile',
     permissions: ['submit', 'editOwn'],
   },
   nguoiXuLiDon: {
     name: 'Người xử lí đơn',
-    pages: ['profile', 'forms', 'formTypes', 'settings', 'appearance', 'emailSettings'],
+    pages: ['profile', 'schoolSchedule', 'forms', 'formTypes', 'settings', 'appearance', 'emailSettings'],
     home: 'forms',
     permissions: ['submit', 'editOwn', 'viewAll', 'receive', 'viewApplicant', 'decide', 'transfer', 'deleteForm', 'internalNotes', 'manageFormTypes', 'manageEmail'],
   },
   admin: {
     name: 'Admin',
-    pages: ['profile', 'forms', 'formTypes', 'accounts', 'settings', 'appearance', 'emailSettings', 'dataSources', 'backups', 'holidays'],
+    pages: ['profile', 'schoolSchedule', 'forms', 'formTypes', 'accounts', 'settings', 'appearance', 'emailSettings', 'dataSources', 'backups', 'holidays'],
     home: 'forms',
     permissions: [
       'manageFormTypes', 'submit', 'editOwn', 'viewAll', 'receive', 'viewApplicant', 'editApplicant',

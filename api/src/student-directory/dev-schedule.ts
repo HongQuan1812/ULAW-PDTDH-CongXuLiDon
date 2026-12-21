@@ -1,10 +1,10 @@
 /* JUST FOR DEMO: START · dev-student-schedule: lịch học sinh từ mẫu, không đọc database trường. Bản thật: school-schedule-query.ts
    Mỗi MSSV, mỗi học kỳ của 3 năm học gần nhất: 5 môn, mỗi môn một buổi mỗi tuần (thứ, ca, phòng cố định), 18 tuần.
    Học kỳ 1 bắt đầu thứ Hai đầu tiên của tháng 9, học kỳ 2 thứ Hai đầu tiên của tháng 2. Cùng MSSV, cùng ngày thì ra cùng lịch. */
-import { addDays, vietnamNow, weekStart, type ClassSession } from '@ulaw/shared';
+import { ONLINE_ROOM, addDays, vietnamNow, weekStart, type ClassSession } from '@ulaw/shared';
 
 /** Các môn mẫu: mã, tên. */
-const DEMO_SUBJECTS = [
+export const DEMO_SUBJECTS = [
   ['LHP01', 'Luật Hiến pháp'],
   ['LDS01', 'Luật Dân sự 1'],
   ['LHS01', 'Luật Hình sự 1'],
@@ -23,7 +23,7 @@ const DEMO_SUBJECTS = [
 ] as const;
 
 /** Các ca mẫu: tiết, giờ bắt đầu, giờ kết thúc (giờ chung của database trường). */
-const DEMO_SHIFTS = [
+export const DEMO_SHIFTS = [
   ['1 - 3', '06:40', '09:20'],
   ['4 - 6', '09:20', '12:00'],
   ['7 - 9', '12:40', '15:20'],
@@ -31,8 +31,8 @@ const DEMO_SHIFTS = [
   ['13 - 15', '18:15', '20:30'],
 ] as const;
 
-/** Các phòng mẫu. */
-const DEMO_ROOMS = ['B.101', 'B.204', 'C.204NTT', 'C.303NTT', 'A.305', 'D.402'] as const;
+/** Các phòng mẫu, có cả học trực tuyến. */
+export const DEMO_ROOMS = ['B.101', 'B.204', 'C.204NTT', 'C.303NTT', 'A.305', 'D.402', ONLINE_ROOM] as const;
 
 /** Số môn mỗi học kỳ, số tuần học. */
 const SUBJECTS_PER_TERM = 5;
@@ -43,7 +43,7 @@ const WEEKS_PER_TERM = 18;
  * @param text  chuỗi, vd MSSV
  * @returns     số nguyên không âm
  */
-function seedOf(text: string): number {
+export function seedOf(text: string): number {
   return [...text].reduce((hash, character) => (hash * 31 + character.charCodeAt(0)) % 1_000_003, 7);
 }
 
@@ -53,7 +53,7 @@ function seedOf(text: string): number {
  * @param month  tháng (1–12)
  * @returns      'YYYY-MM-DD'
  */
-function firstMonday(year: number, month: number): string {
+export function firstMonday(year: number, month: number): string {
   const firstDay = `${year}-${String(month).padStart(2, '0')}-01`;
   const monday = weekStart(firstDay);
   return monday < firstDay ? addDays(monday, 7) : monday;

@@ -16,6 +16,7 @@ import { EmailModule } from './email/email.module';
 import { DataSourcesModule } from './data-sources/data-sources.module';
 import { BackupsModule } from './backups/backups.module';
 import { HolidaysModule } from './holidays/holidays.module';
+import { SchoolScheduleModule } from './school-schedule/school-schedule.module';
 
-@Module({ imports: [ConfigModule, PrismaModule, AuthModule, HealthModule, ProfileModule, AccountsModule, FormTypesModule, FilesModule, FormsModule, FormModule, ExportsModule, FormNotesModule, EmailModule, DataSourcesModule, BackupsModule, HolidaysModule] })
+@Module({ imports: [ConfigModule, PrismaModule, AuthModule, HealthModule, ProfileModule, AccountsModule, FormTypesModule, FilesModule, FormsModule, FormModule, ExportsModule, FormNotesModule, EmailModule, DataSourcesModule, BackupsModule, HolidaysModule, SchoolScheduleModule] })
 export class AppModule {}

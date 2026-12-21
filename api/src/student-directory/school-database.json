@@ -119,6 +119,10 @@
         "HOC_KY": "TermID"
       }
     },
+    "PHONG_TRUC_TUYEN": {
+      "MO_TA": "Tên phòng (cột PHONG của BUOI_HOC_VIEW) dùng cho buổi học trực tuyến; trường xác nhận PhongTT là phòng trực tuyến. Database không có cột hình thức học, loại phòng của PhongTT vẫn ghi 'Phòng học bình thường'. Giao diện ghi 'Trực tuyến' thay cho tên phòng",
+      "TEN_PHONG": ["PhongTT"]
+    },
     "GIO_THEO_BAC_VIEW": {
       "NAME": "vw_tuln_Sch_WeekScheduleStudyUnits",
       "MO_TA": "Buổi học kèm giờ bắt đầu, kết thúc theo thang giờ của bậc / hệ (bảng psc_Dic_Periods_PeriodLevel). View do cán bộ trường tạo (tên có tuln); không đọc được định nghĩa view nên chưa biết cách chọn thang giờ",
@@ -136,6 +140,109 @@
         "MA_TIET": "PeriodID",
         "GIO_BAT_DAU": "BeginTime",
         "GIO_KET_THUC": "EndTime"
+      }
+    }
+  },
+  "LICH_TOAN_TRUONG": {
+    "DATABASE": "CoreUis",
+    "MO_TA": "Lịch học toàn trường theo học kỳ: mọi buổi học (BUOI_HOC_VIEW, lọc theo năm học, học kỳ), giờ như LICH_HOC (GIO_THEO_BAC_VIEW, không có thì TIET_TABLE), số tín chỉ ở MON_HOC_TABLE, giảng viên giảng chính (GIANG_VIEN_LOP_TABLE -> GIANG_VIEN_TABLE), lớp sinh hoạt được xếp học (LOP_SV_LOP_HP_TABLE -> LOP_SV_TABLE). Một học kỳ chính khoảng 1.700 lớp, 15.000 buổi; đọc cả học kỳ mất 1-2 giây nên máy chủ giữ kết quả 10 phút. Ngày đầu / cuối của học kỳ không dùng được để biết học kỳ đang học (có buổi lệch tới năm sau), nên chọn học kỳ có nhiều buổi nhất quanh hôm nay",
+    "BUOI_HOC_VIEW": {
+      "NAME": "vw_psc_Sch_WeekScheduleStudyUnits_Date",
+      "MO_TA": "Mỗi dòng là một buổi học của một lớp học phần (xem LICH_HOC)",
+      "COLUMNS": {
+        "MA_BUOI": "WeekScheduleID",
+        "MA_LOP_HP": "ScheduleStudyUnitID",
+        "MA_LOP_HP_NGAN": "ScheduleStudyUnitAlias",
+        "NGAY": "Date",
+        "TIET_BAT_DAU": "PeriodID",
+        "SO_TIET": "NumberOfPeriods",
+        "TIET": "Periods",
+        "PHONG": "RoomName",
+        "MA_MON": "CurriculumID",
+        "TEN_MON": "CurriculumName",
+        "NAM_HOC": "YearStudy",
+        "HOC_KY": "TermID"
+      }
+    },
+    "GIO_THEO_BAC_VIEW": {
+      "NAME": "vw_tuln_Sch_WeekScheduleStudyUnits",
+      "MO_TA": "Giờ của buổi theo thang giờ của bậc / hệ (xem LICH_HOC)",
+      "COLUMNS": {
+        "MA_BUOI": "WeekScheduleID",
+        "MA_LOP_HP": "ScheduleStudyUnitID",
+        "GIO_BAT_DAU": "BeginTimePeriodLevel",
+        "GIO_KET_THUC": "EndTimePeriodLevel"
+      }
+    },
+    "TIET_TABLE": {
+      "NAME": "psc_Dic_Periods",
+      "MO_TA": "Giờ chung của các tiết",
+      "COLUMNS": {
+        "MA_TIET": "PeriodID",
+        "GIO_BAT_DAU": "BeginTime",
+        "GIO_KET_THUC": "EndTime"
+      }
+    },
+    "MON_HOC_TABLE": {
+      "NAME": "psc_Curriculums",
+      "MO_TA": "Môn học",
+      "COLUMNS": {
+        "MA_MON": "CurriculumID",
+        "SO_TIN_CHI": "Credits"
+      }
+    },
+    "LOP_HP_TABLE": {
+      "NAME": "psc_ScheduleStudyUnits",
+      "MO_TA": "Lớp học phần",
+      "COLUMNS": {
+        "MA_LOP_HP": "ScheduleStudyUnitID",
+        "MA_HP_THEO_KY": "StudyUnitID"
+      }
+    },
+    "HP_THEO_KY_TABLE": {
+      "NAME": "psc_StudyUnits",
+      "MO_TA": "Học phần mở trong một năm học / học kỳ",
+      "COLUMNS": {
+        "MA_HP_THEO_KY": "StudyUnitID",
+        "NAM_HOC": "YearStudy",
+        "HOC_KY": "TermID"
+      }
+    },
+    "GIANG_VIEN_LOP_TABLE": {
+      "NAME": "psc_Sch_ProfessorScheduleStudyUnits",
+      "MO_TA": "Giảng viên được phân công dạy lớp học phần. Vai trò theo bảng psc_Dic_TeachingRoles (1 Giảng chính, 2 Phụ giảng…); thực tế các lớp chỉ có vai trò 1. Khoảng 99% lớp có lịch có giảng viên",
+      "VAI_TRO_GIANG_CHINH": "1",
+      "COLUMNS": {
+        "MA_GIANG_VIEN": "ProfessorID",
+        "MA_LOP_HP": "ScheduleStudyUnitID",
+        "VAI_TRO": "TeachingRoleID",
+        "THU_TU": "RankIndex"
+      }
+    },
+    "GIANG_VIEN_TABLE": {
+      "NAME": "psc_Pro_Professors",
+      "MO_TA": "Giảng viên; họ, tên đệm, tên tách riêng. Bảng có CCCD (IDCard), mật khẩu (PW, PWMoodle), số điện thoại, địa chỉ, mã số thuế: chỉ SELECT các cột họ tên",
+      "COLUMNS": {
+        "MA_GIANG_VIEN": "ProfessorID",
+        "HO": "LastName",
+        "TEN_DEM": "MiddleName",
+        "TEN": "FirstName"
+      }
+    },
+    "LOP_SV_LOP_HP_TABLE": {
+      "NAME": "psc_Sch_ClassStudentScheduleStudyUnits",
+      "MO_TA": "Lớp sinh hoạt được xếp học lớp học phần nào; có cả lớp tách nhóm (vd 189-DS51(C)-nhom1), có dòng lặp",
+      "COLUMNS": {
+        "MA_LOP_SV": "ClassStudentID",
+        "MA_LOP_HP": "ScheduleStudyUnitID"
+      }
+    },
+    "LOP_SV_TABLE": {
+      "NAME": "psc_ClassStudents",
+      "MO_TA": "Danh mục lớp sinh hoạt: tên lớp (vd mã '161-TMQT48-nhom1', tên '161-Luật TMQT48-nhom1'), như thẻ thông tin sinh viên",
+      "COLUMNS": {
+        "MA_LOP_SV": "ClassStudentID",
+        "TEN_LOP_SV": "ClassStudentName"
       }
     }
   },

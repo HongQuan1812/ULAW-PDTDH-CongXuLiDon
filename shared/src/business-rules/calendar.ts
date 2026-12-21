@@ -28,6 +28,19 @@ export function calendarRange(view: PeriodView, date: string): { from: string; t
 }
 
 /**
+ * Các tháng có ngày nằm trong khoảng [from, to), để đọc dữ liệu theo tháng (vd lịch tháng chạm cả tháng trước, tháng sau).
+ * @param from  ngày đầu 'YYYY-MM-DD'
+ * @param to    ngày sau ngày cuối 'YYYY-MM-DD'
+ * @returns     các tháng 'YYYY-MM', sớm trước; khoảng rỗng thì []
+ */
+export function calendarMonths(from: string, to: string): string[] {
+  const months: string[] = [];
+  if (from >= to) return months;
+  for (let month = monthStart(from); month < to; month = monthStart(month, 1)) months.push(month.slice(0, 7));
+  return months;
+}
+
+/**
  * Các ô diễn ra trong khoảng ngày [from, to), sớm trước.
  * @param items  các ô
  * @param from   ngày đầu 'YYYY-MM-DD'

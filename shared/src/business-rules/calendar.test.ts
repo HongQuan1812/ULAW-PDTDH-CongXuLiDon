@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calendarDayLanes, calendarItemsIn, calendarRange, calendarTimeText, calendarWeekBars } from './calendar';
+import { calendarDayLanes, calendarItemsIn, calendarMonths, calendarRange, calendarTimeText, calendarWeekBars } from './calendar';
 
 describe('bố cục lịch', () => {
   it('lịch tháng đọc đủ các tuần của lưới; tuần, năm đọc đúng kì', () => {
@@ -39,5 +39,16 @@ describe('bố cục lịch', () => {
       '2026-12-07',
     );
     expect(bars.map(({ column, lane }) => [column, lane])).toEqual([[2, 0], [2, 1], [6, 0]]);
+  });
+});
+
+describe('calendarMonths', () => {
+  it('lấy mọi tháng khoảng ngày chạm tới, kể cả tháng trước / sau của lưới lịch tháng', () => {
+    expect(calendarMonths('2026-11-30', '2027-01-04')).toEqual(['2026-11', '2026-12', '2027-01']);
+    expect(calendarMonths('2026-12-07', '2026-12-14')).toEqual(['2026-12']);
+  });
+
+  it('khoảng rỗng thì không có tháng nào', () => {
+    expect(calendarMonths('2026-12-07', '2026-12-07')).toEqual([]);
   });
 });

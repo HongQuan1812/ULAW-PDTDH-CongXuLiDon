@@ -59,9 +59,13 @@ tệp này nói luật đó để làm gì và trỏ tới chỗ khai báo. Hai 
 - Sinh viên xem lịch học của mình: mọi học kỳ của **MSSV chính**. Cán bộ, Admin (quyền xem hồ sơ người nộp đơn) xem được lịch học của người khác ở trang hồ sơ người đó, theo MSSV chính của người đó; người nộp đơn không xem được lịch người khác. Mỗi MSSV như một hồ sơ riêng: đổi MSSV chính ở khung Thông tin thì lịch đổi theo MSSV đó.
   Không có MSSV (vd cán bộ) thì không có thẻ, danh sách trống.
 - Thẻ "Lịch học" trên trang hồ sơ hiện các buổi học hôm nay (môn, giờ). Trang Lịch học mặc định mở tuần hiện tại; có xem theo tuần, tháng, năm như lịch bên Quản lý công việc.
-- Nút Lọc lọc theo Học kỳ, Môn, Lớp, Phòng, Ngày. Ô tìm và bộ lọc được nhớ khi quay lại trang. Màu gắn với một môn trong một học kỳ: cùng màu ở lịch tuần, tháng, năm và ở Lịch thi (môn chỉ có lịch thi lấy màu kế tiếp); học lại ở học kỳ khác thì có thể màu khác. Các môn cùng học kỳ khác màu nhau (quá 8 môn thì lặp), khác học kỳ thì màu có thể trùng. Lịch tuần, tháng có chú thích màu; lịch năm không có.
+- Nút Lọc lọc theo Học kỳ, Môn, Lớp, Phòng, Hình thức học, Ngày. Ô tìm và bộ lọc được nhớ khi quay lại trang. Màu gắn với một môn trong một học kỳ: cùng màu ở lịch tuần, tháng, năm và ở Lịch thi (môn chỉ có lịch thi lấy màu kế tiếp); học lại ở học kỳ khác thì có thể màu khác. Các môn cùng học kỳ khác màu nhau (quá 8 môn thì lặp), khác học kỳ thì màu có thể trùng. Lịch tuần, tháng có chú thích màu; lịch năm không có.
 - Lấy từ database trường (chỉ đọc; bảng, cột: mục `LICH_HOC` trong `school-database.json`). Giờ học theo bậc đào tạo (vd tiết 1 bắt đầu 6h40 hoặc 7h00); thiếu thì lấy giờ tiết chuẩn.
   Buổi nghỉ bị xóa khỏi lịch trường nên không hiện; buổi học bù hiện như buổi thường.
+- **Học trực tuyến**: trường không có cột đánh dấu buổi trực tuyến, buổi học trực tuyến được xếp vào một phòng riêng (`PhongTT`; tên phòng ở mục
+  `LICH_HOC.PHONG_TRUC_TUYEN` trong `school-database.json`). Buổi ở phòng đó ghi "Trực tuyến" thay cho phòng, khối trên lịch có viền đậm
+  (như hạn chót bên Quản lý công việc), chú thích dưới lịch có ô "Trực tuyến" khi kì đang xem có buổi trực tuyến.
+  Bộ lọc **Hình thức học**: Trực tiếp / Trực tuyến (chưa xếp phòng thì không thuộc loại nào); bộ lọc Phòng chỉ có phòng thật.
 - Database trường không tới được: báo "Chưa lấy được lịch học từ hệ thống của trường.". Demo `dev-student-schedule` sinh lịch giả theo MSSV.
 
 ### Lịch thi
@@ -96,6 +100,28 @@ tệp này nói luật đó để làm gì và trỏ tới chỗ khai báo. Hai 
   điểm đặc biệt (vd I, R, M) hiện đúng chữ trường ghi; môn không đạt tô đỏ. Học kỳ chưa có GPA ghi "Chưa có GPA".
 - Database trường không tới được: báo "Chưa lấy được điểm từ hệ thống của trường.". Demo `dev-grades` sinh điểm giả từ lịch học giả.
 
+## Lịch học toàn trường
+
+- Trang `#/lich-hoc-toan-truong`, mục menu ngay sau Thông tin cá nhân, **mọi vai trò** đều xem được. Lịch học mọi lớp học phần của một học kỳ,
+  để sinh viên muốn chuyển lớp, chuyển ngành biết có lớp nào, học khi nào. Chỉ có lịch học, không có lịch thi; không hiện sĩ số.
+- Lấy từ database trường (chỉ đọc; bảng, cột: mục `LICH_TOAN_TRUONG` trong `school-database.json`). Máy chủ giữ kết quả đã đọc
+  **10 phút** trong bộ nhớ (`SCHOOL_SCHEDULE_CACHE_MINUTES`) để nhiều người cùng xem không phải đọc lại: trường sửa lịch thì **trễ tối đa 10 phút** mới thấy;
+  nút ↻ chỉ tải lại từ máy chủ, không bỏ qua 10 phút này. Restart backend là mất, lần xem đầu sau đó đọc lại.
+- **Học kỳ**: chọn trong nút Lọc (điều kiện Học kỳ, có sẵn khi mở bảng Lọc); mỗi lần chỉ xem một học kỳ, có nhiều điều kiện Học kỳ thì lấy điều kiện
+  "Học kỳ bằng …" đầu tiên. Không chọn thì là **học kỳ đang học**: học kỳ có nhiều buổi học nhất trong khoảng hôm nay ± 14 ngày (`CURRENT_TERM_WINDOW_DAYS`;
+  ngày đầu / cuối học kỳ của trường không dùng được vì có buổi lệch sang năm sau). Tên học kỳ đang xem ở đầu thẻ.
+- Nút **Danh sách / Lịch** (như Quản lý công việc):
+  - **Danh sách**: nhóm theo môn (mã môn, số tín chỉ), đóng / mở; tối đa 3 môn thì mở sẵn hết. Mỗi lớp học phần: mã lớp, giảng viên giảng chính
+    (chưa có thì "Chưa phân công giảng viên"), các khung học (thứ, tiết, giờ, phòng hoặc "Trực tuyến", từ ngày – đến ngày, số buổi),
+    lớp sinh hoạt được xếp học (trường không xếp thì không có dòng này). Khung học là các buổi cùng lớp, thứ, tiết, giờ, phòng gộp lại.
+  - **Lịch**: lịch Tháng / Tuần dùng chung khung với Lịch học (không có lịch Năm vì quá nhiều buổi), mở ra là tháng hiện tại
+    (hôm nay ngoài học kỳ thì tháng đầu học kỳ). Buổi học **tải theo tháng**: kì đang xem chạm tháng nào trong học kỳ thì tải tháng đó, tháng đã tải thì dùng lại.
+    Vẽ mọi lớp khớp ô tìm, bộ lọc, **không giới hạn số lớp**. Khối ghi môn, giờ, tiết, mã lớp, phòng; mở khối thì thêm giảng viên.
+    Màu theo môn, buổi trực tuyến có viền đậm (như Lịch học). Đổi học kỳ thì lịch về tháng mặc định.
+- Ô tìm (môn, lớp, giảng viên, phòng) và nút Lọc: Học kỳ, Môn, Lớp học phần, Giảng viên, Lớp sinh hoạt, Thứ, Phòng, Hình thức học
+  (một lớp nhiều giảng viên / lớp sinh hoạt / phòng / thứ thì khớp khi có một giá trị trùng). Ô tìm, bộ lọc nhớ khi đi trang khác rồi quay lại.
+- Database trường không tới được: báo "Chưa lấy được lịch học toàn trường từ hệ thống của trường.". Demo `dev-student-schedule` sinh lịch giả (`dev-school-schedule.ts`), có cả buổi trực tuyến.
+
 ## Vai trò và quyền
 
 Ba vai trò: **Người nộp đơn**, **Người xử lí đơn**, **Admin**. Vai trò nào có quyền gì, thấy trang nào: `ROLES` trong
@@ -106,6 +132,7 @@ Giao diện ẩn / hiện nút theo quyền; **máy chủ kiểm tra lại mọi
 |---|---|:---:|:---:|:---:|
 | Trang mở ra sau khi đăng nhập | | Thông tin cá nhân | Quản lí đơn | Quản lí đơn |
 | Xem, sửa thông tin cá nhân của mình | | ✓ | ✓ | ✓ |
+| Xem Lịch học toàn trường | | ✓ | ✓ | ✓ |
 | Nộp đơn cho chính mình | `submit` | ✓ | ✓ | ✓ |
 | Sửa đơn của mình (khi còn sửa được) | `editOwn` | ✓ | ✓ | ✓ |
 | Xem tất cả đơn (Quản lí đơn, chi tiết đơn người khác) | `viewAll` | ✗ | ✓ | ✓ |
