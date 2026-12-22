@@ -2,6 +2,51 @@
 
 Các giai đoạn, việc đã xong (✓) đã bỏ khỏi đây; chi tiết xem git log và code.
 
+## Thống kê (đang làm, nhánh `thong-ke`)
+
+Trang Thống kê cho vai trò mới **Người quản lí** (vd trưởng phòng đào tạo): mọi quyền của Người xử lí đơn, thêm quyền xem Thống kê. Mục menu đặt cạnh Lịch học.
+Thống kê **theo năm học**, **không chọn học kỳ** ở tab nào. Bản mẫu: https://claude.ai/artifact/ESYLEMSpJSA1ECRxdWxYMg (số trong bản mẫu là số giả, trừ biểu đồ Tốt nghiệp).
+Mọi chỉ số đã dò trong database trường (ghi ở mục `THONG_KE` của `school-database.json`): chỉ số không có dữ liệu thì bỏ, không làm thẻ.
+Mỗi bước xong thì báo cậu xem, cậu cho phép mới làm bước sau, mới commit.
+
+### Trình bày
+
+- **Đầu trang**: chọn Bậc (`psc_GraduateLevels`) · Hình thức (`psc_StudyTypes`, danh sách thật của trường, có "Tất cả hình thức") · Năm học. Không có dòng chữ nhắc lại phạm vi.
+- **Tab**: `Quy mô · Tốt nghiệp · Học tập và đào tạo · Học phí · Đơn từ`.
+- **Thẻ chỉ số** (lưới tối đa 3 cột, mỗi thẻ rộng tối thiểu 260px, màn hẹp 2 hoặc 1 cột): tên đầy đủ · số lớn của năm đang chọn · so với năm trước (tăng ▲ xanh, giảm ▼ đỏ) · cột nhỏ: năm đang chọn (bên phải cùng, tô đậm) và 4 năm liền trước, năm chưa có dữ liệu thì ít cột hơn; bấm cột để đổi năm · một dòng cách tính dưới cùng.
+- **Khung**: khối nào cũng có khung (viền 1px, bo 16px); chỉ bỏ khung khi biểu đồ / bảng là khối duy nhất của tab (Tốt nghiệp). **Không để ô trống**: khối rộng (vành khuyên, biểu đồ) nằm chung lưới với thẻ, lấp các ô còn trống của hàng thẻ cuối.
+- **Vành khuyên** dùng lại `DonutChart` của app: số phần có màu là tham số (loại đơn 5 như Quản lí đơn, còn lại 7), phần còn lại gộp "Khác (n …)" màu xám, bấm mở danh sách (cuộn khi dài). Thêm `--chart-6` `#6E8B00`, `--chart-7` `#A0409A` và màu bản tối (chọn bằng công cụ kiểm màu).
+
+### Chỉ số
+
+| Tab | Chỉ số | Cách tính, nguồn |
+|---|---|---|
+| Quy mô | SV nhập học · SV đang học · **SV có đăng ký học phần** · SV thôi học · SV tốt nghiệp · SV nghỉ học tạm thời | Nhập học: `psc_Courses.EnrollYear` qua lớp sinh hoạt. Đang học, thôi học (3, 4, 7), tốt nghiệp (6), nghỉ học tạm thời (2): `psc_StudentStudyStatus` theo năm học (học kỳ ghi không đúng, chỉ tin đến năm); thôi học, tốt nghiệp, nghỉ tạm thời đếm SV **lần đầu** có trạng thái đó trong năm. Có đăng ký học phần: SV có ít nhất 1 lớp học phần trong năm (`DANG_KY_HOC_PHAN`). Lưu ý: "Còn học" đếm dư nhiều so với SV có đăng ký (2025-2026 ĐH CQ 24.840 so với 10.526); tốt nghiệp thiếu năm 2021-2022, 2022-2023, 2025-2026 |
+| Tốt nghiệp | Biểu đồ cột chồng **Tỉ lệ tốt nghiệp theo năm nhập học**, nút `Bảng \| Biểu đồ`, **mặc định Biểu đồ**; không theo năm học, chỉ theo Bậc và Hình thức | Như bản mẫu: mỗi năm nhập học một cột (cao = số SV), phần tốt nghiệp sau ≤3 · 4 · 5 · 6 · 7+ năm (xanh đậm dần), thôi học (đỏ), chưa xác định (sọc xám); cột rộng 32–44px, cuộn ngang, mở ra sát phải, trục đứng yên. Năm tốt nghiệp: ưu tiên quyết định công nhận tốt nghiệp (`psc_Decisions` loại 19), không có thì năm học đầu tiên có trạng thái 6 |
+| Học tập và đào tạo | **Trang đầu**: Học phần mở · Sĩ số trung bình · Tỉ lệ buổi học trực tuyến (mọi đơn vị) · vành khuyên **Xu hướng chọn môn theo đơn vị phụ trách** (lượt đăng ký) · vành khuyên **Rớt môn theo đơn vị phụ trách** (lượt rớt, màu theo đơn vị ở vành trên). Bấm một đơn vị → **chi tiết đơn vị** (nút ‹ Tất cả đơn vị): 3 thẻ trên của đơn vị · Tỉ lệ SV có rớt môn (tròn rớt / không rớt) · vành khuyên Môn được chọn nhiều nhất | Học phần mở = lớp học phần có SV đăng ký; sĩ số trung bình = lượt đăng ký ÷ số lớp; trực tuyến = buổi ở phòng `PhongTT` ÷ mọi buổi (`LICH_TOAN_TRUONG`); đơn vị = `psc_Curriculums.DepartmentID`; lượt đăng ký = dòng `psc_StudentScheduleStudyUnits`; rớt = cờ Không đạt của mục `DIEM` (không tự đặt ngưỡng; chưa có điểm, điểm đặc biệt không tính). **Không có cảnh báo học vụ** (trường không lưu) |
+| Học phí | **SV còn nợ học phí** (một thẻ) | SV khác nhau còn ít nhất 1 lớp học phần "Nợ HP" trong năm (`NO_PHI_TABLE` → lớp học phần → năm học); dữ liệu chỉ có từ HK2 năm 2023-2024 |
+| Đơn từ | Tổng số đơn · Thời gian xử lí trung bình (nộp → duyệt / từ chối) · Tỉ lệ đơn trễ hạn · Tỉ lệ đơn phải bổ sung · vành khuyên **Theo loại đơn** (5 loại + Khác) · **Theo tình trạng hạn** (`DeadlineBars`). Không có bảng theo cán bộ | Dữ liệu của cổng: `Form.submittedAt`, `FormEvent` (từng ở `bs`, lúc duyệt / từ chối), hạn xử lí như thư nhắc hạn. Năm cổng chưa chạy ghi "Cổng chưa chạy năm này" |
+
+### Các bước
+
+| # | Bước | Gồm | |
+|---|---|---|---|
+| 1 | Vai trò Người quản lí | `ROLES` (`shared/src/business-rules/accounts--permissions.ts`): vai trò mới = quyền Người xử lí đơn + quyền xem Thống kê · API kiểm quyền · Quản lí tài khoản chọn được vai trò mới · test | |
+| 2 | Khung trang | `shared/src/api-contract/stats.ts` · mục menu · bộ lọc · tab · thẻ chỉ số (`StatCard`) · lưới lấp ô trống · `DonutChart` thêm tham số số phần có màu, màu 6, 7 · `pages/stats/` · API bản giả `dev-stats` · 390 / 360 / desktop · cậu xem trước khi nối dữ liệu thật | |
+| 3 | Đơn từ | API thật từ dữ liệu cổng · test | |
+| 4 | Quy mô, Tốt nghiệp | đọc database trường theo mục `THONG_KE` · máy chủ giữ kết quả trong bộ nhớ như Lịch học toàn trường · test | |
+| 5 | Học tập và đào tạo | trang đầu, chi tiết đơn vị · test | |
+| 6 | Học phí | test | |
+| 7 | Tài liệu | `docs/business-rules.md` mục Thống kê, bảng quyền · `plan.md` | |
+
+### Đã quyết
+
+- Đơn thuộc năm học theo **ngày nộp**; năm học tính từ 01/8 tới 31/7 năm sau (trường nhập học tháng 8).
+- Tab Đơn từ đếm mọi đơn của cổng, không theo Bậc, Hình thức.
+- Quy mô giữ thẻ SV tốt nghiệp dù trường thiếu số vài năm (năm thiếu thì số thấp, ghi rõ ở dòng cách tính).
+- Học phí chỉ một thẻ, không chia theo ngành.
+- Admin cũng xem được Thống kê.
+
 ## Lịch học (đang làm, nhánh `lich-hoc`)
 
 Trang Lịch học trong hồ sơ, lịch tuần / tháng / năm chép từ QLCV, lọc theo học kỳ, môn…; thẻ trên trang hồ sơ hiện buổi học hôm nay. Lịch thi: thẻ + trang riêng, chỉ ca thi `IsUsed` = 1, ghi rõ là lịch dự kiến. Luật: `docs/business-rules.md` mục Lịch học, Lịch thi. Chờ cậu xem rồi mới commit.
