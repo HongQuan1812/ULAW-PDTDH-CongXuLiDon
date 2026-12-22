@@ -22,6 +22,7 @@ import { PeriodNav, type Period } from '../../components/PeriodNav';
 import { StatTile } from '../../components/StatTile';
 import { FLASH_CLASS, flash, useFlashing } from '../../lib/flash';
 import { useWeekZoom, type WeekZoom } from './useWeekZoom';
+import { useRevealExpanded } from './useRevealExpanded';
 import { subjectTermKey, type SubjectColorOf } from './subjectColors';
 import styles from './ScheduleCalendar.module.css';
 
@@ -172,7 +173,7 @@ function CalendarWeek({ monday, daySlots, zoom, context }: { monday: string; day
       <div ref={zoom.headScrollRef} className={styles.headScroll}>
         <div className={styles.week} style={weekStyle}>
           <div ref={zoom.headRef} className={`${styles.weekHead} ${styles[`label-${zoom.dayLabel}`] ?? ''}`} title="Kéo sang phải / trái để đổi cỡ ngày">
-            <span />
+            <span className={styles.axisCell} />
             {days.map(({ name, short, day }) => (
               <div key={day} className={`${styles.weekDay} ${day === today ? styles.today : ''}`}>
                 <DayFlash day={day} />
@@ -420,6 +421,7 @@ export function ScheduleCalendar<Entry extends CalendarEntry>({
   const showOutlinedKey = !!outlined && shownSessions.some(outlined.of);
   const daySlots = period.view === 'week' ? weekDaySlots(range.from, shownSessions) : [];
   const weekZoom = useWeekZoom(period.view === 'week', weekLaneCounts(daySlots).reduce((sum, count) => sum + count, 0));
+  useRevealExpanded(weekZoom.scrollRef, period.view === 'week');
   const context: CalendarContext = {
     now: vietnamNow(),
     // khối trên lịch luôn là một mục của sessions

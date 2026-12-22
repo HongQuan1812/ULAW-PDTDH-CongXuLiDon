@@ -36,9 +36,10 @@
 
 /* ---------- menu trượt: thanh trên cùng + menu trượt từ trái ----------
    Bật khi các mục menu ngang không còn đủ chỗ, kể cả đã ẩn tên tài khoản (AppLayout gắn data-menu="drawer").
-   --nav-h đổi theo chiều cao thanh trên cùng, để thứ dính dưới thanh (đầu lịch tuần, đầu trang dính) sát thanh, không hở khe */
+   --nav-h đổi theo chiều cao thanh trên cùng, để thứ dính dưới thanh (đầu lịch tuần, đầu trang dính) sát thanh, không hở khe;
+   thanh cao cố định đúng --nav-h (không min-height): chữ trên điện thoại cao hơn cũng không đẩy thanh đè lên thứ dính bên dưới */
 [data-menu="drawer"]{--nav-h:58px}
-[data-menu="drawer"] .topbar{display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:30;min-height:var(--nav-h);padding:8px 16px 8px 10px;
+[data-menu="drawer"] .topbar{display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:30;height:var(--nav-h);padding:0 16px 0 10px;
   background:color-mix(in srgb,var(--surface) 94%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);color:var(--fg)}
 [data-menu="drawer"] .topbar img{width:30px;height:30px;flex:none}
 /* tên ứng dụng co được (min-width:0) và giấu phần tràn, để AppLayout đo thấy thiếu chỗ */
