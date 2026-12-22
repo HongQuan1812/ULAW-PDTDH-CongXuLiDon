@@ -69,7 +69,7 @@
     },
     "NO_PHI_TABLE": {
       "NAME": "psc_EX_SinhVienNoPhi",
-      "MO_TA": "Tình trạng đóng học phí của SV theo từng lớp học phần; SV còn nợ ở lớp nào thì không được dự thi lớp đó",
+      "MO_TA": "Tình trạng đóng học phí của SV theo từng lớp học phần; SV còn nợ ở lớp nào thì không được dự thi lớp đó. Chỉ có trạng thái (KetQua = 'Nợ HP' hoặc rỗng), không có số tiền. Lớp HP -> psc_ScheduleStudyUnits -> psc_StudyUnits (YearStudy, TermID) nên tách được theo năm học, học kỳ. Dữ liệu chỉ có từ 2023-2024 HK02, không có dòng học kỳ hè. SV nợ cả năm đếm riêng, không cộng các kỳ (vd 2025-2026: HK01 331, HK02 302, cả năm 544)",
       "GIA_TRI_NO": "Nợ HP",
       "COLUMNS": {
         "MSSV": "StudentID",
@@ -435,7 +435,7 @@
     },
     "KHOA_HOC_TABLE": {
       "NAME": "psc_Courses",
-      "MO_TA": "Khóa học (vd: DHCQ_K51 - Khóa 51, nhập học 2026, Chính quy / Đại học)",
+      "MO_TA": "Khóa học (vd: DHCQ_K51 - Khóa 51, nhập học 2026, Chính quy / Đại học). Là khóa (cohort), không phải môn học. Tên khóa mỗi hình thức một kiểu: CQ 'Khóa 47', VB 'Văn bằng 2 K2022', KQ '2022-2026', VBKQ '2023-2025', LT 'Liên thông 2023' -> thống kê dùng NAM_NHAP_HOC, không dùng tên. NAM_NHAP_HOC có chỗ lệch tên (vd: DHKQ_2021 '2021-2025' ghi 2022; LT2018 ghi 2019). Khóa CQ cũng có Cao học, NCS -> luôn lọc MA_BAC",
       "COLUMNS": {
         "MA_KHOA": "CourseID",
         "TEN_KHOA": "CourseName",
@@ -460,5 +460,98 @@
         "TEN_BAC": "GraduateLevelName"
       }
     }
+  },
+  "THONG_KE": {
+    "DATABASE": "CoreUis",
+    "MO_TA": "Nguồn cho trang Thống kê (Quy mô, Tốt nghiệp). Chỉ đếm tổng, không lấy thông tin cá nhân. Năm nhập học: psc_Courses.EnrollYear qua psc_StudentClassStudent -> psc_ClassStudents.CourseID. Bậc: psc_Courses.GraduateLevelID (DH, CH, NCS, CHQT...); hình thức: psc_Courses.StudyTypeID (CQ, KQ Vừa làm vừa học, MR Mở rộng, VB, VBKQ, VBTX, LT, TX, NH). Cảnh báo học vụ: chỉ có danh mục psc_Warnings (CCHV Cảnh cáo học vụ...), bảng SV bị xử lí psc_StudentPenalises trống (0 dòng), không có loại quyết định cảnh báo, nên không đếm được SV bị cảnh báo học vụ. Đăng ký môn chỉ có một phần SV: năm học 2025-2026 ĐH CQ 10.526 SV có đăng ký nhưng 24.840 SV trạng thái Còn học, ĐH KQ 386 so với 23.061; số SV đang học lấy theo trạng thái bị dư, nên lấy theo SV có đăng ký lớp HP. Rớt môn: psc_StudentStudyUnits.MaxMarkLetter = F, gắn đơn vị qua psc_StudyUnits -> psc_Curriculums.DepartmentID (2025-2026 HK01: 2.754 lượt F, 1.353 SV rớt trên 13.561 SV có điểm). Học kỳ hè HK03 có lớp (2025-2026: 62 lớp, 2.069 lượt đăng ký). psc_ScheduleStudyUnits có MaxStudentNumber (sĩ số tối đa); 2025-2026 có 4.715 lớp HP nhưng chỉ khoảng 3.550 lớp có SV đăng ký. Buổi trực tuyến (phòng PhongTT): 2025-2026 1.027 trên 28.404 buổi. Ngành của SV nợ phí (psc_StudentEnrolls -> psc_Ologies) tên lộn xộn: Luật, Ngành Luật, Luật (CLC), Luật (AUF) là các mã ngành khác nhau; 2025-2026 có 17 ngành có SV nợ",
+    "TRANG_THAI_HOC_TABLE": {
+      "NAME": "psc_StudentStudyStatus",
+      "MO_TA": "Trạng thái từng SV từng học kỳ (~4,85 triệu dòng, ~122.700 SV, từ 1990; có dòng tạo sẵn tới 2030-2031 nên luôn giới hạn NAM_HOC <= năm hiện tại). Biết SV tốt nghiệp/thôi học ở năm học nào; học kỳ ghi theo lúc trường cập nhật (khóa 2013 gần như ghi hết HK2, khóa 2019-2020 hết HK1) nên chỉ tin đến năm. UpdateDate là ngày nhập liệu hàng loạt (vài ngày mỗi năm học, có ngày trước cả năm học, nhiều dòng 04/05/2024), không phải ngày chuyển trạng thái. Tốt nghiệp (6) thiếu ở năm học 2021-2022, thiếu một phần 2022-2023 và 2025-2026. ĐH CQ, số SV lần đầu có trạng thái theo năm học: thôi học (3, 4) 80-150 mỗi năm, nghỉ học tạm thời (2) 30-95, chuyển trường (7) không có; tốt nghiệp (6) 2021-2022 chỉ 2, 2022-2023 160, 2025-2026 68 (các năm khác 1.400-1.800)",
+      "COLUMNS": {
+        "MSSV": "StudentID",
+        "MA_CTDT": "StudyProgramID",
+        "NAM_HOC": "YearStudy",
+        "HOC_KY": "TermID",
+        "MA_TRANG_THAI": "StudyStatusID",
+        "MA_LOP_SV": "ClassStudentID",
+        "NGAY_CAP_NHAT": "UpdateDate"
+      }
+    },
+    "DANH_MUC_TRANG_THAI_TABLE": {
+      "NAME": "psc_StudyStatus",
+      "MO_TA": "1 Còn học, 2 Nghỉ học tạm thời, 3 Buộc thôi học, 4 Thôi học, 5 Chờ tiếp nhận, 6 Tốt nghiệp, 7 Chuyển trường, 8 Hết thời gian học, 9 Kỷ luật",
+      "COLUMNS": {
+        "MA_TRANG_THAI": "StudyStatusID"
+      }
+    },
+    "QUYET_DINH_TABLE": {
+      "NAME": "psc_Decisions",
+      "MO_TA": "Quyết định (~3.900). Số dạng '742/QĐ-ĐHL_20062019' (số_ngày). Có loại 19 Công nhận tốt nghiệp (29 quyết định, ~4.900 SV, chỉ từ 04/2024), 3 Nghỉ học tạm thời, 5 Buộc thôi học, 7 Thôi học, 8 Chuyển trường. Không có loại nhập học: mỗi đợt nhập học hệ thống tự tạo quyết định loại 16 'Quyết định khác' số 'SYS_ddmmyyyy' (tháng 8, đợt phụ tháng 1-2), nội dung chuyển SV sang Còn học; ~99% SV mỗi khóa có, đúng năm nhập học",
+      "COLUMNS": {
+        "SO_QUYET_DINH": "DecisionNumber",
+        "SO_HIEN_THI": "DecisionAlias",
+        "MA_LOAI": "DecisionTypeID",
+        "NGAY_KY": "SignDate",
+        "LY_DO": "Reason"
+      }
+    },
+    "LOAI_QUYET_DINH_TABLE": {
+      "NAME": "psc_DecisionTypes",
+      "MO_TA": "28 loại (vd: 3 Nghỉ học tạm thời, 5 Buộc thôi học, 7 Thôi học, 8 Chuyển trường, 16 Quyết định khác, 19 Công nhận tốt nghiệp)",
+      "COLUMNS": {
+        "MA_LOAI": "DecisionTypeID",
+        "TEN_LOAI": "DecisionName"
+      }
+    },
+    "SV_QUYET_DINH_TABLE": {
+      "NAME": "psc_StudentDecisionContents",
+      "MO_TA": "Mỗi dòng là một SV trong một quyết định (~141.700). ContentXML ghi trạng thái mới (vd: <Data NewStatusID=\"1\"/>)",
+      "COLUMNS": {
+        "SO_QUYET_DINH": "DecisionNumber",
+        "MSSV": "StudentID",
+        "NAM_HOC": "YearStudy",
+        "HOC_KY": "TermID",
+        "NOI_DUNG": "ContentXML"
+      }
+    },
+    "VAN_BANG_TABLE": {
+      "NAME": "psc_VanBangTotNghiep",
+      "MO_TA": "Văn bằng tốt nghiệp (~23.500, ký 2018-2022). NgayKyVBTN là chuỗi, không phải ngày (năm = 4 ký tự cuối). Không có SV Đại học Chính quy nào; chưa kiểm hình thức nào",
+      "COLUMNS": {
+        "MSSV": "StudentID",
+        "NGAY_KY": "NgayKyVBTN"
+      }
+    },
+    "CHUONG_TRINH_DAO_TAO_TABLE": {
+      "NAME": "psc1_StudyPrograms",
+      "MO_TA": "Chương trình đào tạo (~1.390), có cả khóa mới (vd DHCQ_K4753 'Luật Dân sự - Khóa 47', CourseID DHCQ_K47). Bảng có tiền tố psc1_ nhưng vẫn là bảng đang dùng. Đại học Chính quy mỗi khóa 20-56 chương trình (theo ngành, lớp A/B, chất lượng cao). GraduateLevelID trong bảng này có thể trống: lọc bậc qua psc_Courses.GraduateLevelID. OlogyID là ngành (psc_Ologies): các chương trình Luật Dân sự, Luật Thương mại, Luật Hình sự... khóa 47 đều ngành 'Luật' (52, 53, 56...), chuyên ngành chỉ thấy ở tên chương trình. Môn không gắn ngành: môn gắn đơn vị phụ trách qua psc_Curriculums.DepartmentID (psc_Departments, 55 đơn vị: khoa, bộ môn, cả Phòng Đào tạo; 2.947/2.949 môn có); ngành dùng môn qua chương trình đào tạo. Cùng tên môn có thể có nhiều mã môn ở đơn vị khác nhau (vd Kinh tế vi mô 5 mã) nên gom theo tên môn khi thống kê. Năm học 2025-2026 (mọi bậc): 41 đơn vị có SV đăng ký, mỗi đơn vị 1-53 mã môn (vd Bộ môn Luật Dân sự 53, Khoa Luật Thương mại 47); môn thường gắn bộ môn chứ không gắn khoa (vd môn Mác - Lênin ở Bộ môn Khoa học Mác - Lê-nin, Khoa Khoa học cơ bản chỉ 1 môn); Phòng Đào tạo Đại học cũng phụ trách 20 môn",
+      "COLUMNS": {
+        "MA_CTDT": "StudyProgramID",
+        "TEN_CTDT": "StudyProgramName",
+        "MA_KHOA_HOC": "CourseID",
+        "MA_HINH_THUC": "StudyTypeID",
+        "SO_TIN_CHI": "Credits"
+      }
+    },
+    "MON_TRONG_CTDT_TABLE": {
+      "NAME": "psc1_CurriculumStudyPrograms",
+      "MO_TA": "Môn trong từng chương trình đào tạo. CurriculumType: 1 bắt buộc, 2 tự chọn (suy từ dữ liệu, không có bảng danh mục: Triết học, Quân sự, Giáo dục thể chất luôn là 1; Án lệ, Tư pháp hình sự với người chưa thành niên... là 2). Bắt buộc hay tự chọn tính theo từng chương trình: cùng một môn có thể bắt buộc ở ngành này, tự chọn ở ngành khác. StudyPartID là khối kiến thức (psc_StudyParts: 1 Đại cương, con 3-8; 2 Chuyên nghiệp, con 9-11, 16; 12 Thực tập - khóa luận) nhưng từ khóa 2018 gần như mọi môn ghi 10 'Kiến thức ngành', kể cả Triết học, Quân sự: không dùng được để biết môn đại cương. Bảng psc_CurriculumStudyProgramSelections (nhóm tự chọn, số tín chỉ cần) và psc_CurriculumGroups (nhóm môn: ngoại ngữ, giáo dục quốc phòng, thể chất, tin học...) có nhưng không gắn môn của chương trình mới",
+      "COLUMNS": {
+        "MA_CTDT": "StudyProgramID",
+        "MA_MON": "CurriculumID",
+        "LOAI_MON": "CurriculumType",
+        "MA_KHOI_KIEN_THUC": "StudyPartID"
+      }
+    },
+    "KHOI_KIEN_THUC_TABLE": {
+      "NAME": "psc_StudyParts",
+      "MO_TA": "Danh mục khối kiến thức, có cha (ParentStudyPartID). 1 Kiến thức giáo dục đại cương (3 Lý luận Mác Lênin - Tư tưởng HCM, 4 KHXH - Nhân văn, 5 Ngoại ngữ, 6 Toán - Tin - KHTN, 7 Giáo dục thể chất, 8 Giáo dục quốc phòng), 2 Kiến thức giáo dục chuyên nghiệp (9 Cơ sở - Nghiệp vụ, 10 Kiến thức ngành, 11 Bổ trợ, 16 Theo hướng chuyên môn), 12 Thực tập - Khóa luận",
+      "COLUMNS": {
+        "MA_KHOI": "StudyPartID",
+        "TEN_KHOI": "StudyPartName",
+        "MA_KHOI_CHA": "ParentStudyPartID"
+      }
+    },
+    "BANG_TRONG": "Các bảng tốt nghiệp trống (0 dòng): psc_GraduationResults, psc_GraduationDecisionRecognizes, psc_Graduate_QuyetDinhCongNhan, psc_Graduate_QuyetDinhHoanThanh, psc_GRD_DanhSachCapBangChungChi, psc_GRD_ListStudentGraduations, psc_Grd_DotXetTotNghiepThang. psc_Students.YearStudyTN không có giá trị"
   }
 }
