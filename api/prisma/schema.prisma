@@ -13,6 +13,7 @@ datasource db {
 enum Role {
   nguoiNopDon
   nguoiXuLiDon
+  nguoiQuanLi
   admin
 }
 

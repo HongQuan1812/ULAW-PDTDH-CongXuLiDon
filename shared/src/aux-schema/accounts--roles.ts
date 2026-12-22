@@ -22,6 +22,7 @@ export const PERMISSIONS = [
   'manageDataSources', //  trang Nguồn dữ liệu: xem cấu hình và tình trạng kết nối tới database trường
   'manageBackups', //      trang Sao lưu: nơi lưu, sao lưu ngay, lịch định kì, lịch sử
   'manageHolidays', //     trang Ngày nghỉ: thêm, sửa, xóa ngày nghỉ (lễ, Tết, nghỉ bù) mà hạn xử lí đơn không tính
+  'viewStats', //          trang Thống kê: số liệu theo năm học của sinh viên, học tập, học phí, đơn từ
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -45,5 +46,5 @@ export type Page = (typeof PAGES)[number];
    Vai trò thấy trang nào trong này thì phải thấy cả 'settings'. */
 export const SETTINGS_PAGES = ['accounts', 'appearance', 'emailSettings', 'dataSources', 'backups', 'holidays'] as const satisfies readonly Page[];
 
-export const ROLE_IDS = ['nguoiNopDon', 'nguoiXuLiDon', 'admin'] as const;
+export const ROLE_IDS = ['nguoiNopDon', 'nguoiXuLiDon', 'nguoiQuanLi', 'admin'] as const;
 export type RoleId = (typeof ROLE_IDS)[number];
