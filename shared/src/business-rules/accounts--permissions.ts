@@ -14,6 +14,14 @@ export interface Role {
   permissions: readonly Permission[];
 }
 
+/** Người xử lí đơn; Người quản lí có mọi quyền của vai trò này. */
+const NGUOI_XU_LI_DON: Role = {
+  name: 'Người xử lí đơn',
+  pages: ['profile', 'schoolSchedule', 'forms', 'formTypes', 'settings', 'appearance', 'emailSettings'],
+  home: 'forms',
+  permissions: ['submit', 'editOwn', 'viewAll', 'receive', 'viewApplicant', 'decide', 'transfer', 'deleteForm', 'internalNotes', 'manageFormTypes', 'manageEmail'],
+};
+
 export const ROLES: Record<RoleId, Role> = {
   nguoiNopDon: {
     name: 'Người nộp đơn',
@@ -21,20 +29,22 @@ export const ROLES: Record<RoleId, Role> = {
     home: 'profile',
     permissions: ['submit', 'editOwn'],
   },
-  nguoiXuLiDon: {
-    name: 'Người xử lí đơn',
-    pages: ['profile', 'schoolSchedule', 'forms', 'formTypes', 'settings', 'appearance', 'emailSettings'],
-    home: 'forms',
-    permissions: ['submit', 'editOwn', 'viewAll', 'receive', 'viewApplicant', 'decide', 'transfer', 'deleteForm', 'internalNotes', 'manageFormTypes', 'manageEmail'],
+  nguoiXuLiDon: NGUOI_XU_LI_DON,
+  // Người quản lí (vd trưởng phòng đào tạo): mọi quyền của Người xử lí đơn, thêm xem Thống kê
+  nguoiQuanLi: {
+    ...NGUOI_XU_LI_DON,
+    name: 'Người quản lí',
+    pages: [...NGUOI_XU_LI_DON.pages, 'stats'],
+    permissions: [...NGUOI_XU_LI_DON.permissions, 'viewStats'],
   },
   admin: {
     name: 'Admin',
-    pages: ['profile', 'schoolSchedule', 'forms', 'formTypes', 'accounts', 'settings', 'appearance', 'emailSettings', 'dataSources', 'backups', 'holidays'],
+    pages: ['profile', 'schoolSchedule', 'stats', 'forms', 'formTypes', 'accounts', 'settings', 'appearance', 'emailSettings', 'dataSources', 'backups', 'holidays'],
     home: 'forms',
     permissions: [
       'manageFormTypes', 'submit', 'editOwn', 'viewAll', 'receive', 'viewApplicant', 'editApplicant',
       'submitForApplicant', 'decide', 'decideAny', 'transfer', 'editAnyForm', 'deleteForm', 'deleteAnyForm', 'internalNotes', 'manageAccounts', 'manageEmail',
-      'manageDataSources', 'manageBackups', 'manageHolidays',
+      'manageDataSources', 'manageBackups', 'manageHolidays', 'viewStats',
     ],
   },
 };

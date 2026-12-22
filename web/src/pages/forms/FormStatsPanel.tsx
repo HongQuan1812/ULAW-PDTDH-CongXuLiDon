@@ -22,8 +22,9 @@ import { RefreshButton } from '../../components/RefreshButton';
 import { Sheet } from '../../components/Sheet';
 import { useMediaQuery } from '../../lib/useMediaQuery';
 import type { UseQueryResult } from '@tanstack/react-query';
+import statusColors from '../../components/StatusColors.module.css';
 import styles from './FormStatsPanel.module.css';
-import { DeadlineBars } from './DeadlineBars';
+import { DeadlineBars } from '../../components/DeadlineBars';
 import { FormTypeDonut } from './FormTypeDonut';
 
 /** Biểu tượng biểu đồ cột của nút Thống kê. */
@@ -315,7 +316,7 @@ function CountTiles<Key extends string>({
     <>
       <div className={styles.ratioBar} aria-hidden="true">
         {shown.length ? (
-          shown.map((tile) => <span key={tile.key} className={styles[`bar_${tile.color}`]} style={{ flex: tile.count }} title={`${tile.label}: ${tile.count}`} />)
+          shown.map((tile) => <span key={tile.key} className={statusColors[`bar_${tile.color}`]} style={{ flex: tile.count }} title={`${tile.label}: ${tile.count}`} />)
         ) : (
           <span style={{ flex: 1 }} />
         )}
@@ -333,7 +334,7 @@ function CountTiles<Key extends string>({
               onClick={() => onToggle(tile.key)}
             >
               <span className={styles.tileLabel}>
-                <i className={styles[`bar_${tile.color}`]} />
+                <i className={statusColors[`bar_${tile.color}`]} />
                 {tile.label}
               </span>
               <span className={styles.tileCount}>{tile.count}</span>

@@ -1,0 +1,3 @@
+/* Nền theo màu trạng thái lá đơn (bar_<màu>, màu như StatusPill / DEADLINE_STATE_COLOR): thanh tỉ lệ, chấm, thanh Theo tình trạng hạn; Không có hạn màu xám */
+.bar_nop{background:var(--s-nop-fg)}.bar_xet{background:var(--s-xet-fg)}.bar_bs{background:var(--s-bs-fg)}
+.bar_bsg{background:var(--s-bsg-fg)}.bar_duyet{background:var(--s-duyet-fg)}.bar_tc{background:var(--s-tc-fg)}.bar_none{background:var(--faint)}

@@ -15,6 +15,20 @@ describe('trang Cấu hình', () => {
   });
 });
 
+describe('Người quản lí', () => {
+  it('có mọi quyền, mọi trang của Người xử lí đơn', () => {
+    for (const permission of ROLES.nguoiXuLiDon.permissions) expect(can('nguoiQuanLi', permission), permission).toBe(true);
+    for (const page of ROLES.nguoiXuLiDon.pages) expect(canSeePage('nguoiQuanLi', page), page).toBe(true);
+  });
+
+  it('chỉ Người quản lí và Admin xem được Thống kê', () => {
+    expect(can('nguoiQuanLi', 'viewStats')).toBe(true);
+    expect(can('admin', 'viewStats')).toBe(true);
+    expect(can('nguoiXuLiDon', 'viewStats')).toBe(false);
+    expect(can('nguoiNopDon', 'viewStats')).toBe(false);
+  });
+});
+
 describe('canTransferForm', () => {
   const handler = { email: 'thuha.pham.pdt@hcmulaw.edu.vn' };
 

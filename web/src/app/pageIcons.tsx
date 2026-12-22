@@ -32,6 +32,13 @@ export const PAGE_ICON: Record<Page, ReactNode> = {
       <path d="M7.5 13.5h.01M12 13.5h.01M16.5 13.5h.01M7.5 17.5h.01M12 17.5h.01M16.5 17.5h.01" strokeWidth="2.6" />
     </Icon>
   ),
+  // Thống kê: ba cột cao thấp trên trục
+  stats: (
+    <Icon>
+      <path d="M3 3v18h18" />
+      <path d="M8 17v-5M13 17V8M18 17v-8" strokeWidth="2.4" />
+    </Icon>
+  ),
   forms: (
     <Icon>
       <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />

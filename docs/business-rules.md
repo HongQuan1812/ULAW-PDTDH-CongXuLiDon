@@ -126,37 +126,85 @@ tệp này nói luật đó để làm gì và trỏ tới chỗ khai báo. Hai 
   (một lớp nhiều giảng viên / lớp sinh hoạt / phòng / thứ thì khớp khi có một giá trị trùng). Ô tìm, bộ lọc nhớ khi đi trang khác rồi quay lại.
 - Database trường không tới được: báo "Chưa lấy được lịch học toàn trường từ hệ thống của trường.". Demo `dev-student-schedule` sinh lịch giả (`dev-school-schedule.ts`), có cả buổi trực tuyến.
 
+## Thống kê
+
+- Trang `#/thong-ke`, mục menu ngay sau Lịch học toàn trường; cần quyền `viewStats` (Người quản lí, Admin). Số liệu **theo năm học**, không chọn học kỳ ở tab nào.
+  Năm học tính từ 01/8 tới 31/7 năm sau (trường nhập học tháng 8).
+- **Đầu trang**: Bậc (danh mục bậc của trường) · Hình thức (danh mục của trường, có "Tất cả hình thức") · Năm học (từ khóa nhập học sớm nhất tới năm học đang học);
+  mở trang thì chọn sẵn Đại học, Chính quy, năm học đang học. Bậc, Hình thức của một sinh viên lấy theo khóa của lớp sinh hoạt; mỗi sinh viên thuộc đúng một khóa,
+  nên "Tất cả hình thức" là cộng các hình thức. Tab: **Quy mô · Tốt nghiệp · Học tập và đào tạo · Học phí · Đơn từ**.
+- Quy mô, Tốt nghiệp, Học tập, Học phí đọc database trường (chỉ đọc, chỉ đếm tổng, không lấy thông tin cá nhân; bảng, cột: mục `THONG_KE` trong `school-database.json`).
+  Máy chủ đọc một lần cho mọi Bậc, Hình thức rồi giữ **10 phút** (`STATS_CACHE_MINUTES`) như Lịch học toàn trường: trường sửa số thì trễ tối đa 10 phút; nút ↻ không bỏ qua 10 phút này.
+  Database trường không tới được: báo "Chưa lấy được số liệu thống kê từ hệ thống của trường.". Demo `dev-stats` sinh số giả.
+- **Thẻ chỉ số**: tên · số của năm đang chọn · so với năm trước · cột nhỏ năm đang chọn (bên phải cùng, tô đậm) và tối đa 4 năm liền trước, mỗi cột ghi số trên đầu;
+  bấm một cột để đổi năm của cả trang · một dòng cách tính. Năm trước khi trường có số của thẻ thì không có cột; chọn năm đó thì thẻ ghi "Chưa có số liệu".
+  - So với năm trước: số đếm, số thập phân, số ngày so theo phần trăm thay đổi; tỉ lệ so theo điểm phần trăm. ▲ tăng, ▼ giảm; **màu theo tốt / xấu** của từng thẻ
+    (`better` của thẻ): tốt xanh, xấu đỏ, không tốt không xấu xám.
+  - Tăng là tốt: SV nhập học, đang học, có đăng ký học phần, tốt nghiệp. Giảm là tốt: SV thôi học, nghỉ học tạm thời, tỉ lệ SV rớt học phần, SV còn nợ học phí,
+    thời gian xử lí trung bình, tỉ lệ đơn trễ hạn, tỉ lệ đơn phải bổ sung. Xám: lớp học phần mở, sĩ số trung bình, tỉ lệ buổi học trực tuyến, tổng số đơn.
+- **Vành khuyên**: các phần nhiều nhất mỗi phần một màu (loại đơn 5, còn lại 7), phần còn lại gộp "Khác (n …)" màu xám, bấm để xem danh sách.
+  Khối nào cũng có khung; khối rộng nằm chung lưới với thẻ, lấp các ô còn trống. Chỉ tab có một khối duy nhất (Tốt nghiệp) thì không khung.
+- **Quy mô** (sáu thẻ):
+  - SV nhập học: SV của khóa nhập học năm này.
+  - SV đang học: SV trường ghi trạng thái Còn học trong năm; cao hơn số thật sự đi học vì trường không cập nhật hết (xem thẻ có đăng ký học phần).
+  - SV có đăng ký học phần: SV đăng ký ít nhất 1 lớp học phần trong năm.
+  - SV thôi học (thôi học, buộc thôi học, chuyển trường) và SV nghỉ học tạm thời: đếm ở năm **lần đầu** có trạng thái đó; năm sau còn nghỉ thì không đếm lại.
+    Trạng thái chỉ tin tới năm học (học kỳ trường ghi không đúng).
+  - SV tốt nghiệp: SV có **năm tốt nghiệp** là năm này.
+- **Năm tốt nghiệp** của một SV, một cách tính duy nhất (`graduationYearSql`), dùng cho thẻ SV tốt nghiệp và tab Tốt nghiệp, tính lại mỗi lần đọc:
+  năm học của quyết định công nhận tốt nghiệp (theo ngày kí); không có quyết định thì năm học có trạng thái Tốt nghiệp lần đầu, lùi 1 năm nếu lần đầu ở học kỳ 1
+  (trường ghi trạng thái từ học kỳ sau khi tốt nghiệp); không có cả hai thì chưa tốt nghiệp. Có quyết định bổ sung sau thì lần đọc sau lấy theo quyết định.
+- **Tốt nghiệp**: Tỉ lệ tốt nghiệp theo năm nhập học, chỉ theo Bậc, Hình thức (ô Năm học ẩn). Nút **Bảng | Biểu đồ**, mở ra là Biểu đồ.
+  Mỗi khóa một cột chồng (cao = số SV): tốt nghiệp sau ≤3 · 4 · 5 · 6 · 7+ năm (xanh đậm dần; khóa 2020 tốt nghiệp năm học 2023-2024 là sau 4 năm),
+  thôi học (đỏ), chưa xác định (sọc xám); mỗi SV vào đúng một phần. Biểu đồ cuộn ngang, mở ra ở các khóa mới nhất, trục co giãn theo các cột đang thấy;
+  rê chuột / chạm một cột thì hiện số từng phần. Bảng: mỗi khóa một dòng, phần trăm từng phần.
+- **Học tập và đào tạo**. Chữ dùng: **học phần** là môn (vd Luật Dân sự 1), **lớp học phần** là một lớp mở cho học phần trong một học kỳ.
+  - Trang đầu: Lớp học phần mở (lớp có SV của Bậc, Hình thức đang chọn đăng ký) · Sĩ số trung bình mỗi lớp học phần (lượt đăng ký ÷ số lớp)
+    · Tỉ lệ buổi học trực tuyến (buổi ở phòng trực tuyến ÷ mọi buổi của các lớp đó) · vành khuyên Lượt đăng ký học phần theo đơn vị phụ trách
+    · vành khuyên Lượt rớt học phần theo đơn vị phụ trách (cùng màu đơn vị với vành trên).
+  - Đơn vị phụ trách là đơn vị của học phần; học phần trường chưa ghi đơn vị thì vào "Chưa ghi đơn vị phụ trách". Rớt = điểm chữ F; chưa có điểm, điểm đặc biệt không tính.
+  - Bấm một đơn vị ở vành khuyên → **chi tiết đơn vị** (nút "‹ Quay lại tất cả đơn vị"): ba thẻ trên của riêng đơn vị · Tỉ lệ sinh viên rớt học phần
+    (SV rớt ít nhất 1 học phần của đơn vị ÷ SV có điểm học phần của đơn vị) · vành khuyên Học phần được đăng ký nhiều nhất.
+  - Không có cảnh báo học vụ (trường không lưu).
+- **Học phí**: một thẻ Sinh viên còn nợ học phí: SV khác nhau còn ít nhất 1 lớp học phần trường ghi "Nợ HP", theo năm học của lớp học phần;
+  không tính SV có trạng thái mới nhất là nghỉ học tạm thời hoặc thôi học (trường không xóa dòng nợ của các bạn này). Trường chỉ có số từ học kỳ 2 năm 2023-2024,
+  chỉ có tình trạng hiện tại (không có số tiền, không có ngày): năm cũ là nợ còn tới giờ.
+- **Đơn từ**: đơn của cổng, **không theo Bậc, Hình thức**; đơn thuộc năm học theo ngày nộp. Tổng số đơn · Thời gian xử lí trung bình (nộp → duyệt / từ chối, ngày làm việc)
+  · Tỉ lệ đơn trễ hạn (trên số đơn có hạn xử lí) · Tỉ lệ đơn phải bổ sung · vành khuyên Theo loại đơn · Theo tình trạng hạn (như Quản lí đơn).
+  Năm trước khi cổng chạy ghi "Cổng chưa chạy năm này".
+
 ## Vai trò và quyền
 
-Ba vai trò: **Người nộp đơn**, **Người xử lí đơn**, **Admin**. Vai trò nào có quyền gì, thấy trang nào: `ROLES` trong
+Bốn vai trò: **Người nộp đơn**, **Người xử lí đơn**, **Người quản lí**, **Admin**. Vai trò nào có quyền gì, thấy trang nào: `ROLES` trong
 `shared/src/business-rules/accounts--permissions.ts`; ý nghĩa từng quyền: `PERMISSIONS` trong `shared/src/aux-schema/accounts--roles.ts`.
 Giao diện ẩn / hiện nút theo quyền; **máy chủ kiểm tra lại mọi quyền**.
 
-| Chức năng | Quyền | Người nộp đơn | Người xử lí đơn | Admin |
-|---|---|:---:|:---:|:---:|
-| Trang mở ra sau khi đăng nhập | | Thông tin cá nhân | Quản lí đơn | Quản lí đơn |
-| Xem, sửa thông tin cá nhân của mình | | ✓ | ✓ | ✓ |
-| Xem Lịch học toàn trường | | ✓ | ✓ | ✓ |
-| Nộp đơn cho chính mình | `submit` | ✓ | ✓ | ✓ |
-| Sửa đơn của mình (khi còn sửa được) | `editOwn` | ✓ | ✓ | ✓ |
-| Xem tất cả đơn (Quản lí đơn, chi tiết đơn người khác) | `viewAll` | ✗ | ✓ | ✓ |
-| Tiếp nhận đơn | `receive` | ✗ | ✓ | ✓ |
-| Yêu cầu bổ sung / Duyệt / Từ chối đơn **mình phụ trách** | `decide` | ✗ | ✓ | ✓ |
-| Yêu cầu bổ sung / Duyệt / Từ chối đơn **người khác phụ trách** | `decideAny` | ✗ | ✗ | ✓ |
-| Chuyển giao đơn cho người xử lí khác | `transfer` | ✗ | ✓ | ✓ |
-| Xem, viết ghi chú nội bộ trên đơn; sửa, xóa ghi chú của mình | `internalNotes` | ✗ | ✓ | ✓ |
-| Xem thông tin người nộp đơn khác | `viewApplicant` | ✗ | ✓ | ✓ |
-| Sửa thông tin người nộp đơn khác | `editApplicant` | ✗ | ✗ | ✓ |
-| Nộp đơn thay người nộp đơn khác | `submitForApplicant` | ✗ | ✗ | ✓ |
-| Sửa nội dung đơn của người khác (khi còn sửa được) | `editAnyForm` | ✗ | ✗ | ✓ |
-| Xóa đơn đã Duyệt / Từ chối **mình phụ trách** | `deleteForm` | ✗ | ✓ | ✓ |
-| Xóa đơn đã Duyệt / Từ chối **người khác phụ trách** | `deleteAnyForm` | ✗ | ✗ | ✓ |
-| Quản lí tài khoản: tạo, sửa thông tin và vai trò | `manageAccounts` | ✗ | ✗ | ✓ |
-| Quản lí loại đơn: tạo, sửa, mở / đóng, xóa | `manageFormTypes` | ✗ | ✓ | ✓ |
-| Cấu hình email | `manageEmail` | ✗ | ✓ | ✓ |
-| Nguồn dữ liệu: xem tình trạng kết nối database trường (bản thử dev có thêm nút Ngắt kết nối / Kết nối, `dev-school-database-switch`, chỉ trong bộ nhớ, restart backend là nối lại) | `manageDataSources` | ✗ | ✗ | ✓ |
-| Sao lưu: nơi lưu, sao lưu ngay, lịch định kì, lịch sử, tải bản sao lưu về | `manageBackups` | ✗ | ✗ | ✓ |
-| Ngày nghỉ: thêm, sửa, xóa ngày nghỉ (lễ, Tết, nghỉ bù) để tính hạn xử lí | `manageHolidays` | ✗ | ✗ | ✓ |
+| Chức năng | Quyền | Người nộp đơn | Người xử lí đơn | Người quản lí | Admin |
+|---|---|:---:|:---:|:---:|:---:|
+| Trang mở ra sau khi đăng nhập | | Thông tin cá nhân | Quản lí đơn | Quản lí đơn | Quản lí đơn |
+| Xem, sửa thông tin cá nhân của mình | | ✓ | ✓ | ✓ | ✓ |
+| Xem Lịch học toàn trường | | ✓ | ✓ | ✓ | ✓ |
+| Xem Thống kê | `viewStats` | ✗ | ✗ | ✓ | ✓ |
+| Nộp đơn cho chính mình | `submit` | ✓ | ✓ | ✓ | ✓ |
+| Sửa đơn của mình (khi còn sửa được) | `editOwn` | ✓ | ✓ | ✓ | ✓ |
+| Xem tất cả đơn (Quản lí đơn, chi tiết đơn người khác) | `viewAll` | ✗ | ✓ | ✓ | ✓ |
+| Tiếp nhận đơn | `receive` | ✗ | ✓ | ✓ | ✓ |
+| Yêu cầu bổ sung / Duyệt / Từ chối đơn **mình phụ trách** | `decide` | ✗ | ✓ | ✓ | ✓ |
+| Yêu cầu bổ sung / Duyệt / Từ chối đơn **người khác phụ trách** | `decideAny` | ✗ | ✗ | ✗ | ✓ |
+| Chuyển giao đơn cho người xử lí khác | `transfer` | ✗ | ✓ | ✓ | ✓ |
+| Xem, viết ghi chú nội bộ trên đơn; sửa, xóa ghi chú của mình | `internalNotes` | ✗ | ✓ | ✓ | ✓ |
+| Xem thông tin người nộp đơn khác | `viewApplicant` | ✗ | ✓ | ✓ | ✓ |
+| Sửa thông tin người nộp đơn khác | `editApplicant` | ✗ | ✗ | ✗ | ✓ |
+| Nộp đơn thay người nộp đơn khác | `submitForApplicant` | ✗ | ✗ | ✗ | ✓ |
+| Sửa nội dung đơn của người khác (khi còn sửa được) | `editAnyForm` | ✗ | ✗ | ✗ | ✓ |
+| Xóa đơn đã Duyệt / Từ chối **mình phụ trách** | `deleteForm` | ✗ | ✓ | ✓ | ✓ |
+| Xóa đơn đã Duyệt / Từ chối **người khác phụ trách** | `deleteAnyForm` | ✗ | ✗ | ✗ | ✓ |
+| Quản lí tài khoản: tạo, sửa thông tin và vai trò | `manageAccounts` | ✗ | ✗ | ✗ | ✓ |
+| Quản lí loại đơn: tạo, sửa, mở / đóng, xóa | `manageFormTypes` | ✗ | ✓ | ✓ | ✓ |
+| Cấu hình email | `manageEmail` | ✗ | ✓ | ✓ | ✓ |
+| Nguồn dữ liệu: xem tình trạng kết nối database trường (bản thử dev có thêm nút Ngắt kết nối / Kết nối, `dev-school-database-switch`, chỉ trong bộ nhớ, restart backend là nối lại) | `manageDataSources` | ✗ | ✗ | ✗ | ✓ |
+| Sao lưu: nơi lưu, sao lưu ngay, lịch định kì, lịch sử, tải bản sao lưu về | `manageBackups` | ✗ | ✗ | ✗ | ✓ |
+| Ngày nghỉ: thêm, sửa, xóa ngày nghỉ (lễ, Tết, nghỉ bù) để tính hạn xử lí | `manageHolidays` | ✗ | ✗ | ✗ | ✓ |
 
 Ghi chú:
 - Quản lí tài khoản, Giao diện, Cấu hình email, Nguồn dữ liệu, Sao lưu, Ngày nghỉ không có mục riêng trên menu: menu có một mục **Cấu hình** (`#/cau-hinh`), trong đó mỗi trang một thẻ,
@@ -164,6 +212,7 @@ Ghi chú:
   không được vào trang nào thì không có mục Cấu hình.
 - **Giao diện** (`#/cau-hinh/giao-dien`): mọi vai trò đều vào được (kể cả Người nộp đơn), không cần quyền. Chọn **Theo máy** (mặc định, đổi theo cài đặt sáng / tối của máy), **Nền sáng** hoặc **Nền tối**.
   Áp dụng ngay, lưu trên trình duyệt đang dùng (`localStorage`), không lưu ở máy chủ: đổi máy / trình duyệt thì chọn lại.
+- **Người quản lí** (vd trưởng phòng đào tạo): mọi quyền của Người xử lí đơn, thêm xem Thống kê.
 - **Admin không tự đổi được vai trò của chính mình**, để không tự khóa mình khỏi trang Quản lí tài khoản (`canChangeAccountRole`).
 - Tài khoản có quyền xử lí đơn tự có trong danh sách **Chuyển giao**. Đổi một cán bộ sang Người nộp đơn thì họ không còn trong danh sách đó,
   nhưng các đơn họ đang phụ trách vẫn giữ nguyên.
@@ -503,4 +552,4 @@ Biến màu ở `web/src/styles/tokens.css`. Màu chủ đạo là **xanh da tr�
 | Bấm được | Luôn có **nền đặc**. Nút chính và mọi nút trên phần đầu khung: nền xanh. Nút khác: nền xám. Yêu cầu bổ sung / Từ chối / Duyệt dùng màu trạng thái. Không dùng nút viền rỗng. |
 | Không bấm được | **Nền rỗng, chỉ viền**: nhãn trạng thái, nhãn vai trò, nhãn "Bạn", số thứ tự mục. |
 | Trạng thái | Đã nộp xanh lơ · Đang xét xanh dương · Cần bổ sung vàng · Đã bổ sung tím · Đã duyệt xanh lá · Từ chối đỏ (`--s-<mã>-bg` / `--s-<mã>-fg`). Chỉ dùng cho nhãn trạng thái, khung thông báo và 3 nút ra quyết định. |
-| Vai trò | Chỉ hiện ở Quản lí tài khoản: Người nộp đơn xám, Người xử lí đơn xanh nhạt, Admin xanh đậm. |
+| Vai trò | Chỉ hiện ở Quản lí tài khoản: Người nộp đơn xám, Người xử lí đơn xanh nhạt, Người quản lí xanh nhạt có viền, Admin xanh đậm. |

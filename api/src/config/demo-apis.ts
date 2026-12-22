@@ -23,6 +23,8 @@ export const DEMO_APIS = [
   /** nút Ngắt kết nối / Kết nối database trường ở trang Nguồn dữ liệu, để thử cổng khi database trường lỗi (chỉ trong bộ nhớ, restart là nối lại)
       · bản thật: không có (501) */
   'dev-school-database-switch',
+  /** số liệu trang Thống kê sinh theo Bậc, Hình thức, năm học · bản thật: database trường và đơn của cổng (chưa làm) */
+  'dev-stats',
 ] as const satisfies readonly `dev-${string}`[];
 export type DemoApi = (typeof DEMO_APIS)[number];
 

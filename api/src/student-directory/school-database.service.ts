@@ -7,6 +7,7 @@ import {
   GRADE_MESSAGES,
   SCHEDULE_MESSAGES,
   SCHOOL_SCHEDULE_MESSAGES,
+  STATS_MESSAGES,
   STUDENTS_MESSAGES,
   type ClassSession,
   type Exam,
@@ -15,6 +16,8 @@ import {
   type SchoolDatabaseProblem,
   type SchoolSession,
   type SchoolSessionsQuery,
+  type SchoolLearningData,
+  type SchoolStatsData,
   type SchoolTerm,
   type SchoolTermsResponse,
   type StudentInfo,
@@ -43,6 +46,30 @@ import {
   type SchoolSlotRow,
   type SchoolTermRow,
 } from './school-term-schedule-query';
+import {
+  DEBT_RESULT,
+  STATS_PARAMETERS,
+  buildDebtorsQuery,
+  buildLevelsQuery,
+  buildRegisteredQuery,
+  buildStudentGroupsQuery,
+  buildStudyTypesQuery,
+  buildStudyingQuery,
+  toSchoolStatsData,
+  type SchoolOptionRow,
+  type SchoolStudentGroupRow,
+  type SchoolYearCountRow,
+} from './school-stats-query';
+import {
+  buildLearningClassesQuery,
+  buildLearningGradesQuery,
+  buildLearningSubjectsQuery,
+  buildUnitsQuery,
+  toSchoolLearningData,
+  type SchoolLearningClassRow,
+  type SchoolLearningGradeRow,
+  type SchoolLearningSubjectRow,
+} from './school-learning-query';
 import { buildStudentsByEmailQuery, EMAIL_PARAMETER, SCHOOL_DATABASE_NAME, toStudentInfos, type SchoolStudentRow } from './school-students-query';
 
 /** Chờ kết nối / chờ trả kết quả tối đa bao lâu, để trang không treo khi database trường chậm. */
@@ -56,6 +83,20 @@ const TERM_SLOTS_QUERY = buildTermSlotsQuery();
 const MONTH_SESSIONS_QUERY = buildMonthSessionsQuery();
 const TERM_LECTURERS_QUERY = buildTermLecturersQuery();
 const TERM_STUDENT_CLASSES_QUERY = buildTermStudentClassesQuery();
+const STATS_QUERIES = {
+  levels: buildLevelsQuery(),
+  studyTypes: buildStudyTypesQuery(),
+  studentGroups: buildStudentGroupsQuery(),
+  studying: buildStudyingQuery(),
+  registered: buildRegisteredQuery(),
+  debtors: buildDebtorsQuery(),
+};
+const LEARNING_QUERIES = {
+  units: buildUnitsQuery(),
+  classes: buildLearningClassesQuery(),
+  grades: buildLearningGradesQuery(),
+  subjects: buildLearningSubjectsQuery(),
+};
 
 /** Kết quả thử kết nối database trường. */
 export interface SchoolDatabaseConnectionCheck {
@@ -214,6 +255,53 @@ export class SchoolDatabaseService implements OnModuleDestroy {
         .input(TERM_PARAMETERS.monthEnd, sql.Date, new Date(`${monthEnd}T00:00:00Z`))
         .query<SchoolMonthSessionRow>(MONTH_SESSIONS_QUERY);
       return toSchoolSessions(queryResult.recordset);
+    });
+  }
+
+  /**
+   * Đọc số đã gom cho trang Thống kê (Quy mô, Tốt nghiệp, Học phí, bộ lọc), mọi Bậc, Hình thức (sáu câu chạy song song).
+   * @param currentYear  năm học đang học, vd '2026-2027': chỉ đọc trạng thái, đăng ký, nợ học phí tới năm này
+   * @returns            theo SchoolStatsData
+   * @throws             503 chưa cấu hình SCHOOL_DB_HOST, hoặc database trường không tới được / lỗi
+   */
+  async findStatsData(currentYear: string): Promise<SchoolStatsData> {
+    return this.read(STATS_MESSAGES[503], async (pool) => {
+      const yearRequest = () => pool.request().input(STATS_PARAMETERS.currentYear, sql.VarChar(sql.MAX), currentYear);
+      const [levels, studyTypes, studentGroups, studying, registered, debtors] = await Promise.all([
+        pool.request().query<SchoolOptionRow>(STATS_QUERIES.levels),
+        pool.request().query<SchoolOptionRow>(STATS_QUERIES.studyTypes),
+        yearRequest().query<SchoolStudentGroupRow>(STATS_QUERIES.studentGroups),
+        yearRequest().query<SchoolYearCountRow>(STATS_QUERIES.studying),
+        yearRequest().query<SchoolYearCountRow>(STATS_QUERIES.registered),
+        yearRequest().input(STATS_PARAMETERS.debtResult, sql.NVarChar(sql.MAX), DEBT_RESULT).query<SchoolYearCountRow>(STATS_QUERIES.debtors),
+      ]);
+      return toSchoolStatsData({
+        levels: levels.recordset,
+        studyTypes: studyTypes.recordset,
+        studentGroups: studentGroups.recordset,
+        studying: studying.recordset,
+        registered: registered.recordset,
+        debtors: debtors.recordset,
+      });
+    });
+  }
+
+  /**
+   * Đọc số đã gom cho tab Học tập và đào tạo của trang Thống kê, mọi Bậc, Hình thức, đơn vị (bốn câu chạy song song).
+   * @param currentYear  năm học đang học, vd '2026-2027': chỉ đọc đăng ký, điểm tới năm này
+   * @returns            theo SchoolLearningData
+   * @throws             503 chưa cấu hình SCHOOL_DB_HOST, hoặc database trường không tới được / lỗi
+   */
+  async findLearningData(currentYear: string): Promise<SchoolLearningData> {
+    return this.read(STATS_MESSAGES[503], async (pool) => {
+      const yearRequest = () => pool.request().input(STATS_PARAMETERS.currentYear, sql.VarChar(sql.MAX), currentYear);
+      const [units, classes, grades, subjects] = await Promise.all([
+        pool.request().query<SchoolOptionRow>(LEARNING_QUERIES.units),
+        yearRequest().query<SchoolLearningClassRow>(LEARNING_QUERIES.classes),
+        yearRequest().query<SchoolLearningGradeRow>(LEARNING_QUERIES.grades),
+        yearRequest().query<SchoolLearningSubjectRow>(LEARNING_QUERIES.subjects),
+      ]);
+      return toSchoolLearningData({ units: units.recordset, classes: classes.recordset, grades: grades.recordset, subjects: subjects.recordset });
     });
   }
 
