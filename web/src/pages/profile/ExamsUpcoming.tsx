@@ -2,9 +2,10 @@
    danh sách cao tối đa khoảng 3 ca, dài hơn thì cuộn trong thẻ.
    Tổng và phần thân cùng dùng một lần tải lịch thi (useExamsOf), cùng lần tải với trang Lịch thi.
    Dùng ở trang của mình và trang xem người khác (userId). */
-import { vietnamNow } from "@ulaw/shared";
+import { EXAMS_NOTICE, vietnamNow } from "@ulaw/shared";
 import { useExamsOf } from "../../api/exams";
-import { ExamItem, ExamsNotice, useExamColors } from "./ExamItem";
+import { ExamItem, useExamColors } from "./ExamItem";
+import { SchoolDataNotice } from "./SchoolDataNotice";
 import styles from "./ProfilePage.module.css";
 
 /**
@@ -35,7 +36,7 @@ export function ExamsUpcomingTotal({ userId }: { userId?: string }) {
 }
 
 /**
- * Phần thân thẻ: mọi ca thi sắp tới, gần trước, mỗi ca một khối (ExamItem), cuộn trong thẻ; dưới cùng là câu ghi lịch dự kiến.
+ * Phần thân thẻ: mọi ca thi sắp tới, gần trước, mỗi ca một khối (ExamItem), cuộn trong thẻ; dưới cùng là câu nhắc lịch có thể thay đổi.
  * @param userId  id người đang xem; bỏ trống = của mình
  * @returns       danh sách; đang tải / lỗi / không có ca sắp tới thì một câu
  */
@@ -66,7 +67,7 @@ export function ExamsUpcomingBody({ userId }: { userId?: string }) {
           ))}
         </span>
       )}
-      {!isError && <ExamsNotice />}
+      {!isError && <SchoolDataNotice text={EXAMS_NOTICE} />}
     </span>
   );
 }

@@ -1,8 +1,7 @@
 /* Một ca thi trong danh sách (thẻ Lịch thi ở trang thông tin): vạch trái màu môn như khối buổi học;
-   ngày · giờ; tên môn; các phòng, lớp học phần, lần thi. Câu ghi lịch thi là dự kiến và màu môn theo Lịch học, dùng chung với trang Lịch thi. */
+   ngày · giờ; tên môn; các phòng, lớp học phần, lần thi. Màu môn theo Lịch học, dùng chung với trang Lịch thi. */
 import { useMemo, type CSSProperties } from "react";
 import {
-  EXAMS_NOTICE,
   examDateLabel,
   examRoomsLabel,
   examTimeLabel,
@@ -57,12 +56,4 @@ export function ExamItem({ exam, color }: { exam: Exam; color: string }) {
       </span>
     </span>
   );
-}
-
-/**
- * Câu ghi lịch thi là dự kiến (trường chưa đánh dấu lịch nào đã chính thức).
- * @returns  một dòng chữ nhạt
- */
-export function ExamsNotice() {
-  return <span className={styles.examsNotice}>{EXAMS_NOTICE}</span>;
 }

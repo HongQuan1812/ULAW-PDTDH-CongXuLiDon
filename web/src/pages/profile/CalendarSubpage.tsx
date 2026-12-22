@@ -100,7 +100,7 @@ export function CalendarSubpage<Entry extends CalendarEntry>({
           onFiltersChange={setFilters}
           defaultFilterKey="term"
         />
-        {notice && <div className={styles.calendarNotice}>{notice}</div>}
+        {notice && <div className={styles.pageNotice}>{notice}</div>}
         {entries ? (
           <ScheduleCalendar
             sessions={shownEntries}

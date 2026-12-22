@@ -6,10 +6,12 @@ import {
   calendarTimeText,
   periodsLabel,
   roomLabel,
+  SCHEDULE_NOTICE,
   vietnamNow,
 } from "@ulaw/shared";
 import { useScheduleOf } from "../../api/schedule";
 import { subjectColors } from "../../features/calendar/subjectColors";
+import { SchoolDataNotice } from "./SchoolDataNotice";
 import styles from "./ProfilePage.module.css";
 
 /**
@@ -45,7 +47,7 @@ export function ScheduleTodayTotal({ userId }: { userId?: string }) {
  * Phần thân thẻ: mỗi buổi học hôm nay một dòng (vạch màu môn): giờ bắt đầu – kết thúc; tên môn; phòng, tiết.
  * Không có thanh chia đoạn như thẻ đơn (mỗi kiểu biểu đồ một loại số liệu): danh sách chiếm cả hàng của thanh, nằm sát dưới tên thẻ.
  * @param userId  id người đang xem; bỏ trống = của mình
- * @returns       danh sách; đang tải / lỗi / hôm nay không có buổi thì một câu
+ * @returns       danh sách, dưới cùng câu nhắc lịch có thể thay đổi; đang tải / lỗi / hôm nay không có buổi thì một câu
  */
 export function ScheduleTodayBody({ userId }: { userId?: string }) {
   const { todaySessions, colorOf, isPending, isError } =
@@ -84,6 +86,7 @@ export function ScheduleTodayBody({ userId }: { userId?: string }) {
           ))}
         </>
       )}
+      {!isError && <SchoolDataNotice text={SCHEDULE_NOTICE} />}
     </span>
   );
 }

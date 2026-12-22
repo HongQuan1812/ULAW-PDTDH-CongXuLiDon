@@ -1,6 +1,6 @@
 /* HỢP ĐỒNG nhóm API lịch thi: đường dẫn, dữ liệu nhận, câu thông báo.
    Lịch thi đọc từ database trường, chỉ xem; chỉ lấy ca thi trường đánh dấu đang dùng. Trường chưa có cột "đã chính thức",
-   nên giao diện ghi rõ là lịch dự kiến (EXAMS_NOTICE). Frontend và backend cùng theo file này. */
+   nên giao diện nhắc lịch có thể thay đổi (EXAMS_NOTICE). Frontend và backend cùng theo file này. */
 import { z } from 'zod';
 import type { TableField } from '../business-rules/lists--query';
 import { formatDate } from '../business-rules/lists--display-text';
@@ -69,8 +69,8 @@ export type ExamsResponse = z.infer<typeof ExamsResponseSchema>;
 
 /* ---------- Chữ hiện ---------- */
 
-/** Câu ghi kèm lịch thi: trường chưa đánh dấu lịch nào đã chính thức. */
-export const EXAMS_NOTICE = 'Lịch thi dự kiến, xem thông báo chính thức của trường';
+/** Câu nhắc kèm lịch thi (thẻ, trang Lịch thi): trường chưa đánh dấu lịch nào đã chính thức. */
+export const EXAMS_NOTICE = 'Lịch thi có thể thay đổi, hãy xem thông báo chính thức của trường';
 
 /**
  * Chữ ngày thi.

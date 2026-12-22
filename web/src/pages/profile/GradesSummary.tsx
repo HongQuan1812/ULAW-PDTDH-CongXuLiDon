@@ -2,16 +2,17 @@
    (nút Thang 4 / Thang 10 ở góc phải trên thẻ: GpaScaleSwitch, dùng chung lựa chọn với trang Điểm); số tín chỉ tích lũy cùng hàng chữ "GPA tích lũy",
    dưới là biểu đồ đường GPA từng học kỳ (GpaTrendChart).
    Phần thân dùng cùng lần tải điểm với trang Điểm (useGradesOf). Dùng ở trang của mình và trang xem người khác (userId). */
-import { groupGradesByTerm, markLabel } from '@ulaw/shared';
+import { GRADES_NOTICE, groupGradesByTerm, markLabel } from '@ulaw/shared';
 import { useGradesOf } from '../../api/grades';
 import { useGpaScale } from './GpaScale';
 import { GpaTrendChart } from './GpaTrendChart';
+import { SchoolDataNotice } from './SchoolDataNotice';
 import styles from './ProfilePage.module.css';
 
 /**
  * Phần thân thẻ: GPA tích lũy theo thang đang chọn, chữ lớn; số tín chỉ tích lũy cùng hàng chữ "GPA tích lũy"; dưới là biểu đồ GPA từng học kỳ.
  * @param userId  id người đang xem; bỏ trống = của mình
- * @returns       khối GPA; đang tải / lỗi / chưa có GPA thì một câu
+ * @returns       khối GPA, dưới cùng câu nhắc điểm có thể thay đổi; đang tải / lỗi / chưa có GPA thì một câu
  */
 export function GradesSummaryBody({ userId }: { userId?: string }) {
   const { data, isPending, isError } = useGradesOf(userId);
@@ -27,6 +28,7 @@ export function GradesSummaryBody({ userId }: { userId?: string }) {
         <span className={isError ? styles.galleryError : styles.galleryEmpty} role={isError ? 'alert' : undefined}>
           {emptyText}
         </span>
+        {!isError && <SchoolDataNotice text={GRADES_NOTICE} />}
       </span>
     );
   }
@@ -42,6 +44,7 @@ export function GradesSummaryBody({ userId }: { userId?: string }) {
         <b>{markLabel(gpa)}</b> / {scale}
       </span>
       {data && <GpaTrendChart terms={groupGradesByTerm(data)} scale={scale} variant="tile" />}
+      <SchoolDataNotice text={GRADES_NOTICE} />
     </span>
   );
 }
