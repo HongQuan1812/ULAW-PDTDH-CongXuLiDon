@@ -7,7 +7,7 @@
    Bảng: môn (tên, mã), tín chỉ, điểm theo thang đang chọn, điểm chữ; chưa có điểm ghi "Chưa có điểm"; môn chỉ chấm Đạt / Không đạt không tính GPA. */
 import { useMemo, useState, type ReactNode } from 'react';
 import { useParams } from 'react-router';
-import { groupGradesByTerm, markLabel, subjectGradeKind, type GradeTerm, type OverallGpa, type SubjectGrade, type TermGpa } from '@ulaw/shared';
+import { GRADES_NOTICE, groupGradesByTerm, markLabel, subjectGradeKind, type GradeTerm, type OverallGpa, type SubjectGrade, type TermGpa } from '@ulaw/shared';
 import { useGradesOf } from '../../api/grades';
 import { PAGE_LABEL, PAGE_PATH, PERSON_PROFILE_LABEL, personProfilePath } from '../../app/paths';
 import { CollapsibleGroup, CollapsibleGroupBox } from '../../components/CollapsibleGroup';
@@ -18,6 +18,7 @@ import { GpaScaleSwitch, useGpaScale, type GpaScale } from './GpaScale';
 import { GpaTrendChart } from './GpaTrendChart';
 import { ProfileSubpageLayout } from './ProfileGallery';
 import profileStyles from './ProfilePage.module.css';
+import { SchoolDataNotice } from './SchoolDataNotice';
 import styles from './GradesPage.module.css';
 
 /**
@@ -61,6 +62,10 @@ function GradesPage({ userId, profilePath, profileLabel }: { userId?: string; pr
             <RefreshButton query={gradesQuery} label={title} size="small" />
           </div>
           <GpaScaleSwitch name="gpa-scale-page" />
+        </div>
+        {/* câu nhắc điểm có thể thay đổi, như trang Lịch học, Lịch thi */}
+        <div className={profileStyles.pageNotice}>
+          <SchoolDataNotice text={GRADES_NOTICE} />
         </div>
         {grades ? (
           <div className={styles.body}>

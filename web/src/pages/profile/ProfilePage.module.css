@@ -73,15 +73,17 @@
 /* câu báo lỗi trên thẻ (vd không tải được lịch học khi mất kết nối DB trường): đỏ như LoadError */
 .galleryError{color:var(--danger);font-size:13px;font-weight:500}
 /* thẻ Lịch học: mỗi buổi hôm nay một khối, vạch trái màu môn như khối trên lịch; giờ, tên môn, phòng · tiết */
-.todayList{grid-row:span 2;display:grid;gap:8px;align-content:start}
+.todayList{grid-row:span 2;display:flex;flex-direction:column;gap:8px}
 .todaySession{display:grid;gap:1px;padding:6px 10px;border-left:4px solid var(--c);border-radius:6px;background:var(--surface-2);font-size:13px;color:var(--muted)}
 .todaySession time{font-weight:600;color:var(--fg);font-variant-numeric:tabular-nums}
 .todaySession b{font-size:14px;font-weight:600;color:var(--fg)}
 /* thẻ Lịch thi: danh sách ca sắp tới cao tối đa khoảng 3 ca, dài hơn thì cuộn trong thẻ; câu ghi lịch dự kiến (cả trên trang Lịch thi) */
 .examScroll{display:grid;gap:8px;align-content:start;max-height:262px;overflow-y:auto;overscroll-behavior:contain}
-.examsNotice{font-size:12.5px;color:var(--muted);font-style:italic}
+/* câu nhắc dưới dữ liệu đọc từ database trường (SchoolDataNotice); trong thẻ (.todayList, .gpaSummary xếp dọc) luôn nằm sát đáy thẻ, thẻ cao hơn nội dung thì phần trống ở trên câu */
+.schoolNotice{font-size:12.5px;color:var(--muted);font-style:italic}
+:is(.todayList,.gpaSummary)>.schoolNotice{margin-top:auto;padding-top:4px}
 /* thẻ Điểm: GPA tích lũy theo thang đang chọn chữ lớn, tín chỉ, biểu đồ GPA từng học kỳ; chiếm 2 dòng dưới như .todayList */
-.gpaSummary{grid-row:span 2;display:grid;gap:2px;align-content:start}
+.gpaSummary{grid-row:span 2;display:flex;flex-direction:column;gap:2px}
 .gpaHeadRow{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:2px 12px}
 .gpaLabel{font-size:13px;color:var(--muted)}
 .gpaMain{font-size:15px;color:var(--muted);font-variant-numeric:tabular-nums}
@@ -91,12 +93,12 @@
 .galleryTile:has(.gpaScaleSwitch) .galleryHead{padding-right:170px}
 .gpaScaleSwitch{display:flex;min-height:40px;align-items:center}
 /* trang lịch: câu ghi chú giữa thanh tìm và lịch */
-.calendarNotice{padding:0 24px 4px}
+.pageNotice{padding:0 24px 4px}
 /* trang Lịch học: chỗ báo đang tải / lỗi, cách viền thẻ như lịch */
 .scheduleState{padding:4px 24px 20px}
 @media (max-width:620px){
   .scheduleState{padding:4px 16px 14px}
-  .calendarNotice{padding:0 16px 4px}
+  .pageNotice{padding:0 16px 4px}
 }
 /* số cần chú ý dưới danh sách, vd "21 quá hạn" */
 

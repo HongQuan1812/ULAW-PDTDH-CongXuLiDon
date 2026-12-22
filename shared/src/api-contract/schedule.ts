@@ -146,6 +146,9 @@ export const SCHEDULE_FIELDS: readonly TableField<ClassSession>[] = [
 
 /* ---------- Câu thông báo, theo mã HTTP ---------- */
 
+/** Câu nhắc kèm lịch học (thẻ, trang Lịch học): đọc từ database trường, trường có thể đổi lịch. */
+export const SCHEDULE_NOTICE = 'Lịch học có thể thay đổi, hãy xem thông báo chính thức của trường';
+
 export const SCHEDULE_MESSAGES = {
   /** không kết nối được database của trường (503) */
   503: 'Chưa lấy được lịch học từ hệ thống của trường.',

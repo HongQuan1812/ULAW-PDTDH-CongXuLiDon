@@ -66,13 +66,14 @@ tệp này nói luật đó để làm gì và trỏ tới chỗ khai báo. Hai 
   `LICH_HOC.PHONG_TRUC_TUYEN` trong `school-database.json`). Buổi ở phòng đó ghi "Trực tuyến" thay cho phòng, khối trên lịch có viền đậm
   (như hạn chót bên Quản lý công việc), chú thích dưới lịch có ô "Trực tuyến" khi kì đang xem có buổi trực tuyến.
   Bộ lọc **Hình thức học**: Trực tiếp / Trực tuyến (chưa xếp phòng thì không thuộc loại nào); bộ lọc Phòng chỉ có phòng thật.
+- Thẻ và trang Lịch học ghi "Lịch học có thể thay đổi, hãy xem thông báo chính thức của trường" (như Lịch thi, Điểm).
 - Database trường không tới được: báo "Chưa lấy được lịch học từ hệ thống của trường.". Demo `dev-student-schedule` sinh lịch giả theo MSSV.
 
 ### Lịch thi
 
 - Ai xem được, theo MSSV nào: như Lịch học (MSSV chính; cán bộ, Admin xem của người khác; không có MSSV hoặc hồ sơ chung thì không có thẻ).
 - Chỉ lấy ca thi trường đánh dấu **đang dùng** (cột `IsUsed` = 1; trống hoặc 0 thì bỏ). Trường không có cột nào đánh dấu lịch thi đã chính thức,
-  nên thẻ và trang ghi "Lịch thi dự kiến, xem thông báo chính thức của trường".
+  nên thẻ và trang ghi "Lịch thi có thể thay đổi, hãy xem thông báo chính thức của trường".
 - Thẻ "Lịch thi" trên trang hồ sơ hiện mọi ca thi sắp tới (ngày, giờ, môn, phòng), gần trước; quá khoảng 3 ca thì cuộn trong thẻ.
 - Trang Lịch thi là lịch Năm / Tháng / Tuần như Lịch học (dùng chung khung), mở ở tháng có ca thi sắp tới gần nhất;
   ô tìm, nút Lọc theo Học kỳ, Môn, Lớp, Phòng, Ngày thi. Ca chỉ ghi buổi đặt lên lịch: Sáng 07:00–11:30, Chiều 13:00–17:00,
@@ -98,6 +99,7 @@ tệp này nói luật đó để làm gì và trỏ tới chỗ khai báo. Hai 
     Nhóm đang đóng ghi GPA học kỳ ở cuối thanh tiêu đề; mở ra thì là bảng môn (Môn học, Tín chỉ, điểm theo thang đang chọn, Điểm chữ), dòng cuối tô xanh là GPA học kỳ.
 - Từng môn: chưa có điểm chữ thì ghi "Chưa có điểm"; môn chỉ chấm Đạt / Không đạt (P, F) ghi "Không tính GPA" và "Đạt" (xanh) hoặc "Không đạt";
   điểm đặc biệt (vd I, R, M) hiện đúng chữ trường ghi; môn không đạt tô đỏ. Học kỳ chưa có GPA ghi "Chưa có GPA".
+- Thẻ Điểm (dưới cùng) và thẻ Điểm từng học kỳ (dưới tiêu đề) ghi "Điểm có thể thay đổi, hãy xem thông báo chính thức của trường" (như Lịch học, Lịch thi).
 - Database trường không tới được: báo "Chưa lấy được điểm từ hệ thống của trường.". Demo `dev-grades` sinh điểm giả từ lịch học giả.
 
 ## Lịch học toàn trường

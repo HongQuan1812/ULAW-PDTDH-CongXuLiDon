@@ -6,6 +6,7 @@
 import { useMemo } from 'react';
 import {
   EXAM_FIELDS,
+  EXAMS_NOTICE,
   examCalendarSlot,
   examDateLabel,
   examRoomsLabel,
@@ -19,7 +20,8 @@ import { useExamsOf } from '../../api/exams';
 import { PAGE_LABEL, PAGE_PATH, PERSON_PROFILE_LABEL, PROFILE_SUBPAGE_LABEL, personProfilePath } from '../../app/paths';
 import type { CalendarEntryText } from '../../features/calendar/ScheduleCalendar';
 import { CalendarSubpage } from './CalendarSubpage';
-import { ExamsNotice, useExamColors } from './ExamItem';
+import { useExamColors } from './ExamItem';
+import { SchoolDataNotice } from './SchoolDataNotice';
 
 /** Chưa tải xong thì chưa có ca thi nào. */
 const NO_EXAMS: ExamEntry[] = [];
@@ -84,7 +86,7 @@ function ExamsPage({ userId, profilePath, profileLabel, tableId }: { userId?: st
       unit={{ count: 'ca', noun: 'ca thi' }}
       searchLabel="Tìm ca thi"
       colorOf={colorOf}
-      notice={<ExamsNotice />}
+      notice={<SchoolDataNotice text={EXAMS_NOTICE} />}
       defaultPeriod={{ view: 'month', date: nextExamDate ?? today }}
       profilePath={profilePath}
       profileLabel={profileLabel}

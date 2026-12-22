@@ -166,6 +166,9 @@ export function subjectGradeKind(subject: Pick<SubjectGrade, 'letter' | 'mark4' 
 
 /* ---------- Câu thông báo, theo mã HTTP ---------- */
 
+/** Câu nhắc kèm điểm (thẻ, trang Điểm): đọc từ database trường, điểm có thể chưa chính thức. */
+export const GRADES_NOTICE = 'Điểm có thể thay đổi, hãy xem thông báo chính thức của trường';
+
 export const GRADE_MESSAGES = {
   /** không kết nối được database của trường (503) */
   503: 'Chưa lấy được điểm từ hệ thống của trường.',

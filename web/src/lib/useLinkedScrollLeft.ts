@@ -18,26 +18,26 @@ export function useLinkedScrollLeft(firstRef: RefObject<HTMLElement | null>, sec
     // vị trí mình vừa kéo mỗi khung tới
     const pulledTo = new Map<HTMLElement, number>();
 
-    // mỗi khung một điểm mốc vô hình 1px, nằm ngoài bố cục (absolute): đặt ở cuối thì kéo dài tầm trượt mà không làm co, giãn nội dung
+    // mỗi khung một dải vô hình cao 0px nằm dưới nội dung: rộng bằng tầm trượt cần có thì kéo dài tầm trượt mà không làm co, giãn nội dung
+    // (dải nằm trong luồng, không absolute: Safari không tính phần tử absolute vào tầm trượt)
     const tails = [first, second].map((frame) => {
-      const tail = document.createElement('span');
+      const tail = document.createElement('div');
       tail.setAttribute('aria-hidden', 'true');
-      tail.style.cssText = 'position:absolute;top:0;width:1px;height:1px;pointer-events:none;visibility:hidden;display:none';
-      if (getComputedStyle(frame).position === 'static') frame.style.position = 'relative';
+      tail.style.cssText = 'height:0;pointer-events:none;visibility:hidden;display:none';
       frame.appendChild(tail);
       return tail;
     });
 
-    // hai khung cùng tầm trượt: khung ngắn hơn (vd hàng thứ ngày, khi khối lịch mở ra thò quá mép lưới) đặt điểm mốc ở cuối,
-    // để khung kia trượt tới đâu thì nó theo tới đó, không kẹt lại gây lệch; tính lại mỗi lần trượt, hết thò thì cất điểm mốc
+    // hai khung cùng tầm trượt: khung ngắn hơn (vd hàng thứ ngày, khi khối lịch mở ra thò quá mép lưới) bật dải rộng bằng khung kia,
+    // để khung kia trượt tới đâu thì nó theo tới đó, không kẹt lại gây lệch; tính lại mỗi lần trượt, hết thò thì cất dải
     const equalizeRanges = () => {
       tails.forEach((tail) => (tail.style.display = 'none'));
       const naturalWidths = [first, second].map((frame) => frame.scrollWidth);
       const widest = Math.max(...naturalWidths);
       tails.forEach((tail, index) => {
         if (widest - naturalWidths[index]! < 1) return;
-        tail.style.left = `${widest - 1}px`;
-        tail.style.display = '';
+        tail.style.width = `${widest}px`;
+        tail.style.display = 'block';
       });
     };
 

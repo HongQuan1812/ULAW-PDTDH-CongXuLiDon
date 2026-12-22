@@ -36,9 +36,10 @@ export function useRevealExpanded(scrollRef: RefObject<HTMLDivElement | null>, e
         const grid = scroll.firstElementChild;
         const axisPx = grid ? parseFloat(getComputedStyle(grid).getPropertyValue('--axis')) || 0 : 0;
 
-        // trượt cho thấy mép phải khối; khối rộng hơn phần nhìn thấy thì dừng khi đầu khối vừa ra khỏi cột giờ
+        // trượt cho thấy mép phải khối; khối rộng hơn phần nhìn thấy thì dừng khi đầu khối vừa ra khỏi cột giờ.
+        // Nhảy thẳng, không trượt mượt: Safari trên iPhone trượt mượt thì có lúc không báo lần cuộn cuối, hàng thứ ngày dừng lệch với lưới
         const shift = Math.min(blockRight + REVEAL_GAP_PX - scrollRect.right, blockLeft - (scrollRect.left + axisPx) - REVEAL_GAP_PX);
-        if (shift > 0) scroll.scrollBy({ left: shift, behavior: 'smooth' });
+        if (shift > 0) scroll.scrollLeft += shift;
       });
     };
 
