@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { graduationStats, scaleStatsTab, schoolStatsFilters, type SchoolStatsData, type SchoolStatsStudentGroup } from './stats--school';
+import { feesStatsTab, graduationStats, scaleStatsTab, schoolStatsFilters, type SchoolStatsData, type SchoolStatsStudentGroup } from './stats--school';
 
 const TODAY = '2026-12-22';
 
@@ -46,6 +46,11 @@ const DATA: SchoolStatsData = {
     { level: 'DH', studyType: 'KQ', year: 2025, count: 5 },
   ],
   registered: [{ level: 'DH', studyType: 'CQ', year: 2026, count: 12 }],
+  debtors: [
+    { level: 'DH', studyType: 'CQ', year: 2023, count: 4 },
+    { level: 'DH', studyType: 'KQ', year: 2025, count: 2 },
+    { level: 'CH', studyType: 'CQ', year: 2025, count: 9 },
+  ],
 };
 
 /**
@@ -84,6 +89,21 @@ describe('scaleStatsTab', () => {
 
   it('năm đang chọn trước khi trường có số của thẻ thì không có số liệu', () => {
     expect(historyOf('CQ', '2025-2026', 'registered')).toEqual([['2025-2026', null]]);
+  });
+});
+
+describe('feesStatsTab', () => {
+  it('một thẻ SV nợ học phí: cột từ năm đầu trường có số, năm không có SV nợ là 0, Tất cả hình thức cộng lại', () => {
+    const historyOfFees = (studyType: string, year: string) =>
+      feesStatsTab(DATA, { level: 'DH', studyType, year }).cards[0]!.history.map((point) => [point.year, point.value]);
+    expect(feesStatsTab(DATA, { level: 'DH', studyType: 'CQ', year: '2025-2026' }).cards.map((card) => card.key)).toEqual(['debtors']);
+    expect(historyOfFees('CQ', '2025-2026')).toEqual([
+      ['2023-2024', 4],
+      ['2024-2025', 0],
+      ['2025-2026', 0],
+    ]);
+    expect(historyOfFees('', '2025-2026').at(-1)).toEqual(['2025-2026', 2]);
+    expect(historyOfFees('CQ', '2022-2023')).toEqual([['2022-2023', null]]);
   });
 });
 

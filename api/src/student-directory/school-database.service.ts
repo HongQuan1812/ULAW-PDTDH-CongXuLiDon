@@ -47,7 +47,9 @@ import {
   type SchoolTermRow,
 } from './school-term-schedule-query';
 import {
+  DEBT_RESULT,
   STATS_PARAMETERS,
+  buildDebtorsQuery,
   buildLevelsQuery,
   buildRegisteredQuery,
   buildStudentGroupsQuery,
@@ -87,6 +89,7 @@ const STATS_QUERIES = {
   studentGroups: buildStudentGroupsQuery(),
   studying: buildStudyingQuery(),
   registered: buildRegisteredQuery(),
+  debtors: buildDebtorsQuery(),
 };
 const LEARNING_QUERIES = {
   units: buildUnitsQuery(),
@@ -256,20 +259,21 @@ export class SchoolDatabaseService implements OnModuleDestroy {
   }
 
   /**
-   * Đọc số đã gom cho trang Thống kê (Quy mô, Tốt nghiệp, bộ lọc), mọi Bậc, Hình thức (năm câu chạy song song).
-   * @param currentYear  năm học đang học, vd '2026-2027': chỉ đọc trạng thái, đăng ký tới năm này
+   * Đọc số đã gom cho trang Thống kê (Quy mô, Tốt nghiệp, Học phí, bộ lọc), mọi Bậc, Hình thức (sáu câu chạy song song).
+   * @param currentYear  năm học đang học, vd '2026-2027': chỉ đọc trạng thái, đăng ký, nợ học phí tới năm này
    * @returns            theo SchoolStatsData
    * @throws             503 chưa cấu hình SCHOOL_DB_HOST, hoặc database trường không tới được / lỗi
    */
   async findStatsData(currentYear: string): Promise<SchoolStatsData> {
     return this.read(STATS_MESSAGES[503], async (pool) => {
       const yearRequest = () => pool.request().input(STATS_PARAMETERS.currentYear, sql.VarChar(sql.MAX), currentYear);
-      const [levels, studyTypes, studentGroups, studying, registered] = await Promise.all([
+      const [levels, studyTypes, studentGroups, studying, registered, debtors] = await Promise.all([
         pool.request().query<SchoolOptionRow>(STATS_QUERIES.levels),
         pool.request().query<SchoolOptionRow>(STATS_QUERIES.studyTypes),
         yearRequest().query<SchoolStudentGroupRow>(STATS_QUERIES.studentGroups),
         yearRequest().query<SchoolYearCountRow>(STATS_QUERIES.studying),
         yearRequest().query<SchoolYearCountRow>(STATS_QUERIES.registered),
+        yearRequest().input(STATS_PARAMETERS.debtResult, sql.NVarChar(sql.MAX), DEBT_RESULT).query<SchoolYearCountRow>(STATS_QUERIES.debtors),
       ]);
       return toSchoolStatsData({
         levels: levels.recordset,
@@ -277,6 +281,7 @@ export class SchoolDatabaseService implements OnModuleDestroy {
         studentGroups: studentGroups.recordset,
         studying: studying.recordset,
         registered: registered.recordset,
+        debtors: debtors.recordset,
       });
     });
   }

@@ -1,5 +1,5 @@
-/* Thống kê từ database trường (tab Quy mô, Tốt nghiệp, bộ lọc): dựng các câu SELECT gom số cho MỌI Bậc, Hình thức một lần, chuyển dòng kết quả thành SchoolStatsData.
-   Chỉ đếm tổng (GROUP BY), không lấy thông tin cá nhân. Tên bảng, cột, mã trạng thái lấy từ school-database.json (mục THONG_KE, THONG_TIN_SINH_VIEN, DANG_KY_HOC_PHAN).
+/* Thống kê từ database trường (tab Quy mô, Tốt nghiệp, Học phí, bộ lọc): dựng các câu SELECT gom số cho MỌI Bậc, Hình thức một lần, chuyển dòng kết quả thành SchoolStatsData.
+   Chỉ đếm tổng (GROUP BY), không lấy thông tin cá nhân. Tên bảng, cột, mã trạng thái lấy từ school-database.json (mục THONG_KE, THONG_TIN_SINH_VIEN, DANG_KY_HOC_PHAN, THONG_TIN_DANH_SACH_THI).
    Năm ghi bằng năm bắt đầu của năm học (vd 2025 = 2025-2026). Phần này không kết nối database, nên test được không cần database trường. */
 import { SCHOOL_YEAR_START_MONTH, type SchoolStatsData, type SchoolStatsStudentGroup, type SchoolStatsYearCount, type StatsOption } from '@ulaw/shared';
 import schoolDatabase from './school-database.json';
@@ -22,11 +22,17 @@ const {
   HINH_THUC_DAO_TAO_TABLE: studyTypeTable,
 } = schoolDatabase.THONG_TIN_SINH_VIEN;
 const { DANG_KY_TABLE: registrationTable, LOP_HP_TABLE: classSectionTable, HP_THEO_KY_TABLE: termSubjectTable } = schoolDatabase.DANG_KY_HOC_PHAN;
+const { NO_PHI_TABLE: debtTable } = schoolDatabase.THONG_TIN_DANH_SACH_THI;
+
+/** Giá trị cột KetQua của SV còn nợ học phí một lớp học phần, gửi bằng tham số STATS_PARAMETERS.debtResult (có dấu, khoảng trắng). */
+export const DEBT_RESULT = debtTable.GIA_TRI_NO;
 
 /** Tên tham số trong các câu SELECT (gửi riêng, không nối vào câu). */
 export const STATS_PARAMETERS = {
   /** năm học đang học, vd '2026-2027': trường tạo sẵn dòng trạng thái tới vài năm sau nên chỉ đọc tới năm này */
   currentYear: 'currentYear',
+  /** DEBT_RESULT, chỉ câu đếm SV nợ học phí dùng */
+  debtResult: 'debtResult',
 } as const;
 
 /**
@@ -179,6 +185,41 @@ export function buildRegisteredQuery(): string {
   ].join('\n');
 }
 
+/**
+ * Dựng câu đếm SV còn nợ học phí ít nhất 1 lớp học phần, theo Bậc, Hình thức, năm học của lớp học phần.
+ * Không đếm SV có trạng thái mới nhất (tới năm học đang học) là nghỉ học tạm thời hoặc thôi học: trường không xóa dòng nợ của các bạn này.
+ * @returns  câu SELECT, cột đặt tên theo SchoolYearCountRow; cần tham số currentYear, debtResult
+ */
+export function buildDebtorsQuery(): string {
+  const termYear = column('termSubject', termSubjectTable.COLUMNS.NAM_HOC);
+  const debtResult = (tableAlias: string) => `LTRIM(RTRIM(${column(tableAlias, debtTable.COLUMNS.KET_QUA)})) = @${STATS_PARAMETERS.debtResult}`;
+  const notStudyingCodes = [STATUS.NGHI_HOC_TAM_THOI, ...STATUS.THOI_HOC].map(codeLiteral).join(', ');
+  return [
+    // Trạng thái mới nhất của từng SV có nợ (học kỳ cuối của năm cuối, không quá năm học đang học)
+    'WITH latestStatus AS (',
+    '  SELECT studentId, statusId FROM (',
+    `    SELECT ${column('status', statusTable.COLUMNS.MSSV)} AS studentId, ${column('status', statusTable.COLUMNS.MA_TRANG_THAI)} AS statusId,`,
+    `      ROW_NUMBER() OVER (PARTITION BY ${column('status', statusTable.COLUMNS.MSSV)} ORDER BY ${column('status', statusTable.COLUMNS.NAM_HOC)} DESC, ${column('status', statusTable.COLUMNS.HOC_KY)} DESC) AS rowNumber`,
+    `    FROM ${quoted(statusTable.NAME)} AS status`,
+    `    WHERE ${column('status', statusTable.COLUMNS.NAM_HOC)} <= @${STATS_PARAMETERS.currentYear}`,
+    `      AND ${column('status', statusTable.COLUMNS.MSSV)} IN (SELECT ${column('anyDebt', debtTable.COLUMNS.MSSV)} FROM ${quoted(debtTable.NAME)} AS anyDebt WHERE ${debtResult('anyDebt')})`,
+    '  ) AS ranked',
+    '  WHERE rowNumber = 1',
+    ')',
+    // Đếm SV khác nhau theo khóa và năm học của lớp học phần còn nợ
+    `SELECT ${COURSE_LEVEL} AS level, ${COURSE_STUDY_TYPE} AS studyType, ${startYearOf(termYear)} AS year,`,
+    `  COUNT(DISTINCT ${STUDENT_ID}) AS count`,
+    ...studentCourseJoins(),
+    `JOIN ${quoted(debtTable.NAME)} AS debt ON ${column('debt', debtTable.COLUMNS.MSSV)} = ${STUDENT_ID}`,
+    `JOIN ${quoted(classSectionTable.NAME)} AS section ON ${column('section', classSectionTable.COLUMNS.MA_LOP_HP)} = ${column('debt', debtTable.COLUMNS.MA_LOP_HP)}`,
+    `JOIN ${quoted(termSubjectTable.NAME)} AS termSubject ON ${column('termSubject', termSubjectTable.COLUMNS.MA_HP_THEO_KY)} = ${column('section', classSectionTable.COLUMNS.MA_HP_THEO_KY)}`,
+    `LEFT JOIN latestStatus ON latestStatus.studentId = ${STUDENT_ID}`,
+    `WHERE ${debtResult('debt')} AND ${termYear} <= @${STATS_PARAMETERS.currentYear}`,
+    `  AND (latestStatus.statusId IS NULL OR latestStatus.statusId NOT IN (${notStudyingCodes}))`,
+    `GROUP BY ${COURSE_LEVEL}, ${COURSE_STUDY_TYPE}, ${startYearOf(termYear)}`,
+  ].join('\n');
+}
+
 /** Một dòng của câu danh mục Bậc / Hình thức. */
 export interface SchoolOptionRow {
   id: string | null;
@@ -226,7 +267,7 @@ export function courseOf(row: { level: string | null; studyType: string | null }
 
 /**
  * Chuyển dòng các câu thành SchoolStatsData; bỏ dòng thiếu Bậc, Hình thức, năm.
- * @param rows  dòng của các câu: levels, studyTypes, studentGroups, studying, registered
+ * @param rows  dòng của các câu: levels, studyTypes, studentGroups, studying, registered, debtors
  * @returns     số đã gom cho mọi Bậc, Hình thức
  */
 export function toSchoolStatsData(rows: {
@@ -235,6 +276,7 @@ export function toSchoolStatsData(rows: {
   studentGroups: readonly SchoolStudentGroupRow[];
   studying: readonly SchoolYearCountRow[];
   registered: readonly SchoolYearCountRow[];
+  debtors: readonly SchoolYearCountRow[];
 }): SchoolStatsData {
   // Nhóm SV
   const students: SchoolStatsStudentGroup[] = rows.studentGroups.flatMap((row) => {
@@ -258,5 +300,6 @@ export function toSchoolStatsData(rows: {
     students,
     studying: toYearCounts(rows.studying),
     registered: toYearCounts(rows.registered),
+    debtors: toYearCounts(rows.debtors),
   };
 }

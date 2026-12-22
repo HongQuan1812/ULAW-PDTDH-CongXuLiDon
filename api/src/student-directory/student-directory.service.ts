@@ -203,7 +203,7 @@ export class StudentDirectoryService {
   }
 
   /**
-   * Lấy số đã gom cho trang Thống kê (Quy mô, Tốt nghiệp, bộ lọc), mọi Bậc, Hình thức. Chỉ có bản thật: bản giả của Thống kê (dev-stats) ở stats/.
+   * Lấy số đã gom cho trang Thống kê (Quy mô, Tốt nghiệp, Học phí, bộ lọc), mọi Bậc, Hình thức. Chỉ có bản thật: bản giả của Thống kê (dev-stats) ở stats/.
    * @param currentYear  năm học đang học, vd '2026-2027'
    * @returns            theo SchoolStatsData
    * @throws             503 chưa cấu hình hoặc không đọc được database trường · 503 đã bấm Ngắt kết nối (bản giả)

@@ -95,6 +95,10 @@ export type StatsGraduationQuery = z.infer<typeof StatsGraduationQuerySchema>;
 export const STAT_FORMATS = ['count', 'percent', 'decimal', 'days'] as const;
 export type StatFormat = (typeof STAT_FORMATS)[number];
 
+/** Số tăng là tốt hay xấu, để tô màu câu so với năm trước: higher: tăng xanh, giảm đỏ · lower: tăng đỏ, giảm xanh · neither: xám (không tốt không xấu). */
+export const STAT_BETTER = ['higher', 'lower', 'neither'] as const;
+export type StatBetter = (typeof STAT_BETTER)[number];
+
 /** Số của một năm học. */
 export const StatYearValueSchema = z.object({
   year: SchoolYearSchema,
@@ -112,12 +116,15 @@ export const StatCardSchema = z.object({
   /** dòng cách tính dưới cùng thẻ */
   note: z.string(),
   format: z.enum(STAT_FORMATS),
+  better: z.enum(STAT_BETTER),
   /** số các năm, cũ trước, năm cuối là năm đang chọn; năm trước khi có dữ liệu thì không có trong danh sách (tối đa STATS_HISTORY_YEARS) */
   history: z.array(StatYearValueSchema),
   /** câu hiện thay số khi năm đang chọn không có số liệu; bỏ trống = "Chưa có số liệu" */
   missingText: z.string().optional(),
 });
 export type StatCard = z.infer<typeof StatCardSchema>;
+/** Phần cố định của một thẻ (không đổi theo năm): khóa, tên, cách tính, cách ghi số, số tăng là tốt hay xấu. */
+export type StatCardDefinition = Pick<StatCard, 'key' | 'title' | 'note' | 'format' | 'better'>;
 
 /** Một phần của vành khuyên. */
 export const StatDonutItemSchema = z.object({

@@ -26,7 +26,7 @@ describe('Thống kê: tham số, dữ liệu', () => {
 
   it('khối biểu đồ phân biệt theo kind', () => {
     const tab = {
-      cards: [{ key: 'total', title: 'Tổng số đơn', note: 'Đơn nộp trong năm học', format: 'count', history: [{ year: '2025-2026', value: null }] }],
+      cards: [{ key: 'total', title: 'Tổng số đơn', note: 'Đơn nộp trong năm học', format: 'count', better: 'neither', history: [{ year: '2025-2026', value: null }] }],
       blocks: [
         { kind: 'donut', key: 'types', title: 'Theo loại đơn', unit: 'đơn', itemNoun: 'loại đơn', coloredCount: 5, items: [{ key: 'xmr', name: 'Xin miễn', count: 3 }] },
         { kind: 'deadline', key: 'deadline', title: 'Theo tình trạng hạn', byDeadline: { onTrack: 1, dueSoon: 0, overdue: 0, doneOnTime: 2, doneLate: 0, none: 0 } },

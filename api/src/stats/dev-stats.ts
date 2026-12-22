@@ -1,8 +1,9 @@
 /* JUST FOR DEMO: START · dev-stats: số liệu Thống kê giả, không đọc database trường hay đơn của cổng.
-   Bản thật: đọc database trường theo mục THONG_KE của school-database.json (bộ lọc, Quy mô, Tốt nghiệp: stats--school; Học tập: stats--learning; Học phí: plan.md, mục Thống kê, bước 6).
+   Bản thật: đọc database trường theo mục THONG_KE của school-database.json (bộ lọc, Quy mô, Tốt nghiệp: stats--school; Học tập: stats--learning; Học phí: stats--school).
    Tab Đơn từ luôn là bản thật (stats--forms).
    Số sinh ra theo Bậc, Hình thức, năm học (cùng tham số thì cùng số) để xem bố cục; tên Bậc, Hình thức là danh sách thật của trường. */
 import {
+  FEES_CARDS,
   GRADUATION_YEAR_GROUPS,
   LEARNING_CARDS,
   LEARNING_DONUTS,
@@ -14,6 +15,7 @@ import {
   vietnamNow,
   type StatBlock,
   type StatCard,
+  type StatCardDefinition,
   type StatDonutItem,
   type StatsCohort,
   type StatsFiltersResponse,
@@ -103,7 +105,7 @@ function historyYears(year: string, firstYearStart: number): string[] {
  */
 function demoCard(
   query: StatsQuery,
-  card: Pick<StatCard, 'key' | 'title' | 'note' | 'format'>,
+  card: StatCardDefinition,
   base: number,
   options: { scaled?: boolean; firstYearStart?: number; seed?: string } = {},
 ): StatCard {
@@ -199,9 +201,7 @@ export function devStatsTab(tab: Exclude<StatsYearTab, 'forms'>, query: StatsQue
   // Học phí: một thẻ, dữ liệu chỉ có từ 2023-2024
   if (tab === 'fees') {
     cards.push(
-      demoCard(query, { key: 'debtors', title: 'Sinh viên còn nợ học phí', note: 'Sinh viên còn nợ học phí ít nhất 1 lớp học phần của năm này; trường có số từ năm 2023-2024', format: 'count' }, 540, {
-        firstYearStart: FIRST_FEE_YEAR_START,
-      }),
+      ...FEES_CARDS.map((card) => demoCard(query, card, 540, { firstYearStart: FIRST_FEE_YEAR_START })),
     );
   }
 

@@ -1,4 +1,4 @@
-/* Thống kê từ database trường: tab Quy mô (sáu thẻ đếm sinh viên), tab Tốt nghiệp (mỗi năm nhập học một cột), bộ lọc Bậc · Hình thức · Năm học.
+/* Thống kê từ database trường: tab Quy mô (sáu thẻ đếm sinh viên), tab Tốt nghiệp (mỗi năm nhập học một cột), tab Học phí (một thẻ), bộ lọc Bậc · Hình thức · Năm học.
    Máy chủ đọc số đã gom cho mọi Bậc, Hình thức một lần (SchoolStatsData), các hàm ở đây lọc và tính theo lựa chọn của người xem.
    Mỗi SV thuộc đúng một khóa (một Bậc, một Hình thức) nên "Tất cả hình thức" là cộng các hình thức lại.
    Năm ghi bằng năm bắt đầu của năm học, vd 2025 = năm học 2025-2026. */
@@ -7,6 +7,7 @@ import {
   STATS_HISTORY_YEARS,
   schoolYearOf,
   type StatCard,
+  type StatCardDefinition,
   type StatYearValue,
   type StatsCohort,
   type StatsFiltersResponse,
@@ -53,33 +54,49 @@ export interface SchoolStatsData {
   studying: SchoolStatsYearCount[];
   /** SV đăng ký ít nhất 1 lớp học phần trong năm */
   registered: SchoolStatsYearCount[];
+  /** SV còn nợ học phí ít nhất 1 lớp học phần của năm, trừ SV đang nghỉ học tạm thời / đã thôi học (trường chỉ có số từ HK02 năm 2023-2024) */
+  debtors: SchoolStatsYearCount[];
 }
 
 /** Sáu thẻ tab Quy mô: tên, dòng cách tính, cách ghi số (dùng cho cả bản thật và bản giả). */
 export const SCALE_CARDS = [
-  { key: 'enrolled', title: 'Sinh viên nhập học', note: 'Sinh viên khóa nhập học năm này', format: 'count' },
+  { key: 'enrolled', title: 'Sinh viên nhập học', note: 'Sinh viên khóa nhập học năm này', format: 'count', better: 'higher' },
   {
     key: 'studying',
     title: 'Sinh viên đang học',
     note: 'Sinh viên trường ghi là còn học; cao hơn số thật sự đi học (xem thẻ có đăng ký học phần)',
     format: 'count',
+    better: 'higher',
   },
-  { key: 'registered', title: 'Sinh viên có đăng ký học phần', note: 'Sinh viên đăng ký ít nhất 1 lớp học phần trong năm', format: 'count' },
+  { key: 'registered', title: 'Sinh viên có đăng ký học phần', note: 'Sinh viên đăng ký ít nhất 1 lớp học phần trong năm', format: 'count', better: 'higher' },
   {
     key: 'dropped',
     title: 'Sinh viên thôi học',
     note: 'Sinh viên thôi học, bị buộc thôi học hoặc chuyển trường trong năm này; mỗi người chỉ đếm ở năm bắt đầu',
     format: 'count',
+    better: 'lower',
   },
-  { key: 'graduated', title: 'Sinh viên tốt nghiệp', note: 'Sinh viên được công nhận tốt nghiệp trong năm này', format: 'count' },
+  { key: 'graduated', title: 'Sinh viên tốt nghiệp', note: 'Sinh viên được công nhận tốt nghiệp trong năm này', format: 'count', better: 'higher' },
   {
     key: 'paused',
     title: 'Sinh viên nghỉ học tạm thời',
     note: 'Sinh viên bắt đầu nghỉ học tạm thời trong năm này; năm sau còn nghỉ thì không đếm lại',
     format: 'count',
+    better: 'lower',
   },
-] as const satisfies readonly Pick<StatCard, 'key' | 'title' | 'note' | 'format'>[];
+] as const satisfies readonly StatCardDefinition[];
 export type ScaleCardKey = (typeof SCALE_CARDS)[number]['key'];
+
+/** Thẻ tab Học phí (dùng cho cả bản thật và bản giả). */
+export const FEES_CARDS = [
+  {
+    key: 'debtors',
+    title: 'Sinh viên còn nợ học phí',
+    note: 'Sinh viên còn nợ học phí ít nhất 1 lớp học phần của năm này; không tính sinh viên đang nghỉ học tạm thời hoặc đã thôi học',
+    format: 'count',
+    better: 'lower',
+  },
+] as const satisfies readonly StatCardDefinition[];
 
 /**
  * Năm học dạng chữ từ năm bắt đầu.
@@ -138,15 +155,14 @@ function cardPoints(data: SchoolStatsData, key: ScaleCardKey): SchoolStatsYearCo
 }
 
 /**
- * Một thẻ Quy mô: số của năm đang chọn và tối đa STATS_HISTORY_YEARS − 1 năm liền trước, không trước năm đầu tiên trường có số của thẻ này.
- * @param data   số đã gom
- * @param card   tên, cách tính của thẻ
- * @param query  Bậc, Hình thức, năm học đang chọn
- * @returns      thẻ; năm đang chọn trước khi có số thì một cột không có số liệu
+ * Một thẻ đếm SV: số của năm đang chọn và tối đa STATS_HISTORY_YEARS − 1 năm liền trước, không trước năm đầu tiên trường có số của thẻ này.
+ * @param points  các điểm (năm, số SV) của thẻ, mọi Bậc, Hình thức
+ * @param card    tên, cách tính của thẻ
+ * @param query   Bậc, Hình thức, năm học đang chọn
+ * @returns       thẻ; năm đang chọn trước khi có số thì một cột không có số liệu
  */
-function scaleCard(data: SchoolStatsData, card: (typeof SCALE_CARDS)[number], query: StatsQuery): StatCard {
+function yearCountCard(points: readonly SchoolStatsYearCount[], card: StatCardDefinition, query: StatsQuery): StatCard {
   // Năm đầu tiên có số: tính trên mọi Bậc, Hình thức (trường bắt đầu ghi từ năm đó), không theo lựa chọn
-  const points = cardPoints(data, card.key);
   const firstYear = Math.min(...points.map((point) => point.year));
 
   // Cộng số theo năm của Bậc, Hình thức đang chọn
@@ -164,7 +180,17 @@ function scaleCard(data: SchoolStatsData, card: (typeof SCALE_CARDS)[number], qu
  * @returns      sáu thẻ, không có khối biểu đồ
  */
 export function scaleStatsTab(data: SchoolStatsData, query: StatsQuery): StatsTabResponse {
-  return { cards: SCALE_CARDS.map((card) => scaleCard(data, card, query)), blocks: [] };
+  return { cards: SCALE_CARDS.map((card) => yearCountCard(cardPoints(data, card.key), card, query)), blocks: [] };
+}
+
+/**
+ * Tab Học phí: một thẻ đếm SV còn nợ học phí.
+ * @param data   số đã gom từ database trường
+ * @param query  Bậc, Hình thức, năm học đang chọn
+ * @returns      một thẻ, không có khối biểu đồ
+ */
+export function feesStatsTab(data: SchoolStatsData, query: StatsQuery): StatsTabResponse {
+  return { cards: FEES_CARDS.map((card) => yearCountCard(data.debtors, card, query)), blocks: [] };
 }
 
 /**

@@ -10,6 +10,7 @@ import {
   schoolYearOf,
   type StatBlock,
   type StatCard,
+  type StatCardDefinition,
   type StatDonutItem,
   type StatsTabResponse,
 } from '../api-contract/stats';
@@ -142,7 +143,7 @@ export function formsStatsTab(
    * @param emptyYearText   câu thay số khi năm đang chọn cổng có chạy mà không tính được
    * @returns               thẻ chỉ số
    */
-  const cardOf = (card: Pick<StatCard, 'key' | 'title' | 'note' | 'format'>, pick: (figures: FormsYearFigures) => number | null, emptyYearText: string): StatCard => ({
+  const cardOf = (card: StatCardDefinition, pick: (figures: FormsYearFigures) => number | null, emptyYearText: string): StatCard => ({
     ...card,
     history: years.map((schoolYear) => {
       const figures = figuresByYear.get(schoolYear);
@@ -152,19 +153,19 @@ export function formsStatsTab(
   });
 
   const cards: StatCard[] = [
-    cardOf({ key: 'total', title: 'Tổng số đơn', note: 'Đơn nộp trong năm học này', format: 'count' }, (figures) => figures.total, PORTAL_NOT_RUNNING_TEXT),
+    cardOf({ key: 'total', title: 'Tổng số đơn', note: 'Đơn nộp trong năm học này', format: 'count', better: 'neither' }, (figures) => figures.total, PORTAL_NOT_RUNNING_TEXT),
     cardOf(
-      { key: 'avgDays', title: 'Thời gian xử lí trung bình', note: 'Từ lúc nộp đơn tới lúc đơn được duyệt hoặc từ chối, tính ngày làm việc', format: 'days' },
+      { key: 'avgDays', title: 'Thời gian xử lí trung bình', note: 'Từ lúc nộp đơn tới lúc đơn được duyệt hoặc từ chối, tính ngày làm việc', format: 'days', better: 'lower' },
       (figures) => figures.avgDays,
       'Chưa có đơn được duyệt hoặc từ chối',
     ),
     cardOf(
-      { key: 'lateRate', title: 'Tỉ lệ đơn trễ hạn', note: 'Đơn duyệt, từ chối sau hạn xử lí, hoặc đã quá hạn mà chưa xong, trên số đơn có hạn xử lí', format: 'percent' },
+      { key: 'lateRate', title: 'Tỉ lệ đơn trễ hạn', note: 'Đơn duyệt, từ chối sau hạn xử lí, hoặc đã quá hạn mà chưa xong, trên số đơn có hạn xử lí', format: 'percent', better: 'lower' },
       (figures) => figures.lateRate,
       'Chưa có đơn có hạn xử lí',
     ),
     cardOf(
-      { key: 'supplementRate', title: 'Tỉ lệ đơn phải bổ sung', note: 'Đơn từng bị yêu cầu sinh viên bổ sung', format: 'percent' },
+      { key: 'supplementRate', title: 'Tỉ lệ đơn phải bổ sung', note: 'Đơn từng bị yêu cầu sinh viên bổ sung', format: 'percent', better: 'lower' },
       (figures) => figures.supplementRate,
       'Chưa có đơn',
     ),

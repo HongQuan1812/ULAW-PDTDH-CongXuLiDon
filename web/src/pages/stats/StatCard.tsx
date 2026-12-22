@@ -1,7 +1,8 @@
 /* Thẻ chỉ số của trang Thống kê: tên đầy đủ · số của năm đang chọn · so với năm trước · cột nhỏ các năm · dòng cách tính.
+   So với năm trước: màu theo tốt / xấu chứ không theo tăng / giảm (card.better): tốt xanh, xấu đỏ, không tốt không xấu xám.
    Cột nhỏ: năm đang chọn bên phải cùng (tô đậm) và các năm liền trước; bấm cột để đổi năm của cả trang.
    Thẻ chiếm 4 dòng của lưới cha (subgrid) để các thẻ cạnh nhau thẳng hàng tên, số, cột, cách tính dù có thẻ xuống dòng. */
-import { previousSchoolYear, type StatCard as StatCardData, type StatFormat } from '@ulaw/shared';
+import { previousSchoolYear, type StatBetter, type StatCard as StatCardData, type StatFormat } from '@ulaw/shared';
 import styles from './StatsPage.module.css';
 
 /** Câu hiện thay số khi năm đang chọn không có số liệu, nếu thẻ không ghi câu riêng. */
@@ -48,6 +49,17 @@ function changeOf(current: number, previous: number, format: StatFormat): { dire
 }
 
 /**
+ * Màu của câu so với năm trước: tăng / giảm là tốt hay xấu tùy thẻ.
+ * @param direction  up / down / same
+ * @param better     higher: tăng là tốt · lower: giảm là tốt · neither: không tốt không xấu
+ * @returns          good (xanh) · bad (đỏ) · neutral (xám)
+ */
+function changeTone(direction: 'up' | 'down' | 'same', better: StatBetter): 'good' | 'bad' | 'neutral' {
+  if (direction === 'same' || better === 'neither') return 'neutral';
+  return (direction === 'up') === (better === 'higher') ? 'good' : 'bad';
+}
+
+/**
  * Tên ngắn của năm học dưới cột nhỏ.
  * @param year  vd '2025-2026'
  * @returns     vd '25-26'
@@ -83,7 +95,7 @@ export function StatCard({ card, onSelectYear }: { card: StatCardData; onSelectY
           <span className={styles.statMissing}>{card.missingText ?? DEFAULT_MISSING_TEXT}</span>
         )}
         {change && (
-          <span className={`${styles.statChange} ${styles[`change_${change.direction}`]}`}>
+          <span className={`${styles.statChange} ${styles[`change_${changeTone(change.direction, card.better)}`]}`}>
             {change.direction === 'up' ? '▲ ' : change.direction === 'down' ? '▼ ' : ''}
             {change.direction === 'same' ? 'Bằng năm trước' : `${change.text} so với năm trước`}
           </span>

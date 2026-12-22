@@ -2,7 +2,7 @@
    Chữ dùng: HỌC PHẦN là môn học (vd Luật Dân sự 1); LỚP HỌC PHẦN là một lớp mở cho học phần trong một học kỳ, SV đăng ký vào lớp học phần.
    Máy chủ đọc số đã gom cho mọi Bậc, Hình thức một lần (SchoolLearningData), các hàm ở đây lọc và tính theo lựa chọn của người xem.
    Năm ghi bằng năm bắt đầu của năm học, vd 2025 = năm học 2025-2026. */
-import type { StatCard, StatDonutBlock, StatDonutItem, StatsOption, StatsQuery, StatsTabResponse } from '../api-contract/stats';
+import type { StatCard, StatCardDefinition, StatDonutBlock, StatDonutItem, StatsOption, StatsQuery, StatsTabResponse } from '../api-contract/stats';
 import { matchesFilter, yearHistory } from './stats--school';
 
 /** Mã đơn vị của học phần trường chưa ghi đơn vị phụ trách. */
@@ -68,16 +68,29 @@ export interface SchoolLearningData {
 
 /** Thẻ của tab (dùng cho cả bản thật và bản giả): ba thẻ ở trang đầu và chi tiết đơn vị, thẻ rớt chỉ ở chi tiết đơn vị. */
 export const LEARNING_CARDS = [
-  { key: 'openClasses', title: 'Lớp học phần mở', note: 'Lớp học phần có sinh viên đăng ký trong năm', format: 'count' },
-  { key: 'avgClassSize', title: 'Sĩ số trung bình mỗi lớp học phần', note: 'Số lượt đăng ký chia cho số lớp học phần mở', format: 'decimal' },
-  { key: 'onlineRate', title: 'Tỉ lệ buổi học trực tuyến', note: 'Phần trăm buổi học của các lớp học phần mở xếp ở phòng trực tuyến', format: 'percent' },
+  { key: 'openClasses', title: 'Lớp học phần mở', note: 'Lớp học phần có sinh viên đăng ký trong năm', format: 'count', better: 'neither' },
+  {
+    key: 'avgClassSize',
+    title: 'Sĩ số trung bình mỗi lớp học phần',
+    note: 'Số lượt đăng ký chia cho số lớp học phần mở',
+    format: 'decimal',
+    better: 'neither',
+  },
+  {
+    key: 'onlineRate',
+    title: 'Tỉ lệ buổi học trực tuyến',
+    note: 'Phần trăm buổi học của các lớp học phần mở xếp ở phòng trực tuyến',
+    format: 'percent',
+    better: 'neither',
+  },
   {
     key: 'failedStudentRate',
     title: 'Tỉ lệ sinh viên rớt học phần',
     note: 'Trong số sinh viên đã có điểm học phần của đơn vị, phần trăm sinh viên rớt ít nhất 1 học phần',
     format: 'percent',
+    better: 'lower',
   },
-] as const satisfies readonly Pick<StatCard, 'key' | 'title' | 'note' | 'format'>[];
+] as const satisfies readonly StatCardDefinition[];
 export type LearningCardKey = (typeof LEARNING_CARDS)[number]['key'];
 
 /** Thẻ ở trang đầu (mọi đơn vị). */
