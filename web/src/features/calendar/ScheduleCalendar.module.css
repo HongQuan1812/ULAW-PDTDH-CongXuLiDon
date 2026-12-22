@@ -59,7 +59,7 @@
 .weekHead,.weekBody{display:grid;grid-template-columns:var(--cols)}
 .weekDay{position:relative;display:flex;align-items:baseline;gap:6px;white-space:nowrap;padding:6px 8px;margin:0 2px 6px;border-radius:9px;font-size:13px;font-weight:600}
 /* thứ, ngày dính ở mép trái / phải của khung trượt khi cột rộng hơn màn hình; chỉ dính trong ô đầu cột của mình, qua ngày khác thì ngày đó thay chỗ */
-.dayLabel{position:sticky;left:8px;right:8px;display:inline-flex;align-items:baseline;gap:6px}
+.dayLabel{position:sticky;left:calc(var(--axis) + 8px);right:8px;display:inline-flex;align-items:baseline;gap:6px}
 .weekDay b{font-weight:500;color:var(--muted);font-variant-numeric:tabular-nums}
 .weekDay.today{background:var(--accent-soft)}
 /* đầu cột, cả 7 cột một kiểu theo nấc ngày (useWeekZoom): "Thứ Hai 07/12" · "T2 07/12" · "T2" trên, "07/12" dưới */
@@ -71,7 +71,10 @@
 .label-stack .weekDay b{font-size:12px}
 .weekDay.today b{color:var(--accent)}
 .weekBody{position:relative;border-top:1px solid var(--line)}
-.hours{position:relative}
+/* cột giờ (và ô trống đầu cột giờ) đứng yên khi trượt ngang sang các ngày khác, nằm trên các khối buổi học */
+.hours,.axisCell{position:sticky;left:0;z-index:5;background:var(--surface)}
+/* vạch mép phải cột giờ, trùng đúng vạch trái của Thứ Hai nên lúc chưa trượt không thành vạch đôi */
+.hours{box-shadow:1px 0 0 var(--line)}
 /* chuột: kéo dọc cột giờ đổi cỡ giờ, kéo ngang hàng thứ ngày đổi cỡ ngày (useWeekZoom); cảm ứng thì chụm ngón */
 @media (hover:hover) and (pointer:fine){
   .hours{cursor:ns-resize;user-select:none}

@@ -172,7 +172,7 @@ function CalendarWeek({ monday, daySlots, zoom, context }: { monday: string; day
       <div ref={zoom.headScrollRef} className={styles.headScroll}>
         <div className={styles.week} style={weekStyle}>
           <div ref={zoom.headRef} className={`${styles.weekHead} ${styles[`label-${zoom.dayLabel}`] ?? ''}`} title="Kéo sang phải / trái để đổi cỡ ngày">
-            <span />
+            <span className={styles.axisCell} />
             {days.map(({ name, short, day }) => (
               <div key={day} className={`${styles.weekDay} ${day === today ? styles.today : ''}`}>
                 <DayFlash day={day} />
