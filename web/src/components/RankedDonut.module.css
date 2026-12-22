@@ -1,0 +1,12 @@
+/* Vành khuyên xếp hạng có chú thích (RankedDonut.tsx): hình bên trái, chú thích bên phải (hẹp thì xuống dưới) */
+.donutBody{display:flex;flex-wrap:wrap;gap:18px 22px;align-items:flex-start}
+
+.legend{flex:1 1 260px;min-width:0;list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.legendRow,.otherRow{display:grid;grid-template-columns:minmax(0,1fr) auto 3.2em;gap:10px;align-items:baseline;padding:6px 8px}
+.legendRow{grid-template-columns:10px minmax(0,1fr) auto 3.2em}
+.legendRow i{width:10px;height:10px;border-radius:3px;align-self:center}
+.chevron{color:var(--faint)}
+/* các phần trong "Khác": thụt vào, cuộn khi dài */
+.otherList{list-style:none;margin:2px 0 4px 26px;padding:2px 0 2px 8px;border-left:2px solid var(--line);display:grid;gap:1px;max-height:260px;overflow-y:auto}
+.otherRow{font-size:12.5px;padding:4px 8px}
+.otherRow>:last-child{font-weight:500;color:var(--muted)}

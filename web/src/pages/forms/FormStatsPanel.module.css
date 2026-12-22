@@ -6,7 +6,7 @@
 .tileCard{grid-template-rows:auto auto minmax(0,1fr)}
 /* khung Theo loại đơn cao bằng hai khung bên trái: nội dung nằm giữa phần dưới tiêu đề */
 .typeCard{grid-template-rows:auto 1fr;align-content:stretch}
-.typeCard .donutBody{align-self:center}
+.donutBody{align-self:center}
 .head{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .head h2{font-size:15px;font-weight:600;margin:0}
 /* tiêu đề và nút ↻ đứng sát nhau */
@@ -17,10 +17,6 @@
 
 .ratioBar{display:flex;height:8px;border-radius:999px;overflow:hidden;gap:2px;background:var(--surface-2)}
 .ratioBar span{min-width:3px}
-/* màu theo trạng thái lá đơn: nền (thanh, chấm, thanh Theo tình trạng hạn); Không có hạn màu xám */
-.bar_nop{background:var(--s-nop-fg)}.bar_xet{background:var(--s-xet-fg)}.bar_bs{background:var(--s-bs-fg)}
-.bar_bsg{background:var(--s-bsg-fg)}.bar_duyet{background:var(--s-duyet-fg)}.bar_tc{background:var(--s-tc-fg)}.bar_none{background:var(--faint)}
-
 /* mỗi ô chiếm 4 dòng của lưới cha (subgrid): khoảng trống · tên trạng thái · số · khoảng trống.
    Tên trạng thái cùng một dòng, số cùng một dòng (tên ô nào xuống dòng thì cả hàng theo, giống ô số ở thẻ Thống kê loại đơn);
    khung cao hơn nội dung (cao bằng khung vành khuyên bên cạnh) thì hai khoảng trống chia đều, nội dung nằm giữa ô */
@@ -32,26 +28,6 @@
 .tileLabel i{width:8px;height:8px;border-radius:50%;flex:none;display:inline-block}
 .tileCount{grid-row:3;font-size:26px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.2}
 .tilePercent{grid-row:3;font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
-
-/* vành khuyên theo loại đơn: hình bên trái, chú thích bên phải (hẹp thì xuống dưới) */
-.donutBody{display:flex;flex-wrap:wrap;gap:18px 22px;align-items:flex-start}
-
-.legend{flex:1 1 260px;min-width:0;list-style:none;margin:0;padding:0;display:grid;gap:2px}
-.legendRow,.otherRow{width:100%;font:inherit;color:var(--fg);text-align:left;cursor:pointer;background:none;border:1px solid transparent;border-radius:8px;
-  display:grid;grid-template-columns:minmax(0,1fr) auto 3.2em;gap:10px;align-items:baseline;padding:6px 8px;font-size:13px;line-height:1.35}
-.legendRow{grid-template-columns:10px minmax(0,1fr) auto 3.2em}
-.legendRow i{width:10px;height:10px;border-radius:3px;align-self:center}
-.legendRow:hover,.legendRow.focused,.otherRow:hover{background:var(--hover)}
-.legendRow.on,.otherRow.on{border-color:var(--accent);background:var(--accent-soft)}
-.legendRow:focus-visible,.otherRow:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
-.legendName{min-width:0;overflow-wrap:anywhere}
-.off .legendName{color:var(--muted)}
-.chevron{color:var(--faint)}
-.legendCount{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
-.legendPercent{font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
-.otherList{list-style:none;margin:2px 0 4px 26px;padding:2px 0 2px 8px;border-left:2px solid var(--line);display:grid;gap:1px;max-height:260px;overflow-y:auto}
-.otherRow{font-size:12.5px;padding:4px 8px}
-.otherRow .legendPercent{font-weight:500;color:var(--muted)}
 
 /* một khung rộng hết trang (Đơn đã nộp, Đơn phụ trách): màn hình rộng thì 6 ô trạng thái một hàng */
 .oneColumn{grid-template-columns:minmax(0,1fr)}
@@ -70,13 +46,3 @@
 .dot{position:absolute;top:4px;right:6px;width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px var(--surface)}
 @media (max-width:520px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
-/* Theo tình trạng hạn: mỗi tình trạng một hàng thanh ngang (tên · thanh · số đơn · phần trăm), bấm để lọc */
-.deadlineBars{list-style:none;margin:0;padding:0;display:grid;gap:2px}
-.deadlineBarRow{width:100%;font:inherit;color:var(--fg);text-align:left;cursor:pointer;background:none;border:1px solid transparent;border-radius:8px;
-  display:grid;grid-template-columns:minmax(90px,8.5em) minmax(0,1fr) auto 3.2em;gap:12px;align-items:center;padding:8px;font-size:13px;line-height:1.35}
-.deadlineBarRow:hover{background:var(--hover)}
-.deadlineBarRow.on{border-color:var(--accent);background:var(--accent-soft)}
-.deadlineBarRow:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
-.deadlineTrack{height:10px;border-radius:999px;background:var(--surface-2);overflow:hidden}
-.deadlineTrack span{display:block;height:100%;border-radius:999px;transition:width .2s}
-@media (prefers-reduced-motion:reduce){.deadlineTrack span{transition:none}}

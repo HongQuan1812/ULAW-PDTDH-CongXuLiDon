@@ -1,0 +1,6 @@
+/* Thanh ngang "Theo tình trạng hạn" (DeadlineBars.tsx): mỗi tình trạng một hàng tên · thanh · số đơn · phần trăm */
+.bars{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.barRow{display:grid;grid-template-columns:minmax(90px,8.5em) minmax(0,1fr) auto 3.2em;gap:12px;align-items:center;padding:8px}
+.track{height:10px;border-radius:999px;background:var(--surface-2);overflow:hidden}
+.track span{display:block;height:100%;border-radius:999px;transition:width .2s}
+@media (prefers-reduced-motion:reduce){.track span{transition:none}}

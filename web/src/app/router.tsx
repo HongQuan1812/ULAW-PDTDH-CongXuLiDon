@@ -1,6 +1,7 @@
 import { RichTextDemoPage } from '../pages/dev/RichTextDemoPage';
 import { createHashRouter } from 'react-router';
 import { AccountsPage } from '../pages/accounts/AccountsPage';
+import { StatsPage } from '../pages/stats/StatsPage';
 import { AppearancePage } from '../pages/appearance/AppearancePage';
 import { BackupsPage } from '../pages/backups/BackupsPage';
 import { DataSourcesPage } from '../pages/data-sources/DataSourcesPage';
@@ -64,6 +65,8 @@ export const router = createHashRouter([
       { path: profileSubpagePath(PAGE_PATH.profile, 'exams'), element: <PageGuard page="profile"><MyExamsPage /></PageGuard> },
       // Lịch học toàn trường: mọi vai trò, chỉ xem
       { path: PAGE_PATH.schoolSchedule, element: <PageGuard page="schoolSchedule"><SchoolSchedulePage /></PageGuard> },
+      // Thống kê: Người quản lí, Admin (quyền viewStats, máy chủ kiểm tra lại)
+      { path: PAGE_PATH.stats, element: <PageGuard page="stats" permission="viewStats"><StatsPage /></PageGuard> },
       { path: PERSON_PROFILE_ROUTE, element: <PageGuard page="forms" permission="viewApplicant"><PersonProfilePage /></PageGuard> },
       // Trang con của trang thông tin người khác; Đơn phụ trách cần quyền viewAll (máy chủ kiểm tra lại)
       {

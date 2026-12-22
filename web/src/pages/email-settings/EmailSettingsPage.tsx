@@ -4,7 +4,7 @@
    mỗi lúc bật / tắt riêng, soạn tiêu đề + nội dung có mã {...}, xem trước bằng dữ liệu mẫu, gửi thư thử.
    Người nhận không cấu hình (EMAIL_EVENT_RECIPIENT): ghi rõ ở từng tab.
    Mọi thay đổi sửa trên bản nháp trong trình duyệt; bấm Lưu thì chờ 10 giây (Hoàn tác được) rồi mới gửi lên máy chủ, Bỏ thay đổi trả về bản đã lưu. */
-import { useState, type KeyboardEvent } from 'react';
+import { useState } from 'react';
 import {
   EMAIL_EVENT_KINDS,
   EMAIL_EVENT_LABEL,
@@ -22,6 +22,7 @@ import { Button } from '../../components/Button';
 import { Field } from '../../components/Field';
 import { LoadError, loadErrorMessage } from '../../components/LoadError';
 import { RefreshButton } from '../../components/RefreshButton';
+import { Tabs, tabButtonId, tabPanelId } from '../../components/Tabs';
 import { useToast } from '../../components/Toast';
 import { useUndoable } from '../../features/undo/UndoProvider';
 import { useMountedRef } from '../../lib/useMountedRef';
@@ -170,16 +171,6 @@ function EmailSettingsEditor({
     setShowErrors(false);
   };
 
-  // Phím ← → trên hàng tab: chuyển sang lúc gửi bên cạnh (vòng lại đầu / cuối)
-  const moveTab = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
-    event.preventDefault();
-    const step = event.key === 'ArrowRight' ? 1 : EMAIL_EVENT_KINDS.length - 1;
-    const nextKind = EMAIL_EVENT_KINDS[(selectedIndex + step) % EMAIL_EVENT_KINDS.length]!;
-    setSelectedKind(nextKind);
-    document.getElementById(`email-tab-${nextKind}`)?.focus();
-  };
-
   return (
     <div className={profileStyles.page}>
       <BackToSettings />
@@ -251,31 +242,30 @@ function EmailSettingsEditor({
         </h2>
         {/* bảy lúc gửi email: tab ngang, nhóm thư cho người nộp đơn rồi nhóm thư cho cán bộ (vạch ngăn giữa hai nhóm);
             chấm màu theo lúc gửi, lúc đang tắt ghi "Tắt", lúc có ô lỗi thì chấm đỏ */}
-        <div className={styles.tabs} role="tablist" aria-label="Lúc gửi email" onKeyDown={moveTab}>
-          {draft.events.map((event, index) => {
+        <Tabs
+          idPrefix="email"
+          label="Lúc gửi email"
+          className={styles.tabs}
+          selectedId={selectedKind}
+          onSelect={setSelectedKind}
+          tabs={draft.events.map((event, index) => {
             const hasError = Object.keys(fieldErrors).some((path) => path.startsWith(`events.${index}.`));
             const startsStaffGroup = isStaffEmailEvent(event.kind) && !isStaffEmailEvent(draft.events[index - 1]?.kind ?? event.kind);
-            return (
-              <button
-                key={event.kind}
-                id={`email-tab-${event.kind}`}
-                type="button"
-                role="tab"
-                aria-selected={event.kind === selectedKind}
-                aria-controls="email-event-panel"
-                tabIndex={event.kind === selectedKind ? 0 : -1}
-                className={`${styles.tab} ${event.enabled ? '' : styles.tabOff} ${startsStaffGroup ? styles.tabGroupStart : ''}`}
-                onClick={() => setSelectedKind(event.kind)}
-              >
-                <span className={`${styles.dot} ${hasError ? styles.dotError : ''}`} data-kind={event.kind} aria-hidden="true" />
-                {EMAIL_EVENT_LABEL[event.kind]}
-                {!event.enabled && <span className={styles.offTag}>Tắt</span>}
-                {hasError && <span className={styles.visuallyHidden}> (có ô chưa đúng)</span>}
-              </button>
-            );
+            return {
+              id: event.kind,
+              className: `${event.enabled ? '' : styles.tabOff} ${startsStaffGroup ? styles.tabGroupStart : ''}`,
+              content: (
+                <>
+                  <span className={`${styles.dot} ${hasError ? styles.dotError : ''}`} data-kind={event.kind} aria-hidden="true" />
+                  {EMAIL_EVENT_LABEL[event.kind]}
+                  {!event.enabled && <span className={styles.offTag}>Tắt</span>}
+                  {hasError && <span className={styles.visuallyHidden}> (có ô chưa đúng)</span>}
+                </>
+              ),
+            };
           })}
-        </div>
-        <div id="email-event-panel" role="tabpanel" aria-labelledby={`email-tab-${selectedKind}`}>
+        />
+        <div id={tabPanelId('email')} role="tabpanel" aria-labelledby={tabButtonId('email', selectedKind)}>
           <EmailEventEditor
             key={selectedKind}
             event={draft.events[selectedIndex]!}

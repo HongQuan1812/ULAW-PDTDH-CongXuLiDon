@@ -34,11 +34,12 @@ export const ROLES: Record<RoleId, Role> = {
   nguoiQuanLi: {
     ...NGUOI_XU_LI_DON,
     name: 'Người quản lí',
+    pages: [...NGUOI_XU_LI_DON.pages, 'stats'],
     permissions: [...NGUOI_XU_LI_DON.permissions, 'viewStats'],
   },
   admin: {
     name: 'Admin',
-    pages: ['profile', 'schoolSchedule', 'forms', 'formTypes', 'accounts', 'settings', 'appearance', 'emailSettings', 'dataSources', 'backups', 'holidays'],
+    pages: ['profile', 'schoolSchedule', 'stats', 'forms', 'formTypes', 'accounts', 'settings', 'appearance', 'emailSettings', 'dataSources', 'backups', 'holidays'],
     home: 'forms',
     permissions: [
       'manageFormTypes', 'submit', 'editOwn', 'viewAll', 'receive', 'viewApplicant', 'editApplicant',

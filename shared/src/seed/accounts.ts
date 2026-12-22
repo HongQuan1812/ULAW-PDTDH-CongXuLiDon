@@ -28,14 +28,14 @@ export const seedAccount = (name: string, email: string, role: RoleId): SeedAcco
 
 /* Tài khoản ban đầu, khóa theo id. Họ tên, email, số liệu tổng hợp, không phải người thật.
    - sv-1, cb-1, cb-4, cb-3: tài khoản đăng nhập thử của 4 vai trò (DEMO_USER_IDS). sv-1 chưa bổ sung thông tin (để thấy màn Bổ sung thông tin
-     lần đầu); cb-1, cb-3 có sẵn CCCD (để thử báo trùng CCCD).
+     lần đầu); cb-1, cb-3 có sẵn CCCD (để thử báo trùng CCCD); cb-4 đã bổ sung thông tin, không có CCCD.
    - cb-2: cán bộ thứ ba (SEED_STAFF_IDS). sv-2 … sv-11: 10 sinh viên khác (seedOtherStudentForms). */
 export const SEED_ACCOUNTS: Record<string, SeedAccount> = {
   'sv-1': { ...seedAccount('Nguyễn Minh Anh', 'minhanh.nguyen@hcmulaw.edu.vn', 'nguoiNopDon'), completed: false },
   'cb-1': { ...seedAccount('Phạm Thu Hà', 'thuha.pham.pdt@hcmulaw.edu.vn', 'nguoiXuLiDon'), birthDate: '1988-03-12', phone: '0912345678', cccd: '079188001122' },
   'cb-2': seedAccount('Trần Quốc Việt', 'quocviet.tran.pdt@hcmulaw.edu.vn', 'nguoiXuLiDon'),
   'cb-3': { ...seedAccount('Lê Ngọc Diệp', 'ngocdiep.le.pdt@hcmulaw.edu.vn', 'admin'), birthDate: '1990-07-25', phone: '0987654321', cccd: '079190003344' },
-  'cb-4': seedAccount('Võ Thanh Tùng', 'thanhtung.vo.pdt@hcmulaw.edu.vn', 'nguoiQuanLi'),
+  'cb-4': { ...seedAccount('Võ Thanh Tùng', 'thanhtung.vo.pdt@hcmulaw.edu.vn', 'nguoiQuanLi'), birthDate: '1979-05-18', phone: '0903456789' },
   ...Object.fromEntries(
     [
       ['Trần Thị Bảo Ngọc', 'baongoc.tran@hcmulaw.edu.vn'],

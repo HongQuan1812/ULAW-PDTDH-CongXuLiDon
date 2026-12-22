@@ -10,6 +10,8 @@
 .slice_3{stroke:var(--chart-3);background:var(--chart-3)}
 .slice_4{stroke:var(--chart-4);background:var(--chart-4)}
 .slice_5{stroke:var(--chart-5);background:var(--chart-5)}
+.slice_6{stroke:var(--chart-6);background:var(--chart-6)}
+.slice_7{stroke:var(--chart-7);background:var(--chart-7)}
 .slice_0{stroke:var(--chart-other);background:var(--chart-other)}
 .sliceLabel{fill:var(--on-chart);font-size:12px;font-weight:700;pointer-events:none;font-variant-numeric:tabular-nums}
 .sliceLabelOther{fill:var(--on-chart-other)}

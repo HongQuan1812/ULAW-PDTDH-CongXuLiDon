@@ -1,0 +1,192 @@
+/* HỢP ĐỒNG nhóm API Thống kê: đường dẫn, dữ liệu nhận, câu thông báo.
+   Số liệu theo năm học (không chọn học kỳ), lọc theo Bậc và Hình thức đào tạo; cần quyền viewStats (Người quản lí, Admin).
+   Mỗi tab trả về các thẻ chỉ số (số của năm đang chọn và các năm liền trước) và các khối biểu đồ.
+   Frontend vẽ chung một kiểu cho mọi tab nên máy chủ chỉ gửi dữ liệu, không gửi cách vẽ. Frontend và backend cùng theo file này. */
+import { z } from 'zod';
+import { DEADLINE_STATES } from '../aux-schema/forms--deadlines';
+
+/* ---------- Đường dẫn (phần sau /api) ---------- */
+
+export const STATS_ENDPOINTS = {
+  /** GET → StatsFiltersResponse: các Bậc, Hình thức, Năm học để chọn. 401 · 403 thiếu quyền viewStats · 503 database trường lỗi */
+  filters: '/stats/filters',
+  /** GET ?level=&studyType=&year= → StatsTabResponse: thẻ chỉ số và khối biểu đồ của một tab.
+      401 · 403 thiếu quyền viewStats · 404 tab không có · 422 tham số sai · 503 database trường lỗi */
+  tab: '/stats/tabs/:tab',
+} as const;
+
+/** Thẻ chỉ số hiện số của năm đang chọn và chừng này năm (tính cả năm đang chọn). */
+export const STATS_HISTORY_YEARS = 5;
+
+/** Các tab của trang Thống kê, theo thứ tự hiện. */
+export const STATS_TABS = ['scale', 'graduation', 'learning', 'fees', 'forms'] as const;
+export type StatsTab = (typeof STATS_TABS)[number];
+
+/** Tên tab. */
+export const STATS_TAB_LABEL: Record<StatsTab, string> = {
+  scale: 'Quy mô',
+  graduation: 'Tốt nghiệp',
+  learning: 'Học tập và đào tạo',
+  fees: 'Học phí',
+  forms: 'Đơn từ',
+};
+
+/** Các tab gồm thẻ chỉ số, khối biểu đồ theo năm học (GET /stats/tabs/:tab). Tốt nghiệp theo năm nhập học nên có API riêng. */
+export const STATS_YEAR_TABS = ['scale', 'learning', 'fees', 'forms'] as const satisfies readonly StatsTab[];
+export type StatsYearTab = (typeof STATS_YEAR_TABS)[number];
+
+/* ---------- Dữ liệu ---------- */
+
+/** Năm học, vd '2025-2026'. */
+export const SchoolYearSchema = z.string().regex(/^\d{4}-\d{4}$/, 'Năm học không đúng dạng.');
+
+/** Một lựa chọn của ô chọn Bậc / Hình thức: mã của trường và tên hiện. */
+export const StatsOptionSchema = z.object({
+  /** mã của database trường, vd 'DH', 'CQ' */
+  id: z.string(),
+  /** tên hiện, vd 'Đại học', 'Chính quy' */
+  name: z.string(),
+});
+export type StatsOption = z.infer<typeof StatsOptionSchema>;
+
+/** Body trả về từ GET /stats/filters. */
+export const StatsFiltersResponseSchema = z.object({
+  /** các Bậc đào tạo */
+  levels: z.array(StatsOptionSchema),
+  /** các Hình thức đào tạo (danh sách của trường); "Tất cả hình thức" do frontend thêm, mã '' */
+  studyTypes: z.array(StatsOptionSchema),
+  /** các năm học có số liệu, mới trước */
+  years: z.array(SchoolYearSchema),
+  /** chọn sẵn khi mở trang */
+  defaultLevel: z.string(),
+  defaultStudyType: z.string(),
+  /** năm học đang học (năm học tính từ 01/8) */
+  defaultYear: SchoolYearSchema,
+});
+export type StatsFiltersResponse = z.infer<typeof StatsFiltersResponseSchema>;
+
+/** Tham số của GET /stats/tabs/:tab. */
+export const StatsQuerySchema = z.object({
+  /** mã Bậc, vd 'DH' */
+  level: z.string().regex(/^[A-Za-z0-9_]{1,20}$/, 'Bậc không đúng dạng.'),
+  /** mã Hình thức, vd 'CQ'; '' = tất cả hình thức */
+  studyType: z.string().regex(/^[A-Za-z0-9_]{0,20}$/, 'Hình thức không đúng dạng.'),
+  year: SchoolYearSchema,
+});
+export type StatsQuery = z.infer<typeof StatsQuerySchema>;
+
+/** Cách ghi số của thẻ: đếm (1.234) · phần trăm (12,3%) · số thập phân (52,4) · số ngày (4,2 ngày). */
+export const STAT_FORMATS = ['count', 'percent', 'decimal', 'days'] as const;
+export type StatFormat = (typeof STAT_FORMATS)[number];
+
+/** Số của một năm học. */
+export const StatYearValueSchema = z.object({
+  year: SchoolYearSchema,
+  /** null = năm này không có số liệu */
+  value: z.number().nullable(),
+});
+export type StatYearValue = z.infer<typeof StatYearValueSchema>;
+
+/** Một thẻ chỉ số. */
+export const StatCardSchema = z.object({
+  /** khóa riêng trong tab, vd 'enrolled' */
+  key: z.string(),
+  /** tên đầy đủ, vd 'Sinh viên nhập học' */
+  title: z.string(),
+  /** dòng cách tính dưới cùng thẻ */
+  note: z.string(),
+  format: z.enum(STAT_FORMATS),
+  /** số các năm, cũ trước, năm cuối là năm đang chọn; năm trước khi có dữ liệu thì không có trong danh sách (tối đa STATS_HISTORY_YEARS) */
+  history: z.array(StatYearValueSchema),
+  /** câu hiện thay số khi năm đang chọn không có số liệu; bỏ trống = "Chưa có số liệu" */
+  missingText: z.string().optional(),
+});
+export type StatCard = z.infer<typeof StatCardSchema>;
+
+/** Một phần của vành khuyên. */
+export const StatDonutItemSchema = z.object({
+  /** khóa riêng, vd mã đơn vị */
+  key: z.string(),
+  name: z.string(),
+  count: z.number().int().nonnegative(),
+});
+export type StatDonutItem = z.infer<typeof StatDonutItemSchema>;
+
+/** Khối vành khuyên: các phần nhiều nhất có màu riêng, còn lại gộp "Khác". */
+export const StatDonutBlockSchema = z.object({
+  kind: z.literal('donut'),
+  key: z.string(),
+  /** tên khối, vd 'Theo loại đơn' */
+  title: z.string(),
+  /** chữ dưới tổng ở giữa và sau số ở chú thích, vd 'đơn', 'lượt' */
+  unit: z.string(),
+  /** tên một phần, ghi ở "Khác (n …)", vd 'loại đơn', 'đơn vị' */
+  itemNoun: z.string(),
+  /** số phần nhiều nhất có màu riêng */
+  coloredCount: z.number().int().positive(),
+  /** các phần, nhiều trước */
+  items: z.array(StatDonutItemSchema),
+});
+export type StatDonutBlock = z.infer<typeof StatDonutBlockSchema>;
+
+/** Khối thanh ngang Theo tình trạng hạn (như Quản lí đơn). */
+export const StatDeadlineBlockSchema = z.object({
+  kind: z.literal('deadline'),
+  key: z.string(),
+  title: z.string(),
+  /** số đơn theo tình trạng hạn */
+  byDeadline: z.record(z.enum(DEADLINE_STATES), z.number().int().nonnegative()),
+});
+export type StatDeadlineBlock = z.infer<typeof StatDeadlineBlockSchema>;
+
+/** Một khối biểu đồ của tab. */
+export const StatBlockSchema = z.discriminatedUnion('kind', [StatDonutBlockSchema, StatDeadlineBlockSchema]);
+export type StatBlock = z.infer<typeof StatBlockSchema>;
+
+/** Body trả về từ GET /stats/tabs/:tab. */
+export const StatsTabResponseSchema = z.object({
+  cards: z.array(StatCardSchema),
+  blocks: z.array(StatBlockSchema),
+});
+export type StatsTabResponse = z.infer<typeof StatsTabResponseSchema>;
+
+/* ---------- Đường dẫn có tham số ---------- */
+
+/**
+ * Đường dẫn API của một tab.
+ * @param tab    tab theo năm học, vd 'scale'
+ * @param query  Bậc, Hình thức, Năm học
+ * @returns      vd '/stats/tabs/scale?level=DH&studyType=CQ&year=2025-2026'
+ */
+export function statsTabPath(tab: StatsYearTab, query: StatsQuery): string {
+  const search = new URLSearchParams({ level: query.level, studyType: query.studyType, year: query.year });
+  return `${STATS_ENDPOINTS.tab.replace(':tab', tab)}?${search.toString()}`;
+}
+
+/**
+ * Năm học liền trước.
+ * @param year  vd '2025-2026'
+ * @returns     vd '2024-2025'
+ */
+export function previousSchoolYear(year: string): string {
+  const startYear = Number(year.slice(0, 4));
+  return `${startYear - 1}-${startYear}`;
+}
+
+/**
+ * Năm học của một ngày: năm học tính từ 01/8 tới 31/7 năm sau.
+ * @param date  'YYYY-MM-DD…'
+ * @returns     vd ngày '2026-12-22' → '2026-2027'
+ */
+export function schoolYearOf(date: string): string {
+  const startYear = Number(date.slice(0, 4)) - (Number(date.slice(5, 7)) < 8 ? 1 : 0);
+  return `${startYear}-${startYear + 1}`;
+}
+
+/* ---------- Câu thông báo ---------- */
+
+export const STATS_MESSAGES = {
+  403: 'Bạn không có quyền xem Thống kê.',
+  404: 'Không có tab thống kê này.',
+  422: 'Bậc, Hình thức hoặc Năm học không đúng.',
+} as const;

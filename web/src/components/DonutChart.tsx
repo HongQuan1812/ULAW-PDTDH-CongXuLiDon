@@ -1,5 +1,5 @@
-/* Hình vành khuyên dùng chung: khung "Theo loại đơn" ở Quản lí đơn, câu Chọn một / Danh sách thả xuống ở thẻ Thống kê loại đơn.
-   Mỗi lát một màu biểu đồ (--chart-1 … --chart-5, 0 = xám "Khác"); lát từ 10% trở lên ghi phần trăm trên hình; tổng ở giữa.
+/* Hình vành khuyên dùng chung: RankedDonut (Quản lí đơn, trang Thống kê), câu Chọn một / Danh sách thả xuống ở thẻ Thống kê loại đơn.
+   Mỗi lát một màu biểu đồ (--chart-1 … --chart-7, 0 = xám "Khác"); lát từ 10% trở lên ghi phần trăm trên hình; tổng ở giữa.
    Chú thích do nơi dùng tự vẽ (ô màu lấy lớp từ sliceColorClass). */
 import styles from './DonutChart.module.css';
 
@@ -14,8 +14,8 @@ const SLICE_GAP = 0.6;
 /** Lát chiếm từ tỉ lệ này trở lên mới ghi phần trăm trên hình. */
 const SLICE_LABEL_MIN_SHARE = 0.1;
 
-/** Số màu biểu đồ; lát thứ 6 trở đi quay lại màu 1. */
-export const CHART_COLOR_COUNT = 5;
+/** Số màu biểu đồ; lát thứ 8 trở đi quay lại màu 1. */
+export const CHART_COLOR_COUNT = 7;
 
 /** Một lát của vành khuyên. */
 export interface DonutSlice {
@@ -25,7 +25,7 @@ export interface DonutSlice {
   count: number;
   /** Tỉ lệ trên tổng, 0..1 */
   share: number;
-  /** Thứ tự màu 1..5; 0 = xám (lát "Khác") */
+  /** Thứ tự màu 1..7; 0 = xám (lát "Khác") */
   colorIndex: number;
 }
 
@@ -41,7 +41,7 @@ export function percentText(share: number): string {
 
 /**
  * Lớp CSS tô màu biểu đồ cho ô màu ở chú thích (nền) và cho lát (nét).
- * @param colorIndex  thứ tự màu 1..5; 0 = xám
+ * @param colorIndex  thứ tự màu 1..7; 0 = xám
  * @returns           tên lớp
  */
 export function sliceColorClass(colorIndex: number): string {
@@ -134,7 +134,7 @@ export function DonutChart({ slices, total, unit, focusedKey, onHover, onClickSl
 
       {/* Tổng ở giữa */}
       <div className={styles.donutCenter}>
-        <b>{total}</b>
+        <b>{total.toLocaleString('vi-VN')}</b>
         <span>{unit}</span>
       </div>
     </div>

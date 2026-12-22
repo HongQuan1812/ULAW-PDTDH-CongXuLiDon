@@ -30,6 +30,7 @@ export type Permission = (typeof PERMISSIONS)[number];
 export const PAGES = [
   'profile', //    Trang thông tin (hồ sơ cá nhân, đơn của mình)
   'schoolSchedule', // Lịch học toàn trường: lịch mọi lớp học phần của một học kỳ, mọi vai trò
+  'stats', //      Thống kê: số liệu theo năm học (Người quản lí, Admin)
   'forms', //      Quản lí đơn (tất cả đơn)
   'formTypes', // Quản lí loại đơn
   'accounts', //   Quản lí tài khoản

@@ -1,0 +1,10 @@
+/* Chữ trong dòng chú thích biểu đồ dùng chung (RankedDonut, DeadlineBars): tên · số · phần trăm, và nền khi rê chuột / đang chọn */
+.row{width:100%;font:inherit;color:var(--fg);text-align:left;background:none;border:1px solid transparent;border-radius:8px;line-height:1.35;font-size:13px}
+button.row{cursor:pointer}
+button.row:hover,.row.focused{background:var(--hover)}
+.row.on{border-color:var(--accent);background:var(--accent-soft)}
+button.row:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+.name{min-width:0;overflow-wrap:anywhere}
+.off .name{color:var(--muted)}
+.count{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.percent{font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
