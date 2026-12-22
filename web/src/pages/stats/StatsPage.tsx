@@ -17,6 +17,7 @@ import { RankedDonut } from '../../components/RankedDonut';
 import { RefreshButton } from '../../components/RefreshButton';
 import { Tabs, tabButtonId, tabPanelId } from '../../components/Tabs';
 import { PAGE_LABEL } from '../../app/paths';
+import { GraduationPanel } from './GraduationPanel';
 import { StatCard } from './StatCard';
 import styles from './StatsPage.module.css';
 
@@ -166,16 +167,19 @@ export function StatsPage() {
                 ))}
               </select>
             </label>
-            <label className={styles.filter}>
-              <span>Năm học</span>
-              <select value={query.year} onChange={(event) => choose({ year: event.target.value })}>
-                {filters.years.map((year) => (
-                  <option key={year} value={year}>
-                    {year}
-                  </option>
-                ))}
-              </select>
-            </label>
+            {/* Tốt nghiệp theo năm nhập học, không chọn năm học */}
+            {tab !== 'graduation' && (
+              <label className={styles.filter}>
+                <span>Năm học</span>
+                <select value={query.year} onChange={(event) => choose({ year: event.target.value })}>
+                  {filters.years.map((year) => (
+                    <option key={year} value={year}>
+                      {year}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
           </div>
         )}
       </div>
@@ -188,12 +192,12 @@ export function StatsPage() {
         tabs={STATS_TABS.map((statsTab) => ({ id: statsTab, content: STATS_TAB_LABEL[statsTab] }))}
       />
 
-      {/* Nội dung tab; Tốt nghiệp (theo năm nhập học) làm ở bước sau */}
+      {/* Nội dung tab; Tốt nghiệp theo năm nhập học (chỉ Bậc, Hình thức) */}
       <div id={tabPanelId(TAB_ID_PREFIX)} role="tabpanel" aria-labelledby={tabButtonId(TAB_ID_PREFIX, tab)} className={styles.panel}>
         {!query ? (
           loadErrorMessage(filtersQuery) ? <LoadError message={loadErrorMessage(filtersQuery)!} /> : <p className={styles.muted}>Đang tải…</p>
         ) : tab === 'graduation' ? (
-          <p className={`${styles.frame} ${styles.muted}`}>Biểu đồ Tỉ lệ tốt nghiệp theo năm nhập học sẽ làm ở bước 4.</p>
+          <GraduationPanel query={{ level: query.level, studyType: query.studyType }} />
         ) : (
           <YearTabPanel key={tab} tab={tab} query={query} onSelectYear={(year) => choose({ year })} />
         )}

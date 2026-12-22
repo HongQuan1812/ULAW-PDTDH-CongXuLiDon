@@ -6,9 +6,13 @@ import {
   STATS_MESSAGES,
   STATS_YEAR_TABS,
   StatsFiltersResponseSchema,
+  StatsGraduationQuerySchema,
+  StatsGraduationResponseSchema,
   StatsQuerySchema,
   StatsTabResponseSchema,
   type StatsFiltersResponse,
+  type StatsGraduationQuery,
+  type StatsGraduationResponse,
   type StatsQuery,
   type StatsTabResponse,
   type StatsYearTab,
@@ -41,7 +45,7 @@ export class StatsController {
   /** @returns  các Bậc, Hình thức, Năm học để chọn, kèm lựa chọn mặc định */
   @Get(STATS_ENDPOINTS.filters)
   @ApiOkResponse({ schema: openApiSchemaOf(StatsFiltersResponseSchema) })
-  filters(): StatsFiltersResponse {
+  filters(): Promise<StatsFiltersResponse> {
     return this.statsService.findFilters();
   }
 
@@ -55,5 +59,16 @@ export class StatsController {
   @ApiOkResponse({ schema: openApiSchemaOf(StatsTabResponseSchema) })
   tab(@Param('tab') tab: string, @Query(new ZodValidationPipe(StatsQuerySchema, STATS_MESSAGES[422])) query: StatsQuery): Promise<StatsTabResponse> {
     return this.statsService.findTab(readYearTab(tab), query);
+  }
+
+  /**
+   * @param query  ?level=&studyType=
+   * @returns      tab Tốt nghiệp: các năm nhập học, mỗi khóa chia tốt nghiệp sau n năm, thôi học, chưa xác định
+   * @throws       422 tham số sai
+   */
+  @Get(STATS_ENDPOINTS.graduation)
+  @ApiOkResponse({ schema: openApiSchemaOf(StatsGraduationResponseSchema) })
+  graduation(@Query(new ZodValidationPipe(StatsGraduationQuerySchema, STATS_MESSAGES[422])) query: StatsGraduationQuery): Promise<StatsGraduationResponse> {
+    return this.statsService.findGraduation(query);
   }
 }

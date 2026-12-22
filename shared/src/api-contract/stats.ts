@@ -13,7 +13,13 @@ export const STATS_ENDPOINTS = {
   /** GET ?level=&studyType=&year= → StatsTabResponse: thẻ chỉ số và khối biểu đồ của một tab.
       401 · 403 thiếu quyền viewStats · 404 tab không có · 422 tham số sai · 503 database trường lỗi */
   tab: '/stats/tabs/:tab',
+  /** GET ?level=&studyType= → StatsGraduationResponse: tab Tốt nghiệp, mỗi năm nhập học một cột.
+      401 · 403 thiếu quyền viewStats · 422 tham số sai · 503 database trường lỗi */
+  graduation: '/stats/graduation',
 } as const;
+
+/** Máy chủ giữ số đọc từ database trường bao lâu (phút): trường sửa dữ liệu thì trễ tối đa chừng này mới thấy. */
+export const STATS_CACHE_MINUTES = 10;
 
 /** Thẻ chỉ số hiện số của năm đang chọn và chừng này năm (tính cả năm đang chọn). */
 export const STATS_HISTORY_YEARS = 5;
@@ -31,7 +37,7 @@ export const STATS_TAB_LABEL: Record<StatsTab, string> = {
   forms: 'Đơn từ',
 };
 
-/** Các tab gồm thẻ chỉ số, khối biểu đồ theo năm học (GET /stats/tabs/:tab). Tốt nghiệp theo năm nhập học nên có API riêng. */
+/** Các tab gồm thẻ chỉ số, khối biểu đồ theo năm học (GET /stats/tabs/:tab). Tốt nghiệp theo năm nhập học nên có API riêng (GET /stats/graduation). */
 export const STATS_YEAR_TABS = ['scale', 'learning', 'fees', 'forms'] as const satisfies readonly StatsTab[];
 export type StatsYearTab = (typeof STATS_YEAR_TABS)[number];
 
@@ -74,6 +80,10 @@ export const StatsQuerySchema = z.object({
   year: SchoolYearSchema,
 });
 export type StatsQuery = z.infer<typeof StatsQuerySchema>;
+
+/** Tham số của GET /stats/graduation: tab Tốt nghiệp theo năm nhập học nên không chọn năm học. */
+export const StatsGraduationQuerySchema = StatsQuerySchema.pick({ level: true, studyType: true });
+export type StatsGraduationQuery = z.infer<typeof StatsGraduationQuerySchema>;
 
 /** Cách ghi số của thẻ: đếm (1.234) · phần trăm (12,3%) · số thập phân (52,4) · số ngày (4,2 ngày). */
 export const STAT_FORMATS = ['count', 'percent', 'decimal', 'days'] as const;
@@ -150,6 +160,33 @@ export const StatsTabResponseSchema = z.object({
 });
 export type StatsTabResponse = z.infer<typeof StatsTabResponseSchema>;
 
+/** Các nhóm "tốt nghiệp sau mấy năm" của tab Tốt nghiệp: sau ≤3 năm, 4, 5, 6, 7+ năm (số năm tính cả năm nhập học). */
+export const GRADUATION_YEAR_GROUPS = [3, 4, 5, 6, 7] as const;
+
+/** Một năm nhập học của tab Tốt nghiệp: mỗi SV của khóa thuộc đúng một phần (tốt nghiệp sau n năm, thôi học, chưa xác định). */
+export const StatsCohortSchema = z.object({
+  /** năm nhập học, vd 2019 (khóa vào tháng 8/2019, năm học 2019-2020) */
+  enrollYear: z.number().int(),
+  /** số SV của khóa */
+  total: z.number().int().nonnegative(),
+  /** số SV tốt nghiệp theo nhóm năm, cùng thứ tự GRADUATION_YEAR_GROUPS */
+  graduatedAfter: z.array(z.number().int().nonnegative()).length(GRADUATION_YEAR_GROUPS.length),
+  /** chưa tốt nghiệp, đã thôi học, buộc thôi học hoặc chuyển trường */
+  dropped: z.number().int().nonnegative(),
+  /** chưa tốt nghiệp, không thôi học: đang học, hoặc đã tốt nghiệp mà trường chưa ghi */
+  undetermined: z.number().int().nonnegative(),
+});
+export type StatsCohort = z.infer<typeof StatsCohortSchema>;
+
+/** Body trả về từ GET /stats/graduation. */
+export const StatsGraduationResponseSchema = z.object({
+  /** các năm nhập học, cũ trước */
+  cohorts: z.array(StatsCohortSchema),
+  /** năm học đang học, để biết khóa nào chưa đủ số năm (vd khóa 2024 chưa thể tốt nghiệp sau 4 năm) */
+  currentYear: SchoolYearSchema,
+});
+export type StatsGraduationResponse = z.infer<typeof StatsGraduationResponseSchema>;
+
 /* ---------- Đường dẫn có tham số ---------- */
 
 /**
@@ -164,6 +201,16 @@ export function statsTabPath(tab: StatsYearTab, query: StatsQuery): string {
 }
 
 /**
+ * Đường dẫn API của tab Tốt nghiệp.
+ * @param query  Bậc, Hình thức
+ * @returns      vd '/stats/graduation?level=DH&studyType=CQ'
+ */
+export function statsGraduationPath(query: StatsGraduationQuery): string {
+  const search = new URLSearchParams({ level: query.level, studyType: query.studyType });
+  return `${STATS_ENDPOINTS.graduation}?${search.toString()}`;
+}
+
+/**
  * Năm học liền trước.
  * @param year  vd '2025-2026'
  * @returns     vd '2024-2025'
@@ -173,13 +220,16 @@ export function previousSchoolYear(year: string): string {
   return `${startYear - 1}-${startYear}`;
 }
 
+/** Tháng bắt đầu năm học (trường nhập học tháng 8). */
+export const SCHOOL_YEAR_START_MONTH = 8;
+
 /**
  * Năm học của một ngày: năm học tính từ 01/8 tới 31/7 năm sau.
  * @param date  'YYYY-MM-DD…'
  * @returns     vd ngày '2026-12-22' → '2026-2027'
  */
 export function schoolYearOf(date: string): string {
-  const startYear = Number(date.slice(0, 4)) - (Number(date.slice(5, 7)) < 8 ? 1 : 0);
+  const startYear = Number(date.slice(0, 4)) - (Number(date.slice(5, 7)) < SCHOOL_YEAR_START_MONTH ? 1 : 0);
   return `${startYear}-${startYear + 1}`;
 }
 
@@ -189,4 +239,6 @@ export const STATS_MESSAGES = {
   403: 'Bạn không có quyền xem Thống kê.',
   404: 'Không có tab thống kê này.',
   422: 'Bậc, Hình thức hoặc Năm học không đúng.',
+  /** không kết nối được database của trường (503) */
+  503: 'Chưa lấy được số liệu thống kê từ hệ thống của trường.',
 } as const;

@@ -1,0 +1,259 @@
+/* Thống kê từ database trường (tab Quy mô, Tốt nghiệp, bộ lọc): dựng các câu SELECT gom số cho MỌI Bậc, Hình thức một lần, chuyển dòng kết quả thành SchoolStatsData.
+   Chỉ đếm tổng (GROUP BY), không lấy thông tin cá nhân. Tên bảng, cột, mã trạng thái lấy từ school-database.json (mục THONG_KE, THONG_TIN_SINH_VIEN, DANG_KY_HOC_PHAN).
+   Năm ghi bằng năm bắt đầu của năm học (vd 2025 = 2025-2026). Phần này không kết nối database, nên test được không cần database trường. */
+import { SCHOOL_YEAR_START_MONTH, type SchoolStatsData, type SchoolStatsStudentGroup, type SchoolStatsYearCount, type StatsOption } from '@ulaw/shared';
+import schoolDatabase from './school-database.json';
+import { trimmedOrNull } from './school-schedule-query';
+import { quoted } from './school-students-query';
+
+const {
+  TRANG_THAI_HOC_TABLE: statusTable,
+  QUYET_DINH_TABLE: decisionTable,
+  SV_QUYET_DINH_TABLE: studentDecisionTable,
+  MA_TRANG_THAI: STATUS,
+  MA_LOAI_QD_TOT_NGHIEP: GRADUATION_DECISION_TYPE,
+  HOC_KY_DAU: FIRST_TERM,
+} = schoolDatabase.THONG_KE;
+const {
+  LOP_SINH_VIEN_TABLE: studentClassTable,
+  LOP_SV_TABLE: classTable,
+  KHOA_HOC_TABLE: courseTable,
+  BAC_DAO_TAO_TABLE: levelTable,
+  HINH_THUC_DAO_TAO_TABLE: studyTypeTable,
+} = schoolDatabase.THONG_TIN_SINH_VIEN;
+const { DANG_KY_TABLE: registrationTable, LOP_HP_TABLE: classSectionTable, HP_THEO_KY_TABLE: termSubjectTable } = schoolDatabase.DANG_KY_HOC_PHAN;
+
+/** Tên tham số trong các câu SELECT (gửi riêng, không nối vào câu). */
+export const STATS_PARAMETERS = {
+  /** năm học đang học, vd '2026-2027': trường tạo sẵn dòng trạng thái tới vài năm sau nên chỉ đọc tới năm này */
+  currentYear: 'currentYear',
+} as const;
+
+/**
+ * Tên cột có bí danh bảng, đã bọc ngoặc vuông.
+ * @param tableAlias  bí danh bảng, vd 'status'
+ * @param columnName  tên cột, vd 'YearStudy'
+ * @returns           vd 'status.[YearStudy]'
+ */
+const column = (tableAlias: string, columnName: string) => `${tableAlias}.${quoted(columnName)}`;
+
+/**
+ * Một mã của school-database.json viết thẳng vào câu SQL (chữ trong '…'), chỉ nhận chữ, số, gạch dưới.
+ * @param code  vd '6', 'HK01'
+ * @returns     vd "'6'"
+ */
+function codeLiteral(code: string): string {
+  if (!/^\w+$/.test(code)) throw new Error(`Mã không hợp lệ trong school-database.json: ${code}`);
+  return `'${code}'`;
+}
+
+/** Năm bắt đầu của năm học trong cột năm học dạng 'YYYY-YYYY'. */
+const startYearOf = (schoolYearColumn: string) => `CAST(LEFT(${schoolYearColumn}, 4) AS int)`;
+
+/**
+ * Khóa (Bậc, Hình thức, năm nhập học) của từng SV: qua lớp sinh hoạt → khóa học. Mỗi SV thuộc đúng một khóa (đã dò: không SV nào có hai khóa).
+ * @returns  các dòng FROM … JOIN, bí danh student (MSSV) và course (khóa)
+ */
+function studentCourseJoins(): string[] {
+  return [
+    `FROM ${quoted(studentClassTable.NAME)} AS student`,
+    `JOIN ${quoted(classTable.NAME)} AS class ON ${column('class', classTable.COLUMNS.MA_LOP_SV)} = ${column('student', studentClassTable.COLUMNS.MA_LOP_SV)}`,
+    `JOIN ${quoted(courseTable.NAME)} AS course ON ${column('course', courseTable.COLUMNS.MA_KHOA)} = ${column('class', classTable.COLUMNS.MA_KHOA)}`,
+  ];
+}
+
+/** Bậc, Hình thức của khóa, để GROUP BY. */
+const COURSE_LEVEL = column('course', courseTable.COLUMNS.MA_BAC);
+const COURSE_STUDY_TYPE = column('course', courseTable.COLUMNS.MA_HINH_THUC);
+
+/**
+ * NĂM TỐT NGHIỆP của SV, một chỗ duy nhất, dùng chung cho thẻ SV tốt nghiệp (Quy mô) và tab Tốt nghiệp:
+ * năm học của quyết định công nhận tốt nghiệp (ngày kí, năm học bắt đầu tháng 8); không có quyết định thì năm học có trạng thái Tốt nghiệp
+ * lần đầu, lùi 1 năm nếu lần đầu ở học kỳ đầu (trường ghi trạng thái từ học kỳ sau khi tốt nghiệp); không có cả hai thì NULL (chưa tốt nghiệp).
+ * @param decisionYear      biểu thức năm của quyết định (NULL khi không có)
+ * @param firstStatusTerm   biểu thức 'YYYY-YYYY|HKxx' của lần đầu có trạng thái Tốt nghiệp (NULL khi không có)
+ * @returns                 biểu thức năm tốt nghiệp
+ */
+export function graduationYearSql(decisionYear: string, firstStatusTerm: string): string {
+  const statusYear = `${startYearOf(firstStatusTerm)} - CASE WHEN SUBSTRING(${firstStatusTerm}, 11, 4) = ${codeLiteral(FIRST_TERM)} THEN 1 ELSE 0 END`;
+  return `COALESCE(${decisionYear}, ${statusYear})`;
+}
+
+/** Một dòng của câu nhóm SV. */
+export interface SchoolStudentGroupRow {
+  level: string | null;
+  studyType: string | null;
+  enrollYear: number | null;
+  graduatedYear: number | null;
+  droppedYear: number | null;
+  pausedYear: number | null;
+  count: number;
+}
+
+/**
+ * Dựng câu nhóm SV: đếm SV theo Bậc, Hình thức, năm nhập học, năm tốt nghiệp, năm lần đầu thôi học, năm lần đầu nghỉ học tạm thời.
+ * @returns  câu SELECT, cột đặt tên theo SchoolStudentGroupRow
+ */
+export function buildStudentGroupsQuery(): string {
+  const decisionSignDate = column('decision', decisionTable.COLUMNS.NGAY_KY);
+  const statusId = column('status', statusTable.COLUMNS.MA_TRANG_THAI);
+  const statusYear = column('status', statusTable.COLUMNS.NAM_HOC);
+  const statusTerm = column('status', statusTable.COLUMNS.HOC_KY);
+  const dropCodes = STATUS.THOI_HOC.map(codeLiteral).join(', ');
+  const graduationYear = graduationYearSql('decided.graduatedYear', 'statuses.firstGraduated');
+  const droppedYear = startYearOf('statuses.firstDropped');
+  const pausedYear = startYearOf('statuses.firstPaused');
+  return [
+    // Năm học của quyết định công nhận tốt nghiệp đầu tiên của từng SV
+    'WITH decided AS (',
+    `  SELECT ${column('studentDecision', studentDecisionTable.COLUMNS.MSSV)} AS studentId,`,
+    `    MIN(YEAR(${decisionSignDate}) - CASE WHEN MONTH(${decisionSignDate}) < ${SCHOOL_YEAR_START_MONTH} THEN 1 ELSE 0 END) AS graduatedYear`,
+    `  FROM ${quoted(studentDecisionTable.NAME)} AS studentDecision`,
+    `  JOIN ${quoted(decisionTable.NAME)} AS decision ON ${column('decision', decisionTable.COLUMNS.SO_QUYET_DINH)} = ${column('studentDecision', studentDecisionTable.COLUMNS.SO_QUYET_DINH)}`,
+    `  WHERE ${column('decision', decisionTable.COLUMNS.MA_LOAI)} = ${Number(GRADUATION_DECISION_TYPE)}`,
+    `  GROUP BY ${column('studentDecision', studentDecisionTable.COLUMNS.MSSV)}`,
+    '),',
+    // Lần đầu có từng trạng thái của từng SV (tốt nghiệp kèm học kỳ, để biết có lùi năm không)
+    'statuses AS (',
+    `  SELECT ${column('status', statusTable.COLUMNS.MSSV)} AS studentId,`,
+    `    MIN(CASE WHEN ${statusId} = ${codeLiteral(STATUS.TOT_NGHIEP)} THEN ${statusYear} + '|' + ${statusTerm} END) AS firstGraduated,`,
+    `    MIN(CASE WHEN ${statusId} IN (${dropCodes}) THEN ${statusYear} END) AS firstDropped,`,
+    `    MIN(CASE WHEN ${statusId} = ${codeLiteral(STATUS.NGHI_HOC_TAM_THOI)} THEN ${statusYear} END) AS firstPaused`,
+    `  FROM ${quoted(statusTable.NAME)} AS status`,
+    `  WHERE ${statusId} IN (${codeLiteral(STATUS.TOT_NGHIEP)}, ${dropCodes}, ${codeLiteral(STATUS.NGHI_HOC_TAM_THOI)}) AND ${statusYear} <= @${STATS_PARAMETERS.currentYear}`,
+    `  GROUP BY ${column('status', statusTable.COLUMNS.MSSV)}`,
+    ')',
+    // Đếm SV theo khóa và các năm trên
+    'SELECT',
+    `  ${COURSE_LEVEL} AS level, ${COURSE_STUDY_TYPE} AS studyType, ${column('course', courseTable.COLUMNS.NAM_NHAP_HOC)} AS enrollYear,`,
+    `  ${graduationYear} AS graduatedYear, ${droppedYear} AS droppedYear, ${pausedYear} AS pausedYear, COUNT(*) AS count`,
+    ...studentCourseJoins(),
+    `LEFT JOIN decided ON decided.studentId = ${column('student', studentClassTable.COLUMNS.MSSV)}`,
+    `LEFT JOIN statuses ON statuses.studentId = ${column('student', studentClassTable.COLUMNS.MSSV)}`,
+    `GROUP BY ${COURSE_LEVEL}, ${COURSE_STUDY_TYPE}, ${column('course', courseTable.COLUMNS.NAM_NHAP_HOC)}, ${graduationYear}, ${droppedYear}, ${pausedYear}`,
+  ].join('\n');
+}
+
+/** Một dòng của câu đếm SV theo năm học. */
+export interface SchoolYearCountRow {
+  level: string | null;
+  studyType: string | null;
+  year: number | null;
+  count: number;
+}
+
+/**
+ * Dựng câu đếm SV có trạng thái Còn học, theo Bậc, Hình thức, năm học.
+ * @returns  câu SELECT, cột đặt tên theo SchoolYearCountRow
+ */
+export function buildStudyingQuery(): string {
+  const statusYear = column('status', statusTable.COLUMNS.NAM_HOC);
+  return [
+    `SELECT ${COURSE_LEVEL} AS level, ${COURSE_STUDY_TYPE} AS studyType, ${startYearOf(statusYear)} AS year,`,
+    `  COUNT(DISTINCT ${column('student', studentClassTable.COLUMNS.MSSV)}) AS count`,
+    ...studentCourseJoins(),
+    `JOIN ${quoted(statusTable.NAME)} AS status ON ${column('status', statusTable.COLUMNS.MSSV)} = ${column('student', studentClassTable.COLUMNS.MSSV)}`,
+    `WHERE ${column('status', statusTable.COLUMNS.MA_TRANG_THAI)} = ${codeLiteral(STATUS.CON_HOC)} AND ${statusYear} <= @${STATS_PARAMETERS.currentYear}`,
+    `GROUP BY ${COURSE_LEVEL}, ${COURSE_STUDY_TYPE}, ${startYearOf(statusYear)}`,
+  ].join('\n');
+}
+
+/**
+ * Dựng câu đếm SV đăng ký ít nhất 1 lớp học phần, theo Bậc, Hình thức, năm học.
+ * @returns  câu SELECT, cột đặt tên theo SchoolYearCountRow
+ */
+export function buildRegisteredQuery(): string {
+  const termYear = column('termSubject', termSubjectTable.COLUMNS.NAM_HOC);
+  return [
+    `SELECT ${COURSE_LEVEL} AS level, ${COURSE_STUDY_TYPE} AS studyType, ${startYearOf(termYear)} AS year,`,
+    `  COUNT(DISTINCT ${column('student', studentClassTable.COLUMNS.MSSV)}) AS count`,
+    ...studentCourseJoins(),
+    `JOIN ${quoted(registrationTable.NAME)} AS registration ON ${column('registration', registrationTable.COLUMNS.MSSV)} = ${column('student', studentClassTable.COLUMNS.MSSV)}`,
+    `JOIN ${quoted(classSectionTable.NAME)} AS section ON ${column('section', classSectionTable.COLUMNS.MA_LOP_HP)} = ${column('registration', registrationTable.COLUMNS.MA_LOP_HP)}`,
+    `JOIN ${quoted(termSubjectTable.NAME)} AS termSubject ON ${column('termSubject', termSubjectTable.COLUMNS.MA_HP_THEO_KY)} = ${column('section', classSectionTable.COLUMNS.MA_HP_THEO_KY)}`,
+    `WHERE ${termYear} <= @${STATS_PARAMETERS.currentYear}`,
+    `GROUP BY ${COURSE_LEVEL}, ${COURSE_STUDY_TYPE}, ${startYearOf(termYear)}`,
+  ].join('\n');
+}
+
+/** Một dòng của câu danh mục Bậc / Hình thức. */
+export interface SchoolOptionRow {
+  id: string | null;
+  name: string | null;
+}
+
+/**
+ * Dựng câu danh mục Bậc đào tạo.
+ * @returns  câu SELECT, cột id, name
+ */
+export function buildLevelsQuery(): string {
+  return `SELECT ${quoted(levelTable.COLUMNS.MA_BAC)} AS id, ${quoted(levelTable.COLUMNS.TEN_BAC)} AS name FROM ${quoted(levelTable.NAME)}`;
+}
+
+/**
+ * Dựng câu danh mục Hình thức đào tạo.
+ * @returns  câu SELECT, cột id, name
+ */
+export function buildStudyTypesQuery(): string {
+  return `SELECT ${quoted(studyTypeTable.COLUMNS.MA_HINH_THUC)} AS id, ${quoted(studyTypeTable.COLUMNS.TEN_HINH_THUC)} AS name FROM ${quoted(studyTypeTable.NAME)}`;
+}
+
+/**
+ * Bỏ dòng danh mục thiếu mã, tên; theo tên.
+ * @param rows  dòng của câu danh mục
+ * @returns     các lựa chọn, theo tên tiếng Việt
+ */
+function toOptions(rows: readonly SchoolOptionRow[]): StatsOption[] {
+  return rows
+    .map((row) => ({ id: trimmedOrNull(row.id), name: trimmedOrNull(row.name) }))
+    .filter((option): option is StatsOption => option.id !== null && option.name !== null)
+    .sort((left, right) => left.name.localeCompare(right.name, 'vi'));
+}
+
+/**
+ * Bỏ khoảng trắng của Bậc, Hình thức; dòng thiếu thì null.
+ * @param row  dòng có level, studyType
+ * @returns    Bậc, Hình thức đã gọt, hoặc null
+ */
+function courseOf(row: { level: string | null; studyType: string | null }): { level: string; studyType: string } | null {
+  const level = trimmedOrNull(row.level);
+  const studyType = trimmedOrNull(row.studyType);
+  return level !== null && studyType !== null ? { level, studyType } : null;
+}
+
+/**
+ * Chuyển dòng các câu thành SchoolStatsData; bỏ dòng thiếu Bậc, Hình thức, năm.
+ * @param rows  dòng của các câu: levels, studyTypes, studentGroups, studying, registered
+ * @returns     số đã gom cho mọi Bậc, Hình thức
+ */
+export function toSchoolStatsData(rows: {
+  levels: readonly SchoolOptionRow[];
+  studyTypes: readonly SchoolOptionRow[];
+  studentGroups: readonly SchoolStudentGroupRow[];
+  studying: readonly SchoolYearCountRow[];
+  registered: readonly SchoolYearCountRow[];
+}): SchoolStatsData {
+  // Nhóm SV
+  const students: SchoolStatsStudentGroup[] = rows.studentGroups.flatMap((row) => {
+    const course = courseOf(row);
+    if (!course || row.enrollYear === null) return [];
+    return [
+      { ...course, enrollYear: row.enrollYear, graduatedYear: row.graduatedYear, droppedYear: row.droppedYear, pausedYear: row.pausedYear, count: row.count },
+    ];
+  });
+
+  // Số theo năm học
+  const toYearCounts = (yearRows: readonly SchoolYearCountRow[]): SchoolStatsYearCount[] =>
+    yearRows.flatMap((row) => {
+      const course = courseOf(row);
+      return course && row.year !== null ? [{ ...course, year: row.year, count: row.count }] : [];
+    });
+
+  return {
+    levels: toOptions(rows.levels),
+    studyTypes: toOptions(rows.studyTypes),
+    students,
+    studying: toYearCounts(rows.studying),
+    registered: toYearCounts(rows.registered),
+  };
+}

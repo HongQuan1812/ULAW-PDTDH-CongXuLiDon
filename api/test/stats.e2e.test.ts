@@ -1,12 +1,14 @@
-/* Test nhóm API Thống kê: quyền xem và tab Đơn từ (bản thật, tính từ đơn của dữ liệu mẫu). */
+/* Test nhóm API Thống kê: quyền xem, tab Đơn từ (bản thật, tính từ đơn của dữ liệu mẫu), tab Tốt nghiệp (bản giả dev-stats khi test). */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import {
   STATS_ENDPOINTS,
   STATS_MESSAGES,
+  StatsGraduationResponseSchema,
   StatsTabResponseSchema,
   schoolYearOf,
+  statsGraduationPath,
   statsTabPath,
   vietnamNow,
   type RoleId,
@@ -66,5 +68,21 @@ describe('stats', () => {
       const otherTab = (await request(server()).get(api(statsTabPath('forms', { level: 'CH', studyType: '', year: currentYear }))).set('Cookie', cookie).expect(200)).body;
       expect(otherTab).toEqual(tab);
     }
+  });
+
+  it('Tốt nghiệp: mỗi khóa cộng các phần bằng số SV; tham số sai 422; Người xử lí đơn 403', async () => {
+    const cookie = await loginAs('nguoiQuanLi');
+    const response = StatsGraduationResponseSchema.parse(
+      (await request(server()).get(api(statsGraduationPath({ level: 'DH', studyType: 'CQ' }))).set('Cookie', cookie).expect(200)).body,
+    );
+    expect(response.currentYear).toBe(currentYear);
+    expect(response.cohorts.length).toBeGreaterThan(0);
+    for (const cohort of response.cohorts) {
+      expect(cohort.graduatedAfter.reduce((sum, count) => sum + count, 0) + cohort.dropped + cohort.undetermined).toBe(cohort.total);
+    }
+
+    await request(server()).get(api(`${STATS_ENDPOINTS.graduation}?level=DH;&studyType=CQ`)).set('Cookie', cookie).expect(422);
+    const processorCookie = await loginAs('nguoiXuLiDon');
+    await request(server()).get(api(statsGraduationPath({ level: 'DH', studyType: '' }))).set('Cookie', processorCookie).expect(403);
   });
 });

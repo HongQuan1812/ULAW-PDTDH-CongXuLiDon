@@ -21,4 +21,5 @@ export * from './lists--query';
 export * from './calendar';
 export * from './periods';
 export * from './stats--forms';
+export * from './stats--school';
 export * from './vietnam-time';

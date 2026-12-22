@@ -1,6 +1,16 @@
 /* Hook gọi API Thống kê. */
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { ENDPOINTS, statsTabPath, type StatsFiltersResponse, type StatsQuery, type StatsTabResponse, type StatsYearTab } from '@ulaw/shared';
+import {
+  ENDPOINTS,
+  statsGraduationPath,
+  statsTabPath,
+  type StatsFiltersResponse,
+  type StatsGraduationQuery,
+  type StatsGraduationResponse,
+  type StatsQuery,
+  type StatsTabResponse,
+  type StatsYearTab,
+} from '@ulaw/shared';
 import { apiFetch } from './client';
 
 /**
@@ -25,6 +35,19 @@ export function useStatsTab(tab: StatsYearTab, query: StatsQuery | null) {
     queryKey: ['stats', 'tab', tab, query?.level, query?.studyType, query?.year],
     queryFn: () => apiFetch<StatsTabResponse>(statsTabPath(tab, query!)),
     enabled: query !== null,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/**
+ * Tab Tốt nghiệp: các năm nhập học của Bậc, Hình thức; đổi lựa chọn thì giữ số cũ trên màn hình tới khi có số mới.
+ * @param query  Bậc, Hình thức
+ * @returns      kết quả useQuery; data = { cohorts, currentYear }
+ */
+export function useStatsGraduation(query: StatsGraduationQuery) {
+  return useQuery({
+    queryKey: ['stats', 'graduation', query.level, query.studyType],
+    queryFn: () => apiFetch<StatsGraduationResponse>(statsGraduationPath(query)),
     placeholderData: keepPreviousData,
   });
 }

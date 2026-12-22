@@ -1,4 +1,4 @@
-/* Thông tin sinh viên, lịch học, lịch thi, điểm từ database trường (config/demo-apis.ts):
+/* Thông tin sinh viên, lịch học, lịch thi, điểm, số liệu Thống kê từ database trường (config/demo-apis.ts):
    bản giả dev-student-directory đọc bảng StudentInfo do seed điền, dev-student-schedule sinh lịch học, lịch thi, điểm từ mẫu (dev-schedule.ts, dev-exams.ts, dev-grades.ts)
    · bản thật đọc database trường theo email, lịch theo MSSV (school-database.service.ts). */
 import { Injectable } from '@nestjs/common';
@@ -7,6 +7,7 @@ import {
   GRADE_MESSAGES,
   SCHEDULE_MESSAGES,
   SCHOOL_SCHEDULE_MESSAGES,
+  STATS_MESSAGES,
   STUDENTS_MESSAGES,
   type ClassSession,
   type Exam,
@@ -14,6 +15,7 @@ import {
   type SchoolClass,
   type SchoolSession,
   type SchoolSessionsQuery,
+  type SchoolStatsData,
   type SchoolTerm,
   type SchoolTermsResponse,
   type StudentInfo,
@@ -197,6 +199,19 @@ export class StudentDirectoryService {
     /* JUST FOR DEMO: END */
 
     return this.schoolDatabase.findMonthSessions(query);
+  }
+
+  /**
+   * Lấy số đã gom cho trang Thống kê (Quy mô, Tốt nghiệp, bộ lọc), mọi Bậc, Hình thức. Chỉ có bản thật: bản giả của Thống kê (dev-stats) ở stats/.
+   * @param currentYear  năm học đang học, vd '2026-2027'
+   * @returns            theo SchoolStatsData
+   * @throws             503 chưa cấu hình hoặc không đọc được database trường · 503 đã bấm Ngắt kết nối (bản giả)
+   */
+  findStatsData(currentYear: string): Promise<SchoolStatsData> {
+    /* JUST FOR DEMO: START · dev-school-database-switch: Ngắt kết nối thì báo lỗi. Bản thật: không có */
+    this.assertSwitchedOn(STATS_MESSAGES[503]);
+    /* JUST FOR DEMO: END */
+    return this.schoolDatabase.findStatsData(currentYear);
   }
 
   /**

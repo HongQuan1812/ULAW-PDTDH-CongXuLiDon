@@ -1,7 +1,10 @@
 /* JUST FOR DEMO: START · dev-stats: số liệu Thống kê giả, không đọc database trường hay đơn của cổng.
-   Bản thật: đọc database trường theo mục THONG_KE của school-database.json (plan.md, mục Thống kê, bước 4–6). Tab Đơn từ đã là bản thật (stats--forms).
+   Bản thật: đọc database trường theo mục THONG_KE của school-database.json (bộ lọc, Quy mô, Tốt nghiệp: stats--school; Học tập, Học phí: plan.md, mục Thống kê, bước 5, 6).
+   Tab Đơn từ luôn là bản thật (stats--forms).
    Số sinh ra theo Bậc, Hình thức, năm học (cùng tham số thì cùng số) để xem bố cục; tên Bậc, Hình thức là danh sách thật của trường. */
 import {
+  GRADUATION_YEAR_GROUPS,
+  SCALE_CARDS,
   STATS_HISTORY_YEARS,
   previousSchoolYear,
   schoolYearOf,
@@ -9,7 +12,10 @@ import {
   type StatBlock,
   type StatCard,
   type StatDonutItem,
+  type StatsCohort,
   type StatsFiltersResponse,
+  type StatsGraduationQuery,
+  type StatsGraduationResponse,
   type StatsQuery,
   type StatsTabResponse,
   type StatsYearTab,
@@ -31,6 +37,14 @@ const DEMO_STUDY_TYPES = [
 const FIRST_YEAR_START = 2019;
 const FIRST_FEE_YEAR_START = 2023;
 
+/** Số gốc (Đại học Chính quy) của các thẻ Quy mô. */
+const DEMO_SCALE_BASES: Record<(typeof SCALE_CARDS)[number]['key'], number> = { enrolled: 2900, studying: 24000, registered: 10500, dropped: 120, graduated: 1600, paused: 60 };
+
+/** Khóa nhập học sớm nhất của tab Tốt nghiệp giả; tỉ lệ tốt nghiệp sau ≤3, 4, 5, 6, 7+ năm và thôi học của một khóa đã học đủ lâu. */
+const FIRST_DEMO_COHORT = 2012;
+const DEMO_GRADUATION_SHARES = [0.01, 0.66, 0.12, 0.04, 0.02];
+const DEMO_DROPPED_SHARE = 0.05;
+
 /** Đơn vị phụ trách môn mẫu. */
 const DEMO_UNITS = [
   'Khoa Luật Dân sự', 'Khoa Luật Thương mại', 'Khoa Luật Hình sự', 'Khoa Luật Hành chính - Nhà nước', 'Khoa Luật Quốc tế', 'Khoa Quản trị',
@@ -51,7 +65,7 @@ function demoRandom(text: string): number {
  * @param query  Bậc, Hình thức
  * @returns      hệ số nhân vào số giả
  */
-function scaleOf(query: StatsQuery): number {
+function scaleOf(query: StatsGraduationQuery): number {
   const levelScale = query.level === 'DH' ? 1 : 0.06 + demoRandom(query.level) * 0.1;
   const studyTypeScale = query.studyType === '' ? 1.7 : query.studyType === 'CQ' ? 1 : 0.05 + demoRandom(query.studyType) * 0.25;
   return levelScale * studyTypeScale;
@@ -142,17 +156,8 @@ export function devStatsTab(tab: Exclude<StatsYearTab, 'forms'>, query: StatsQue
   const cards: StatCard[] = [];
   const blocks: StatBlock[] = [];
 
-  // Quy mô: sáu thẻ đếm sinh viên
-  if (tab === 'scale') {
-    cards.push(
-      demoCard(query, { key: 'enrolled', title: 'Sinh viên nhập học', note: 'Sinh viên khóa nhập học năm này', format: 'count' }, 2900),
-      demoCard(query, { key: 'studying', title: 'Sinh viên đang học', note: 'Sinh viên trường ghi là còn học; cao hơn số thật sự đi học (xem thẻ có đăng ký học phần)', format: 'count' }, 24000),
-      demoCard(query, { key: 'registered', title: 'Sinh viên có đăng ký học phần', note: 'Sinh viên đăng ký ít nhất 1 lớp học phần trong năm', format: 'count' }, 10500),
-      demoCard(query, { key: 'dropped', title: 'Sinh viên thôi học', note: 'Sinh viên thôi học, bị buộc thôi học hoặc chuyển trường trong năm này; mỗi người chỉ đếm ở năm bắt đầu', format: 'count' }, 120),
-      demoCard(query, { key: 'graduated', title: 'Sinh viên tốt nghiệp', note: 'Sinh viên được công nhận tốt nghiệp trong năm này', format: 'count' }, 1600),
-      demoCard(query, { key: 'paused', title: 'Sinh viên nghỉ học tạm thời', note: 'Sinh viên bắt đầu nghỉ học tạm thời trong năm này; năm sau còn nghỉ thì không đếm lại', format: 'count' }, 60),
-    );
-  }
+  // Quy mô: sáu thẻ đếm sinh viên (tên, cách tính như bản thật)
+  if (tab === 'scale') cards.push(...SCALE_CARDS.map((card) => demoCard(query, card, DEMO_SCALE_BASES[card.key])));
 
   // Học tập và đào tạo: ba thẻ tổng, hai vành khuyên theo đơn vị phụ trách
   if (tab === 'learning') {
@@ -177,5 +182,28 @@ export function devStatsTab(tab: Exclude<StatsYearTab, 'forms'>, query: StatsQue
   }
 
   return { cards, blocks };
+}
+/**
+ * Tab Tốt nghiệp giả: mỗi khóa từ FIRST_DEMO_COHORT tới năm học đang học; khóa chưa học đủ số năm thì phần đó vào Chưa xác định.
+ * @param query  Bậc, Hình thức
+ * @param today  'YYYY-MM-DD' giờ Việt Nam
+ * @returns      các khóa cũ trước, năm học đang học
+ */
+export function devStatsGraduation(query: StatsGraduationQuery, today: string): StatsGraduationResponse {
+  const currentYear = schoolYearOf(today);
+  const currentStartYear = Number(currentYear.slice(0, 4));
+  const cohorts: StatsCohort[] = [];
+  for (let enrollYear = FIRST_DEMO_COHORT; enrollYear <= currentStartYear; enrollYear++) {
+    // Số SV của khóa dao động ±15% quanh 2.000 × hệ số Bậc, Hình thức
+    const total = Math.round(2000 * scaleOf(query) * (0.85 + demoRandom(`cohort|${query.level}|${query.studyType}|${enrollYear}`) * 0.3));
+
+    // Phần tốt nghiệp chỉ có khi khóa đã học đủ số năm; thôi học tăng dần trong 4 năm đầu
+    const yearsSoFar = currentStartYear - enrollYear + 1;
+    const graduatedAfter = GRADUATION_YEAR_GROUPS.map((years, i) => (yearsSoFar > years ? Math.round(total * DEMO_GRADUATION_SHARES[i]!) : 0));
+    const dropped = Math.round(total * DEMO_DROPPED_SHARE * Math.min(1, yearsSoFar / 4));
+    const undetermined = total - dropped - graduatedAfter.reduce((sum, count) => sum + count, 0);
+    cohorts.push({ enrollYear, total, graduatedAfter, dropped, undetermined });
+  }
+  return { cohorts, currentYear };
 }
 /* JUST FOR DEMO: END */

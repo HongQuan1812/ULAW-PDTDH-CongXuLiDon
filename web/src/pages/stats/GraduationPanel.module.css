@@ -1,0 +1,56 @@
+/* Tab Tốt nghiệp (GraduationPanel.tsx): khối duy nhất của tab nên không có khung */
+.panel{display:grid;gap:14px;min-width:0}
+.muted{margin:0;color:var(--muted)}
+.head{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap}
+.title{margin:0;font-size:15px;font-weight:600}
+.note{margin:0;font-size:12.5px;line-height:1.45;color:var(--muted)}
+
+/* ---------- màu các phần (tokens.css --grad-*) ---------- */
+.grad1{background:var(--grad-1)}
+.grad2{background:var(--grad-2)}
+.grad3{background:var(--grad-3)}
+.grad4{background:var(--grad-4)}
+.grad5{background:var(--grad-5)}
+.dropped{background:var(--grad-dropped)}
+.undetermined{background:repeating-linear-gradient(135deg,var(--grad-unknown) 0 3px,var(--grad-unknown-line) 3px 4.5px)}
+
+/* ---------- chú thích ---------- */
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin:0;padding:0;list-style:none;font-size:12.5px;color:var(--muted)}
+.legend li{display:flex;align-items:center;gap:6px}
+.swatch{width:10px;height:10px;border-radius:3px;flex:none}
+
+/* ---------- biểu đồ: trục đứng yên bên trái, khung cuộn ngang bên phải; cột 40px cách 8px (GraduationPanel.tsx COLUMN_WIDTH, COLUMN_GAP) ---------- */
+.chart{--plot:240px;position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:8px;min-width:0}
+.axis{position:relative;height:var(--plot);min-width:56px}
+.tick{position:absolute;right:0;transform:translateY(-50%);font-size:11px;line-height:1;color:var(--faint);font-variant-numeric:tabular-nums;white-space:nowrap}
+.scroller{overflow-x:auto;overflow-y:hidden;padding-bottom:4px;scrollbar-width:thin}
+/* hàng cột: ít cột thì dồn sang phải */
+.columns{position:relative;height:var(--plot);margin-left:auto;display:flex;align-items:flex-end;gap:8px}
+.gridLine{position:absolute;left:0;right:0;height:1px;background:var(--line);pointer-events:none}
+.column{position:relative;flex:0 0 40px;height:100%;display:flex;align-items:flex-end;border-radius:4px 4px 0 0;cursor:default;outline:none}
+.column:focus-visible{box-shadow:0 0 0 2px var(--focus)}
+/* cột chồng: các phần cách nhau 2px màu nền, đầu cột bo 4px */
+.bar{width:100%;min-height:2px;display:flex;flex-direction:column;border-radius:4px 4px 0 0;overflow:hidden;transition:height .35s ease}
+.bar>span{flex-basis:0;min-height:1px}
+.columnHovered .bar{box-shadow:0 0 0 2px var(--surface),0 0 0 3px var(--line-2)}
+.labels{margin-left:auto;display:flex;gap:8px;padding-top:6px;font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.labels span{flex:0 0 40px;text-align:center}
+
+/* chữ nổi cạnh cột đang rê / chạm */
+.tooltip{position:absolute;top:0;z-index:2;display:grid;gap:4px;padding:8px 12px;min-width:220px;white-space:nowrap;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);font-size:12.5px;color:var(--muted);pointer-events:none}
+.tooltip>b{color:var(--fg);font-weight:600}
+.tooltipRow{display:grid;grid-template-columns:10px 1fr auto 40px;align-items:center;gap:8px}
+.tooltipCount{font-variant-numeric:tabular-nums}
+.tooltipPercent{text-align:right;color:var(--fg);font-weight:600;font-variant-numeric:tabular-nums}
+
+@media (prefers-reduced-motion:reduce){.bar{transition:none}}
+
+/* ---------- bảng: cuộn ngang khi hẹp, cột năm đứng yên ---------- */
+.tableBox{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r);background:var(--surface)}
+.table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+.table th,.table td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+.table thead th{font-size:12.5px;font-weight:600;color:var(--muted);background:var(--surface-2)}
+.table th:first-child{position:sticky;left:0;text-align:left;background:var(--surface)}
+.table thead th:first-child{background:var(--surface-2)}
+.table tbody tr:last-child>*{border-bottom:0}
+.table tbody th{font-weight:600}
