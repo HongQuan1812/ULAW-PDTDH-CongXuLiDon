@@ -31,9 +31,9 @@ Mỗi bước xong thì báo cậu xem, cậu cho phép mới làm bước sau, 
 
 | # | Bước | Gồm | |
 |---|---|---|---|
-| 1 | Vai trò Người quản lí | `ROLES` (`shared/src/business-rules/accounts--permissions.ts`): vai trò mới = quyền Người xử lí đơn + quyền xem Thống kê · API kiểm quyền · Quản lí tài khoản chọn được vai trò mới · test | |
-| 2 | Khung trang | `shared/src/api-contract/stats.ts` · mục menu · bộ lọc · tab · thẻ chỉ số (`StatCard`) · lưới lấp ô trống · `DonutChart` thêm tham số số phần có màu, màu 6, 7 · `pages/stats/` · API bản giả `dev-stats` · 390 / 360 / desktop · cậu xem trước khi nối dữ liệu thật | |
-| 3 | Đơn từ | API thật từ dữ liệu cổng · test | |
+| 1 | Vai trò Người quản lí | `ROLES` (`shared/src/business-rules/accounts--permissions.ts`): vai trò mới = quyền Người xử lí đơn + quyền xem Thống kê · API kiểm quyền · Quản lí tài khoản chọn được vai trò mới · test || ✓ |
+| 2 | Khung trang | `shared/src/api-contract/stats.ts` · mục menu · bộ lọc · tab · thẻ chỉ số (`StatCard`) · lưới lấp ô trống · `DonutChart` thêm tham số số phần có màu, màu 6, 7 · `pages/stats/` · API bản giả `dev-stats` · 390 / 360 / desktop · cậu xem trước khi nối dữ liệu thật || ✓ |
+| 3 | Đơn từ | API thật từ dữ liệu cổng · test || ✓ |
 | 4 | Quy mô, Tốt nghiệp | đọc database trường theo mục `THONG_KE` · máy chủ giữ kết quả trong bộ nhớ như Lịch học toàn trường · test | |
 | 5 | Học tập và đào tạo | trang đầu, chi tiết đơn vị · test | |
 | 6 | Học phí | test | |

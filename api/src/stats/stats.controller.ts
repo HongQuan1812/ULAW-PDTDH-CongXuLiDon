@@ -53,7 +53,7 @@ export class StatsController {
    */
   @Get(STATS_ENDPOINTS.tab)
   @ApiOkResponse({ schema: openApiSchemaOf(StatsTabResponseSchema) })
-  tab(@Param('tab') tab: string, @Query(new ZodValidationPipe(StatsQuerySchema, STATS_MESSAGES[422])) query: StatsQuery): StatsTabResponse {
+  tab(@Param('tab') tab: string, @Query(new ZodValidationPipe(StatsQuerySchema, STATS_MESSAGES[422])) query: StatsQuery): Promise<StatsTabResponse> {
     return this.statsService.findTab(readYearTab(tab), query);
   }
 }

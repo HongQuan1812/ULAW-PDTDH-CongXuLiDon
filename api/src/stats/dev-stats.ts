@@ -1,5 +1,5 @@
 /* JUST FOR DEMO: START · dev-stats: số liệu Thống kê giả, không đọc database trường hay đơn của cổng.
-   Bản thật: đọc database trường theo mục THONG_KE của school-database.json, đơn từ dữ liệu cổng (plan.md, mục Thống kê, bước 3–6).
+   Bản thật: đọc database trường theo mục THONG_KE của school-database.json (plan.md, mục Thống kê, bước 4–6). Tab Đơn từ đã là bản thật (stats--forms).
    Số sinh ra theo Bậc, Hình thức, năm học (cùng tham số thì cùng số) để xem bố cục; tên Bậc, Hình thức là danh sách thật của trường. */
 import {
   STATS_HISTORY_YEARS,
@@ -27,21 +27,14 @@ const DEMO_STUDY_TYPES = [
   ['VBTX', 'Từ xa (VB)'], ['TC', 'Tại chức'], ['MR', 'Mở rộng'], ['HC', 'Hoàn chỉnh'], ['NH', 'Ngắn hạn'],
 ] as const;
 
-/** Năm học đầu tiên có số liệu; học phí chỉ có từ 2023-2024; cổng chạy từ 2024-2025. */
+/** Năm học đầu tiên có số liệu; học phí chỉ có từ 2023-2024. */
 const FIRST_YEAR_START = 2019;
 const FIRST_FEE_YEAR_START = 2023;
-const FIRST_PORTAL_YEAR_START = 2024;
 
 /** Đơn vị phụ trách môn mẫu. */
 const DEMO_UNITS = [
   'Khoa Luật Dân sự', 'Khoa Luật Thương mại', 'Khoa Luật Hình sự', 'Khoa Luật Hành chính - Nhà nước', 'Khoa Luật Quốc tế', 'Khoa Quản trị',
   'Khoa Ngoại ngữ pháp lý', 'Bộ môn Kỹ năng tư duy ngôn ngữ', 'Bộ môn Khoa học Mác - Lê-nin', 'Bộ môn Lí luận chung', 'Khoa Khoa học cơ bản', 'Phòng Đào tạo Đại học',
-] as const;
-
-/** Loại đơn mẫu. */
-const DEMO_FORM_TYPES = [
-  'Xin miễn, giảm học phí', 'Xin bảo lưu', 'Xin học lại, học cải thiện', 'Xin chuyển ngành', 'Xin cấp bảng điểm',
-  'Xin rút học phần', 'Xin thôi học', 'Xin chuyển trường', 'Xin xác nhận sinh viên', 'Xin hoãn thi',
 ] as const;
 
 /**
@@ -83,21 +76,19 @@ function historyYears(year: string, firstYearStart: number): string[] {
  * @param query   Bậc, Hình thức, năm học đang chọn
  * @param card    tên, cách tính, cách ghi số của thẻ
  * @param base    số gốc của Đại học Chính quy
- * @param options scaled: nhân theo hệ số Bậc, Hình thức (tỉ lệ thì không) · firstYearStart: năm có dữ liệu đầu tiên ·
- *                missingBefore: năm học bắt đầu trước năm này thì không có số (null)
+ * @param options scaled: nhân theo hệ số Bậc, Hình thức (tỉ lệ thì không) · firstYearStart: năm có dữ liệu đầu tiên
  * @returns       thẻ chỉ số
  */
 function demoCard(
   query: StatsQuery,
-  card: Pick<StatCard, 'key' | 'title' | 'note' | 'format' | 'missingText'>,
+  card: Pick<StatCard, 'key' | 'title' | 'note' | 'format'>,
   base: number,
-  options: { scaled?: boolean; firstYearStart?: number; missingBefore?: number } = {},
+  options: { scaled?: boolean; firstYearStart?: number } = {},
 ): StatCard {
-  const { scaled = true, firstYearStart = FIRST_YEAR_START, missingBefore } = options;
+  const { scaled = true, firstYearStart = FIRST_YEAR_START } = options;
   const factor = scaled ? scaleOf(query) : 1;
   const history = historyYears(query.year, firstYearStart).map((year) => {
     const startYear = Number(year.slice(0, 4));
-    if (missingBefore !== undefined && startYear < missingBefore) return { year, value: null };
     const drift = 1 + (startYear - 2022) * 0.04 + (demoRandom(`${card.key}|${query.level}|${query.studyType}|${year}`) - 0.5) * 0.3;
     const value = base * factor * drift;
     return { year, value: card.format === 'count' ? Math.round(value) : Math.round(value * 10) / 10 };
@@ -142,12 +133,12 @@ export function devStatsFilters(today: string = vietnamNow().slice(0, 10)): Stat
 }
 
 /**
- * Số liệu giả của một tab.
- * @param tab    tab theo năm học
+ * Số liệu giả của một tab (trừ Đơn từ).
+ * @param tab    tab theo năm học, trừ Đơn từ
  * @param query  Bậc, Hình thức, năm học
  * @returns      thẻ chỉ số và khối biểu đồ
  */
-export function devStatsTab(tab: StatsYearTab, query: StatsQuery): StatsTabResponse {
+export function devStatsTab(tab: Exclude<StatsYearTab, 'forms'>, query: StatsQuery): StatsTabResponse {
   const cards: StatCard[] = [];
   const blocks: StatBlock[] = [];
 
@@ -182,24 +173,6 @@ export function devStatsTab(tab: StatsYearTab, query: StatsQuery): StatsTabRespo
       demoCard(query, { key: 'debtors', title: 'Sinh viên còn nợ học phí', note: 'Sinh viên còn nợ học phí ít nhất 1 lớp học phần của năm này; trường có số từ năm 2023-2024', format: 'count' }, 540, {
         firstYearStart: FIRST_FEE_YEAR_START,
       }),
-    );
-  }
-
-  // Đơn từ: bốn thẻ, vành khuyên theo loại đơn, thanh theo tình trạng hạn; năm cổng chưa chạy thì không có số
-  if (tab === 'forms') {
-    // đơn không theo Bậc, Hình thức: mọi Bậc, Hình thức cùng một số
-    const formsQuery = { ...query, level: 'DH', studyType: 'CQ' };
-    const portal = { scaled: false, missingBefore: FIRST_PORTAL_YEAR_START };
-    const missingText = 'Cổng chưa chạy năm này';
-    cards.push(
-      demoCard(formsQuery, { key: 'total', title: 'Tổng số đơn', note: 'Đơn nộp trong năm học này', format: 'count', missingText }, 5200, portal),
-      demoCard(formsQuery, { key: 'avgDays', title: 'Thời gian xử lí trung bình', note: 'Từ lúc nộp đơn tới lúc đơn được duyệt hoặc từ chối', format: 'days', missingText }, 4.2, portal),
-      demoCard(formsQuery, { key: 'lateRate', title: 'Tỉ lệ đơn trễ hạn', note: 'Đơn duyệt, từ chối sau hạn xử lí, hoặc đã quá hạn mà chưa xong', format: 'percent', missingText }, 6.5, portal),
-      demoCard(formsQuery, { key: 'supplementRate', title: 'Tỉ lệ đơn phải bổ sung', note: 'Đơn từng bị yêu cầu sinh viên bổ sung', format: 'percent', missingText }, 12, portal),
-    );
-    blocks.push(
-      { kind: 'donut', key: 'types', title: 'Theo loại đơn', unit: 'đơn', itemNoun: 'loại đơn', coloredCount: 5, items: demoDonutItems(formsQuery, 'type', DEMO_FORM_TYPES, 5200) },
-      { kind: 'deadline', key: 'deadline', title: 'Theo tình trạng hạn', byDeadline: { onTrack: 140, dueSoon: 35, overdue: 12, doneOnTime: 4650, doneLate: 300, none: 60 } },
     );
   }
 
