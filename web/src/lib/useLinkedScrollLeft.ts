@@ -18,11 +18,35 @@ export function useLinkedScrollLeft(firstRef: RefObject<HTMLElement | null>, sec
     // vị trí mình vừa kéo mỗi khung tới
     const pulledTo = new Map<HTMLElement, number>();
 
+    // mỗi khung một điểm mốc vô hình 1px, nằm ngoài bố cục (absolute): đặt ở cuối thì kéo dài tầm trượt mà không làm co, giãn nội dung
+    const tails = [first, second].map((frame) => {
+      const tail = document.createElement('span');
+      tail.setAttribute('aria-hidden', 'true');
+      tail.style.cssText = 'position:absolute;top:0;width:1px;height:1px;pointer-events:none;visibility:hidden;display:none';
+      if (getComputedStyle(frame).position === 'static') frame.style.position = 'relative';
+      frame.appendChild(tail);
+      return tail;
+    });
+
+    // hai khung cùng tầm trượt: khung ngắn hơn (vd hàng thứ ngày, khi khối lịch mở ra thò quá mép lưới) đặt điểm mốc ở cuối,
+    // để khung kia trượt tới đâu thì nó theo tới đó, không kẹt lại gây lệch; tính lại mỗi lần trượt, hết thò thì cất điểm mốc
+    const equalizeRanges = () => {
+      tails.forEach((tail) => (tail.style.display = 'none'));
+      const naturalWidths = [first, second].map((frame) => frame.scrollWidth);
+      const widest = Math.max(...naturalWidths);
+      tails.forEach((tail, index) => {
+        if (widest - naturalWidths[index]! < 1) return;
+        tail.style.left = `${widest - 1}px`;
+        tail.style.display = '';
+      });
+    };
+
     // khung vừa trượt kéo khung kia theo; lệch dưới 1px (làm tròn) coi như cùng chỗ
     const follow = (from: HTMLElement, to: HTMLElement) => () => {
       const pulled = pulledTo.get(from);
       if (pulled !== undefined && Math.abs(from.scrollLeft - pulled) < 1) return;
       pulledTo.delete(from);
+      equalizeRanges();
       if (Math.abs(to.scrollLeft - from.scrollLeft) < 1) return;
       to.scrollLeft = from.scrollLeft;
       pulledTo.set(to, to.scrollLeft);
@@ -35,6 +59,7 @@ export function useLinkedScrollLeft(firstRef: RefObject<HTMLElement | null>, sec
     return () => {
       first.removeEventListener('scroll', firstMoved);
       second.removeEventListener('scroll', secondMoved);
+      tails.forEach((tail) => tail.remove());
     };
   }, [firstRef, secondRef, enabled]);
 }

@@ -22,6 +22,7 @@ import { PeriodNav, type Period } from '../../components/PeriodNav';
 import { StatTile } from '../../components/StatTile';
 import { FLASH_CLASS, flash, useFlashing } from '../../lib/flash';
 import { useWeekZoom, type WeekZoom } from './useWeekZoom';
+import { useRevealExpanded } from './useRevealExpanded';
 import { subjectTermKey, type SubjectColorOf } from './subjectColors';
 import styles from './ScheduleCalendar.module.css';
 
@@ -420,6 +421,7 @@ export function ScheduleCalendar<Entry extends CalendarEntry>({
   const showOutlinedKey = !!outlined && shownSessions.some(outlined.of);
   const daySlots = period.view === 'week' ? weekDaySlots(range.from, shownSessions) : [];
   const weekZoom = useWeekZoom(period.view === 'week', weekLaneCounts(daySlots).reduce((sum, count) => sum + count, 0));
+  useRevealExpanded(weekZoom.scrollRef, period.view === 'week');
   const context: CalendarContext = {
     now: vietnamNow(),
     // khối trên lịch luôn là một mục của sessions
