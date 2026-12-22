@@ -1,4 +1,4 @@
-/* Test nhóm API Thống kê: quyền xem, tab Đơn từ (bản thật, tính từ đơn của dữ liệu mẫu), tab Tốt nghiệp (bản giả dev-stats khi test). */
+/* Test nhóm API Thống kê: quyền xem, tab Đơn từ (bản thật, tính từ đơn của dữ liệu mẫu), tab Tốt nghiệp, Học tập (bản giả dev-stats khi test). */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
@@ -9,6 +9,7 @@ import {
   StatsTabResponseSchema,
   schoolYearOf,
   statsGraduationPath,
+  statsLearningUnitPath,
   statsTabPath,
   vietnamNow,
   type RoleId,
@@ -84,5 +85,16 @@ describe('stats', () => {
     await request(server()).get(api(`${STATS_ENDPOINTS.graduation}?level=DH;&studyType=CQ`)).set('Cookie', cookie).expect(422);
     const processorCookie = await loginAs('nguoiXuLiDon');
     await request(server()).get(api(statsGraduationPath({ level: 'DH', studyType: '' }))).set('Cookie', processorCookie).expect(403);
+  });
+
+  it('Học tập: chi tiết đơn vị có bốn thẻ; mã đơn vị sai 422; Người xử lí đơn 403', async () => {
+    const cookie = await loginAs('nguoiQuanLi');
+    const query = { level: 'DH', studyType: 'CQ', year: currentYear };
+    const response = StatsTabResponseSchema.parse((await request(server()).get(api(statsLearningUnitPath('BM.TAPL', query))).set('Cookie', cookie).expect(200)).body);
+    expect(response.cards).toHaveLength(4);
+
+    await request(server()).get(api(statsLearningUnitPath('BM;TAPL', query))).set('Cookie', cookie).expect(422);
+    const processorCookie = await loginAs('nguoiXuLiDon');
+    await request(server()).get(api(statsLearningUnitPath('BMLDS', query))).set('Cookie', processorCookie).expect(403);
   });
 });

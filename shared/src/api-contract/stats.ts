@@ -16,6 +16,9 @@ export const STATS_ENDPOINTS = {
   /** GET ?level=&studyType= → StatsGraduationResponse: tab Tốt nghiệp, mỗi năm nhập học một cột.
       401 · 403 thiếu quyền viewStats · 422 tham số sai · 503 database trường lỗi */
   graduation: '/stats/graduation',
+  /** GET ?level=&studyType=&year= → StatsTabResponse: tab Học tập và đào tạo của một đơn vị phụ trách học phần (bấm đơn vị ở vành khuyên).
+      401 · 403 thiếu quyền viewStats · 422 tham số sai · 503 database trường lỗi */
+  learningUnit: '/stats/learning/units/:unit',
 } as const;
 
 /** Máy chủ giữ số đọc từ database trường bao lâu (phút): trường sửa dữ liệu thì trễ tối đa chừng này mới thấy. */
@@ -81,6 +84,9 @@ export const StatsQuerySchema = z.object({
 });
 export type StatsQuery = z.infer<typeof StatsQuerySchema>;
 
+/** Mã đơn vị phụ trách học phần (psc_Departments), vd 'BMLDS', '08.2', 'BM.TTHCM_LSDCSVN'. */
+export const StatsUnitIdSchema = z.string().regex(/^[\w.-]{1,40}$/, 'Đơn vị không đúng dạng.');
+
 /** Tham số của GET /stats/graduation: tab Tốt nghiệp theo năm nhập học nên không chọn năm học. */
 export const StatsGraduationQuerySchema = StatsQuerySchema.pick({ level: true, studyType: true });
 export type StatsGraduationQuery = z.infer<typeof StatsGraduationQuerySchema>;
@@ -134,6 +140,10 @@ export const StatDonutBlockSchema = z.object({
   itemNoun: z.string(),
   /** số phần nhiều nhất có màu riêng */
   coloredCount: z.number().int().positive(),
+  /** khóa các phần theo thứ tự màu, để cùng một phần cùng màu với khối khác (vd đơn vị ở vành Rớt theo màu ở vành Đăng ký); bỏ trống = theo số, nhiều trước */
+  colorKeys: z.array(z.string()).optional(),
+  /** bấm một phần thì mở chi tiết của phần đó (đơn vị phụ trách ở tab Học tập) */
+  opensUnit: z.boolean().optional(),
   /** các phần, nhiều trước */
   items: z.array(StatDonutItemSchema),
 });
@@ -211,6 +221,17 @@ export function statsGraduationPath(query: StatsGraduationQuery): string {
 }
 
 /**
+ * Đường dẫn API tab Học tập và đào tạo của một đơn vị phụ trách.
+ * @param unit   mã đơn vị, vd 'BMLDS'
+ * @param query  Bậc, Hình thức, Năm học
+ * @returns      vd '/stats/learning/units/BMLDS?level=DH&studyType=CQ&year=2025-2026'
+ */
+export function statsLearningUnitPath(unit: string, query: StatsQuery): string {
+  const search = new URLSearchParams({ level: query.level, studyType: query.studyType, year: query.year });
+  return `${STATS_ENDPOINTS.learningUnit.replace(':unit', encodeURIComponent(unit))}?${search.toString()}`;
+}
+
+/**
  * Năm học liền trước.
  * @param year  vd '2025-2026'
  * @returns     vd '2024-2025'
@@ -238,7 +259,7 @@ export function schoolYearOf(date: string): string {
 export const STATS_MESSAGES = {
   403: 'Bạn không có quyền xem Thống kê.',
   404: 'Không có tab thống kê này.',
-  422: 'Bậc, Hình thức hoặc Năm học không đúng.',
+  422: 'Bậc, Hình thức, Năm học hoặc đơn vị không đúng.',
   /** không kết nối được database của trường (503) */
   503: 'Chưa lấy được số liệu thống kê từ hệ thống của trường.',
 } as const;

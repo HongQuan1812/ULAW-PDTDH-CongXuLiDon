@@ -59,6 +59,10 @@
 .yearBarSelected{color:var(--fg);font-weight:600}
 .yearBarSelected .yearBarFill{background:var(--accent)}
 
+/* ---------- chi tiết một đơn vị (tab Học tập): nút Quay lại, tên đơn vị, lưới ---------- */
+.unitPanel{display:grid;gap:16px;min-width:0}
+.unitTitle{margin:0;font-size:18px;font-weight:600;line-height:1.3}
+
 /* ---------- khối biểu đồ ---------- */
 .block{display:grid;gap:14px;align-content:start}
 .blockTitle{margin:0;font-size:15px;font-weight:600}

@@ -2,19 +2,23 @@
    - Đơn từ: bản thật, tính từ đơn của cổng (shared/business-rules/stats--forms.ts).
    - Bộ lọc, Quy mô, Tốt nghiệp: bản thật, đọc database trường một lần cho mọi Bậc, Hình thức rồi giữ STATS_CACHE_MINUTES phút trong bộ nhớ backend,
      lọc theo lựa chọn bằng shared/business-rules/stats--school.ts.
-   - Học tập, Học phí: bản thật chưa làm (plan.md, mục Thống kê, bước 5, 6); chưa bật bản giả dev-stats thì báo 501. */
+   - Học tập: bản thật, đọc database trường như trên (số riêng, giữ cùng thời gian), tính bằng shared/business-rules/stats--learning.ts.
+   - Học phí: bản thật chưa làm (plan.md, mục Thống kê, bước 6); chưa bật bản giả dev-stats thì báo 501. */
 import { Injectable } from '@nestjs/common';
 import {
   STATS_CACHE_MINUTES,
   STATS_MESSAGES,
   formsStatsTab,
   graduationStats,
+  learningStatsTab,
+  learningUnitStatsTab,
   scaleStatsTab,
   schoolStatsFilters,
   schoolYearOf,
   toVietnamTime,
   vietnamNow,
   type FormType,
+  type SchoolLearningData,
   type SchoolStatsData,
   type StatsFiltersResponse,
   type StatsForm,
@@ -30,7 +34,7 @@ import { AppConfig } from '../config/app-config';
 import { realApiNotBuilt } from '../config/demo-apis';
 import { HolidaysService } from '../holidays/holidays.service';
 import { StudentDirectoryService } from '../student-directory/student-directory.service';
-import { devStatsFilters, devStatsGraduation, devStatsTab } from './dev-stats';
+import { devStatsFilters, devStatsGraduation, devStatsLearningUnit, devStatsTab } from './dev-stats';
 
 @Injectable()
 export class StatsService {
@@ -68,7 +72,7 @@ export class StatsService {
    * @param tab    tab theo năm học
    * @param query  Bậc, Hình thức, năm học (Đơn từ chỉ dùng năm học)
    * @returns      số liệu của tab
-   * @throws       501 bản thật chưa làm (Học tập, Học phí) · 503 không đọc được database trường
+   * @throws       501 bản thật chưa làm (Học phí) · 503 không đọc được database trường
    */
   async findTab(tab: StatsYearTab, query: StatsQuery): Promise<StatsTabResponse> {
     if (tab === 'forms') return this.findFormsTab(query.year);
@@ -76,7 +80,22 @@ export class StatsService {
     if (this.appConfig.usesDemoApi('dev-stats')) return devStatsTab(tab, query);
     /* JUST FOR DEMO: END */
     if (tab === 'scale') return scaleStatsTab(await this.schoolStatsData(vietnamNow().slice(0, 10)), query);
+    if (tab === 'learning') return learningStatsTab(await this.schoolLearningData(), query);
     throw realApiNotBuilt('dev-stats');
+  }
+
+  /**
+   * Tab Học tập và đào tạo của một đơn vị phụ trách học phần.
+   * @param unit   mã đơn vị
+   * @param query  Bậc, Hình thức, năm học
+   * @returns      bốn thẻ, vành khuyên Học phần được đăng ký nhiều nhất
+   * @throws       503 không đọc được database trường
+   */
+  async findLearningUnit(unit: string, query: StatsQuery): Promise<StatsTabResponse> {
+    /* JUST FOR DEMO: START · dev-stats: số liệu giả. Bản thật: database trường */
+    if (this.appConfig.usesDemoApi('dev-stats')) return devStatsLearningUnit(unit, query);
+    /* JUST FOR DEMO: END */
+    return learningUnitStatsTab(await this.schoolLearningData(), query, unit);
   }
 
   /**
@@ -105,6 +124,19 @@ export class StatsService {
     /* JUST FOR DEMO: END */
     const currentYear = schoolYearOf(today);
     return this.cache.get(`school:${currentYear}`, () => this.studentDirectory.findStatsData(currentYear));
+  }
+
+  /**
+   * Số đã gom từ database trường cho tab Học tập, mọi Bậc, Hình thức, đơn vị; giữ STATS_CACHE_MINUTES phút như schoolStatsData.
+   * @returns  theo SchoolLearningData
+   * @throws   503 không đọc được database trường
+   */
+  private schoolLearningData(): Promise<SchoolLearningData> {
+    /* JUST FOR DEMO: START · dev-school-database-switch: đã bấm Ngắt kết nối thì báo lỗi cả khi đang giữ kết quả. Bản thật: không có */
+    this.studentDirectory.assertSwitchedOn(STATS_MESSAGES[503]);
+    /* JUST FOR DEMO: END */
+    const currentYear = schoolYearOf(vietnamNow().slice(0, 10));
+    return this.cache.get(`learning:${currentYear}`, () => this.studentDirectory.findLearningData(currentYear));
   }
 
   /**

@@ -29,6 +29,8 @@ interface RankedDonutProps {
   itemNoun: string;
   /** số phần nhiều nhất (có số > 0) có màu riêng, tối đa CHART_COLOR_COUNT */
   coloredCount: number;
+  /** khóa các phần theo thứ tự màu (coloredCount khóa đầu có màu), để cùng phần cùng màu với một vành khuyên khác; bỏ trống = theo số, nhiều trước */
+  colorKeys?: readonly string[];
   /** phần đang chọn (vd đang lọc bảng); null = không */
   activeKey?: string | null;
   /** bấm một phần; bỏ trống = không bấm được */
@@ -45,15 +47,24 @@ interface RankedDonutProps {
  * @param total         mẫu số của phần trăm
  * @param itemNoun      tên một phần
  * @param coloredCount  số phần có màu riêng
+ * @param colorKeys     khóa theo thứ tự màu; null = theo số
  * @returns             slices: các lát theo thứ tự vẽ · otherItems: các phần nằm trong "Khác"
  */
-function buildSlices(items: readonly RankedDonutItem[], total: number, itemNoun: string, coloredCount: number) {
-  // Các phần nhiều nhất (có số) có màu riêng
+function buildSlices(items: readonly RankedDonutItem[], total: number, itemNoun: string, coloredCount: number, colorKeys: readonly string[] | null) {
+  // Phần có số và có màu: theo colorKeys (màu theo vị trí khóa), không có thì các phần nhiều nhất
   const shareOf = (count: number) => (total ? count / total : 0);
-  const coloredItems = items.filter((item) => item.count > 0).slice(0, coloredCount);
+  const countedItems = items.filter((item) => item.count > 0);
+  const colorOrder = colorKeys ? colorKeys.slice(0, coloredCount) : countedItems.slice(0, coloredCount).map((item) => item.key);
+  const coloredItems = countedItems.filter((item) => colorOrder.includes(item.key));
   const coloredKeys = new Set(coloredItems.map((item) => item.key));
   const otherItems = items.filter((item) => !coloredKeys.has(item.key));
-  const slices: DonutSlice[] = coloredItems.map((item, i) => ({ key: item.key, name: item.name, count: item.count, share: shareOf(item.count), colorIndex: i + 1 }));
+  const slices: DonutSlice[] = coloredItems.map((item) => ({
+    key: item.key,
+    name: item.name,
+    count: item.count,
+    share: shareOf(item.count),
+    colorIndex: colorOrder.indexOf(item.key) + 1,
+  }));
 
   // Còn lại gộp thành "Khác" (kể cả phần chưa có số, để vẫn bấm được)
   if (otherItems.length) {
@@ -68,10 +79,21 @@ function buildSlices(items: readonly RankedDonutItem[], total: number, itemNoun:
  * @param props  xem RankedDonutProps
  * @returns      hình (tổng ở giữa) và chú thích: màu, tên, số, phần trăm
  */
-export function RankedDonut({ items, total, unit, itemNoun, coloredCount, activeKey = null, onClickItem, clickTitle, className = '' }: RankedDonutProps) {
+export function RankedDonut({
+  items,
+  total,
+  unit,
+  itemNoun,
+  coloredCount,
+  colorKeys,
+  activeKey = null,
+  onClickItem,
+  clickTitle,
+  className = '',
+}: RankedDonutProps) {
   const [otherOpen, setOtherOpen] = useState(false);
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
-  const { slices, otherItems } = buildSlices(items, total, itemNoun, coloredCount);
+  const { slices, otherItems } = buildSlices(items, total, itemNoun, coloredCount, colorKeys ?? null);
   const itemByKey = new Map(items.map((item) => [item.key, item]));
 
   // Phần đang chọn nằm trong "Khác" thì mở sẵn danh sách và làm nổi lát "Khác"

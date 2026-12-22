@@ -7,6 +7,7 @@ import {
   STATS_HISTORY_YEARS,
   schoolYearOf,
   type StatCard,
+  type StatYearValue,
   type StatsCohort,
   type StatsFiltersResponse,
   type StatsGraduationQuery,
@@ -85,8 +86,25 @@ export type ScaleCardKey = (typeof SCALE_CARDS)[number]['key'];
  * @param startYear  vd 2025
  * @returns          vd '2025-2026'
  */
-function schoolYearText(startYear: number): string {
+export function schoolYearText(startYear: number): string {
   return `${startYear}-${startYear + 1}`;
+}
+
+/**
+ * Các cột năm của một thẻ: năm đang chọn và tối đa STATS_HISTORY_YEARS − 1 năm liền trước, không trước năm đầu tiên trường có số của thẻ.
+ * @param firstYear     năm bắt đầu của năm học đầu tiên có số (tính trên mọi Bậc, Hình thức); Infinity = chưa có số năm nào
+ * @param selectedYear  năm học đang chọn, vd '2025-2026'
+ * @param valueOf       số của một năm (năm bắt đầu); null = năm đó không có số liệu
+ * @returns             các năm cũ trước; năm đang chọn trước khi có số thì một cột không có số liệu
+ */
+export function yearHistory(firstYear: number, selectedYear: string, valueOf: (year: number) => number | null): StatYearValue[] {
+  const selectedStartYear = Number(selectedYear.slice(0, 4));
+  if (!(selectedStartYear >= firstYear)) return [{ year: selectedYear, value: null }];
+  const history: StatYearValue[] = [];
+  for (let year = Math.max(firstYear, selectedStartYear - STATS_HISTORY_YEARS + 1); year <= selectedStartYear; year++) {
+    history.push({ year: schoolYearText(year), value: valueOf(year) });
+  }
+  return history;
 }
 
 /**
@@ -95,7 +113,7 @@ function schoolYearText(startYear: number): string {
  * @param query  Bậc, Hình thức đang chọn ('' = mọi hình thức)
  * @returns      true nếu thuộc
  */
-function matchesFilter(group: { level: string; studyType: string }, query: StatsGraduationQuery): boolean {
+export function matchesFilter(group: { level: string; studyType: string }, query: StatsGraduationQuery): boolean {
   return group.level === query.level && (query.studyType === '' || group.studyType === query.studyType);
 }
 
@@ -136,13 +154,7 @@ function scaleCard(data: SchoolStatsData, card: (typeof SCALE_CARDS)[number], qu
   for (const point of points) if (matchesFilter(point, query)) countByYear.set(point.year, (countByYear.get(point.year) ?? 0) + point.count);
 
   // Các năm của thẻ, cũ trước; năm chưa có sự kiện nào của Bậc, Hình thức này là 0
-  const selectedYear = Number(query.year.slice(0, 4));
-  if (!(selectedYear >= firstYear)) return { ...card, history: [{ year: query.year, value: null }] };
-  const history = [];
-  for (let year = Math.max(firstYear, selectedYear - STATS_HISTORY_YEARS + 1); year <= selectedYear; year++) {
-    history.push({ year: schoolYearText(year), value: countByYear.get(year) ?? 0 });
-  }
-  return { ...card, history };
+  return { ...card, history: yearHistory(firstYear, query.year, (year) => countByYear.get(year) ?? 0) };
 }
 
 /**

@@ -1,9 +1,12 @@
 /* JUST FOR DEMO: START · dev-stats: số liệu Thống kê giả, không đọc database trường hay đơn của cổng.
-   Bản thật: đọc database trường theo mục THONG_KE của school-database.json (bộ lọc, Quy mô, Tốt nghiệp: stats--school; Học tập, Học phí: plan.md, mục Thống kê, bước 5, 6).
+   Bản thật: đọc database trường theo mục THONG_KE của school-database.json (bộ lọc, Quy mô, Tốt nghiệp: stats--school; Học tập: stats--learning; Học phí: plan.md, mục Thống kê, bước 6).
    Tab Đơn từ luôn là bản thật (stats--forms).
    Số sinh ra theo Bậc, Hình thức, năm học (cùng tham số thì cùng số) để xem bố cục; tên Bậc, Hình thức là danh sách thật của trường. */
 import {
   GRADUATION_YEAR_GROUPS,
+  LEARNING_CARDS,
+  LEARNING_DONUTS,
+  LEARNING_OVERVIEW_CARD_KEYS,
   SCALE_CARDS,
   STATS_HISTORY_YEARS,
   previousSchoolYear,
@@ -17,6 +20,7 @@ import {
   type StatsGraduationQuery,
   type StatsGraduationResponse,
   type StatsQuery,
+  type LearningCardKey,
   type StatsTabResponse,
   type StatsYearTab,
 } from '@ulaw/shared';
@@ -45,11 +49,15 @@ const FIRST_DEMO_COHORT = 2012;
 const DEMO_GRADUATION_SHARES = [0.01, 0.66, 0.12, 0.04, 0.02];
 const DEMO_DROPPED_SHARE = 0.05;
 
-/** Đơn vị phụ trách môn mẫu. */
+/** Đơn vị phụ trách học phần mẫu (mã, tên như psc_Departments). */
 const DEMO_UNITS = [
-  'Khoa Luật Dân sự', 'Khoa Luật Thương mại', 'Khoa Luật Hình sự', 'Khoa Luật Hành chính - Nhà nước', 'Khoa Luật Quốc tế', 'Khoa Quản trị',
-  'Khoa Ngoại ngữ pháp lý', 'Bộ môn Kỹ năng tư duy ngôn ngữ', 'Bộ môn Khoa học Mác - Lê-nin', 'Bộ môn Lí luận chung', 'Khoa Khoa học cơ bản', 'Phòng Đào tạo Đại học',
+  ['BMLDS', 'Bộ môn Luật Dân sự'], ['TM', 'Khoa Luật Thương mại'], ['BMLHS', 'Bộ môn Luật Hình sự'], ['HC', 'Khoa Luật Hành chính - Nhà nước'], ['QT', 'Khoa Luật Quốc tế'],
+  ['BMQT', 'Khoa Quản trị'], ['BM.TAPL', 'Bộ môn Tiếng Anh pháp lý'], ['BMVHKNNN', 'Bộ môn Kỹ năng tư duy ngôn ngữ'], ['BMLLCT', 'Bộ môn Khoa học Mác - Lê-nin'],
+  ['BMLLNNPL', 'Bộ môn Lý luận Nhà nước và Pháp luật'], ['CB', 'Khoa Khoa học cơ bản'], ['PDT', 'Phòng Đào tạo Đại học'],
 ] as const;
+
+/** Số gốc (Đại học Chính quy, mọi đơn vị) của các thẻ Học tập; tỉ lệ, sĩ số không nhân theo Bậc, Hình thức. */
+const DEMO_LEARNING_BASES: Record<LearningCardKey, number> = { openClasses: 3500, avgClassSize: 56, onlineRate: 3.6, failedStudentRate: 9 };
 
 /**
  * Số giả ổn định: cùng chữ thì cùng số.
@@ -90,20 +98,20 @@ function historyYears(year: string, firstYearStart: number): string[] {
  * @param query   Bậc, Hình thức, năm học đang chọn
  * @param card    tên, cách tính, cách ghi số của thẻ
  * @param base    số gốc của Đại học Chính quy
- * @param options scaled: nhân theo hệ số Bậc, Hình thức (tỉ lệ thì không) · firstYearStart: năm có dữ liệu đầu tiên
+ * @param options scaled: nhân theo hệ số Bậc, Hình thức (tỉ lệ thì không) · firstYearStart: năm có dữ liệu đầu tiên · seed: chữ để số khác thẻ cùng khóa (mặc định khóa thẻ)
  * @returns       thẻ chỉ số
  */
 function demoCard(
   query: StatsQuery,
   card: Pick<StatCard, 'key' | 'title' | 'note' | 'format'>,
   base: number,
-  options: { scaled?: boolean; firstYearStart?: number } = {},
+  options: { scaled?: boolean; firstYearStart?: number; seed?: string } = {},
 ): StatCard {
-  const { scaled = true, firstYearStart = FIRST_YEAR_START } = options;
+  const { scaled = true, firstYearStart = FIRST_YEAR_START, seed = card.key } = options;
   const factor = scaled ? scaleOf(query) : 1;
   const history = historyYears(query.year, firstYearStart).map((year) => {
     const startYear = Number(year.slice(0, 4));
-    const drift = 1 + (startYear - 2022) * 0.04 + (demoRandom(`${card.key}|${query.level}|${query.studyType}|${year}`) - 0.5) * 0.3;
+    const drift = 1 + (startYear - 2022) * 0.04 + (demoRandom(`${seed}|${query.level}|${query.studyType}|${year}`) - 0.5) * 0.3;
     const value = base * factor * drift;
     return { year, value: card.format === 'count' ? Math.round(value) : Math.round(value * 10) / 10 };
   });
@@ -114,17 +122,33 @@ function demoCard(
  * Các phần của vành khuyên giả, nhiều trước.
  * @param query  Bậc, Hình thức, năm học
  * @param key    khóa khối
- * @param names  tên các phần
+ * @param parts  [khóa, tên] các phần
  * @param total  tổng gốc của Đại học Chính quy
  * @returns      các phần
  */
-function demoDonutItems(query: StatsQuery, key: string, names: readonly string[], total: number): StatDonutItem[] {
-  const weights = names.map((name, i) => (names.length - i) * (0.6 + demoRandom(`${key}|${name}|${query.year}`)));
+function demoDonutItems(query: StatsQuery, key: string, parts: readonly (readonly [string, string])[], total: number): StatDonutItem[] {
+  const weights = parts.map(([, name], i) => (parts.length - i) * (0.6 + demoRandom(`${key}|${name}|${query.year}`)));
   const weightSum = weights.reduce((sum, weight) => sum + weight, 0);
   const scaledTotal = total * scaleOf(query);
-  return names
-    .map((name, i) => ({ key: `${key}-${i}`, name, count: Math.round((scaledTotal * weights[i]!) / weightSum) }))
+  return parts
+    .map(([partKey, name], i) => ({ key: partKey, name, count: Math.round((scaledTotal * weights[i]!) / weightSum) }))
     .sort((left, right) => right.count - left.count);
+}
+
+/**
+ * Các thẻ Học tập giả (tên, cách tính như bản thật).
+ * @param query  Bậc, Hình thức, năm học
+ * @param keys   các thẻ cần
+ * @param share  phần của đơn vị trong số đếm (mọi đơn vị = 1)
+ * @param unit   mã đơn vị, để số mỗi đơn vị một khác ('' = mọi đơn vị)
+ * @returns      các thẻ
+ */
+function demoLearningCards(query: StatsQuery, keys: readonly LearningCardKey[], share: number, unit: string): StatCard[] {
+  return keys.map((key) => {
+    const card = LEARNING_CARDS.find((learningCard) => learningCard.key === key)!;
+    const counted = key === 'openClasses';
+    return demoCard(query, card, DEMO_LEARNING_BASES[key] * (counted ? share : 1), { scaled: counted, seed: `${key}|${unit}` });
+  });
 }
 
 /**
@@ -159,16 +183,16 @@ export function devStatsTab(tab: Exclude<StatsYearTab, 'forms'>, query: StatsQue
   // Quy mô: sáu thẻ đếm sinh viên (tên, cách tính như bản thật)
   if (tab === 'scale') cards.push(...SCALE_CARDS.map((card) => demoCard(query, card, DEMO_SCALE_BASES[card.key])));
 
-  // Học tập và đào tạo: ba thẻ tổng, hai vành khuyên theo đơn vị phụ trách
+  // Học tập và đào tạo: ba thẻ mọi đơn vị, hai vành khuyên theo đơn vị phụ trách (vành Rớt tô màu theo vành Đăng ký, bấm mở đơn vị)
   if (tab === 'learning') {
-    cards.push(
-      demoCard(query, { key: 'openClasses', title: 'Học phần mở', note: 'Lớp học phần có sinh viên đăng ký', format: 'count' }, 3500),
-      demoCard(query, { key: 'avgClassSize', title: 'Sĩ số trung bình', note: 'Trung bình mỗi lớp học phần có bao nhiêu sinh viên đăng ký', format: 'decimal' }, 56, { scaled: false }),
-      demoCard(query, { key: 'onlineRate', title: 'Tỉ lệ buổi học trực tuyến', note: 'Phần trăm buổi học xếp ở phòng trực tuyến', format: 'percent' }, 3.6, { scaled: false }),
-    );
+    cards.push(...demoLearningCards(query, LEARNING_OVERVIEW_CARD_KEYS, 1, ''));
+    const registrationItems = demoDonutItems(query, 'reg', DEMO_UNITS, 196000);
     blocks.push(
-      { kind: 'donut', key: 'registrationsByUnit', title: 'Xu hướng chọn môn theo đơn vị phụ trách', unit: 'lượt', itemNoun: 'đơn vị', coloredCount: 7, items: demoDonutItems(query, 'reg', DEMO_UNITS, 196000) },
-      { kind: 'donut', key: 'failsByUnit', title: 'Rớt môn theo đơn vị phụ trách', unit: 'lượt', itemNoun: 'đơn vị', coloredCount: 7, items: demoDonutItems(query, 'fail', DEMO_UNITS, 5400) },
+      { kind: 'donut', key: 'registrationsByUnit', ...LEARNING_DONUTS.registrationsByUnit, coloredCount: 7, items: registrationItems, opensUnit: true },
+      {
+        kind: 'donut', key: 'failsByUnit', ...LEARNING_DONUTS.failsByUnit, coloredCount: 7, items: demoDonutItems(query, 'fail', DEMO_UNITS, 5400),
+        colorKeys: registrationItems.map((item) => item.key), opensUnit: true,
+      },
     );
   }
 
@@ -183,6 +207,23 @@ export function devStatsTab(tab: Exclude<StatsYearTab, 'forms'>, query: StatsQue
 
   return { cards, blocks };
 }
+
+/**
+ * Tab Học tập giả của một đơn vị: bốn thẻ, học phần được đăng ký nhiều nhất (tên học phần mẫu theo tên đơn vị).
+ * @param unit   mã đơn vị
+ * @param query  Bậc, Hình thức, năm học
+ * @returns      thẻ và một vành khuyên
+ */
+export function devStatsLearningUnit(unit: string, query: StatsQuery): StatsTabResponse {
+  const share = 0.04 + demoRandom(`unit|${unit}`) * 0.12;
+  const unitName = DEMO_UNITS.find(([id]) => id === unit)?.[1] ?? unit;
+  const subjects = Array.from({ length: 12 }, (_, i) => [`${unit}-${i}`, `Học phần ${i + 1} của ${unitName}`] as const);
+  return {
+    cards: demoLearningCards(query, LEARNING_CARDS.map((card) => card.key), share, unit),
+    blocks: [{ kind: 'donut', key: 'topSubjects', ...LEARNING_DONUTS.topSubjects, coloredCount: 7, items: demoDonutItems(query, `sub|${unit}`, subjects, 196000 * share) }],
+  };
+}
+
 /**
  * Tab Tốt nghiệp giả: mỗi khóa từ FIRST_DEMO_COHORT tới năm học đang học; khóa chưa học đủ số năm thì phần đó vào Chưa xác định.
  * @param query  Bậc, Hình thức

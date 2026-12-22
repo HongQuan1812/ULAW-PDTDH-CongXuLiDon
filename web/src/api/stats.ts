@@ -3,6 +3,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import {
   ENDPOINTS,
   statsGraduationPath,
+  statsLearningUnitPath,
   statsTabPath,
   type StatsFiltersResponse,
   type StatsGraduationQuery,
@@ -35,6 +36,20 @@ export function useStatsTab(tab: StatsYearTab, query: StatsQuery | null) {
     queryKey: ['stats', 'tab', tab, query?.level, query?.studyType, query?.year],
     queryFn: () => apiFetch<StatsTabResponse>(statsTabPath(tab, query!)),
     enabled: query !== null,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/**
+ * Tab Học tập và đào tạo của một đơn vị phụ trách học phần; đổi Bậc, Hình thức, Năm học thì giữ số cũ tới khi có số mới.
+ * @param unit   mã đơn vị
+ * @param query  Bậc, Hình thức, Năm học
+ * @returns      kết quả useQuery; data = { cards, blocks }
+ */
+export function useStatsLearningUnit(unit: string, query: StatsQuery) {
+  return useQuery({
+    queryKey: ['stats', 'learningUnit', unit, query.level, query.studyType, query.year],
+    queryFn: () => apiFetch<StatsTabResponse>(statsLearningUnitPath(unit, query)),
     placeholderData: keepPreviousData,
   });
 }

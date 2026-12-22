@@ -10,6 +10,7 @@ import {
   StatsGraduationResponseSchema,
   StatsQuerySchema,
   StatsTabResponseSchema,
+  StatsUnitIdSchema,
   type StatsFiltersResponse,
   type StatsGraduationQuery,
   type StatsGraduationResponse,
@@ -70,5 +71,20 @@ export class StatsController {
   @ApiOkResponse({ schema: openApiSchemaOf(StatsGraduationResponseSchema) })
   graduation(@Query(new ZodValidationPipe(StatsGraduationQuerySchema, STATS_MESSAGES[422])) query: StatsGraduationQuery): Promise<StatsGraduationResponse> {
     return this.statsService.findGraduation(query);
+  }
+
+  /**
+   * @param unit   mã đơn vị phụ trách học phần, vd 'BMLDS'
+   * @param query  ?level=&studyType=&year=
+   * @returns      tab Học tập và đào tạo của một đơn vị: thẻ chỉ số, học phần được đăng ký nhiều nhất
+   * @throws       422 tham số sai
+   */
+  @Get(STATS_ENDPOINTS.learningUnit)
+  @ApiOkResponse({ schema: openApiSchemaOf(StatsTabResponseSchema) })
+  learningUnit(
+    @Param('unit', new ZodValidationPipe(StatsUnitIdSchema, STATS_MESSAGES[422])) unit: string,
+    @Query(new ZodValidationPipe(StatsQuerySchema, STATS_MESSAGES[422])) query: StatsQuery,
+  ): Promise<StatsTabResponse> {
+    return this.statsService.findLearningUnit(unit, query);
   }
 }

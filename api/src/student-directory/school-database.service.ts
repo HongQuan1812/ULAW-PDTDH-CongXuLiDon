@@ -16,6 +16,7 @@ import {
   type SchoolDatabaseProblem,
   type SchoolSession,
   type SchoolSessionsQuery,
+  type SchoolLearningData,
   type SchoolStatsData,
   type SchoolTerm,
   type SchoolTermsResponse,
@@ -57,6 +58,16 @@ import {
   type SchoolStudentGroupRow,
   type SchoolYearCountRow,
 } from './school-stats-query';
+import {
+  buildLearningClassesQuery,
+  buildLearningGradesQuery,
+  buildLearningSubjectsQuery,
+  buildUnitsQuery,
+  toSchoolLearningData,
+  type SchoolLearningClassRow,
+  type SchoolLearningGradeRow,
+  type SchoolLearningSubjectRow,
+} from './school-learning-query';
 import { buildStudentsByEmailQuery, EMAIL_PARAMETER, SCHOOL_DATABASE_NAME, toStudentInfos, type SchoolStudentRow } from './school-students-query';
 
 /** Chờ kết nối / chờ trả kết quả tối đa bao lâu, để trang không treo khi database trường chậm. */
@@ -76,6 +87,12 @@ const STATS_QUERIES = {
   studentGroups: buildStudentGroupsQuery(),
   studying: buildStudyingQuery(),
   registered: buildRegisteredQuery(),
+};
+const LEARNING_QUERIES = {
+  units: buildUnitsQuery(),
+  classes: buildLearningClassesQuery(),
+  grades: buildLearningGradesQuery(),
+  subjects: buildLearningSubjectsQuery(),
 };
 
 /** Kết quả thử kết nối database trường. */
@@ -261,6 +278,25 @@ export class SchoolDatabaseService implements OnModuleDestroy {
         studying: studying.recordset,
         registered: registered.recordset,
       });
+    });
+  }
+
+  /**
+   * Đọc số đã gom cho tab Học tập và đào tạo của trang Thống kê, mọi Bậc, Hình thức, đơn vị (bốn câu chạy song song).
+   * @param currentYear  năm học đang học, vd '2026-2027': chỉ đọc đăng ký, điểm tới năm này
+   * @returns            theo SchoolLearningData
+   * @throws             503 chưa cấu hình SCHOOL_DB_HOST, hoặc database trường không tới được / lỗi
+   */
+  async findLearningData(currentYear: string): Promise<SchoolLearningData> {
+    return this.read(STATS_MESSAGES[503], async (pool) => {
+      const yearRequest = () => pool.request().input(STATS_PARAMETERS.currentYear, sql.VarChar(sql.MAX), currentYear);
+      const [units, classes, grades, subjects] = await Promise.all([
+        pool.request().query<SchoolOptionRow>(LEARNING_QUERIES.units),
+        yearRequest().query<SchoolLearningClassRow>(LEARNING_QUERIES.classes),
+        yearRequest().query<SchoolLearningGradeRow>(LEARNING_QUERIES.grades),
+        yearRequest().query<SchoolLearningSubjectRow>(LEARNING_QUERIES.subjects),
+      ]);
+      return toSchoolLearningData({ units: units.recordset, classes: classes.recordset, grades: grades.recordset, subjects: subjects.recordset });
     });
   }
 

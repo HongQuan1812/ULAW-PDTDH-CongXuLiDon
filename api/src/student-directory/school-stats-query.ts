@@ -35,26 +35,26 @@ export const STATS_PARAMETERS = {
  * @param columnName  tên cột, vd 'YearStudy'
  * @returns           vd 'status.[YearStudy]'
  */
-const column = (tableAlias: string, columnName: string) => `${tableAlias}.${quoted(columnName)}`;
+export const column = (tableAlias: string, columnName: string) => `${tableAlias}.${quoted(columnName)}`;
 
 /**
  * Một mã của school-database.json viết thẳng vào câu SQL (chữ trong '…'), chỉ nhận chữ, số, gạch dưới.
  * @param code  vd '6', 'HK01'
  * @returns     vd "'6'"
  */
-function codeLiteral(code: string): string {
+export function codeLiteral(code: string): string {
   if (!/^\w+$/.test(code)) throw new Error(`Mã không hợp lệ trong school-database.json: ${code}`);
   return `'${code}'`;
 }
 
 /** Năm bắt đầu của năm học trong cột năm học dạng 'YYYY-YYYY'. */
-const startYearOf = (schoolYearColumn: string) => `CAST(LEFT(${schoolYearColumn}, 4) AS int)`;
+export const startYearOf = (schoolYearColumn: string) => `CAST(LEFT(${schoolYearColumn}, 4) AS int)`;
 
 /**
  * Khóa (Bậc, Hình thức, năm nhập học) của từng SV: qua lớp sinh hoạt → khóa học. Mỗi SV thuộc đúng một khóa (đã dò: không SV nào có hai khóa).
  * @returns  các dòng FROM … JOIN, bí danh student (MSSV) và course (khóa)
  */
-function studentCourseJoins(): string[] {
+export function studentCourseJoins(): string[] {
   return [
     `FROM ${quoted(studentClassTable.NAME)} AS student`,
     `JOIN ${quoted(classTable.NAME)} AS class ON ${column('class', classTable.COLUMNS.MA_LOP_SV)} = ${column('student', studentClassTable.COLUMNS.MA_LOP_SV)}`,
@@ -62,9 +62,12 @@ function studentCourseJoins(): string[] {
   ];
 }
 
+/** MSSV (bí danh student của studentCourseJoins). */
+export const STUDENT_ID = column('student', studentClassTable.COLUMNS.MSSV);
+
 /** Bậc, Hình thức của khóa, để GROUP BY. */
-const COURSE_LEVEL = column('course', courseTable.COLUMNS.MA_BAC);
-const COURSE_STUDY_TYPE = column('course', courseTable.COLUMNS.MA_HINH_THUC);
+export const COURSE_LEVEL = column('course', courseTable.COLUMNS.MA_BAC);
+export const COURSE_STUDY_TYPE = column('course', courseTable.COLUMNS.MA_HINH_THUC);
 
 /**
  * NĂM TỐT NGHIỆP của SV, một chỗ duy nhất, dùng chung cho thẻ SV tốt nghiệp (Quy mô) và tab Tốt nghiệp:
@@ -128,8 +131,8 @@ export function buildStudentGroupsQuery(): string {
     `  ${COURSE_LEVEL} AS level, ${COURSE_STUDY_TYPE} AS studyType, ${column('course', courseTable.COLUMNS.NAM_NHAP_HOC)} AS enrollYear,`,
     `  ${graduationYear} AS graduatedYear, ${droppedYear} AS droppedYear, ${pausedYear} AS pausedYear, COUNT(*) AS count`,
     ...studentCourseJoins(),
-    `LEFT JOIN decided ON decided.studentId = ${column('student', studentClassTable.COLUMNS.MSSV)}`,
-    `LEFT JOIN statuses ON statuses.studentId = ${column('student', studentClassTable.COLUMNS.MSSV)}`,
+    `LEFT JOIN decided ON decided.studentId = ${STUDENT_ID}`,
+    `LEFT JOIN statuses ON statuses.studentId = ${STUDENT_ID}`,
     `GROUP BY ${COURSE_LEVEL}, ${COURSE_STUDY_TYPE}, ${column('course', courseTable.COLUMNS.NAM_NHAP_HOC)}, ${graduationYear}, ${droppedYear}, ${pausedYear}`,
   ].join('\n');
 }
@@ -150,9 +153,9 @@ export function buildStudyingQuery(): string {
   const statusYear = column('status', statusTable.COLUMNS.NAM_HOC);
   return [
     `SELECT ${COURSE_LEVEL} AS level, ${COURSE_STUDY_TYPE} AS studyType, ${startYearOf(statusYear)} AS year,`,
-    `  COUNT(DISTINCT ${column('student', studentClassTable.COLUMNS.MSSV)}) AS count`,
+    `  COUNT(DISTINCT ${STUDENT_ID}) AS count`,
     ...studentCourseJoins(),
-    `JOIN ${quoted(statusTable.NAME)} AS status ON ${column('status', statusTable.COLUMNS.MSSV)} = ${column('student', studentClassTable.COLUMNS.MSSV)}`,
+    `JOIN ${quoted(statusTable.NAME)} AS status ON ${column('status', statusTable.COLUMNS.MSSV)} = ${STUDENT_ID}`,
     `WHERE ${column('status', statusTable.COLUMNS.MA_TRANG_THAI)} = ${codeLiteral(STATUS.CON_HOC)} AND ${statusYear} <= @${STATS_PARAMETERS.currentYear}`,
     `GROUP BY ${COURSE_LEVEL}, ${COURSE_STUDY_TYPE}, ${startYearOf(statusYear)}`,
   ].join('\n');
@@ -166,9 +169,9 @@ export function buildRegisteredQuery(): string {
   const termYear = column('termSubject', termSubjectTable.COLUMNS.NAM_HOC);
   return [
     `SELECT ${COURSE_LEVEL} AS level, ${COURSE_STUDY_TYPE} AS studyType, ${startYearOf(termYear)} AS year,`,
-    `  COUNT(DISTINCT ${column('student', studentClassTable.COLUMNS.MSSV)}) AS count`,
+    `  COUNT(DISTINCT ${STUDENT_ID}) AS count`,
     ...studentCourseJoins(),
-    `JOIN ${quoted(registrationTable.NAME)} AS registration ON ${column('registration', registrationTable.COLUMNS.MSSV)} = ${column('student', studentClassTable.COLUMNS.MSSV)}`,
+    `JOIN ${quoted(registrationTable.NAME)} AS registration ON ${column('registration', registrationTable.COLUMNS.MSSV)} = ${STUDENT_ID}`,
     `JOIN ${quoted(classSectionTable.NAME)} AS section ON ${column('section', classSectionTable.COLUMNS.MA_LOP_HP)} = ${column('registration', registrationTable.COLUMNS.MA_LOP_HP)}`,
     `JOIN ${quoted(termSubjectTable.NAME)} AS termSubject ON ${column('termSubject', termSubjectTable.COLUMNS.MA_HP_THEO_KY)} = ${column('section', classSectionTable.COLUMNS.MA_HP_THEO_KY)}`,
     `WHERE ${termYear} <= @${STATS_PARAMETERS.currentYear}`,
@@ -203,7 +206,7 @@ export function buildStudyTypesQuery(): string {
  * @param rows  dòng của câu danh mục
  * @returns     các lựa chọn, theo tên tiếng Việt
  */
-function toOptions(rows: readonly SchoolOptionRow[]): StatsOption[] {
+export function toOptions(rows: readonly SchoolOptionRow[]): StatsOption[] {
   return rows
     .map((row) => ({ id: trimmedOrNull(row.id), name: trimmedOrNull(row.name) }))
     .filter((option): option is StatsOption => option.id !== null && option.name !== null)
@@ -215,7 +218,7 @@ function toOptions(rows: readonly SchoolOptionRow[]): StatsOption[] {
  * @param row  dòng có level, studyType
  * @returns    Bậc, Hình thức đã gọt, hoặc null
  */
-function courseOf(row: { level: string | null; studyType: string | null }): { level: string; studyType: string } | null {
+export function courseOf(row: { level: string | null; studyType: string | null }): { level: string; studyType: string } | null {
   const level = trimmedOrNull(row.level);
   const studyType = trimmedOrNull(row.studyType);
   return level !== null && studyType !== null ? { level, studyType } : null;
