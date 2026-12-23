@@ -4,7 +4,7 @@
    Chưa đăng nhập thì AppLayout đưa sang Đăng nhập, xong quay lại đúng link này. */
 import { Navigate, useParams } from 'react-router';
 import { useOpenSubmitLink } from '../../api/submit-links';
-import { newFormPath } from '../../app/paths';
+import { newFormPath, type NewFormState } from '../../app/paths';
 import { BackButton } from '../../components/BackButton';
 import { LoadError, loadErrorMessage } from '../../components/LoadError';
 import styles from './FormPage.module.css';
@@ -19,7 +19,7 @@ export function SubmitLinkPage() {
   const linkQuery = useOpenSubmitLink(code);
   const { backLabel, goBack } = useLeavePage();
 
-  if (linkQuery.data) return <Navigate to={newFormPath(linkQuery.data.formTypeId)} replace />;
+  if (linkQuery.data) return <Navigate to={newFormPath(linkQuery.data.formTypeId)} replace state={{ openedInApp: true } satisfies NewFormState} />;
   return (
     <div className={styles.page}>
       <BackButton label={backLabel} onClick={goBack} />

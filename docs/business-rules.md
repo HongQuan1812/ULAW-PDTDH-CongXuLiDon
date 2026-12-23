@@ -359,6 +359,7 @@ Luật tính hạn: `shared/src/business-rules/forms--deadlines.ts` (hàm thuầ
   - Mỗi loại đơn nhiều nhất một link. Chọn hạn **1 ngày · 7 ngày · 30 ngày · Không hết hạn** (tính từ lúc tạo) rồi bấm **Tạo link**; có link rồi thì **Tạo link mới** (link cũ thôi dùng) hoặc **Tắt link**. Tạo, tắt lưu ngay.
   - Bấm link là mở thẳng trang soạn đơn của loại đơn đó. Chưa đăng nhập thì đăng nhập; lần đầu thì bổ sung thông tin; xong quay lại đúng link.
   - Link hết hạn, bị tắt, hoặc loại đơn đã xóa thì báo "Link nộp đơn đã hết hạn hoặc bị tắt."
+  - Trang soạn đơn chỉ mở được qua link này hoặc bấm **Nộp đơn mới** trong app. Link kiểu cũ `<trang web>/#/nop-don/<mã loại đơn>` (dán thẳng vào trình duyệt) thì báo "Link này không còn dùng. Hãy xin link nộp đơn mới, hoặc chọn loại đơn ở trang Thông tin cá nhân."
   - Link chỉ dẫn tới trang soạn đơn: nộp được khi loại đơn có phiên bản Đang mở; đóng phiên bản thì báo "Loại đơn này không có hoặc đã ngừng nhận đơn."
 
 ## Lưu tất cả hoặc không lưu gì

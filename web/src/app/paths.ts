@@ -165,6 +165,23 @@ export function newFormForApplicantPath(userId: string, formTypeId: string): str
   return `${personProfilePath(userId)}${newFormPath(formTypeId)}`;
 }
 
+/** state gửi kèm khi mở trang nộp đơn từ trong app (hộp "Chọn loại đơn", trang mở link nộp đơn).
+    Mở thẳng đường dẫn /nop-don/<mã loại đơn> (link cũ dán vào trình duyệt) thì không có state này: trang báo link không còn dùng. */
+export interface NewFormState {
+  openedInApp: true;
+  /** tên trang trước (mở từ hộp Chọn loại đơn) */
+  previousPageLabel?: string;
+}
+
+/**
+ * Trang nộp đơn có được mở từ trong app không (không phải link cũ dán thẳng).
+ * @param locationState  location.state của React Router (giữ nguyên khi tải lại trang)
+ * @returns              true khi mở từ hộp Chọn loại đơn hoặc từ link nộp đơn
+ */
+export function isNewFormOpenedInApp(locationState: unknown): boolean {
+  return (locationState as Partial<NewFormState> | null)?.openedInApp === true;
+}
+
 /** Tên trang thông tin người khác, hiện trên nút "‹ Quay lại …" của trang mở từ đó. */
 export const PERSON_PROFILE_LABEL = 'Thông tin người nộp đơn';
 
