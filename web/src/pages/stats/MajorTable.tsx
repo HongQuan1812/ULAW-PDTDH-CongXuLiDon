@@ -1,18 +1,18 @@
 /* Bảng Theo ngành của tab Quy mô: mỗi ngành một dòng, số của năm đang chọn.
-   Cột: ngành · Sinh viên có đăng ký học phần (số chính và ▲▼ so với năm trước ở hai ô riêng để số thẳng hàng số, mũi tên thẳng hàng mũi tên;
+   Cột: ngành · Sinh viên có đăng ký học phần (số chính và câu so với năm trước như thẻ chỉ số, vd "▲ 6,8% so với năm trước", ở hai ô riêng, canh trái, mũi tên thẳng hàng mũi tên;
    màu tốt / xấu như thẻ chỉ số) · Sinh viên nhập học · Sinh viên tốt nghiệp. Hàng Tổng ở cuối, nền xanh nhạt.
    Chức năng từ lõi bảng (components/table): khung hẹp thì cuộn ngang, cột tên ngành đứng yên; bấm một dòng (hoặc Enter khi dòng đang chọn) thì mở chi tiết ngành. */
 import type { StatMajorRow, StatMajorTotal } from '@ulaw/shared';
 import { rowLinkProps } from '../../components/table/rowLink';
 import tableStyles from '../../components/table/table.module.css';
-import { CHANGE_ARROW, changeOf, changeTone, formatStatValue } from './StatCard';
+import { changeOf, changeSentence, changeTone, formatStatValue } from './StatCard';
 import styles from './StatsPage.module.css';
 import statsTableStyles from './StatsTable.module.css';
 
 /**
- * Hai ô SV có đăng ký học phần: số (canh phải) và so với năm trước (canh trái).
+ * Hai ô SV có đăng ký học phần: số và câu so với năm trước như thẻ chỉ số, canh trái.
  * @param row  dòng của một ngành hoặc hàng Tổng
- * @returns    hai <td>; không so được hoặc bằng năm trước thì ô sau trống
+ * @returns    hai <td>; năm trước không có SV có đăng ký thì ô sau trống
  */
 function RegisteredCells({ row }: { row: StatMajorTotal }) {
   const change = row.registeredPrevious != null ? changeOf(row.registered, row.registeredPrevious, 'count') : null;
@@ -20,12 +20,7 @@ function RegisteredCells({ row }: { row: StatMajorTotal }) {
     <>
       <td className={styles.majorValue}>{formatStatValue(row.registered, 'count')}</td>
       <td className={styles.majorChange}>
-        {change && change.direction !== 'same' && (
-          <span className={styles[`change_${changeTone(change.direction, 'higher')}`]} title={`${change.text} so với năm trước`}>
-            {CHANGE_ARROW[change.direction]}
-            {change.text}
-          </span>
-        )}
+        {change && <span className={styles[`change_${changeTone(change.direction, 'higher')}`]}>{changeSentence(change)}</span>}
       </td>
     </>
   );

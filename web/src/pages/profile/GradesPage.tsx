@@ -204,7 +204,7 @@ function TermGpaLabel({ gpa, scale }: { gpa: TermGpa | null; scale: GpaScale }) 
   );
 }
 
-/** Ô số của bảng điểm: canh phải theo lõi bảng (numeric), cột hẹp vừa chữ */
+/** Ô số của bảng điểm: theo lõi bảng (numeric), cột hẹp vừa chữ */
 const NUMBER_CELL = `${tableStyles.numeric} ${styles.number}`;
 
 /**

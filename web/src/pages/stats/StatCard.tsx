@@ -52,6 +52,15 @@ export function changeOf(current: number, previous: number, format: StatFormat):
 }
 
 /**
+ * Câu so với năm trước để hiện ra, dùng chung cho thẻ chỉ số và bảng Theo ngành.
+ * @param change  kết quả changeOf
+ * @returns       vd '▲ 5,2% so với năm trước' · 'Bằng năm trước'
+ */
+export function changeSentence(change: { direction: 'up' | 'down' | 'same'; text: string }): string {
+  return change.direction === 'same' ? 'Bằng năm trước' : `${CHANGE_ARROW[change.direction]}${change.text} so với năm trước`;
+}
+
+/**
  * Màu của câu so với năm trước: tăng / giảm là tốt hay xấu tùy thẻ.
  * @param direction  up / down / same
  * @param better     higher: tăng là tốt · lower: giảm là tốt · neither: không tốt không xấu
@@ -99,8 +108,7 @@ export function StatCard({ card, onSelectYear }: { card: StatCardData; onSelectY
         )}
         {change && (
           <span className={`${styles.statChange} ${styles[`change_${changeTone(change.direction, card.better)}`]}`}>
-            {CHANGE_ARROW[change.direction]}
-            {change.direction === 'same' ? 'Bằng năm trước' : `${change.text} so với năm trước`}
+            {changeSentence(change)}
           </span>
         )}
       </div>

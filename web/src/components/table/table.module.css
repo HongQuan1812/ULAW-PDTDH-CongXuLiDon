@@ -87,8 +87,8 @@
 .tableScroll{position:relative;overflow-x:auto;min-width:0}
 /* cột đầu đứng yên khi cuộn ngang (thêm vào <table>); nền ô theo --sticky-bg (dòng rê chuột, hàng tổng, đầu bảng tự đặt), mặc định nền thẻ */
 .stickyFirst :is(th,td):first-child{position:sticky;left:0;z-index:1;background:var(--sticky-bg,var(--surface))}
-/* ô số: canh phải, chữ số rộng đều để số thẳng hàng; chọn theo tr>… để mạnh hơn canh lề chung của trang (.table th, .table td) */
-tr>:is(th,td).numeric{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+/* ô số: canh trái như chữ, chữ số rộng đều, không xuống dòng (cột hẹp vừa chữ do trang đặt, vd width:1%, nên cột vẫn đứng chỗ cũ); chọn theo tr>… để mạnh hơn canh lề chung của trang (.table th, .table td) */
+tr>:is(th,td).numeric{text-align:left;white-space:nowrap;font-variant-numeric:tabular-nums}
 /* hàng tổng ở <tfoot> (vd Tổng, GPA học kỳ): nền xanh nhạt, chữ xanh, đậm; chọn theo tfoot … :is(th,td) để mạnh hơn dáng ô của trang (.table th, .table td) */
 tfoot .totalRow>:is(th,td){--sticky-bg:var(--accent-soft);background:var(--accent-soft);color:var(--accent-ink);font-weight:700;border-bottom:0}
 
