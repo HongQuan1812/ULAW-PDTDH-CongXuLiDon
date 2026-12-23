@@ -64,8 +64,8 @@
 .majorTableBox{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0}
 /* tên ngành dài thì xuống dòng, cột không hẹp hơn 120px */
 .majorTableBox .majorTable th:first-child{white-space:normal;min-width:120px}
-/* số SV có đăng ký và câu so với năm trước: hai ô canh trái, câu sát sau số lớn nhất nên mũi tên thẳng hàng; ô câu không cách 56px như cột khác (chọn theo .majorTable td… để mạnh hơn StatsTable) */
-.majorTableBox .majorValue{padding-right:12px}
+/* số SV có đăng ký và câu so với năm trước: hai ô canh trái, câu sát sau số lớn nhất nên mũi tên thẳng hàng; ô số chỉ cách câu 12px, ô câu không có lề trái (chọn theo .majorTable td… để mạnh hơn StatsTable) */
+.majorTableBox .majorTable td.majorValue{padding-right:12px}
 .majorTableBox .majorTable td.majorChange{width:1px;padding-left:0;text-align:left;white-space:nowrap;font-size:12px;font-weight:500}
 .majorHint{margin:0;font-size:12.5px;color:var(--muted)}
 
