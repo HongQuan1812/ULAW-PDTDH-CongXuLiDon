@@ -30,7 +30,7 @@
     },
     "LOP_SV_LOP_HP_TABLE": {
       "NAME": "psc_Sch_ClassStudentScheduleStudyUnits",
-      "MO_TA": "Lớp sinh viên được xếp học lớp học phần nào (vd: 152-QT48-nhom2 -> 26131LMT30111); có cả lớp tách nhóm",
+      "MO_TA": "Lớp sinh viên được xếp học lớp học phần nào (vd: 152-QT48-nhom2 -> 26131LMT30111); có cả lớp tách nhóm. Lớp -nhom không có SV gắn trực tiếp ở psc_StudentClassStudent, chỉ có ở bảng này: tìm lớp HP của lớp -nhom phải qua đây. Một lớp + một môn có thể gán thêm lớp HP lẻ 0-2 SV: lấy lớp HP đông nhất. Ghép file phân công coi thi (lớp SV + tên HP) ra lớp HP qua bảng này: 639/639 dòng HK1 2026-2027 (23/12/2026)",
       "COLUMNS": {
         "MA_LOP_SV": "ClassStudentID",
         "MA_LOP_HP": "ScheduleStudyUnitID"
@@ -248,7 +248,7 @@
   },
   "LICH_THI": {
     "DATABASE": "CoreUis",
-    "MO_TA": "Lịch thi của SV, mọi học kỳ: SV -> lớp học phần đã đăng ký (DANG_KY_TABLE) -> các ca thi của lớp (CA_THI_TABLE). Các view lịch thi của trường (vd vw_psc_ExaminationStudents) đọc database UIS_SCR, tài khoản đọc không vào được nên đọc bảng gốc. Bảng danh sách thi theo SV (psc_ExaminationStudents) thiếu nhiều nên không dùng. Ngày thi lưu dạng tuần / năm / thứ: ngày đầu tuần ở TUAN_TABLE cộng (thứ - 1), thứ 1 = Thứ Hai … 7 = Chủ nhật (khớp cột ExamDate của view vw_tuln_PscExaminations). Chỉ lấy ca có DANG_DUNG = 1 (trống hoặc 0 thì bỏ). Trường không có cột nào đánh dấu lịch đã chính thức (psc_ExaminationLockings.IsLocked luôn 0, psc_LichThiVaQuyetDinh trống) nên giao diện ghi là lịch dự kiến",
+    "MO_TA": "Lịch thi của SV, mọi học kỳ: SV -> lớp học phần đã đăng ký (DANG_KY_TABLE) -> các ca thi của lớp (CA_THI_TABLE). Các view lịch thi của trường (vd vw_psc_ExaminationStudents) đọc database UIS_SCR, tài khoản đọc không vào được nên đọc bảng gốc. Bảng danh sách thi theo SV (psc_ExaminationStudents) thiếu nhiều nên không dùng (ca thi HK1 2026-2027 chưa có dòng nào, 23/12/2026: danh sách thi lấy theo lớp HP). Ngày thi lưu dạng tuần / năm / thứ: ngày đầu tuần ở TUAN_TABLE cộng (thứ - 1), thứ 1 = Thứ Hai … 7 = Chủ nhật (khớp cột ExamDate của view vw_tuln_PscExaminations). Chỉ lấy ca có DANG_DUNG = 1 (trống hoặc 0 thì bỏ). Trường không có cột nào đánh dấu lịch đã chính thức (psc_ExaminationLockings.IsLocked luôn 0, psc_LichThiVaQuyetDinh trống) nên giao diện ghi là lịch dự kiến",
     "DANG_KY_TABLE": {
       "NAME": "psc_StudentScheduleStudyUnits",
       "MO_TA": "Mỗi dòng là một sinh viên trong một lớp học phần",
@@ -307,6 +307,63 @@
       "COLUMNS": {
         "MA_MON": "CurriculumID",
         "TEN_MON": "CurriculumName"
+      }
+    }
+  },
+  "COI_THI": {
+    "DATABASE": "CoreUis",
+    "MO_TA": "Phân công cán bộ coi thi, giám sát, thư ký theo ca thi (dò 23/12/2026). Ca thi: psc_Examinations (LICH_THI.CA_THI_TABLE); ChotCoiThi, NgayChotCoi, NguoiChotCoi là chốt phân công coi thi của ca. File dự thảo phân công của phòng (Excel, sheet 'PC tổng hợp', đầu bảng dòng 14: SBC, GV COI THI, ĐƠN VỊ, VAI TRÒ, LỚP SV, TÊN HP, SỐ TC, BỘ MÔN, NGÀY THI, GIỜ THI, PHÒNG THI, SỐ SV) ghép ra lớp HP qua THONG_TIN_DANH_SACH_THI.LOP_SV_LOP_HP_TABLE theo lớp SV + tên HP (bỏ đuôi '(lần1)'); HK1 2026-2027 đợt 2: 639/639 dòng. Cột SỐ SV của file lệch DB 1-9 SV ở 72 dòng (SV nghỉ học, SV ghép lớp khác): không dùng",
+    "PHAN_CONG_TABLE": {
+      "NAME": "psc_Sch_ProfessorExaminations",
+      "MO_TA": "Mỗi dòng là một cán bộ trong một ca thi với một vai trò (~96.700 dòng). VangCoiThi: vắng coi thi, ThayThe: người thay",
+      "COLUMNS": {
+        "MA_CAN_BO": "ProfessorID",
+        "MA_CA_THI": "Examination",
+        "MA_VAI_TRO": "ExamRoleID",
+        "PHONG": "PhongThi",
+        "VANG": "VangCoiThi",
+        "THAY_THE": "ThayThe"
+      }
+    },
+    "VAI_TRO_TABLE": {
+      "NAME": "psc_ExamRoles",
+      "MO_TA": "1 Coi thi, 2 Phụ trách, 3 Quản trị hệ thống, 4 Thư ký, 5 Giám sát, 6 Trưởng điểm",
+      "COLUMNS": {
+        "MA_VAI_TRO": "ExamRoleID"
+      }
+    },
+    "LIEN_QUAN": "psc_EX_DangKyThayTheGiangVienCoiThi (đăng ký thay giảng viên coi thi), psc_Examination_LopSV (Examination, ListOfClassStudent: lớp SV của ca thi), psc_Sch_ClassStudentExaminations (lớp SV - ca thi). Lớp '-nhom1', '-nhom2' không có SV gắn trực tiếp ở psc_StudentClassStudent, chỉ có ở bảng gán lớp - lớp HP"
+  },
+  "MAU_IN": {
+    "DATABASE": "CoreUis",
+    "MO_TA": "Mẫu in và chữ ký của UIS (dò 23/12/2026). Chữ ký người ký: tài khoản đọc không lấy được (cột ảnh đều trống, dữ liệu thật có lẽ ở UIS_SCR), dùng ảnh chữ ký do phòng cung cấp. Mẫu 'Danh sách sinh viên dự thi' (bản in UIS): xem Gia-Bo-UIS/mau-in/danh-sach-thi-day-du-co-cam-thi/README.md",
+    "NGUOI_KY_TABLE": {
+      "NAME": "psc_Scr_ThongTinNguoiDongDauKyTen",
+      "MO_TA": "Người đóng dấu, ký tên trên bản in (34 dòng). Cột ảnh ChuKy trống ở mọi dòng (cả CoreUis_20261216). UIS ghi chữ ký qua sp_Score_Upd_psc_Scr_ThongTinNguoiDongDauKyTen_ChuKy (màn hình 'Thông tin người đóng dấu ký tên')",
+      "COLUMNS": {
+        "CHU_KY": "ChuKy"
+      }
+    },
+    "CHU_KY_NHAN_VIEN_TABLE": {
+      "NAME": "psc_SignStaff",
+      "MO_TA": "6 dòng, cột SignatureTemplate đều trống",
+      "COLUMNS": {
+        "MAU_CHU_KY": "SignatureTemplate"
+      }
+    },
+    "MAU_BAO_CAO": "psc_ReportTemplates (RDLC cũ, vd ID 280 'Danh sách dự thi' rptListStudentExam: logo lấy từ DataSet1_Configs, không có chữ ký); psc_EX_TemplateReports (27 dòng), psc_SCR_TemplateReports: mã nguồn C# DevExpress bắt đầu bằng '///'; psc_EX_TemplateReports_Backup có rpt_LichThi_LAW(_CQ) ghi 'TRƯỞNG PHÒNG ĐÀO TẠO ĐẠI HỌC'"
+  },
+  "DIEM_THANH_PHAN": {
+    "DATABASE": "CoreUis",
+    "MO_TA": "Điểm thành phần của SV theo lớp HP (màn hình UIS 'Nhập điểm lớp học phần'). Lớp HP chưa khởi tạo bảng điểm thì không có dòng nào, UIS báo 'Không có dữ liệu' (vd CLC334 HK1 2026-2027 chỉ 26131CLC33401 có dòng, 23/12/2026)",
+    "DIEM_TP_TABLE": {
+      "NAME": "psc_StudentStudyUnitAssignments",
+      "MO_TA": "Mỗi dòng: một SV, một lớp HP, một cột điểm thành phần",
+      "COLUMNS": {
+        "MSSV": "StudentID",
+        "MA_LOP_HP": "ScheduleStudyUnitID",
+        "MA_COT_DIEM": "AssignmentID",
+        "DIEM_LAN_1": "FirstMark"
       }
     }
   },
