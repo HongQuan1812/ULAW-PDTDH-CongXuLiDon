@@ -239,7 +239,7 @@ export function FormTypeStatsPanel({ formTypeId, versions }: { formTypeId: strin
               </div>
               <div className={styles.questions}>
                 {section.questions.map((question) => (
-                  <QuestionBlock key={question.id} question={question} />
+                  <QuestionBlock key={`${question.id}:${question.type}`} question={question} />
                 ))}
               </div>
             </section>
