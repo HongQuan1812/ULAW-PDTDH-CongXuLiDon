@@ -1,4 +1,4 @@
-/* Trang Thống kê (StatsPage.tsx, StatCard.tsx, MajorTable.tsx). Hàng tab: components/Tabs; vành khuyên: components/RankedDonut; tình trạng hạn: components/DeadlineBars; bảng: StatsTable.module.css. */
+/* Trang Thống kê (StatsPage.tsx, StatCard.tsx, MajorBlock.tsx). Hàng tab: components/Tabs; vành khuyên: components/RankedDonut; tình trạng hạn: components/DeadlineBars; bảng: StatsTable.module.css. */
 .page{display:grid;gap:20px;max-width:1320px;margin:0 auto;padding:40px 16px 64px;min-width:0}
 .muted{margin:0;color:var(--muted)}
 
@@ -59,9 +59,13 @@
 .yearBarSelected{color:var(--fg);font-weight:600}
 .yearBarSelected .yearBarFill{background:var(--accent)}
 
-/* ---------- bảng Theo ngành (tab Quy mô, MajorTable.tsx): chức năng từ lõi bảng (cuộn ngang, cột đầu đứng yên, dòng bấm được, hàng Tổng), ở đây chỉ dáng ---------- */
-/* cột minmax(0,1fr): khung không giãn theo bảng, bảng rộng thì cuộn ngang bên trong */
-.majorTableBox{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0}
+/* ---------- khối Theo ngành (tab Quy mô, MajorBlock.tsx): bảng lấy chức năng từ lõi bảng (cuộn ngang, cột đầu đứng yên, dòng bấm được, hàng Tổng), ở đây chỉ dáng ---------- */
+/* tên khối và nút Bảng | Biểu đồ trên một hàng, hẹp thì nút xuống dòng */
+.blockHead{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap}
+/* ba vành khuyên (MajorBlock.tsx, cách xem Biểu đồ): lưới tự xuống hàng, mỗi vành rộng tối thiểu 260px; tên vành ở trên */
+.majorDonuts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:24px 32px}
+.majorDonut{display:grid;gap:12px;align-content:start;min-width:0}
+.majorDonutTitle{margin:0;font-size:13.5px;font-weight:600;color:var(--muted)}
 /* tên ngành dài thì xuống dòng, cột không hẹp hơn 120px */
 .majorTableBox .majorTable th:first-child{white-space:normal;min-width:120px}
 /* số SV có đăng ký và câu so với năm trước: hai ô canh trái, câu sát sau số lớn nhất nên mũi tên thẳng hàng; ô số chỉ cách câu 12px, ô câu không có lề trái (chọn theo .majorTable td… để mạnh hơn StatsTable) */

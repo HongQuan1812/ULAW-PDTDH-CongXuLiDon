@@ -1,4 +1,4 @@
-/* Dáng bảng số của trang Thống kê, dùng chung: bảng tab Tốt nghiệp (GraduationPanel.tsx), bảng Theo ngành của tab Quy mô (MajorTable.tsx).
+/* Dáng bảng số của trang Thống kê, dùng chung: bảng tab Tốt nghiệp (GraduationPanel.tsx), bảng Theo ngành của tab Quy mô (MajorBlock.tsx).
    Chức năng (khung cuộn ngang, cột đầu đứng yên, dòng bấm được, hàng tổng) lấy từ lõi bảng components/table/table.module.css; tệp này chỉ có dáng.
    Bảng đứng riêng (không nằm trong khung) thì khung cuộn thêm .tableFramed. */
 .tableFramed{border:1px solid var(--line);border-radius:var(--r);background:var(--surface)}

@@ -24,7 +24,7 @@ import { RefreshButton } from '../../components/RefreshButton';
 import { Tabs, tabButtonId, tabPanelId } from '../../components/Tabs';
 import { PAGE_LABEL } from '../../app/paths';
 import { GraduationPanel } from './GraduationPanel';
-import { MajorTable } from './MajorTable';
+import { MajorBlock } from './MajorBlock';
 import { StatCard } from './StatCard';
 import styles from './StatsPage.module.css';
 
@@ -63,7 +63,7 @@ function blockSpans(cardCount: number, blockCount: number, columns: number, trac
 
 /**
  * Một khối biểu đồ trong khung: tên khối và hình.
- * @param block        vành khuyên, thanh Theo tình trạng hạn hoặc bảng Theo ngành
+ * @param block        vành khuyên, thanh Theo tình trạng hạn hoặc khối Theo ngành (bảng | ba vành khuyên)
  * @param spanStyle    số rãnh khối chiếm ở lưới 2 cột, 3 cột (biến CSS --span-2, --span-3)
  * @param onOpenUnit   bấm một đơn vị ở vành khuyên có opensUnit
  * @param onOpenMajor  bấm một ngành ở bảng Theo ngành
@@ -73,9 +73,12 @@ function StatBlockFrame({ block, spanStyle, onOpenUnit, onOpenMajor }: { block: 
   const titleId = `stat-block-${block.key}`;
   return (
     <section className={`${styles.frame} ${styles.block}`} style={spanStyle} aria-labelledby={titleId}>
-      <h3 id={titleId} className={styles.blockTitle}>
-        {block.title}
-      </h3>
+      {/* khối Theo ngành tự ghi tên khối (kèm nút Bảng | Biểu đồ) */}
+      {block.kind !== 'majors' && (
+        <h3 id={titleId} className={styles.blockTitle}>
+          {block.title}
+        </h3>
+      )}
       {block.kind === 'donut' ? (
         <RankedDonut
           items={block.items}
@@ -88,7 +91,7 @@ function StatBlockFrame({ block, spanStyle, onOpenUnit, onOpenMajor }: { block: 
           clickTitle={(name) => `Bấm để xem chi tiết ${name}`}
         />
       ) : block.kind === 'majors' ? (
-        <MajorTable rows={block.rows} total={block.total} onOpenMajor={onOpenMajor} />
+        <MajorBlock titleId={titleId} title={block.title} rows={block.rows} total={block.total} onOpenMajor={onOpenMajor} />
       ) : (
         <DeadlineBars byDeadline={block.byDeadline} total={Object.values(block.byDeadline).reduce((sum, count) => sum + count, 0)} />
       )}

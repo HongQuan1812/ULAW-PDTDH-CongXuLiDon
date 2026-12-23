@@ -151,9 +151,11 @@ tệp này nói luật đó để làm gì và trỏ tới chỗ khai báo. Hai 
   - SV thôi học (thôi học, buộc thôi học, chuyển trường) và SV nghỉ học tạm thời: đếm ở năm **lần đầu** có trạng thái đó; năm sau còn nghỉ thì không đếm lại.
     Trạng thái chỉ tin tới năm học (học kỳ trường ghi không đúng).
   - SV tốt nghiệp: SV có **năm tốt nghiệp** là năm này.
-  - **Bảng Theo ngành** (dưới sáu thẻ): mỗi ngành một dòng, số của năm đang chọn: Sinh viên có đăng ký học phần (số chính, ▲▼ so với số đăng ký của chính ngành đó năm học trước, cùng Bậc, Hình thức; tăng xanh giảm đỏ; năm trước chưa có số thì không có mũi tên)
+  - **Bảng Theo ngành** (dưới sáu thẻ): mỗi ngành một dòng, số của năm đang chọn: Sinh viên có đăng ký học phần (số chính, câu "▲ 6,8% so với năm trước" như thẻ chỉ số: so với số đăng ký của chính ngành đó năm học trước, cùng Bậc, Hình thức; tăng xanh giảm đỏ; năm trước chưa có số thì không có mũi tên)
     · Sinh viên nhập học · Sinh viên tốt nghiệp. Hàng Tổng so tổng năm này với tổng năm trước. Nhiều SV có đăng ký trước; ngành cả ba số đều 0 thì không hiện. Hàng **Tổng** ở cuối (nền xanh như dòng GPA học kỳ ở trang Điểm)
     tính cả ngành không hiện. Khung hẹp (điện thoại) thì cuộn ngang như mọi bảng, cột tên ngành đứng yên.
+    Nút **Bảng | Biểu đồ** (như tab Tốt nghiệp, mở ra là Biểu đồ), cả hai trong cùng một khung. Biểu đồ: ba vành khuyên, mỗi vành một cột của bảng (có đăng ký học phần,
+    nhập học, tốt nghiệp); 7 ngành nhiều SV có đăng ký nhất có màu riêng, cùng màu ở cả ba vành, còn lại gộp "Khác"; bấm một ngành cũng mở chi tiết ngành.
   - Ngành của SV là ngành trường ghi cho SV, **mỗi SV đúng một ngành**; gom theo **tên ngành** (khóa cũ có nhiều mã ngành trùng tên). Mã ngành không có trong
     danh mục của trường thì vào "Chưa ghi ngành". Trường không lưu song ngành, liên ngành riêng: chương trình liên ngành (vd Quản trị - Luật) là một ngành.
     Chuyên ngành (Dân sự, Hình sự…) chỉ có trong tên chương trình đào tạo nên không thống kê.
