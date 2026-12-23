@@ -1,15 +1,17 @@
 /* Trang nộp đơn mới của một loại đơn, mở sau khi chọn trong hộp "Chọn loại đơn":
    - đơn của mình: #/nop-don/<mã loại đơn>, mở từ trang Thông tin cá nhân;
    - nộp thay (Admin): #/ho-so/<id người nộp đơn>/nop-don/<mã loại đơn>, mở từ trang thông tin người đó.
+   Chỉ mở được từ trong app (hộp Chọn loại đơn) hoặc qua link nộp đơn ngẫu nhiên (#/link-nop-don/<mã>);
+   dán thẳng đường dẫn trên (link cũ) thì báo link không còn dùng.
    Gồm: nội dung đơn theo cấu trúc loại đơn, khung "Thông tin đơn" bên phải, hàng nút dính đáy có ô cam đoan.
    Gửi đơn: gửi câu trả lời và mọi tệp trong một lần; xong thì về trang "Đơn đã nộp" của người nộp đơn. */
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Link, useNavigate, useNavigationType, useParams } from 'react-router';
-import { FORM_MESSAGES, type FormTypeForSubmit } from '@ulaw/shared';
+import { Link, useLocation, useNavigate, useNavigationType, useParams } from 'react-router';
+import { FORM_MESSAGES, SUBMIT_LINK_MESSAGES, type FormTypeForSubmit } from '@ulaw/shared';
 import { useFormType } from '../../api/form-types';
 import { ApiError } from '../../api/client';
 import { useMyProfile, usePersonProfile, useStudentsOf } from '../../api/profile';
-import { PAGE_PATH, PROFILE_SUBPAGE_LABEL, personProfilePath, profileSubpagePath, type ReturnState } from '../../app/paths';
+import { PAGE_PATH, PROFILE_SUBPAGE_LABEL, isNewFormOpenedInApp, personProfilePath, profileSubpagePath, type ReturnState } from '../../app/paths';
 import { Button } from '../../components/Button';
 import { LoadError, loadErrorMessage } from '../../components/LoadError';
 import { RefreshButton } from '../../components/RefreshButton';
@@ -41,6 +43,7 @@ const LOAD_FAILED_TEXT = 'Không tải được loại đơn.';
  */
 export function NewFormPage() {
   const { formTypeId = '', userId: applicantId } = useParams();
+  const openedInApp = isNewFormOpenedInApp(useLocation().state);
   const formTypeQuery = useFormType(formTypeId);
   const navigate = useNavigate();
   const { backLabel, goBack, previousPageLabel } = useLeavePage();
@@ -55,7 +58,11 @@ export function NewFormPage() {
   return (
     <div className={styles.page}>
       <BackButton label={backLabel} onClick={goBack} />
-      {formTypeQuery.isPending ? (
+      {!openedInApp ? (
+        <section className={styles.errorCard}>
+          <LoadError message={SUBMIT_LINK_MESSAGES.oldLink} />
+        </section>
+      ) : formTypeQuery.isPending ? (
         <p className={styles.muted}>Đang tải loại đơn…</p>
       ) : formTypeQuery.data ? (
         <NewForm

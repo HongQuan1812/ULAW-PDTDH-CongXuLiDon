@@ -78,6 +78,8 @@ export const SUBMIT_LINK_MESSAGES = {
   copyBlocked: 'Trình duyệt không cho sao chép. Link đã được bôi đen, bấm Ctrl+C để chép.',
   /** GET /submit-links/:code: không có, hết hạn, bị tắt, loại đơn đã xóa (404) */
   expired: 'Link nộp đơn đã hết hạn hoặc bị tắt.',
+  /** Mở thẳng đường dẫn trang nộp đơn kiểu cũ #/nop-don/<mã loại đơn> (không qua app, không qua link nộp đơn) */
+  oldLink: 'Link này không còn dùng. Hãy xin link nộp đơn mới, hoặc chọn loại đơn ở trang Thông tin cá nhân.',
   /** Body sai định dạng (422) */
   422: 'Hạn của link chưa hợp lệ.',
 } as const;

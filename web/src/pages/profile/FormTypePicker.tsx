@@ -4,7 +4,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { FORM_TYPE_TIME_MESSAGES, type OpenFormTypeChoice } from '@ulaw/shared';
-import { newFormForApplicantPath, newFormPath, type ReturnState } from '../../app/paths';
+import { newFormForApplicantPath, newFormPath, type NewFormState } from '../../app/paths';
 import { LoadError } from '../../components/LoadError';
 import { Modal } from '../../components/Modal';
 import { Highlight } from '../../components/table/Highlight';
@@ -91,7 +91,7 @@ function FormTypeList({
   // Mở trang nộp đơn của loại đã chọn, của mình hoặc nộp thay (hộp thoại tự đóng khi rời trang)
   const start = (formType: OpenFormTypeChoice) =>
     navigate(applicantId ? newFormForApplicantPath(applicantId, formType.id) : newFormPath(formType.id), {
-      state: { previousPageLabel } satisfies ReturnState,
+      state: { openedInApp: true, previousPageLabel } satisfies NewFormState,
     });
 
   // ↑ ↓ đi vòng trong danh sách; Enter mở loại đang chọn
