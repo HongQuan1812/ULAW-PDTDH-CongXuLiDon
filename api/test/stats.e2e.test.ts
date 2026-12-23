@@ -1,4 +1,4 @@
-/* Test nhóm API Thống kê: quyền xem, tab Đơn từ (bản thật, tính từ đơn của dữ liệu mẫu), tab Tốt nghiệp, Học tập (bản giả dev-stats khi test). */
+/* Test nhóm API Thống kê: quyền xem, tab Đơn từ (bản thật, tính từ đơn của dữ liệu mẫu), tab Tốt nghiệp, Học tập, Quy mô theo ngành (bản giả dev-stats khi test). */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
@@ -10,6 +10,7 @@ import {
   schoolYearOf,
   statsGraduationPath,
   statsLearningUnitPath,
+  statsScaleMajorPath,
   statsTabPath,
   vietnamNow,
   type RoleId,
@@ -96,5 +97,21 @@ describe('stats', () => {
     await request(server()).get(api(statsLearningUnitPath('BM;TAPL', query))).set('Cookie', cookie).expect(422);
     const processorCookie = await loginAs('nguoiXuLiDon');
     await request(server()).get(api(statsLearningUnitPath('BMLDS', query))).set('Cookie', processorCookie).expect(403);
+  });
+
+  it('Quy mô: bảng Theo ngành; chi tiết ngành (tên có dấu, ngoặc) có sáu thẻ; thiếu ngành 422; Người xử lí đơn 403', async () => {
+    const cookie = await loginAs('nguoiQuanLi');
+    const query = { level: 'DH', studyType: 'CQ', year: currentYear };
+    const scale = StatsTabResponseSchema.parse((await request(server()).get(api(statsTabPath('scale', query))).set('Cookie', cookie).expect(200)).body);
+    expect(scale.blocks.map((block) => block.kind)).toEqual(['majors']);
+
+    const majorQuery = { ...query, major: 'Luật (CLC)' };
+    const major = StatsTabResponseSchema.parse((await request(server()).get(api(statsScaleMajorPath(majorQuery))).set('Cookie', cookie).expect(200)).body);
+    expect(major.cards).toHaveLength(6);
+    expect(major.blocks).toEqual([]);
+
+    await request(server()).get(api(statsScaleMajorPath({ ...query, major: ' ' }))).set('Cookie', cookie).expect(422);
+    const processorCookie = await loginAs('nguoiXuLiDon');
+    await request(server()).get(api(statsScaleMajorPath(majorQuery))).set('Cookie', processorCookie).expect(403);
   });
 });

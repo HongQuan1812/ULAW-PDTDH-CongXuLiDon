@@ -1,6 +1,7 @@
-/* Thống kê từ database trường: tab Quy mô (sáu thẻ đếm sinh viên), tab Tốt nghiệp (mỗi năm nhập học một cột), tab Học phí (một thẻ), bộ lọc Bậc · Hình thức · Năm học.
+/* Thống kê từ database trường: tab Quy mô (sáu thẻ đếm sinh viên, bảng Theo ngành, chi tiết một ngành), tab Tốt nghiệp (mỗi năm nhập học một cột), tab Học phí (một thẻ), bộ lọc Bậc · Hình thức · Năm học.
    Máy chủ đọc số đã gom cho mọi Bậc, Hình thức một lần (SchoolStatsData), các hàm ở đây lọc và tính theo lựa chọn của người xem.
    Mỗi SV thuộc đúng một khóa (một Bậc, một Hình thức) nên "Tất cả hình thức" là cộng các hình thức lại.
+   Mỗi SV có đúng một ngành; ngành gom theo tên (khóa cũ có nhiều mã ngành trùng tên), không có trong danh mục ngành thì UNRECORDED_MAJOR.
    Năm ghi bằng năm bắt đầu của năm học, vd 2025 = năm học 2025-2026. */
 import {
   GRADUATION_YEAR_GROUPS,
@@ -8,6 +9,9 @@ import {
   schoolYearOf,
   type StatCard,
   type StatCardDefinition,
+  type StatMajorRow,
+  type StatMajorTotal,
+  type StatMajorsBlock,
   type StatYearValue,
   type StatsCohort,
   type StatsFiltersResponse,
@@ -22,10 +26,15 @@ import {
 const DEFAULT_LEVEL = 'DH';
 const DEFAULT_STUDY_TYPE = 'CQ';
 
-/** Một nhóm SV cùng Bậc, Hình thức, năm nhập học và cùng các năm sự kiện. */
+/** Tên ngành của SV có mã ngành không nằm trong danh mục ngành của trường (khoảng 5.800 SV khóa cũ). */
+export const UNRECORDED_MAJOR = 'Chưa ghi ngành';
+
+/** Một nhóm SV cùng Bậc, Hình thức, ngành, năm nhập học và cùng các năm sự kiện. */
 export interface SchoolStatsStudentGroup {
   level: string;
   studyType: string;
+  /** tên ngành */
+  major: string;
   enrollYear: number;
   /** năm tốt nghiệp (quyết định, không có thì trạng thái Tốt nghiệp đã lùi theo học kỳ); null = chưa tốt nghiệp */
   graduatedYear: number | null;
@@ -45,15 +54,21 @@ export interface SchoolStatsYearCount {
   count: number;
 }
 
+/** Số SV của một Bậc, Hình thức, ngành trong một năm học. */
+export interface SchoolStatsMajorYearCount extends SchoolStatsYearCount {
+  /** tên ngành */
+  major: string;
+}
+
 /** Số đã gom từ database trường cho mọi Bậc, Hình thức. */
 export interface SchoolStatsData {
   levels: StatsOption[];
   studyTypes: StatsOption[];
   students: SchoolStatsStudentGroup[];
   /** SV có trạng thái Còn học trong năm */
-  studying: SchoolStatsYearCount[];
+  studying: SchoolStatsMajorYearCount[];
   /** SV đăng ký ít nhất 1 lớp học phần trong năm */
-  registered: SchoolStatsYearCount[];
+  registered: SchoolStatsMajorYearCount[];
   /** SV còn nợ học phí ít nhất 1 lớp học phần của năm, trừ SV đang nghỉ học tạm thời / đã thôi học (trường chỉ có số từ HK02 năm 2023-2024) */
   debtors: SchoolStatsYearCount[];
 }
@@ -135,12 +150,21 @@ export function matchesFilter(group: { level: string; studyType: string }, query
 }
 
 /**
- * Các điểm (năm, số SV) của một thẻ, mọi Bậc, Hình thức.
+ * Năm đầu tiên có số trong các điểm.
+ * @param points  các điểm (năm, số SV)
+ * @returns       năm bắt đầu nhỏ nhất; Infinity nếu không có điểm nào
+ */
+function firstYearOf(points: readonly { year: number }[]): number {
+  return points.reduce((first, point) => Math.min(first, point.year), Infinity);
+}
+
+/**
+ * Các điểm (năm, số SV) của một thẻ, mọi Bậc, Hình thức, ngành.
  * @param data  số đã gom
  * @param key   thẻ
- * @returns     các điểm kèm Bậc, Hình thức; năm null (chưa có sự kiện) đã bỏ
+ * @returns     các điểm kèm Bậc, Hình thức, ngành; năm null (chưa có sự kiện) đã bỏ
  */
-function cardPoints(data: SchoolStatsData, key: ScaleCardKey): SchoolStatsYearCount[] {
+function cardPoints(data: SchoolStatsData, key: ScaleCardKey): SchoolStatsMajorYearCount[] {
   // Thẻ theo năm học: đếm sẵn theo năm
   if (key === 'studying') return data.studying;
   if (key === 'registered') return data.registered;
@@ -150,21 +174,19 @@ function cardPoints(data: SchoolStatsData, key: ScaleCardKey): SchoolStatsYearCo
     key === 'enrolled' ? group.enrollYear : key === 'graduated' ? group.graduatedYear : key === 'dropped' ? group.droppedYear : group.pausedYear;
   return data.students.flatMap((group) => {
     const year = yearOf(group);
-    return year === null ? [] : [{ level: group.level, studyType: group.studyType, year, count: group.count }];
+    return year === null ? [] : [{ level: group.level, studyType: group.studyType, major: group.major, year, count: group.count }];
   });
 }
 
 /**
- * Một thẻ đếm SV: số của năm đang chọn và tối đa STATS_HISTORY_YEARS − 1 năm liền trước, không trước năm đầu tiên trường có số của thẻ này.
- * @param points  các điểm (năm, số SV) của thẻ, mọi Bậc, Hình thức
- * @param card    tên, cách tính của thẻ
- * @param query   Bậc, Hình thức, năm học đang chọn
- * @returns       thẻ; năm đang chọn trước khi có số thì một cột không có số liệu
+ * Một thẻ đếm SV: số của năm đang chọn và tối đa STATS_HISTORY_YEARS − 1 năm liền trước, không trước năm đầu tiên có số của thẻ này.
+ * @param points     các điểm (năm, số SV) của thẻ, mọi Bậc, Hình thức
+ * @param card       tên, cách tính của thẻ
+ * @param query      Bậc, Hình thức, năm học đang chọn
+ * @param firstYear  năm đầu tiên có số; mặc định tính trên mọi Bậc, Hình thức của points (trường bắt đầu ghi từ năm đó), không theo lựa chọn
+ * @returns          thẻ; năm đang chọn trước khi có số thì một cột không có số liệu
  */
-function yearCountCard(points: readonly SchoolStatsYearCount[], card: StatCardDefinition, query: StatsQuery): StatCard {
-  // Năm đầu tiên có số: tính trên mọi Bậc, Hình thức (trường bắt đầu ghi từ năm đó), không theo lựa chọn
-  const firstYear = Math.min(...points.map((point) => point.year));
-
+function yearCountCard(points: readonly SchoolStatsYearCount[], card: StatCardDefinition, query: StatsQuery, firstYear = firstYearOf(points)): StatCard {
   // Cộng số theo năm của Bậc, Hình thức đang chọn
   const countByYear = new Map<number, number>();
   for (const point of points) if (matchesFilter(point, query)) countByYear.set(point.year, (countByYear.get(point.year) ?? 0) + point.count);
@@ -174,13 +196,87 @@ function yearCountCard(points: readonly SchoolStatsYearCount[], card: StatCardDe
 }
 
 /**
- * Tab Quy mô: sáu thẻ đếm sinh viên.
+ * Bảng Theo ngành của tab Quy mô: số của năm đang chọn theo từng ngành.
  * @param data   số đã gom từ database trường
  * @param query  Bậc, Hình thức, năm học đang chọn
- * @returns      sáu thẻ, không có khối biểu đồ
+ * @returns      khối bảng: nhiều SV có đăng ký trước, rồi nhiều SV nhập học, rồi theo tên; bỏ ngành cả ba số đều 0; hàng Tổng tính cả ngành đã bỏ
+ */
+function majorsBlock(data: SchoolStatsData, query: StatsQuery): StatMajorsBlock {
+  const year = Number(query.year.slice(0, 4));
+  // Năm trước chưa có số đăng ký (trước năm đầu tiên trường có) thì không so
+  const hasPrevious = year - 1 >= firstYearOf(data.registered);
+  const rows = new Map<string, StatMajorRow>();
+  const rowOf = (major: string): StatMajorRow => {
+    let row = rows.get(major);
+    if (!row) {
+      row = { major, registered: 0, registeredPrevious: hasPrevious ? 0 : null, enrolled: 0, graduated: 0 };
+      rows.set(major, row);
+    }
+    return row;
+  };
+
+  // SV có đăng ký năm này và năm trước
+  for (const point of data.registered) {
+    if (!matchesFilter(point, query)) continue;
+    if (point.year === year) rowOf(point.major).registered += point.count;
+    else if (point.year === year - 1 && hasPrevious) rowOf(point.major).registeredPrevious! += point.count;
+  }
+
+  // SV nhập học, tốt nghiệp năm này
+  for (const group of data.students) {
+    if (!matchesFilter(group, query)) continue;
+    if (group.enrollYear === year) rowOf(group.major).enrolled += group.count;
+    if (group.graduatedYear === year) rowOf(group.major).graduated += group.count;
+  }
+
+  // Tổng mọi ngành, trước khi bỏ ngành cả ba số đều 0
+  const total: StatMajorTotal = { registered: 0, registeredPrevious: hasPrevious ? 0 : null, enrolled: 0, graduated: 0 };
+  for (const row of rows.values()) {
+    total.registered += row.registered;
+    if (total.registeredPrevious !== null) total.registeredPrevious += row.registeredPrevious ?? 0;
+    total.enrolled += row.enrolled;
+    total.graduated += row.graduated;
+  }
+
+  return {
+    kind: 'majors',
+    key: 'majors',
+    title: 'Theo ngành',
+    total,
+    rows: [...rows.values()]
+      .filter((row) => row.registered + row.enrolled + row.graduated > 0)
+      .sort((left, right) => right.registered - left.registered || right.enrolled - left.enrolled || left.major.localeCompare(right.major, 'vi')),
+  };
+}
+
+/**
+ * Tab Quy mô: sáu thẻ đếm sinh viên, bảng Theo ngành.
+ * @param data   số đã gom từ database trường
+ * @param query  Bậc, Hình thức, năm học đang chọn
+ * @returns      sáu thẻ, khối bảng Theo ngành
  */
 export function scaleStatsTab(data: SchoolStatsData, query: StatsQuery): StatsTabResponse {
-  return { cards: SCALE_CARDS.map((card) => yearCountCard(cardPoints(data, card.key), card, query)), blocks: [] };
+  return { cards: SCALE_CARDS.map((card) => yearCountCard(cardPoints(data, card.key), card, query)), blocks: [majorsBlock(data, query)] };
+}
+
+/**
+ * Tab Quy mô của một ngành: sáu thẻ như scaleStatsTab nhưng chỉ đếm SV ngành đó.
+ * Cột năm không trước năm đầu tiên trường có số của thẻ, cũng không trước năm đầu tiên ngành có SV nhập học (mọi Bậc, Hình thức).
+ * @param data   số đã gom từ database trường
+ * @param query  Bậc, Hình thức, năm học đang chọn
+ * @param major  tên ngành
+ * @returns      sáu thẻ, không có khối biểu đồ; ngành không có SV nào thì mỗi thẻ một cột không có số liệu
+ */
+export function scaleMajorStatsTab(data: SchoolStatsData, query: StatsQuery, major: string): StatsTabResponse {
+  const majorFirstYear = data.students.reduce((first, group) => (group.major === major ? Math.min(first, group.enrollYear) : first), Infinity);
+  return {
+    cards: SCALE_CARDS.map((card) => {
+      const points = cardPoints(data, card.key);
+      const majorPoints = points.filter((point) => point.major === major);
+      return yearCountCard(majorPoints, card, query, Math.max(firstYearOf(points), majorFirstYear));
+    }),
+    blocks: [],
+  };
 }
 
 /**

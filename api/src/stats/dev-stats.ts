@@ -1,5 +1,6 @@
 /* JUST FOR DEMO: START · dev-stats: số liệu Thống kê giả, không đọc database trường hay đơn của cổng.
    Bản thật: đọc database trường theo mục THONG_KE của school-database.json (bộ lọc, Quy mô, Tốt nghiệp: stats--school; Học tập: stats--learning; Học phí: stats--school).
+   Quy mô theo ngành: tên ngành thật của Đại học Chính quy, mỗi ngành một phần số của trường, ngành mới mở thì chỉ có số từ năm mở.
    Tab Đơn từ luôn là bản thật (stats--forms).
    Số sinh ra theo Bậc, Hình thức, năm học (cùng tham số thì cùng số) để xem bố cục; tên Bậc, Hình thức là danh sách thật của trường. */
 import {
@@ -17,10 +18,12 @@ import {
   type StatCard,
   type StatCardDefinition,
   type StatDonutItem,
+  type StatMajorRow,
   type StatsCohort,
   type StatsFiltersResponse,
   type StatsGraduationQuery,
   type StatsGraduationResponse,
+  type StatsMajorQuery,
   type StatsQuery,
   type LearningCardKey,
   type StatsTabResponse,
@@ -45,6 +48,14 @@ const FIRST_FEE_YEAR_START = 2023;
 
 /** Số gốc (Đại học Chính quy) của các thẻ Quy mô. */
 const DEMO_SCALE_BASES: Record<(typeof SCALE_CARDS)[number]['key'], number> = { enrolled: 2900, studying: 24000, registered: 10500, dropped: 120, graduated: 1600, paused: 60 };
+
+/** Ngành mẫu (tên thật của Đại học Chính quy): tên, phần của trường, năm có SV nhập học đầu tiên. SV học 4 năm mới tốt nghiệp. */
+const DEMO_MAJORS = [
+  ['Luật', 0.45, FIRST_YEAR_START], ['Quản trị - Luật', 0.16, FIRST_YEAR_START], ['Luật (CLC)', 0.12, FIRST_YEAR_START],
+  ['Luật Thương mại quốc tế', 0.08, FIRST_YEAR_START], ['Quản trị kinh doanh', 0.08, FIRST_YEAR_START], ['Ngôn ngữ Anh', 0.05, FIRST_YEAR_START],
+  ['Tài chính - Ngân hàng', 0.02, 2025], ['Kinh doanh quốc tế', 0.02, 2025], ['Luật (AUF)', 0.01, FIRST_YEAR_START], ['Kinh tế số', 0.008, 2026],
+] as const;
+const DEMO_STUDY_YEARS = 4;
 
 /** Khóa nhập học sớm nhất của tab Tốt nghiệp giả; tỉ lệ tốt nghiệp sau ≤3, 4, 5, 6, 7+ năm và thôi học của một khóa đã học đủ lâu. */
 const FIRST_DEMO_COHORT = 2012;
@@ -117,7 +128,46 @@ function demoCard(
     const value = base * factor * drift;
     return { year, value: card.format === 'count' ? Math.round(value) : Math.round(value * 10) / 10 };
   });
-  return { ...card, history };
+  // Năm đang chọn trước năm có dữ liệu: một cột không có số liệu, như bản thật
+  return { ...card, history: history.length ? history : [{ year: query.year, value: null }] };
+}
+
+/**
+ * Sáu thẻ Quy mô giả của một ngành: số của trường × phần của ngành, chỉ từ năm ngành mở; tốt nghiệp chỉ có sau DEMO_STUDY_YEARS năm.
+ * @param query  Bậc, Hình thức, năm học
+ * @param major  tên ngành; không có trong DEMO_MAJORS thì không có số liệu
+ * @returns      sáu thẻ
+ */
+function demoMajorCards(query: StatsQuery, major: string): StatCard[] {
+  const [, share, firstYear] = DEMO_MAJORS.find(([name]) => name === major) ?? [major, 0, Infinity];
+  return SCALE_CARDS.map((card) => {
+    const demo = demoCard(query, card, DEMO_SCALE_BASES[card.key] * share, { seed: `${card.key}|${major}`, firstYearStart: Math.max(FIRST_YEAR_START, firstYear) });
+    if (card.key !== 'graduated') return demo;
+    return { ...demo, history: demo.history.map((point) => (Number(point.year.slice(0, 4)) < firstYear + DEMO_STUDY_YEARS && point.value !== null ? { ...point, value: 0 } : point)) };
+  });
+}
+
+/**
+ * Bảng Theo ngành giả: số của năm đang chọn lấy từ thẻ giả của từng ngành.
+ * @param query  Bậc, Hình thức, năm học
+ * @returns      các dòng, nhiều SV có đăng ký trước; bỏ ngành cả ba số đều 0
+ */
+function demoMajorRows(query: StatsQuery): StatMajorRow[] {
+  const previousYear = previousSchoolYear(query.year);
+  const hasPrevious = Number(previousYear.slice(0, 4)) >= FIRST_YEAR_START;
+  return DEMO_MAJORS.map(([major]) => {
+    const cards = demoMajorCards(query, major);
+    const valueOf = (key: string, year: string) => cards.find((card) => card.key === key)!.history.find((point) => point.year === year)?.value ?? null;
+    return {
+      major,
+      registered: valueOf('registered', query.year) ?? 0,
+      registeredPrevious: hasPrevious ? (valueOf('registered', previousYear) ?? 0) : null,
+      enrolled: valueOf('enrolled', query.year) ?? 0,
+      graduated: valueOf('graduated', query.year) ?? 0,
+    };
+  })
+    .filter((row) => row.registered + row.enrolled + row.graduated > 0)
+    .sort((left, right) => right.registered - left.registered);
 }
 
 /**
@@ -182,8 +232,17 @@ export function devStatsTab(tab: Exclude<StatsYearTab, 'forms'>, query: StatsQue
   const cards: StatCard[] = [];
   const blocks: StatBlock[] = [];
 
-  // Quy mô: sáu thẻ đếm sinh viên (tên, cách tính như bản thật)
-  if (tab === 'scale') cards.push(...SCALE_CARDS.map((card) => demoCard(query, card, DEMO_SCALE_BASES[card.key])));
+  // Quy mô: sáu thẻ đếm sinh viên (tên, cách tính như bản thật), bảng Theo ngành
+  if (tab === 'scale') {
+    cards.push(...SCALE_CARDS.map((card) => demoCard(query, card, DEMO_SCALE_BASES[card.key])));
+    const rows = demoMajorRows(query);
+    const sumOf = (key: 'registered' | 'enrolled' | 'graduated') => rows.reduce((sum, row) => sum + row[key], 0);
+    const total = {
+      registered: sumOf('registered'), enrolled: sumOf('enrolled'), graduated: sumOf('graduated'),
+      registeredPrevious: rows.some((row) => row.registeredPrevious !== null) ? rows.reduce((sum, row) => sum + (row.registeredPrevious ?? 0), 0) : null,
+    };
+    blocks.push({ kind: 'majors', key: 'majors', title: 'Theo ngành', rows, total });
+  }
 
   // Học tập và đào tạo: ba thẻ mọi đơn vị, hai vành khuyên theo đơn vị phụ trách (vành Rớt tô màu theo vành Đăng ký, bấm mở đơn vị)
   if (tab === 'learning') {
@@ -222,6 +281,15 @@ export function devStatsLearningUnit(unit: string, query: StatsQuery): StatsTabR
     cards: demoLearningCards(query, LEARNING_CARDS.map((card) => card.key), share, unit),
     blocks: [{ kind: 'donut', key: 'topSubjects', ...LEARNING_DONUTS.topSubjects, coloredCount: 7, items: demoDonutItems(query, `sub|${unit}`, subjects, 196000 * share) }],
   };
+}
+
+/**
+ * Tab Quy mô giả của một ngành.
+ * @param query  Bậc, Hình thức, năm học, tên ngành
+ * @returns      sáu thẻ, không có khối biểu đồ
+ */
+export function devStatsScaleMajor(query: StatsMajorQuery): StatsTabResponse {
+  return { cards: demoMajorCards(query, query.major), blocks: [] };
 }
 
 /**

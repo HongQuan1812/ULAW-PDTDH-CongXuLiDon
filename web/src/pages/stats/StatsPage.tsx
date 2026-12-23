@@ -1,7 +1,8 @@
 /* Trang Thống kê (Người quản lí, Admin): số liệu theo năm học, không chọn học kỳ.
    Đầu trang chọn Bậc · Hình thức · Năm học; các tab Quy mô · Tốt nghiệp · Học tập và đào tạo · Học phí · Đơn từ.
    Mỗi tab là một lưới: thẻ chỉ số trước, khối biểu đồ sau; khối đầu lấp các ô còn trống của hàng thẻ cuối, không để ô trống (StatsPage.module.css).
-   Học tập và đào tạo: bấm một đơn vị ở vành khuyên thì mở chi tiết đơn vị đó (nút Quay lại về trang đầu của tab). */
+   Học tập và đào tạo: bấm một đơn vị ở vành khuyên thì mở chi tiết đơn vị đó; Quy mô: bấm một ngành ở bảng Theo ngành thì mở chi tiết ngành đó
+   (nút Quay lại về trang đầu của tab). */
 import { useState, type CSSProperties } from 'react';
 import type { UseQueryResult } from '@tanstack/react-query';
 import {
@@ -14,7 +15,7 @@ import {
   type StatsTab,
   type StatsYearTab,
 } from '@ulaw/shared';
-import { useStatsFilters, useStatsLearningUnit, useStatsTab } from '../../api/stats';
+import { useStatsFilters, useStatsLearningUnit, useStatsScaleMajor, useStatsTab } from '../../api/stats';
 import { BackButton } from '../../components/BackButton';
 import { DeadlineBars } from '../../components/DeadlineBars';
 import { LoadError, loadErrorMessage } from '../../components/LoadError';
@@ -23,6 +24,7 @@ import { RefreshButton } from '../../components/RefreshButton';
 import { Tabs, tabButtonId, tabPanelId } from '../../components/Tabs';
 import { PAGE_LABEL } from '../../app/paths';
 import { GraduationPanel } from './GraduationPanel';
+import { MajorTable } from './MajorTable';
 import { StatCard } from './StatCard';
 import styles from './StatsPage.module.css';
 
@@ -61,12 +63,13 @@ function blockSpans(cardCount: number, blockCount: number, columns: number, trac
 
 /**
  * Một khối biểu đồ trong khung: tên khối và hình.
- * @param block       vành khuyên hoặc thanh Theo tình trạng hạn
- * @param spanStyle   số rãnh khối chiếm ở lưới 2 cột, 3 cột (biến CSS --span-2, --span-3)
- * @param onOpenUnit  bấm một đơn vị ở vành khuyên có opensUnit
- * @returns           <section> có khung
+ * @param block        vành khuyên, thanh Theo tình trạng hạn hoặc bảng Theo ngành
+ * @param spanStyle    số rãnh khối chiếm ở lưới 2 cột, 3 cột (biến CSS --span-2, --span-3)
+ * @param onOpenUnit   bấm một đơn vị ở vành khuyên có opensUnit
+ * @param onOpenMajor  bấm một ngành ở bảng Theo ngành
+ * @returns            <section> có khung
  */
-function StatBlockFrame({ block, spanStyle, onOpenUnit }: { block: StatBlock; spanStyle: CSSProperties; onOpenUnit: (unit: StatsOption) => void }) {
+function StatBlockFrame({ block, spanStyle, onOpenUnit, onOpenMajor }: { block: StatBlock; spanStyle: CSSProperties } & Omit<StatsGridHandlers, 'onSelectYear'>) {
   const titleId = `stat-block-${block.key}`;
   return (
     <section className={`${styles.frame} ${styles.block}`} style={spanStyle} aria-labelledby={titleId}>
@@ -84,6 +87,8 @@ function StatBlockFrame({ block, spanStyle, onOpenUnit }: { block: StatBlock; sp
           onClickItem={block.opensUnit ? (key) => onOpenUnit({ id: key, name: block.items.find((item) => item.key === key)?.name ?? key }) : undefined}
           clickTitle={(name) => `Bấm để xem chi tiết ${name}`}
         />
+      ) : block.kind === 'majors' ? (
+        <MajorTable rows={block.rows} total={block.total} onOpenMajor={onOpenMajor} />
       ) : (
         <DeadlineBars byDeadline={block.byDeadline} total={Object.values(block.byDeadline).reduce((sum, count) => sum + count, 0)} />
       )}
@@ -91,10 +96,11 @@ function StatBlockFrame({ block, spanStyle, onOpenUnit }: { block: StatBlock; sp
   );
 }
 
-/** Bấm cột năm ở một thẻ, bấm một đơn vị ở vành khuyên. */
+/** Bấm cột năm ở một thẻ, bấm một đơn vị ở vành khuyên, bấm một ngành ở bảng Theo ngành. */
 interface StatsGridHandlers {
   onSelectYear: (year: string) => void;
   onOpenUnit: (unit: StatsOption) => void;
+  onOpenMajor: (major: string) => void;
 }
 
 /**
@@ -103,7 +109,7 @@ interface StatsGridHandlers {
  * @param handlers  xem StatsGridHandlers
  * @returns         lưới
  */
-function StatsGrid({ tabQuery, onSelectYear, onOpenUnit }: { tabQuery: UseQueryResult<StatsTabResponse> } & StatsGridHandlers) {
+function StatsGrid({ tabQuery, onSelectYear, onOpenUnit, onOpenMajor }: { tabQuery: UseQueryResult<StatsTabResponse> } & StatsGridHandlers) {
   const data = tabQuery.data;
   const loadError = loadErrorMessage(tabQuery);
   if (!data) return loadError ? <LoadError message={loadError} /> : <p className={styles.muted}>Đang tải số liệu…</p>;
@@ -122,6 +128,7 @@ function StatsGrid({ tabQuery, onSelectYear, onOpenUnit }: { tabQuery: UseQueryR
             block={block}
             spanStyle={{ '--span-2': spansByLayout[0]![i], '--span-3': spansByLayout[1]![i] } as CSSProperties}
             onOpenUnit={onOpenUnit}
+            onOpenMajor={onOpenMajor}
           />
         ))}
       </div>
@@ -141,21 +148,52 @@ function YearTabPanel({ tab, query, ...handlers }: { tab: StatsYearTab; query: S
 }
 
 /**
- * Tab Học tập và đào tạo của một đơn vị phụ trách: nút quay lại trang đầu của tab, tên đơn vị, lưới của đơn vị.
+ * Chi tiết một phần của tab (một đơn vị, một ngành): nút quay lại trang đầu của tab, tên, lưới.
+ * @param title      tên đơn vị / ngành
+ * @param backLabel  chữ sau "Quay lại", vd 'tất cả đơn vị'
+ * @param tabQuery   kết quả useQuery của phần đó
+ * @param onBack     về trang đầu của tab
+ * @param handlers   xem StatsGridHandlers
+ * @returns          đầu khối và lưới
+ */
+function DetailPanel({
+  title,
+  backLabel,
+  tabQuery,
+  onBack,
+  ...handlers
+}: { title: string; backLabel: string; tabQuery: UseQueryResult<StatsTabResponse>; onBack: () => void } & StatsGridHandlers) {
+  return (
+    <div className={styles.unitPanel}>
+      <BackButton label={backLabel} onClick={onBack} />
+      <h2 className={styles.unitTitle}>{title}</h2>
+      <StatsGrid tabQuery={tabQuery} {...handlers} />
+    </div>
+  );
+}
+
+/**
+ * Tab Học tập và đào tạo của một đơn vị phụ trách.
  * @param unit      đơn vị đang xem
  * @param query     Bậc, Hình thức, Năm học
  * @param onBack    về trang đầu của tab
  * @param handlers  xem StatsGridHandlers
- * @returns         đầu khối và lưới
+ * @returns         chi tiết đơn vị
  */
 function LearningUnitPanel({ unit, query, onBack, ...handlers }: { unit: StatsOption; query: StatsQuery; onBack: () => void } & StatsGridHandlers) {
-  return (
-    <div className={styles.unitPanel}>
-      <BackButton label="tất cả đơn vị" onClick={onBack} />
-      <h2 className={styles.unitTitle}>{unit.name}</h2>
-      <StatsGrid tabQuery={useStatsLearningUnit(unit.id, query)} {...handlers} />
-    </div>
-  );
+  return <DetailPanel title={unit.name} backLabel="tất cả đơn vị" tabQuery={useStatsLearningUnit(unit.id, query)} onBack={onBack} {...handlers} />;
+}
+
+/**
+ * Tab Quy mô của một ngành: sáu thẻ chỉ đếm SV ngành đó.
+ * @param major     tên ngành đang xem
+ * @param query     Bậc, Hình thức, Năm học
+ * @param onBack    về trang đầu của tab
+ * @param handlers  xem StatsGridHandlers
+ * @returns         chi tiết ngành
+ */
+function ScaleMajorPanel({ major, query, onBack, ...handlers }: { major: string; query: StatsQuery; onBack: () => void } & StatsGridHandlers) {
+  return <DetailPanel title={major} backLabel="tất cả ngành" tabQuery={useStatsScaleMajor({ ...query, major })} onBack={onBack} {...handlers} />;
 }
 
 /**
@@ -168,6 +206,8 @@ export function StatsPage() {
   const [tab, setTab] = useState<StatsTab>('scale');
   // Đơn vị đang xem chi tiết ở tab Học tập; null = trang đầu của tab
   const [learningUnit, setLearningUnit] = useState<StatsOption | null>(null);
+  // Ngành đang xem chi tiết ở tab Quy mô; null = trang đầu của tab
+  const [scaleMajor, setScaleMajor] = useState<string | null>(null);
 
   // Bộ lọc người dùng đã chọn; chưa chọn thì lấy mặc định của máy chủ
   const [chosen, setChosen] = useState<Partial<StatsQuery>>({});
@@ -180,6 +220,8 @@ export function StatsPage() {
    * @param changes  Bậc, Hình thức hoặc Năm học mới
    */
   const choose = (changes: Partial<StatsQuery>) => setChosen((current) => ({ ...current, ...changes }));
+  // Bấm cột năm, đơn vị, ngành: dùng chung cho mọi lưới
+  const gridHandlers: StatsGridHandlers = { onSelectYear: (year) => choose({ year }), onOpenUnit: setLearningUnit, onOpenMajor: setScaleMajor };
 
   return (
     <div className={styles.page}>
@@ -244,16 +286,11 @@ export function StatsPage() {
         ) : tab === 'graduation' ? (
           <GraduationPanel query={{ level: query.level, studyType: query.studyType }} />
         ) : tab === 'learning' && learningUnit ? (
-          <LearningUnitPanel
-            key={learningUnit.id}
-            unit={learningUnit}
-            query={query}
-            onBack={() => setLearningUnit(null)}
-            onSelectYear={(year) => choose({ year })}
-            onOpenUnit={setLearningUnit}
-          />
+          <LearningUnitPanel key={learningUnit.id} unit={learningUnit} query={query} onBack={() => setLearningUnit(null)} {...gridHandlers} />
+        ) : tab === 'scale' && scaleMajor ? (
+          <ScaleMajorPanel key={scaleMajor} major={scaleMajor} query={query} onBack={() => setScaleMajor(null)} {...gridHandlers} />
         ) : (
-          <YearTabPanel key={tab} tab={tab} query={query} onSelectYear={(year) => choose({ year })} onOpenUnit={setLearningUnit} />
+          <YearTabPanel key={tab} tab={tab} query={query} {...gridHandlers} />
         )}
       </div>
     </div>

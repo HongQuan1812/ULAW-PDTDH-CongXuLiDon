@@ -10,6 +10,7 @@ import { percentText } from '../../components/DonutChart';
 import { LoadError, loadErrorMessage } from '../../components/LoadError';
 import { Segmented } from '../../components/Segmented';
 import styles from './GraduationPanel.module.css';
+import tableStyles from './StatsTable.module.css';
 
 /** Cách xem. */
 type GraduationView = 'table' | 'chart';
@@ -119,8 +120,8 @@ function GraduationLegend() {
  */
 function GraduationTable({ cohorts, currentStartYear }: { cohorts: StatsCohort[]; currentStartYear: number }) {
   return (
-    <div className={styles.tableBox}>
-      <table className={styles.table}>
+    <div className={`${tableStyles.tableBox} ${tableStyles.tableBoxFramed}`}>
+      <table className={tableStyles.table}>
         <thead>
           <tr>
             <th scope="col">Năm nhập học</th>

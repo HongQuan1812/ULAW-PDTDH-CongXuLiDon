@@ -144,13 +144,21 @@ tệp này nói luật đó để làm gì và trỏ tới chỗ khai báo. Hai 
     thời gian xử lí trung bình, tỉ lệ đơn trễ hạn, tỉ lệ đơn phải bổ sung. Xám: lớp học phần mở, sĩ số trung bình, tỉ lệ buổi học trực tuyến, tổng số đơn.
 - **Vành khuyên**: các phần nhiều nhất mỗi phần một màu (loại đơn 5, còn lại 7), phần còn lại gộp "Khác (n …)" màu xám, bấm để xem danh sách.
   Khối nào cũng có khung; khối rộng nằm chung lưới với thẻ, lấp các ô còn trống. Chỉ tab có một khối duy nhất (Tốt nghiệp) thì không khung.
-- **Quy mô** (sáu thẻ):
+- **Quy mô** (sáu thẻ, bảng Theo ngành):
   - SV nhập học: SV của khóa nhập học năm này.
   - SV đang học: SV trường ghi trạng thái Còn học trong năm; cao hơn số thật sự đi học vì trường không cập nhật hết (xem thẻ có đăng ký học phần).
   - SV có đăng ký học phần: SV đăng ký ít nhất 1 lớp học phần trong năm.
   - SV thôi học (thôi học, buộc thôi học, chuyển trường) và SV nghỉ học tạm thời: đếm ở năm **lần đầu** có trạng thái đó; năm sau còn nghỉ thì không đếm lại.
     Trạng thái chỉ tin tới năm học (học kỳ trường ghi không đúng).
   - SV tốt nghiệp: SV có **năm tốt nghiệp** là năm này.
+  - **Bảng Theo ngành** (dưới sáu thẻ): mỗi ngành một dòng, số của năm đang chọn: Sinh viên có đăng ký học phần (số chính, ▲▼ so với số đăng ký của chính ngành đó năm học trước, cùng Bậc, Hình thức; tăng xanh giảm đỏ; năm trước chưa có số thì không có mũi tên)
+    · Sinh viên nhập học · Sinh viên tốt nghiệp. Hàng Tổng so tổng năm này với tổng năm trước. Nhiều SV có đăng ký trước; ngành cả ba số đều 0 thì không hiện. Hàng **Tổng** ở cuối (nền xanh như dòng GPA học kỳ ở trang Điểm)
+    tính cả ngành không hiện. Khung hẹp (điện thoại) thì cuộn ngang như mọi bảng, cột tên ngành đứng yên.
+  - Ngành của SV là ngành trường ghi cho SV, **mỗi SV đúng một ngành**; gom theo **tên ngành** (khóa cũ có nhiều mã ngành trùng tên). Mã ngành không có trong
+    danh mục của trường thì vào "Chưa ghi ngành". Trường không lưu song ngành, liên ngành riêng: chương trình liên ngành (vd Quản trị - Luật) là một ngành.
+    Chuyên ngành (Dân sự, Hình sự…) chỉ có trong tên chương trình đào tạo nên không thống kê.
+  - Bấm một ngành → **chi tiết ngành** (nút "‹ Quay lại tất cả ngành"): sáu thẻ như trên nhưng chỉ đếm SV ngành đó, vẫn theo Bậc, Hình thức, Năm học;
+    cột năm bắt đầu từ năm ngành có SV nhập học đầu tiên (ngành mới mở thì ít cột).
 - **Năm tốt nghiệp** của một SV, một cách tính duy nhất (`graduationYearSql`), dùng cho thẻ SV tốt nghiệp và tab Tốt nghiệp, tính lại mỗi lần đọc:
   năm học của quyết định công nhận tốt nghiệp (theo ngày kí); không có quyết định thì năm học có trạng thái Tốt nghiệp lần đầu, lùi 1 năm nếu lần đầu ở học kỳ 1
   (trường ghi trạng thái từ học kỳ sau khi tốt nghiệp); không có cả hai thì chưa tốt nghiệp. Có quyết định bổ sung sau thì lần đọc sau lấy theo quyết định.

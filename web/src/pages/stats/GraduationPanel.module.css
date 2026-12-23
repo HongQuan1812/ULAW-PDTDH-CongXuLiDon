@@ -44,13 +44,3 @@
 .tooltipPercent{text-align:right;color:var(--fg);font-weight:600;font-variant-numeric:tabular-nums}
 
 @media (prefers-reduced-motion:reduce){.bar{transition:none}}
-
-/* ---------- bảng: cuộn ngang khi hẹp, cột năm đứng yên ---------- */
-.tableBox{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r);background:var(--surface)}
-.table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
-.table th,.table td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
-.table thead th{font-size:12.5px;font-weight:600;color:var(--muted);background:var(--surface-2)}
-.table th:first-child{position:sticky;left:0;text-align:left;background:var(--surface)}
-.table thead th:first-child{background:var(--surface-2)}
-.table tbody tr:last-child>*{border-bottom:0}
-.table tbody th{font-weight:600}

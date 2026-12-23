@@ -19,6 +19,9 @@ export const STATS_ENDPOINTS = {
   /** GET ?level=&studyType=&year= → StatsTabResponse: tab Học tập và đào tạo của một đơn vị phụ trách học phần (bấm đơn vị ở vành khuyên).
       401 · 403 thiếu quyền viewStats · 422 tham số sai · 503 database trường lỗi */
   learningUnit: '/stats/learning/units/:unit',
+  /** GET ?level=&studyType=&year=&major= → StatsTabResponse: tab Quy mô của một ngành (bấm ngành ở bảng Theo ngành).
+      401 · 403 thiếu quyền viewStats · 422 tham số sai · 503 database trường lỗi */
+  scaleMajor: '/stats/scale/major',
 } as const;
 
 /** Máy chủ giữ số đọc từ database trường bao lâu (phút): trường sửa dữ liệu thì trễ tối đa chừng này mới thấy. */
@@ -86,6 +89,13 @@ export type StatsQuery = z.infer<typeof StatsQuerySchema>;
 
 /** Mã đơn vị phụ trách học phần (psc_Departments), vd 'BMLDS', '08.2', 'BM.TTHCM_LSDCSVN'. */
 export const StatsUnitIdSchema = z.string().regex(/^[\w.-]{1,40}$/, 'Đơn vị không đúng dạng.');
+
+/** Tên ngành (gom theo tên vì nhiều mã ngành trùng tên), vd 'Luật', 'Luật (CLC)'. */
+export const StatsMajorSchema = z.string().trim().min(1, 'Thiếu ngành.').max(200, 'Tên ngành quá dài.');
+
+/** Tham số của GET /stats/scale/major. */
+export const StatsMajorQuerySchema = StatsQuerySchema.extend({ major: StatsMajorSchema });
+export type StatsMajorQuery = z.infer<typeof StatsMajorQuerySchema>;
 
 /** Tham số của GET /stats/graduation: tab Tốt nghiệp theo năm nhập học nên không chọn năm học. */
 export const StatsGraduationQuerySchema = StatsQuerySchema.pick({ level: true, studyType: true });
@@ -166,8 +176,39 @@ export const StatDeadlineBlockSchema = z.object({
 });
 export type StatDeadlineBlock = z.infer<typeof StatDeadlineBlockSchema>;
 
+/** Một ngành của bảng Theo ngành: số của năm đang chọn. */
+export const StatMajorRowSchema = z.object({
+  /** tên ngành; bấm thì mở chi tiết ngành (GET /stats/scale/major) */
+  major: z.string(),
+  /** SV đăng ký ít nhất 1 lớp học phần trong năm (số chính, xếp theo số này) */
+  registered: z.number().int().nonnegative(),
+  /** như registered nhưng của năm trước, để so; null = năm trước chưa có số liệu */
+  registeredPrevious: z.number().int().nonnegative().nullable(),
+  /** SV khóa nhập học năm này */
+  enrolled: z.number().int().nonnegative(),
+  /** SV được công nhận tốt nghiệp trong năm này */
+  graduated: z.number().int().nonnegative(),
+});
+export type StatMajorRow = z.infer<typeof StatMajorRowSchema>;
+
+/** Số của cả Bậc, Hình thức đang chọn (hàng Tổng của bảng Theo ngành), cùng các cột như một ngành. */
+export const StatMajorTotalSchema = StatMajorRowSchema.omit({ major: true });
+export type StatMajorTotal = z.infer<typeof StatMajorTotalSchema>;
+
+/** Khối bảng Theo ngành (tab Quy mô): mỗi ngành một dòng, bấm dòng thì mở chi tiết ngành; hàng Tổng ở cuối. */
+export const StatMajorsBlockSchema = z.object({
+  kind: z.literal('majors'),
+  key: z.string(),
+  title: z.string(),
+  /** các ngành, nhiều SV có đăng ký trước; không có ngành cả ba số đều 0 */
+  rows: z.array(StatMajorRowSchema),
+  /** tổng mọi ngành, tính cả ngành không hiện (vd số đăng ký năm trước của ngành năm nay không còn SV) */
+  total: StatMajorTotalSchema,
+});
+export type StatMajorsBlock = z.infer<typeof StatMajorsBlockSchema>;
+
 /** Một khối biểu đồ của tab. */
-export const StatBlockSchema = z.discriminatedUnion('kind', [StatDonutBlockSchema, StatDeadlineBlockSchema]);
+export const StatBlockSchema = z.discriminatedUnion('kind', [StatDonutBlockSchema, StatDeadlineBlockSchema, StatMajorsBlockSchema]);
 export type StatBlock = z.infer<typeof StatBlockSchema>;
 
 /** Body trả về từ GET /stats/tabs/:tab. */
@@ -239,6 +280,16 @@ export function statsLearningUnitPath(unit: string, query: StatsQuery): string {
 }
 
 /**
+ * Đường dẫn API tab Quy mô của một ngành.
+ * @param query  Bậc, Hình thức, Năm học, tên ngành
+ * @returns      vd '/stats/scale/major?level=DH&studyType=CQ&year=2025-2026&major=Lu%E1%BA%ADt'
+ */
+export function statsScaleMajorPath(query: StatsMajorQuery): string {
+  const search = new URLSearchParams({ level: query.level, studyType: query.studyType, year: query.year, major: query.major });
+  return `${STATS_ENDPOINTS.scaleMajor}?${search.toString()}`;
+}
+
+/**
  * Năm học liền trước.
  * @param year  vd '2025-2026'
  * @returns     vd '2024-2025'
@@ -266,7 +317,7 @@ export function schoolYearOf(date: string): string {
 export const STATS_MESSAGES = {
   403: 'Bạn không có quyền xem Thống kê.',
   404: 'Không có tab thống kê này.',
-  422: 'Bậc, Hình thức, Năm học hoặc đơn vị không đúng.',
+  422: 'Bậc, Hình thức, Năm học, đơn vị hoặc ngành không đúng.',
   /** không kết nối được database của trường (503) */
   503: 'Chưa lấy được số liệu thống kê từ hệ thống của trường.',
 } as const;

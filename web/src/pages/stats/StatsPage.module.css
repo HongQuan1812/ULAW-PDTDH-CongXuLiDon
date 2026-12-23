@@ -1,4 +1,4 @@
-/* Trang Thống kê (StatsPage.tsx, StatCard.tsx). Hàng tab: components/Tabs; vành khuyên: components/RankedDonut; tình trạng hạn: components/DeadlineBars. */
+/* Trang Thống kê (StatsPage.tsx, StatCard.tsx, MajorTable.tsx). Hàng tab: components/Tabs; vành khuyên: components/RankedDonut; tình trạng hạn: components/DeadlineBars; bảng: StatsTable.module.css. */
 .page{display:grid;gap:20px;max-width:1320px;margin:0 auto;padding:40px 16px 64px;min-width:0}
 .muted{margin:0;color:var(--muted)}
 
@@ -59,12 +59,29 @@
 .yearBarSelected{color:var(--fg);font-weight:600}
 .yearBarSelected .yearBarFill{background:var(--accent)}
 
-/* ---------- chi tiết một đơn vị (tab Học tập): nút Quay lại, tên đơn vị, lưới ---------- */
+/* ---------- bảng Theo ngành (tab Quy mô, MajorTable.tsx): bấm dòng mở chi tiết ngành; khung hẹp thì cuộn ngang như mọi bảng ---------- */
+/* cột minmax(0,1fr): khung không giãn theo bảng, bảng rộng thì cuộn ngang bên trong */
+.majorTableBox{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0}
+.majorTableBox .majorTable th:first-child{white-space:normal;min-width:120px}
+.majorRow{cursor:pointer}
+.majorTableBox .majorRow:hover>*{background:var(--hover)}
+.majorName{padding:0;border:0;background:none;font:inherit;font-weight:600;color:var(--fg);text-align:left;cursor:pointer}
+.majorName:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:4px}
+/* số SV có đăng ký sát ô mũi tên; ô mũi tên chỉ rộng vừa chữ (width:1px) để cụm số + mũi tên nằm sát phải, ngay dưới tên cột; canh trái để các mũi tên thẳng hàng */
+.majorTableBox .majorValue{padding-right:6px}
+.majorTableBox .majorChange{width:1px;padding-left:0;text-align:left;font-size:12px;font-weight:500}
+.majorTableBox .majorOpen{width:1px;padding-left:0;color:var(--muted)}
+.majorHint{margin:0;font-size:12.5px;color:var(--muted)}
+/* hàng Tổng: như dòng GPA học kỳ ở trang Điểm (GradesPage.module.css): nền xanh nhạt, chữ xanh, đậm, cả ô Tổng đứng yên khi cuộn ngang
+   (thêm .majorTable để mạnh hơn nền trắng của cột đầu ở StatsTable.module.css) */
+.majorTableBox .majorTable .majorTotal>*{background:var(--accent-soft);color:var(--accent-ink);font-weight:700;border-bottom:0}
+
+/* ---------- chi tiết một đơn vị (tab Học tập) / một ngành (tab Quy mô): nút Quay lại, tên, lưới ---------- */
 .unitPanel{display:grid;gap:16px;min-width:0}
 .unitTitle{margin:0;font-size:18px;font-weight:600;line-height:1.3}
 
 /* ---------- khối biểu đồ ---------- */
-.block{display:grid;gap:14px;align-content:start}
+.block{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-content:start}
 .blockTitle{margin:0;font-size:15px;font-weight:600}
 
 @media (max-width:600px){
