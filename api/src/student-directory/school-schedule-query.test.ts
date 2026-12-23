@@ -23,7 +23,7 @@ function rowOf(overrides: Partial<SchoolSessionRow>): SchoolSessionRow {
 }
 
 describe('buildScheduleQuery', () => {
-  it('lấy tên bảng, view, cột từ school-database.json; MSSV chỉ đi qua tham số', () => {
+  it('lấy tên bảng, view, cột từ school-database/; MSSV chỉ đi qua tham số', () => {
     const query = buildScheduleQuery(2);
     expect(query).toContain('FROM [psc_StudentScheduleStudyUnits] AS registration');
     expect(query).toContain('[vw_psc_Sch_WeekScheduleStudyUnits_Date]');

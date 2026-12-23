@@ -6,7 +6,7 @@ Các giai đoạn, việc đã xong (✓) đã bỏ khỏi đây; chi tiết xem
 
 Trang Thống kê cho vai trò mới **Người quản lí** (vd trưởng phòng đào tạo): mọi quyền của Người xử lí đơn, thêm quyền xem Thống kê. Mục menu đặt cạnh Lịch học.
 Thống kê **theo năm học**, **không chọn học kỳ** ở tab nào. Bản mẫu https://claude.ai/artifact/ESYLEMSpJSA1ECRxdWxYMg **chỉ để tham khảo ý chính**, không làm theo từng chi tiết (số trong đó là số giả, trừ biểu đồ Tốt nghiệp): biểu đồ nào app đã có kiểu tương tự thì dùng component của app; theo các nguyên tắc ghi ở mục Trình bày và quy ước của app.
-Mọi chỉ số đã dò trong database trường (ghi ở mục `THONG_KE` của `school-database.json`): chỉ số không có dữ liệu thì bỏ, không làm thẻ.
+Mọi chỉ số đã dò trong database trường (ghi ở mục `THONG_KE` của `school-database/`): chỉ số không có dữ liệu thì bỏ, không làm thẻ.
 Mỗi bước xong thì báo cậu xem, cậu cho phép mới làm bước sau, mới commit.
 
 ### Trình bày
@@ -55,7 +55,7 @@ Trang Lịch học trong hồ sơ, lịch tuần / tháng / năm chép từ QLCV
 
 ## Lịch học toàn trường (đang làm, nhánh `lich-toan-truong`)
 
-Trang mới trên menu, ngay sau Thông tin cá nhân, mọi vai trò: lịch học mọi lớp học phần của một học kỳ, để sinh viên muốn chuyển lớp, chuyển ngành biết có lớp nào. Chỉ lịch học, không có lịch thi. Đọc từ database trường (mục `LICH_TOAN_TRUONG` của `school-database.json`); máy chủ giữ kết quả 10 phút trong bộ nhớ.
+Trang mới trên menu, ngay sau Thông tin cá nhân, mọi vai trò: lịch học mọi lớp học phần của một học kỳ, để sinh viên muốn chuyển lớp, chuyển ngành biết có lớp nào. Chỉ lịch học, không có lịch thi. Đọc từ database trường (mục `LICH_TOAN_TRUONG` của `school-database/`); máy chủ giữ kết quả 10 phút trong bộ nhớ.
 Mỗi bước xong thì báo cậu xem, cậu cho phép mới làm bước sau, mới commit.
 
 | # | Bước | Gồm | |
@@ -66,12 +66,12 @@ Mỗi bước xong thì báo cậu xem, cậu cho phép mới làm bước sau, 
 
 ## Điểm (đang làm, nhánh `diem`)
 
-Điểm của MSSV đang dùng, đọc từ database trường (mục `DIEM` của `school-database.json`): điểm từng môn `psc_StudentStudyUnits`, GPA học kỳ `psc_StudentAverageScoresByTerms`, GPA tích lũy `psc_StudentAverageScores`. Dùng số trường đã tính, không tự tính lại.
+Điểm của MSSV đang dùng, đọc từ database trường (mục `DIEM` của `school-database/`): điểm từng môn `psc_StudentStudyUnits`, GPA học kỳ `psc_StudentAverageScoresByTerms`, GPA tích lũy `psc_StudentAverageScores`. Dùng số trường đã tính, không tự tính lại.
 Mỗi bước xong thì báo cậu xem, cậu cho phép mới làm bước sau, mới commit.
 
 | # | Bước | Gồm | |
 |---|---|---|---|
-| 1 | Đọc điểm (backend) | `school-database.json` mục `DIEM` · `shared/src/api-contract/grades.ts` · `GET /profile/me/grades`, `/profile/:userId/grades` (quyền như lịch thi) · nhiều chương trình đào tạo: lấy chương trình nhiều tín chỉ tích lũy nhất · bản giả `dev-grades.ts` (điểm sinh từ lịch học mẫu) · test | ✓ |
+| 1 | Đọc điểm (backend) | `school-database/` mục `DIEM` · `shared/src/api-contract/grades.ts` · `GET /profile/me/grades`, `/profile/:userId/grades` (quyền như lịch thi) · nhiều chương trình đào tạo: lấy chương trình nhiều tín chỉ tích lũy nhất · bản giả `dev-grades.ts` (điểm sinh từ lịch học mẫu) · test | ✓ |
 | 2 | Thẻ Điểm ở trang hồ sơ | **trước thẻ Lịch học** · GPA tích lũy chữ lớn, nút chuyển Thang 4 / Thang 10 ở góc phải (như Danh sách / Lịch của QLCV), tín chỉ tích lũy · hồ sơ chung thì ẩn như Lịch học · `GradesSummary.tsx`, hook `web/src/api/grades.ts` | ✓ |
 | 3 | Trang Điểm | chép khung nhóm đóng / mở của Danh sách công việc (QLCV) · GPA tích lũy ở đầu · mỗi học kỳ một nhóm, mới trên cùng, GPA học kỳ bên phải · dòng môn: tên, tín chỉ, điểm 10, 4, chữ · chưa có điểm ghi "Chưa có điểm"; P ghi "Đạt", không tính GPA · 390 / 360 / desktop · `GradesPage.tsx`, `components/CollapsibleGroup` (chép từ QLCV) · mở trang thì mở sẵn học kỳ mới nhất đã có điểm | ✓ |
 | 4 | Tài liệu | `docs/business-rules.md` mục Điểm (sau Lịch thi); câu "Hồ sơ chung không có Lịch học, Lịch thi" thêm Điểm · `plan.md` | ✓ |

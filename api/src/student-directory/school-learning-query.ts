@@ -1,9 +1,9 @@
 /* Thống kê từ database trường, tab Học tập và đào tạo: dựng các câu SELECT gom số cho MỌI Bậc, Hình thức, năm học, đơn vị phụ trách một lần,
    chuyển dòng kết quả thành SchoolLearningData. Chỉ đếm tổng (GROUP BY), không lấy thông tin cá nhân.
-   Tên bảng, cột lấy từ school-database.json (THONG_KE.HOC_TAP, DANG_KY_HOC_PHAN, DIEM, LICH_TOAN_TRUONG, LICH_HOC.PHONG_TRUC_TUYEN).
+   Tên bảng, cột lấy từ school-database/ (THONG_KE.HOC_TAP, DANG_KY_HOC_PHAN, DIEM, LICH_TOAN_TRUONG, LICH_HOC.PHONG_TRUC_TUYEN).
    Lọc Bậc, Hình thức qua khóa của SV đăng ký / có điểm, như tab Quy mô. Phần này không kết nối database, nên test được không cần database trường. */
 import { NO_UNIT_ID, type SchoolLearningData, type StatsOption } from '@ulaw/shared';
-import schoolDatabase from './school-database.json';
+import schoolDatabase from './school-database';
 import { trimmedOrNull } from './school-schedule-query';
 import {
   COURSE_LEVEL,
@@ -125,7 +125,7 @@ export function buildLearningGradesQuery(): string {
   const isFail = `${letter} = ${codeLiteral(FAIL_LETTER)}`;
   // Điểm chữ có dấu + (vd B+) nên không qua codeLiteral: kiểm riêng chỉ gồm chữ hoa và +
   const gradedLetters = GRADED_LETTERS.map((gradeLetter) => {
-    if (!/^[A-Z]\+?$/.test(gradeLetter)) throw new Error(`Điểm chữ không hợp lệ trong school-database.json: ${gradeLetter}`);
+    if (!/^[A-Z]\+?$/.test(gradeLetter)) throw new Error(`Điểm chữ không hợp lệ trong school-database/: ${gradeLetter}`);
     return `'${gradeLetter}'`;
   }).join(', ');
   return [

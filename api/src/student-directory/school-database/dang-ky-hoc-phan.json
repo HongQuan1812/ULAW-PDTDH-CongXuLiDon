@@ -1,0 +1,38 @@
+{
+  "DATABASE": "CoreUis",
+  "MO_TA": "SV đăng ký lớp học phần. Phân cấp: mã môn (CurriculumID) -> nhiều mã học phần theo kỳ (StudyUnitID) -> nhiều mã lớp học phần (ScheduleStudyUnitID)",
+  "HP_THEO_KY_TABLE": {
+    "NAME": "psc_StudyUnits",
+    "MO_TA": "Học phần mở trong một năm học/học kỳ (vd: 26131QTC302)",
+    "COLUMNS": {
+      "MA_HP_THEO_KY": "StudyUnitID",
+      "MA_MON": "CurriculumID",
+      "NAM_HOC": "YearStudy",
+      "HOC_KY": "TermID"
+    }
+  },
+  "LOP_HP_TABLE": {
+    "NAME": "psc_ScheduleStudyUnits",
+    "MO_TA": "Lớp học phần (vd: 26131QTC30201)",
+    "COLUMNS": {
+      "MA_LOP_HP": "ScheduleStudyUnitID",
+      "MA_HP_THEO_KY": "StudyUnitID"
+    }
+  },
+  "DANG_KY_TABLE": {
+    "NAME": "psc_StudentScheduleStudyUnits",
+    "MO_TA": "Mỗi dòng là một sinh viên trong một lớp học phần",
+    "COLUMNS": {
+      "MSSV": "StudentID",
+      "MA_LOP_HP": "ScheduleStudyUnitID"
+    }
+  },
+  "LOP_SV_LOP_HP_TABLE": {
+    "NAME": "psc_Sch_ClassStudentScheduleStudyUnits",
+    "MO_TA": "Lớp sinh viên được xếp học lớp học phần nào (vd: 152-QT48-nhom2 -> 26131LMT30111); có cả lớp tách nhóm. Lớp -nhom không có SV gắn trực tiếp ở psc_StudentClassStudent, chỉ có ở bảng này: tìm lớp HP của lớp -nhom phải qua đây. Một lớp + một môn có thể gán thêm lớp HP lẻ 0-2 SV: lấy lớp HP đông nhất. Ghép file phân công coi thi (lớp SV + tên HP) ra lớp HP qua bảng này: 639/639 dòng HK1 2026-2027 (23/12/2026)",
+    "COLUMNS": {
+      "MA_LOP_SV": "ClassStudentID",
+      "MA_LOP_HP": "ScheduleStudyUnitID"
+    }
+  }
+}

@@ -1,8 +1,8 @@
 /* Tra lịch thi trong database trường theo MSSV: dựng câu SELECT, chuyển dòng kết quả thành Exam[].
-   Tên bảng, cột lấy từ school-database.json (mục LICH_THI), không chép lại ở đây.
+   Tên bảng, cột lấy từ school-database/ (mục LICH_THI), không chép lại ở đây.
    Phần này không kết nối database, nên test được không cần database trường. */
 import type { Exam } from '@ulaw/shared';
-import schoolDatabase from './school-database.json';
+import schoolDatabase from './school-database';
 import { toClockTime, trimmedOrNull, studentParameter } from './school-schedule-query';
 import { quoted } from './school-students-query';
 

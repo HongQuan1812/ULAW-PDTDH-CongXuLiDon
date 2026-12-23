@@ -17,7 +17,7 @@ function rowOf(overrides: Partial<SchoolStudentRow>): SchoolStudentRow {
 describe('buildStudentsByEmailQuery', () => {
   const query = buildStudentsByEmailQuery();
 
-  it('lấy tên bảng, cột từ school-database.json, đặt trong [...]', () => {
+  it('lấy tên bảng, cột từ school-database/, đặt trong [...]', () => {
     expect(SCHOOL_DATABASE_NAME).toBe('CoreUis');
     expect(query).toContain('FROM [psc_StudentInfo] AS info');
     expect(query).toContain('info.[Email] = @email');

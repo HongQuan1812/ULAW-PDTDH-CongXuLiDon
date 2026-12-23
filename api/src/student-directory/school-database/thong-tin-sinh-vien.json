@@ -1,0 +1,91 @@
+{
+  "DATABASE": "CoreUis",
+  "MO_TA": "Tra thông tin SV theo MSSV hoặc email trường. Chuỗi nối: SV -> lớp SV (MSSV) -> lớp (MA_LOP_SV) -> khóa (MA_KHOA) -> hình thức đào tạo (MA_HINH_THUC) và bậc (MA_BAC). Mỗi MSSV có tối đa 1 lớp nên chỉ có 1 hình thức đào tạo; 1 người học nhiều chương trình (vd Đại học + Cao học) thì mỗi chương trình 1 MSSV riêng. Ngành, khóa: SV -> NGANH_SV_TABLE (MSSV) -> danh mục ngành (MA_NGANH) và khóa (MA_KHOA). Nên lấy khóa (và hình thức đào tạo, bậc) qua NGANH_SV_TABLE thay vì qua lớp: phủ cả SV không có lớp và đúng hơn với SV chuyển khóa",
+  "SINH_VIEN_TABLE": {
+    "NAME": "psc_Students",
+    "MO_TA": "Sinh viên; không có cột email. Tên đệm có SV ghi ở MiddleName, có SV ghi chung vào LastName với MiddleName trống. Ngày sinh lưu dạng chuỗi, không thống nhất định dạng (vd: '21/10/2007', '24/12/65', '10-09-80'); khoảng 1.700 SV trống ngày sinh, 4.700 SV trống nơi sinh. Nơi sinh là chữ tự do (vd: 'TP.Hcm', 'Tp. HCM', 'Tỉnh Lâm Đồng')",
+    "COLUMNS": {
+      "MSSV": "StudentID",
+      "HO": "LastName",
+      "TEN_DEM": "MiddleName",
+      "TEN": "FirstName",
+      "NGAY_SINH": "BirthDay",
+      "NOI_SINH": "BirthPlace"
+    }
+  },
+  "THONG_TIN_SV_TABLE": {
+    "NAME": "psc_StudentInfo",
+    "MO_TA": "Thông tin thêm của SV, 1 dòng mỗi MSSV. Email là email trường (tên miền TEN_MIEN_EMAIL_TRUONG); khoảng 810 SV (đa số nhập học 2026) để trống hoặc ghi email khác. Có 47 email trường bị gán cho 2 SV (đều là SV nhập học 2022-2026; 41 email là cùng một người có 2 MSSV, thường MSSV cũ khóa 2022-2024 và MSSV mới năm 2025, email theo MSSV cũ; 6 email là 2 người khác nhau; mỗi email có đúng 1 MSSV bằng phần trước @). Phần trước @ chỉ bằng MSSV ở khoảng 96,6% SV nên phải tra qua bảng, không cắt chuỗi email. Bảng có các cột mật khẩu (PW, DefaultPW, PWParent, PWFamily, PWMoodle), không SELECT các cột này. Điện thoại: MobilePhone có ở khoảng 40 nghìn SV, HomePhone ở khoảng 45 nghìn SV (có SV ghi số di động vào HomePhone), có ít nhất một trong hai ở khoảng 59 nghìn SV; các khóa nhập học từ 2024 gần như đủ MobilePhone",
+    "TEN_MIEN_EMAIL_TRUONG": "email.hcmulaw.edu.vn",
+    "COLUMNS": {
+      "MSSV": "StudentID",
+      "EMAIL_TRUONG": "Email",
+      "EMAIL_CA_NHAN": "Email_2",
+      "DIEN_THOAI_DI_DONG": "MobilePhone",
+      "DIEN_THOAI_NHA": "HomePhone"
+    }
+  },
+  "LOP_SINH_VIEN_TABLE": {
+    "NAME": "psc_StudentClassStudent",
+    "MO_TA": "Lớp sinh hoạt của SV, tối đa 1 dòng mỗi MSSV; khoảng 1.095 SV không có dòng nào. DANG_O_LOP = 0 ở khoảng 31 nghìn dòng, ý nghĩa chưa kiểm chứng (có thể đã tốt nghiệp, nghỉ học, chuyển lớp)",
+    "COLUMNS": {
+      "MSSV": "StudentID",
+      "MA_LOP_SV": "ClassStudentID",
+      "DANG_O_LOP": "IsInClass"
+    }
+  },
+  "NGANH_SV_TABLE": {
+    "NAME": "psc_StudentEnrolls",
+    "MO_TA": "Ngành và khóa hiện tại của SV, đúng 1 dòng mỗi MSSV (khoảng 121.800 SV, gần bằng số SV trong psc_Students); có khóa cho khoảng 1.000 trên 1.095 SV không có lớp sinh hoạt (chủ yếu Cao học 2026, NCS). Có 5.320 SV có MA_KHOA khác khóa theo lớp sinh hoạt: khoảng 4.200 SV có lớp thuộc khóa tạm KHOA33_TMP (bảng này ghi khóa thật, vd Khóa 95, BTH_58); phần còn lại là SV chuyển khóa (vd 2012-2016 ở bảng này, 2011-2015 theo lớp), khi đó MA_KHOA_GOC bằng khóa theo lớp",
+    "COLUMNS": {
+      "MSSV": "StudentID",
+      "MA_NGANH": "OlogyID",
+      "MA_KHOA": "CourseID",
+      "MA_KHOA_GOC": "OriginCourseID"
+    }
+  },
+  "NGANH_TABLE": {
+    "NAME": "psc_Ologies",
+    "MO_TA": "Danh mục ngành (vd: Luật, Luật (CLC), Quản trị - Luật, Ngôn ngữ Anh). Nhiều mã ngành trùng tên (vd: 52, 53, 54 đều là 'Luật'). Khoảng 5.800 SV các khóa cũ (vd mã 506, 50, 58, 507) có MA_NGANH không có trong bảng này",
+    "COLUMNS": {
+      "MA_NGANH": "OlogyID",
+      "TEN_NGANH": "OlogyName"
+    }
+  },
+  "LOP_SV_TABLE": {
+    "NAME": "psc_ClassStudents",
+    "MO_TA": "Danh mục lớp sinh hoạt (vd: 178-HC50(A))",
+    "COLUMNS": {
+      "MA_LOP_SV": "ClassStudentID",
+      "TEN_LOP_SV": "ClassStudentName",
+      "MA_KHOA": "CourseID"
+    }
+  },
+  "KHOA_HOC_TABLE": {
+    "NAME": "psc_Courses",
+    "MO_TA": "Khóa học (vd: DHCQ_K51 - Khóa 51, nhập học 2026, Chính quy / Đại học). Là khóa (cohort), không phải môn học. Tên khóa mỗi hình thức một kiểu: CQ 'Khóa 47', VB 'Văn bằng 2 K2022', KQ '2022-2026', VBKQ '2023-2025', LT 'Liên thông 2023' -> thống kê dùng NAM_NHAP_HOC, không dùng tên. NAM_NHAP_HOC có chỗ lệch tên (vd: DHKQ_2021 '2021-2025' ghi 2022; LT2018 ghi 2019). Khóa CQ cũng có Cao học, NCS -> luôn lọc MA_BAC",
+    "COLUMNS": {
+      "MA_KHOA": "CourseID",
+      "TEN_KHOA": "CourseName",
+      "NAM_NHAP_HOC": "EnrollYear",
+      "MA_HINH_THUC": "StudyTypeID",
+      "MA_BAC": "GraduateLevelID"
+    }
+  },
+  "HINH_THUC_DAO_TAO_TABLE": {
+    "NAME": "psc_StudyTypes",
+    "MO_TA": "Hình thức đào tạo (vd: CQ - Chính quy, VB - Chính quy (VB), LT - Chính quy (LT), KQ - Vừa làm vừa học (KQ), TX - Từ xa). Bảng psc_dic_HeDaoTao có tên gọn hơn (vd: Văn bằng 2) nhưng chỉ có 6 tổ hợp bậc + hình thức",
+    "COLUMNS": {
+      "MA_HINH_THUC": "StudyTypeID",
+      "TEN_HINH_THUC": "StudyTypeName"
+    }
+  },
+  "BAC_DAO_TAO_TABLE": {
+    "NAME": "psc_GraduateLevels",
+    "MO_TA": "Bậc đào tạo (vd: DH - Đại học, CH - Cao học, NCS - Nghiên cứu sinh)",
+    "COLUMNS": {
+      "MA_BAC": "GraduateLevelID",
+      "TEN_BAC": "GraduateLevelName"
+    }
+  }
+}

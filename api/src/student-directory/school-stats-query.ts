@@ -1,6 +1,6 @@
 /* Thống kê từ database trường (tab Quy mô, Tốt nghiệp, Học phí, bộ lọc): dựng các câu SELECT gom số cho MỌI Bậc, Hình thức một lần, chuyển dòng kết quả thành SchoolStatsData.
    Câu nhóm SV, câu Còn học, câu có đăng ký gom thêm theo tên ngành (bảng Theo ngành, chi tiết một ngành của tab Quy mô).
-   Chỉ đếm tổng (GROUP BY), không lấy thông tin cá nhân. Tên bảng, cột, mã trạng thái lấy từ school-database.json (mục THONG_KE, THONG_TIN_SINH_VIEN, DANG_KY_HOC_PHAN, THONG_TIN_DANH_SACH_THI).
+   Chỉ đếm tổng (GROUP BY), không lấy thông tin cá nhân. Tên bảng, cột, mã trạng thái lấy từ school-database/ (mục THONG_KE, THONG_TIN_SINH_VIEN, DANG_KY_HOC_PHAN, THONG_TIN_DANH_SACH_THI).
    Năm ghi bằng năm bắt đầu của năm học (vd 2025 = 2025-2026). Phần này không kết nối database, nên test được không cần database trường. */
 import {
   SCHOOL_YEAR_START_MONTH,
@@ -11,7 +11,7 @@ import {
   type SchoolStatsYearCount,
   type StatsOption,
 } from '@ulaw/shared';
-import schoolDatabase from './school-database.json';
+import schoolDatabase from './school-database';
 import { trimmedOrNull } from './school-schedule-query';
 import { quoted } from './school-students-query';
 
@@ -55,12 +55,12 @@ export const STATS_PARAMETERS = {
 export const column = (tableAlias: string, columnName: string) => `${tableAlias}.${quoted(columnName)}`;
 
 /**
- * Một mã của school-database.json viết thẳng vào câu SQL (chữ trong '…'), chỉ nhận chữ, số, gạch dưới.
+ * Một mã của school-database/ viết thẳng vào câu SQL (chữ trong '…'), chỉ nhận chữ, số, gạch dưới.
  * @param code  vd '6', 'HK01'
  * @returns     vd "'6'"
  */
 export function codeLiteral(code: string): string {
-  if (!/^\w+$/.test(code)) throw new Error(`Mã không hợp lệ trong school-database.json: ${code}`);
+  if (!/^\w+$/.test(code)) throw new Error(`Mã không hợp lệ trong school-database/: ${code}`);
   return `'${code}'`;
 }
 

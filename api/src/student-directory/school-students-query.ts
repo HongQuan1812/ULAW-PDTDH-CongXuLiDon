@@ -1,8 +1,8 @@
 /* Tra thông tin sinh viên trong database trường theo email: dựng câu SELECT, chuyển dòng kết quả thành StudentInfo[].
-   Tên database, bảng, cột lấy từ school-database.json (mục THONG_TIN_SINH_VIEN), không chép lại ở đây.
+   Tên database, bảng, cột lấy từ school-database/ (mục THONG_TIN_SINH_VIEN), không chép lại ở đây.
    Phần này không kết nối database, nên test được không cần database trường. */
 import type { StudentInfo } from '@ulaw/shared';
-import schoolDatabase from './school-database.json';
+import schoolDatabase from './school-database';
 
 const { DATABASE, ...STUDENT_TABLES } = schoolDatabase.THONG_TIN_SINH_VIEN;
 
@@ -16,13 +16,13 @@ export const EMAIL_PARAMETER = 'email';
 export type SchoolStudentRow = { [key in keyof StudentInfo]: string | null };
 
 /**
- * Đặt một tên bảng / cột vào [...] của SQL Server. Tên lấy từ school-database.json, chỉ nhận chữ, số, gạch dưới,
+ * Đặt một tên bảng / cột vào [...] của SQL Server. Tên lấy từ school-database/, chỉ nhận chữ, số, gạch dưới,
  * để tệp có sai thì báo lỗi chứ không thành câu SQL lạ.
  * @param name  tên bảng hoặc cột, vd 'psc_StudentInfo'
  * @returns     vd '[psc_StudentInfo]'
  */
 export function quoted(name: string): string {
-  if (!/^\w+$/.test(name)) throw new Error(`Tên bảng / cột không hợp lệ trong school-database.json: ${name}`);
+  if (!/^\w+$/.test(name)) throw new Error(`Tên bảng / cột không hợp lệ trong school-database/: ${name}`);
   return `[${name}]`;
 }
 

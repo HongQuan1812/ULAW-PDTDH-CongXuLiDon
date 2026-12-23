@@ -55,7 +55,7 @@ Như vậy luật nghiệp vụ chỉ viết một lần.
 | Đăng nhập | Google OAuth (authorization code + PKCE, tự gọi Google bằng `fetch`, không dùng Passport), kiểm tra tên miền ở máy chủ theo `SCHOOL_EMAIL_DOMAINS` | Phiên đăng nhập bằng cookie httpOnly |
 | Tệp tải lên | **Ổ đĩa máy chủ** | |
 | Xuất Word | **docxtemplater** | Điền mã `{...}` vào mẫu .docx |
-| Dữ liệu sinh viên | Module `student-directory`, **mssql** | Đọc SQL Server của trường theo email, chỉ đọc; tên bảng, cột ở `school-database.json` |
+| Dữ liệu sinh viên | Module `student-directory`, **mssql** | Đọc SQL Server của trường theo email, chỉ đọc; tên bảng, cột ở `school-database/` |
 | Tài liệu API | Swagger (OpenAPI) tự sinh | |
 | Kiểm thử | Vitest + Supertest | Cùng công cụ test với `web/`, `shared/` |
 
@@ -109,7 +109,7 @@ Cổng xử lí đơn/
 │   │   ├── common/               # PrismaService, guard quyền (@RequirePerm), lọc lỗi, phân trang
 │   │   ├── auth/                 # Google OAuth, phiên đăng nhập, kiểm tra tên miền
 │   │   ├── users/                # hồ sơ cá nhân, Quản lí tài khoản, phân vai trò
-│   │   ├── student-directory/    # đọc thông tin sinh viên từ database trường (SQL Server), school-database.json: cấu trúc bảng
+│   │   ├── student-directory/    # đọc thông tin sinh viên từ database trường (SQL Server), school-database/: cấu trúc bảng
 │   │   ├── form-types/           # CRUD loại đơn, mở / đóng, kiểm tra cấu trúc
 │   │   ├── forms/                # nộp, sửa, tìm kiếm, lọc + workflow.service.ts (tiếp nhận, bổ sung, duyệt, từ chối, chuyển giao)
 │   │   ├── files/                # tải lên / tải về tệp minh chứng

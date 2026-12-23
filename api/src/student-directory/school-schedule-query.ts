@@ -1,8 +1,8 @@
 /* Tra lịch học trong database trường theo MSSV: dựng câu SELECT, chuyển dòng kết quả thành ClassSession[].
-   Tên bảng, view, cột lấy từ school-database.json (mục LICH_HOC), không chép lại ở đây.
+   Tên bảng, view, cột lấy từ school-database/ (mục LICH_HOC), không chép lại ở đây.
    Phần này không kết nối database, nên test được không cần database trường. */
 import { ONLINE_ROOM, type ClassSession } from '@ulaw/shared';
-import schoolDatabase from './school-database.json';
+import schoolDatabase from './school-database';
 import { quoted } from './school-students-query';
 
 const { DANG_KY_TABLE: registration, BUOI_HOC_VIEW: sessionView, GIO_THEO_BAC_VIEW: levelTimeView, TIET_TABLE: periodTable } = schoolDatabase.LICH_HOC;
@@ -92,7 +92,7 @@ export function trimmedOrNull(text: string | null): string | null {
   return trimmed === '' ? null : trimmed;
 }
 
-/** Tên các phòng trực tuyến của trường (school-database.json). */
+/** Tên các phòng trực tuyến của trường (school-database/). */
 const ONLINE_ROOM_NAMES: readonly string[] = schoolDatabase.LICH_HOC.PHONG_TRUC_TUYEN.TEN_PHONG;
 
 /**

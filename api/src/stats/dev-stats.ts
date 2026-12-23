@@ -1,5 +1,5 @@
 /* JUST FOR DEMO: START · dev-stats: số liệu Thống kê giả, không đọc database trường hay đơn của cổng.
-   Bản thật: đọc database trường theo mục THONG_KE của school-database.json (bộ lọc, Quy mô, Tốt nghiệp: stats--school; Học tập: stats--learning; Học phí: stats--school).
+   Bản thật: đọc database trường theo mục THONG_KE của school-database/ (bộ lọc, Quy mô, Tốt nghiệp: stats--school; Học tập: stats--learning; Học phí: stats--school).
    Quy mô theo ngành: tên ngành thật của Đại học Chính quy, mỗi ngành một phần số của trường, ngành mới mở thì chỉ có số từ năm mở.
    Tab Đơn từ luôn là bản thật (stats--forms).
    Số sinh ra theo Bậc, Hình thức, năm học (cùng tham số thì cùng số) để xem bố cục; tên Bậc, Hình thức là danh sách thật của trường. */
