@@ -58,7 +58,7 @@ const AppEnvSchema = z.object({
   GOOGLE_CLIENT_SECRET: z.string().trim().default(''),
   // API key (cùng project với OAuth client) cho Google Picker: chọn thư mục Drive của nơi lưu sao lưu; bỏ trống: chưa chọn được thư mục Drive
   GOOGLE_PICKER_API_KEY: z.string().trim().default(''),
-  // Database trường (SQL Server, chỉ đọc), cho student-directory bản thật; tên database, bảng, cột lấy từ student-directory/school-database.json
+  // Database trường (SQL Server, chỉ đọc), cho student-directory bản thật; tên database, bảng, cột lấy từ student-directory/school-database/
   // · SCHOOL_DB_HOST bỏ trống: chưa kết nối (bản thật trả 503)
   SCHOOL_DB_HOST: z.string().trim().default(''),
   SCHOOL_DB_PORT: z.coerce.number().int().min(1).max(65535).default(1433),
@@ -89,7 +89,7 @@ export interface SmtpConfig {
   password: string;
 }
 
-/** Kết nối tới database trường (SQL Server). Tên database không ở đây: lấy từ school-database.json. */
+/** Kết nối tới database trường (SQL Server). Tên database không ở đây: lấy từ school-database/. */
 export interface SchoolDatabaseConfig {
   /** vd '192.168.3.25' */
   host: string;

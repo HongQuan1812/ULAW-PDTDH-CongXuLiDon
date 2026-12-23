@@ -1,8 +1,8 @@
 /* Tra điểm trong database trường theo MSSV: dựng câu SELECT (điểm từng môn, GPA tích lũy, GPA từng học kỳ), chuyển dòng kết quả thành GradesResponse.
-   Tên bảng, cột lấy từ school-database.json (mục DIEM), không chép lại ở đây.
+   Tên bảng, cột lấy từ school-database/ (mục DIEM), không chép lại ở đây.
    Phần này không kết nối database, nên test được không cần database trường. */
 import { compareTerms, type GradesResponse, type OverallGpa, type SubjectGrade, type TermGpa } from '@ulaw/shared';
-import schoolDatabase from './school-database.json';
+import schoolDatabase from './school-database';
 import { studentParameter, trimmedOrNull } from './school-schedule-query';
 import { quoted } from './school-students-query';
 

@@ -1,0 +1,19 @@
+{
+  "DATABASE": "CoreUis",
+  "MO_TA": "Mẫu in và chữ ký của UIS (dò 23/12/2026). Chữ ký người ký: tài khoản đọc không lấy được (cột ảnh đều trống, dữ liệu thật có lẽ ở UIS_SCR), dùng ảnh chữ ký do phòng cung cấp. Mẫu 'Danh sách sinh viên dự thi' (bản in UIS): xem Gia-Bo-UIS/mau-in/danh-sach-thi-day-du-co-cam-thi/README.md",
+  "NGUOI_KY_TABLE": {
+    "NAME": "psc_Scr_ThongTinNguoiDongDauKyTen",
+    "MO_TA": "Người đóng dấu, ký tên trên bản in (34 dòng). Cột ảnh ChuKy trống ở mọi dòng (cả CoreUis_20261216). UIS ghi chữ ký qua sp_Score_Upd_psc_Scr_ThongTinNguoiDongDauKyTen_ChuKy (màn hình 'Thông tin người đóng dấu ký tên')",
+    "COLUMNS": {
+      "CHU_KY": "ChuKy"
+    }
+  },
+  "CHU_KY_NHAN_VIEN_TABLE": {
+    "NAME": "psc_SignStaff",
+    "MO_TA": "6 dòng, cột SignatureTemplate đều trống",
+    "COLUMNS": {
+      "MAU_CHU_KY": "SignatureTemplate"
+    }
+  },
+  "MAU_BAO_CAO": "psc_ReportTemplates (RDLC cũ, vd ID 280 'Danh sách dự thi' rptListStudentExam: logo lấy từ DataSet1_Configs, không có chữ ký); psc_EX_TemplateReports (27 dòng), psc_SCR_TemplateReports: mã nguồn C# DevExpress bắt đầu bằng '///'; psc_EX_TemplateReports_Backup có rpt_LichThi_LAW(_CQ) ghi 'TRƯỞNG PHÒNG ĐÀO TẠO ĐẠI HỌC'"
+}

@@ -1,0 +1,24 @@
+{
+  "DATABASE": "CoreUis",
+  "MO_TA": "Phân công cán bộ coi thi, giám sát, thư ký theo ca thi (dò 23/12/2026). Ca thi: psc_Examinations (LICH_THI.CA_THI_TABLE); ChotCoiThi, NgayChotCoi, NguoiChotCoi là chốt phân công coi thi của ca. File dự thảo phân công của phòng (Excel, sheet 'PC tổng hợp', đầu bảng dòng 14: SBC, GV COI THI, ĐƠN VỊ, VAI TRÒ, LỚP SV, TÊN HP, SỐ TC, BỘ MÔN, NGÀY THI, GIỜ THI, PHÒNG THI, SỐ SV) ghép ra lớp HP qua THONG_TIN_DANH_SACH_THI.LOP_SV_LOP_HP_TABLE theo lớp SV + tên HP (bỏ đuôi '(lần1)'); HK1 2026-2027 đợt 2: 639/639 dòng. Cột SỐ SV của file lệch DB 1-9 SV ở 72 dòng (SV nghỉ học, SV ghép lớp khác): không dùng",
+  "PHAN_CONG_TABLE": {
+    "NAME": "psc_Sch_ProfessorExaminations",
+    "MO_TA": "Mỗi dòng là một cán bộ trong một ca thi với một vai trò (~96.700 dòng). VangCoiThi: vắng coi thi, ThayThe: người thay",
+    "COLUMNS": {
+      "MA_CAN_BO": "ProfessorID",
+      "MA_CA_THI": "Examination",
+      "MA_VAI_TRO": "ExamRoleID",
+      "PHONG": "PhongThi",
+      "VANG": "VangCoiThi",
+      "THAY_THE": "ThayThe"
+    }
+  },
+  "VAI_TRO_TABLE": {
+    "NAME": "psc_ExamRoles",
+    "MO_TA": "1 Coi thi, 2 Phụ trách, 3 Quản trị hệ thống, 4 Thư ký, 5 Giám sát, 6 Trưởng điểm",
+    "COLUMNS": {
+      "MA_VAI_TRO": "ExamRoleID"
+    }
+  },
+  "LIEN_QUAN": "psc_EX_DangKyThayTheGiangVienCoiThi (đăng ký thay giảng viên coi thi), psc_Examination_LopSV (Examination, ListOfClassStudent: lớp SV của ca thi), psc_Sch_ClassStudentExaminations (lớp SV - ca thi). Lớp '-nhom1', '-nhom2' không có SV gắn trực tiếp ở psc_StudentClassStudent, chỉ có ở bảng gán lớp - lớp HP"
+}

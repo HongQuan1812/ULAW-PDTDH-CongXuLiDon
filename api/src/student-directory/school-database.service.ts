@@ -77,7 +77,7 @@ import { buildStudentsByEmailQuery, EMAIL_PARAMETER, SCHOOL_DATABASE_NAME, toStu
 const CONNECTION_TIMEOUT_MS = 5000;
 const REQUEST_TIMEOUT_MS = 10000;
 
-/** Câu SELECT dựng một lần, chỉ phụ thuộc school-database.json. */
+/** Câu SELECT dựng một lần, chỉ phụ thuộc school-database/. */
 const STUDENTS_BY_EMAIL_QUERY = buildStudentsByEmailQuery();
 const TERMS_QUERY = buildTermsQuery();
 const TERM_SLOTS_QUERY = buildTermSlotsQuery();

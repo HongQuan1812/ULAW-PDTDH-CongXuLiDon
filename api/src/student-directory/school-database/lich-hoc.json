@@ -1,0 +1,53 @@
+{
+  "DATABASE": "CoreUis",
+  "MO_TA": "Lịch học của SV, mọi học kỳ: SV -> lớp học phần đã đăng ký (DANG_KY_TABLE) -> các buổi học của lớp (BUOI_HOC_VIEW). Buổi nghỉ bị xóa khỏi lịch, buổi bù thêm thành buổi mới, nên view chỉ có buổi còn hiệu lực. Giờ của tiết khác nhau theo bậc / hệ (vd tiết 1 lúc 6h40 hoặc 7h00): lấy giờ của từng buổi ở GIO_THEO_BAC_VIEW, không có thì lấy giờ chung ở TIET_TABLE. Giờ ghi dạng '6h40'. Một SV có khoảng 60-85 buổi mỗi học kỳ; đọc mọi học kỳ của một SV mất dưới 1 giây",
+  "DANG_KY_TABLE": {
+    "NAME": "psc_StudentScheduleStudyUnits",
+    "MO_TA": "Mỗi dòng là một sinh viên trong một lớp học phần",
+    "COLUMNS": {
+      "MSSV": "StudentID",
+      "MA_LOP_HP": "ScheduleStudyUnitID"
+    }
+  },
+  "BUOI_HOC_VIEW": {
+    "NAME": "vw_psc_Sch_WeekScheduleStudyUnits_Date",
+    "MO_TA": "Mỗi dòng là một buổi học của một lớp học phần, có sẵn ngày, tên môn, năm học, học kỳ. Ngày là datetime lúc 00:00. Tiết ghi dạng '13 - 15'",
+    "COLUMNS": {
+      "MA_BUOI": "WeekScheduleID",
+      "MA_LOP_HP": "ScheduleStudyUnitID",
+      "MA_LOP_HP_NGAN": "ScheduleStudyUnitAlias",
+      "NGAY": "Date",
+      "TIET_BAT_DAU": "PeriodID",
+      "SO_TIET": "NumberOfPeriods",
+      "TIET": "Periods",
+      "PHONG": "RoomName",
+      "MA_MON": "CurriculumID",
+      "TEN_MON": "CurriculumName",
+      "NAM_HOC": "YearStudy",
+      "HOC_KY": "TermID"
+    }
+  },
+  "PHONG_TRUC_TUYEN": {
+    "MO_TA": "Tên phòng (cột PHONG của BUOI_HOC_VIEW) dùng cho buổi học trực tuyến; trường xác nhận PhongTT là phòng trực tuyến. Database không có cột hình thức học, loại phòng của PhongTT vẫn ghi 'Phòng học bình thường'. Giao diện ghi 'Trực tuyến' thay cho tên phòng",
+    "TEN_PHONG": ["PhongTT"]
+  },
+  "GIO_THEO_BAC_VIEW": {
+    "NAME": "vw_tuln_Sch_WeekScheduleStudyUnits",
+    "MO_TA": "Buổi học kèm giờ bắt đầu, kết thúc theo thang giờ của bậc / hệ (bảng psc_Dic_Periods_PeriodLevel). View do cán bộ trường tạo (tên có tuln); không đọc được định nghĩa view nên chưa biết cách chọn thang giờ",
+    "COLUMNS": {
+      "MA_BUOI": "WeekScheduleID",
+      "MA_LOP_HP": "ScheduleStudyUnitID",
+      "GIO_BAT_DAU": "BeginTimePeriodLevel",
+      "GIO_KET_THUC": "EndTimePeriodLevel"
+    }
+  },
+  "TIET_TABLE": {
+    "NAME": "psc_Dic_Periods",
+    "MO_TA": "Giờ chung của 16 tiết (tiết 1: 6h40-7h30 … tiết 16: 20h30-21h15)",
+    "COLUMNS": {
+      "MA_TIET": "PeriodID",
+      "GIO_BAT_DAU": "BeginTime",
+      "GIO_KET_THUC": "EndTime"
+    }
+  }
+}

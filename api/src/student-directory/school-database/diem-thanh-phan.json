@@ -1,0 +1,14 @@
+{
+  "DATABASE": "CoreUis",
+  "MO_TA": "Điểm thành phần của SV theo lớp HP (màn hình UIS 'Nhập điểm lớp học phần'). Lớp HP chưa khởi tạo bảng điểm thì không có dòng nào, UIS báo 'Không có dữ liệu' (vd CLC334 HK1 2026-2027 chỉ 26131CLC33401 có dòng, 23/12/2026)",
+  "DIEM_TP_TABLE": {
+    "NAME": "psc_StudentStudyUnitAssignments",
+    "MO_TA": "Mỗi dòng: một SV, một lớp HP, một cột điểm thành phần",
+    "COLUMNS": {
+      "MSSV": "StudentID",
+      "MA_LOP_HP": "ScheduleStudyUnitID",
+      "MA_COT_DIEM": "AssignmentID",
+      "DIEM_LAN_1": "FirstMark"
+    }
+  }
+}

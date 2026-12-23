@@ -50,7 +50,7 @@ tệp này nói luật đó để làm gì và trỏ tới chỗ khai báo. Hai 
     tự chuyển sang "Không dùng thông tin sinh viên" rồi chớp thẻ Đơn đã nộp và dòng các đơn đó. Ở trang khác (vd đang làm đơn) không đổi gì;
     người khác (vd Admin) xem thì không chuyển.
 - Database trường có MSSV thiếu ngành, khóa hoặc lớp: mục trống ghi "—". Không có MSSV nào (vd cán bộ) thì ẩn cả phần, không báo lỗi.
-- Tra theo **email đăng nhập** trong database trường (SQL Server `CoreUis`, chỉ đọc; bảng, cột: `api/src/student-directory/school-database.json`), không cắt chuỗi email.
+- Tra theo **email đăng nhập** trong database trường (SQL Server `CoreUis`, chỉ đọc; bảng, cột: `api/src/student-directory/school-database/`), không cắt chuỗi email.
   Database trường ghi gì thì hiện đúng như vậy, không ghép thêm mục khác, không tự điền thay (vd khóa gốc trống thì để trống).
 - Database trường không tới được: trang hồ sơ báo "Chưa lấy được thông tin sinh viên từ hệ thống của trường.", các trang khác vẫn dùng được.
 
@@ -60,10 +60,10 @@ tệp này nói luật đó để làm gì và trỏ tới chỗ khai báo. Hai 
   Không có MSSV (vd cán bộ) thì không có thẻ, danh sách trống.
 - Thẻ "Lịch học" trên trang hồ sơ hiện các buổi học hôm nay (môn, giờ). Trang Lịch học mặc định mở tuần hiện tại; có xem theo tuần, tháng, năm như lịch bên Quản lý công việc.
 - Nút Lọc lọc theo Học kỳ, Môn, Lớp, Phòng, Hình thức học, Ngày. Ô tìm và bộ lọc được nhớ khi quay lại trang. Màu gắn với một môn trong một học kỳ: cùng màu ở lịch tuần, tháng, năm và ở Lịch thi (môn chỉ có lịch thi lấy màu kế tiếp); học lại ở học kỳ khác thì có thể màu khác. Các môn cùng học kỳ khác màu nhau (quá 8 môn thì lặp), khác học kỳ thì màu có thể trùng. Lịch tuần, tháng có chú thích màu; lịch năm không có.
-- Lấy từ database trường (chỉ đọc; bảng, cột: mục `LICH_HOC` trong `school-database.json`). Giờ học theo bậc đào tạo (vd tiết 1 bắt đầu 6h40 hoặc 7h00); thiếu thì lấy giờ tiết chuẩn.
+- Lấy từ database trường (chỉ đọc; bảng, cột: mục `LICH_HOC` trong `school-database/`). Giờ học theo bậc đào tạo (vd tiết 1 bắt đầu 6h40 hoặc 7h00); thiếu thì lấy giờ tiết chuẩn.
   Buổi nghỉ bị xóa khỏi lịch trường nên không hiện; buổi học bù hiện như buổi thường.
 - **Học trực tuyến**: trường không có cột đánh dấu buổi trực tuyến, buổi học trực tuyến được xếp vào một phòng riêng (`PhongTT`; tên phòng ở mục
-  `LICH_HOC.PHONG_TRUC_TUYEN` trong `school-database.json`). Buổi ở phòng đó ghi "Trực tuyến" thay cho phòng, khối trên lịch có viền đậm
+  `LICH_HOC.PHONG_TRUC_TUYEN` trong `school-database/`). Buổi ở phòng đó ghi "Trực tuyến" thay cho phòng, khối trên lịch có viền đậm
   (như hạn chót bên Quản lý công việc), chú thích dưới lịch có ô "Trực tuyến" khi kì đang xem có buổi trực tuyến.
   Bộ lọc **Hình thức học**: Trực tiếp / Trực tuyến (chưa xếp phòng thì không thuộc loại nào); bộ lọc Phòng chỉ có phòng thật.
 - Thẻ và trang Lịch học ghi "Lịch học có thể thay đổi, hãy xem thông báo chính thức của trường" (như Lịch thi, Điểm).
@@ -79,13 +79,13 @@ tệp này nói luật đó để làm gì và trỏ tới chỗ khai báo. Hai 
   ô tìm, nút Lọc theo Học kỳ, Môn, Lớp, Phòng, Ngày thi. Ca chỉ ghi buổi đặt lên lịch: Sáng 07:00–11:30, Chiều 13:00–17:00,
   Cả ngày hoặc không ghi giờ 07:00–17:00; có giờ bắt đầu mà thiếu giờ kết thúc thì dài 2 tiếng. Chữ giờ trên khối vẫn ghi đúng như trường.
 - Một ca thi nhiều phòng thì ghi hết các phòng. Trường chỉ ghi buổi (Sáng, Chiều, Cả ngày) thì hiện buổi; không ghi giờ thì "Chưa có giờ"; chưa có phòng thì "Chưa xếp phòng".
-- Lấy từ database trường (chỉ đọc; bảng, cột: mục `LICH_THI` trong `school-database.json`). Ngày thi = ngày đầu tuần thi cộng thứ.
+- Lấy từ database trường (chỉ đọc; bảng, cột: mục `LICH_THI` trong `school-database/`). Ngày thi = ngày đầu tuần thi cộng thứ.
 - Database trường không tới được: báo "Chưa lấy được lịch thi từ hệ thống của trường.". Demo `dev-student-schedule` sinh lịch thi giả từ lịch học giả.
 
 ### Điểm
 
 - Ai xem được, theo MSSV nào: như Lịch học (MSSV chính; cán bộ, Admin có quyền xem hồ sơ người nộp đơn xem của người khác; không có MSSV hoặc hồ sơ chung thì không có thẻ).
-- Lấy từ database trường (chỉ đọc; bảng, cột: mục `DIEM` trong `school-database.json`): điểm từng môn, GPA từng học kỳ, GPA tích lũy.
+- Lấy từ database trường (chỉ đọc; bảng, cột: mục `DIEM` trong `school-database/`): điểm từng môn, GPA từng học kỳ, GPA tích lũy.
   **Dùng số trường đã tính**, cổng không tự tính lại GPA hay tín chỉ.
 - Một MSSV học nhiều chương trình đào tạo: lấy GPA của chương trình có **nhiều tín chỉ tích lũy nhất**.
 - Thẻ "Điểm" nằm trước thẻ Lịch học, hiện GPA tích lũy (chữ lớn), số tín chỉ tích lũy (cùng hàng chữ "GPA tích lũy") và biểu đồ đường GPA từng học kỳ.
@@ -106,7 +106,7 @@ tệp này nói luật đó để làm gì và trỏ tới chỗ khai báo. Hai 
 
 - Trang `#/lich-hoc-toan-truong`, mục menu ngay sau Thông tin cá nhân, **mọi vai trò** đều xem được. Lịch học mọi lớp học phần của một học kỳ,
   để sinh viên muốn chuyển lớp, chuyển ngành biết có lớp nào, học khi nào. Chỉ có lịch học, không có lịch thi; không hiện sĩ số.
-- Lấy từ database trường (chỉ đọc; bảng, cột: mục `LICH_TOAN_TRUONG` trong `school-database.json`). Máy chủ giữ kết quả đã đọc
+- Lấy từ database trường (chỉ đọc; bảng, cột: mục `LICH_TOAN_TRUONG` trong `school-database/`). Máy chủ giữ kết quả đã đọc
   **10 phút** trong bộ nhớ (`SCHOOL_SCHEDULE_CACHE_MINUTES`) để nhiều người cùng xem không phải đọc lại: trường sửa lịch thì **trễ tối đa 10 phút** mới thấy;
   nút ↻ chỉ tải lại từ máy chủ, không bỏ qua 10 phút này. Restart backend là mất, lần xem đầu sau đó đọc lại.
 - **Học kỳ**: chọn trong nút Lọc (điều kiện Học kỳ, có sẵn khi mở bảng Lọc); mỗi lần chỉ xem một học kỳ, có nhiều điều kiện Học kỳ thì lấy điều kiện
@@ -133,7 +133,7 @@ tệp này nói luật đó để làm gì và trỏ tới chỗ khai báo. Hai 
 - **Đầu trang**: Bậc (danh mục bậc của trường) · Hình thức (danh mục của trường, có "Tất cả hình thức") · Năm học (từ khóa nhập học sớm nhất tới năm học đang học);
   mở trang thì chọn sẵn Đại học, Chính quy, năm học đang học. Bậc, Hình thức của một sinh viên lấy theo khóa của lớp sinh hoạt; mỗi sinh viên thuộc đúng một khóa,
   nên "Tất cả hình thức" là cộng các hình thức. Tab: **Quy mô · Tốt nghiệp · Học tập và đào tạo · Học phí · Đơn từ**.
-- Quy mô, Tốt nghiệp, Học tập, Học phí đọc database trường (chỉ đọc, chỉ đếm tổng, không lấy thông tin cá nhân; bảng, cột: mục `THONG_KE` trong `school-database.json`).
+- Quy mô, Tốt nghiệp, Học tập, Học phí đọc database trường (chỉ đọc, chỉ đếm tổng, không lấy thông tin cá nhân; bảng, cột: mục `THONG_KE` trong `school-database/`).
   Máy chủ đọc một lần cho mọi Bậc, Hình thức rồi giữ **10 phút** (`STATS_CACHE_MINUTES`) như Lịch học toàn trường: trường sửa số thì trễ tối đa 10 phút; nút ↻ không bỏ qua 10 phút này.
   Database trường không tới được: báo "Chưa lấy được số liệu thống kê từ hệ thống của trường.". Demo `dev-stats` sinh số giả.
 - **Thẻ chỉ số**: tên · số của năm đang chọn · so với năm trước · cột nhỏ năm đang chọn (bên phải cùng, tô đậm) và tối đa 4 năm liền trước, mỗi cột ghi số trên đầu;

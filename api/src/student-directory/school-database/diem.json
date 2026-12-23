@@ -1,0 +1,60 @@
+{
+  "DATABASE": "CoreUis",
+  "MO_TA": "Điểm của SV, trường đã tính sẵn (job chạy định kỳ, vd UpdateStaff 'job_20261212'). Điểm từng môn: DIEM_MON_TABLE (mỗi dòng một học phần theo kỳ SV đã học, điểm cao nhất các lần) -> HP_THEO_KY_TABLE (năm học, học kỳ) -> MON_HOC_TABLE (tên môn, tín chỉ). GPA: GPA_TONG_TABLE (tích lũy tới hiện tại), GPA_HOC_KY_TABLE (từng học kỳ). Các view điểm của trường (vd vw_psc_BangDiemSinhVien) đọc database UIS_SCR, tài khoản đọc không vào được nên đọc bảng gốc. Bảng psc_StudentCurriculumMarks, psc_StudentMarks, psc_Scr_BangDiemSinhVien* thiếu hoặc trống nên không dùng. Đã đối chiếu: GPA học kỳ tính lại từ điểm thang 4 từng môn theo tín chỉ khớp GPA_HOC_KY_TABLE",
+  "DIEM_MON_TABLE": {
+    "NAME": "psc_StudentStudyUnits",
+    "MO_TA": "Điểm tổng kết từng môn (học phần theo kỳ) của SV. Cột điểm là chuỗi: thang 10 (vd '8.5', có khi '' hoặc chữ 'I', 'R', 'M', 'T'), thang 4 (vd '3.5'), chữ (A, B+, B, C+, C, D+, D, F; P = Đạt, không có điểm thang 4, không tính GPA; I, R, M, T = điểm đặc biệt). Môn đang học (chưa có điểm): cả ba cột null. F không có điểm thang 4 là môn chỉ chấm Đạt / Không đạt",
+    "COLUMNS": {
+      "MSSV": "StudentID",
+      "MA_HP_THEO_KY": "StudyUnitID",
+      "DIEM_10": "MaxMark10",
+      "DIEM_4": "MaxMark4",
+      "DIEM_CHU": "MaxMarkLetter",
+      "DAT": "IsPass"
+    }
+  },
+  "HP_THEO_KY_TABLE": {
+    "NAME": "psc_StudyUnits",
+    "MO_TA": "Học phần mở trong một năm học / học kỳ. Học kỳ: HK01, HK02, HK03 (hè), ít dòng HK01_GD2, HK02_GD2",
+    "COLUMNS": {
+      "MA_HP_THEO_KY": "StudyUnitID",
+      "MA_MON": "CurriculumID",
+      "NAM_HOC": "YearStudy",
+      "HOC_KY": "TermID"
+    }
+  },
+  "MON_HOC_TABLE": {
+    "NAME": "psc_Curriculums",
+    "MO_TA": "Môn học",
+    "COLUMNS": {
+      "MA_MON": "CurriculumID",
+      "TEN_MON": "CurriculumName",
+      "SO_TIN_CHI": "Credits"
+    }
+  },
+  "GPA_TONG_TABLE": {
+    "NAME": "psc_StudentAverageScores",
+    "MO_TA": "GPA tích lũy tới hiện tại, mỗi chương trình đào tạo một dòng. Khoảng 3.500 / 99.600 SV (chủ yếu khóa cũ) có nhiều chương trình: lấy chương trình có nhiều tín chỉ tích lũy nhất (chương trình chính)",
+    "COLUMNS": {
+      "MSSV": "StudentID",
+      "MA_CHUONG_TRINH": "StudyProgramID",
+      "GPA_4": "AverageGatherScore4",
+      "GPA_10": "AverageGatherScore10",
+      "TIN_CHI_TICH_LUY": "SumOfGatherCredits",
+      "NGAY_CAP_NHAT": "UpdateDate"
+    }
+  },
+  "GPA_HOC_KY_TABLE": {
+    "NAME": "psc_StudentAverageScoresByTerms",
+    "MO_TA": "GPA từng học kỳ, mỗi chương trình đào tạo một dòng mỗi học kỳ (lấy cùng chương trình với GPA_TONG_TABLE)",
+    "COLUMNS": {
+      "MSSV": "StudentID",
+      "MA_CHUONG_TRINH": "StudyProgramID",
+      "NAM_HOC": "YearStudy",
+      "HOC_KY": "TermID",
+      "GPA_4": "AverageScore4",
+      "GPA_10": "AverageScore10",
+      "TIN_CHI": "SumOfCredits"
+    }
+  }
+}

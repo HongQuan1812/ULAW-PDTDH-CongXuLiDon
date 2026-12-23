@@ -1,8 +1,8 @@
 /* Tra lịch học toàn trường trong database trường: dựng câu SELECT các học kỳ; các khung học (GROUP BY), giảng viên, lớp sinh hoạt của một học kỳ;
-   các buổi học của học kỳ trong một tháng. Chuyển dòng kết quả thành SchoolTermsResponse, SchoolClass[], SchoolSession[]. Tên bảng, view, cột lấy từ school-database.json (mục LICH_TOAN_TRUONG).
+   các buổi học của học kỳ trong một tháng. Chuyển dòng kết quả thành SchoolTermsResponse, SchoolClass[], SchoolSession[]. Tên bảng, view, cột lấy từ school-database/ (mục LICH_TOAN_TRUONG).
    Phần này không kết nối database, nên test được không cần database trường. */
 import { CURRENT_TERM_WINDOW_DAYS, SCHOOL_SCHEDULE_PAST_YEARS, addDays, type SchoolClass, type SchoolSession, type SchoolTerm, type SchoolTermsResponse } from '@ulaw/shared';
-import schoolDatabase from './school-database.json';
+import schoolDatabase from './school-database';
 import { toClockTime, toRoom, trimmedOrNull } from './school-schedule-query';
 import { quoted } from './school-students-query';
 
@@ -44,7 +44,7 @@ const column = (tableAlias: string, columnName: string) => `${tableAlias}.${quot
 
 /**
  * Cột của view buổi học.
- * @param key  khóa cột trong school-database.json, vd 'NGAY'
+ * @param key  khóa cột trong school-database/, vd 'NGAY'
  * @returns    vd 'session.[Date]'
  */
 const sessionColumn = (key: keyof typeof sessionView.COLUMNS) => column('session', sessionView.COLUMNS[key]);

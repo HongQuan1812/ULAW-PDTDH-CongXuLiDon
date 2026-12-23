@@ -80,7 +80,7 @@ export function periodsLabel(session: Pick<ClassSession, 'periods'>): string {
   return `Tiết ${session.periods.replace(/\s*-\s*/g, '–')}`;
 }
 
-/** Phòng của buổi học trực tuyến: máy chủ đổi các phòng trực tuyến của trường (school-database.json, LICH_HOC.PHONG_TRUC_TUYEN) thành chữ này. */
+/** Phòng của buổi học trực tuyến: máy chủ đổi các phòng trực tuyến của trường (school-database/, LICH_HOC.PHONG_TRUC_TUYEN) thành chữ này. */
 export const ONLINE_ROOM = 'Trực tuyến';
 
 /**
