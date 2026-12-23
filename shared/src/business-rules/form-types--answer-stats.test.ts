@@ -206,4 +206,28 @@ describe('computeFormTypeAnswerStats', () => {
     expect(reason.stats).toEqual({ kind: 'para', answers: [{ formCode: 'C', submittedAt: '2026-11-20T09:00', text: 'Em đã học rồi.' }] });
     expect(computeFormTypeAnswerStats(versions, forms, { ...DEFAULT_FORM_TYPE_STATS_QUERY, version: 9 })).toBeNull();
   });
+
+  test('câu đổi dạng giữa các phiên bản (Trả lời ngắn → Bảng): mỗi dạng một câu, dạng mới trước, đơn đọc theo dạng của phiên bản mình', () => {
+    // Câu 'dc' cùng mã: phiên bản 1 là Trả lời ngắn, phiên bản 2 là Bảng nhiều dòng
+    const addressText = { id: 'dc', type: 'text', label: 'Địa chỉ', required: true } as const;
+    const addressTable = { id: 'dc', type: 'table', label: 'Địa chỉ', required: true, rowName: 'địa chỉ', columns: [{ label: 'Phường', type: 'text' }] } as const;
+    const changedVersions = [
+      { version: 1, sections: [{ id: 's1', title: 'Thông tin', main: false, questions: [{ id: 'hk', type: 'radio', label: 'Học kỳ', required: true, options: ['1'] }, addressText] }] },
+      { version: 2, sections: [{ id: 's1', title: 'Thông tin', main: false, questions: [{ id: 'hk', type: 'radio', label: 'Học kỳ', required: true, options: ['1'] }, addressTable] }] },
+    ] as { version: number; sections: FormSection[] }[];
+    const changedForms: StatsFormSource[] = [
+      { code: 'A', version: 1, status: 'nop', submittedAt: '2026-09-01T08:00', answers: { hk: '1', dc: '1 Nam Kỳ Khởi Nghĩa' } },
+      { code: 'B', version: 2, status: 'nop', submittedAt: '2026-11-01T08:00', answers: { hk: '1', dc: [['Phường Sài Gòn']] } },
+    ];
+
+    const questions = computeFormTypeAnswerStats(changedVersions, changedForms, DEFAULT_FORM_TYPE_STATS_QUERY)!.sections[0]!.questions;
+    expect(questions.map((question) => `${question.id}:${question.type}`)).toEqual(['hk:radio', 'dc:table', 'dc:text']);
+    expect(questions[1]).toMatchObject({ onlyInVersions: [2], formCount: 1, answered: 1 });
+    expect(questions[2]).toMatchObject({
+      onlyInVersions: [1],
+      formCount: 1,
+      answered: 1,
+      stats: { kind: 'text', distinctCount: 1, answers: [{ text: '1 Nam Kỳ Khởi Nghĩa', count: 1 }] },
+    });
+  });
 });

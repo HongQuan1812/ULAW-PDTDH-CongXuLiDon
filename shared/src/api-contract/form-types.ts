@@ -460,6 +460,7 @@ const STATS_QUESTION_TYPES = QUESTION_TYPES.filter((type): type is Exclude<Quest
 
 /** Thống kê một câu hỏi. */
 export const QuestionStatsSchema = z.object({
+  /** Mã câu hỏi. Câu đổi dạng giữa các phiên bản (vd Trả lời ngắn → Bảng nhiều dòng) thành nhiều mục cùng mã, mỗi dạng một mục: id + type mới là duy nhất */
   id: z.string(),
   label: z.string(),
   type: z.enum(STATS_QUESTION_TYPES as [Exclude<QuestionType, 'info'>, ...Exclude<QuestionType, 'info'>[]]),

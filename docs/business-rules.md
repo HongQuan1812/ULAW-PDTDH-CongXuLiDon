@@ -451,7 +451,8 @@ API `GET /form-types/:formTypeId/stats`; máy chủ đếm và chia nhóm bằng
 
 - **Điều kiện** chỉ quyết định đơn nào được đếm: phiên bản (Tất cả hoặc một phiên bản đã phát hành), khoảng ngày nộp (tính cả hai đầu), trạng thái (bấm nhiều nút được; không chọn = mọi trạng thái).
   Số trên các nút trạng thái đếm theo phiên bản và ngày nộp, chưa lọc trạng thái.
-- **Gộp phiên bản**: các phần, câu hỏi theo thứ tự của phiên bản mới nhất; phần, câu chỉ có ở phiên bản cũ chen vào sau phần, câu đứng trước nó. Câu trùng id là một câu (tên, bắt buộc, lựa chọn lấy theo phiên bản mới nhất).
+- **Gộp phiên bản**: các phần, câu hỏi theo thứ tự của phiên bản mới nhất; phần, câu chỉ có ở phiên bản cũ chen vào sau phần, câu đứng trước nó. Câu trùng id **và cùng dạng** là một câu (tên, bắt buộc, lựa chọn lấy theo phiên bản mới nhất).
+  Câu đổi dạng giữa các phiên bản (vd Trả lời ngắn → Bảng nhiều dòng) thành nhiều câu, mỗi dạng một câu, dạng mới hơn đứng trước, dạng cũ ngay sau; mỗi đơn đọc theo dạng của phiên bản mình.
   Câu chỉ có ở một số phiên bản thì ghi "Chỉ có ở phiên bản …" và chỉ tính đơn của các phiên bản đó. Cột bảng gộp theo tên cột. Bỏ khối thông báo.
 - Mỗi câu hỏi ghi số đơn có trả lời / số đơn có câu này, rồi thống kê theo loại:
   - **Chọn một, Danh sách thả xuống**: vành khuyên, phần trăm trên số đơn trả lời. **Chọn nhiều**: cột ngang, phần trăm trên số đơn trả lời (tổng có thể quá 100%).

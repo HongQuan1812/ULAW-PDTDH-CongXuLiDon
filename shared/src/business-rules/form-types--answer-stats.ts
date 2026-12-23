@@ -378,6 +378,8 @@ function fileStats(fileNames: readonly string[]): AnswerStatsOf<'file'> {
 
 /** Một câu hỏi sau khi gộp: định nghĩa theo từng phiên bản có câu này. */
 interface MergedQuestion {
+  /** khóa gộp: mã câu hỏi và dạng câu (mergeKeyOf) */
+  key: string;
   id: string;
   /** Định nghĩa của phiên bản mới nhất có câu này (tên, bắt buộc, lựa chọn…) */
   newest: AnswerableQuestion;
@@ -396,21 +398,33 @@ interface MergedSection {
  * @param list     danh sách đã gộp
  * @param item     phần tử mới
  * @param afterId  id phần tử neo; null = chen lên đầu
+ * @param idOf     lấy id của một phần tử
  */
-function insertAfter<Item extends { id: string }>(list: Item[], item: Item, afterId: string | null): void {
-  const anchorIndex = afterId === null ? -1 : list.findIndex((existing) => existing.id === afterId);
+function insertAfter<Item>(list: Item[], item: Item, afterId: string | null, idOf: (item: Item) => string): void {
+  const anchorIndex = afterId === null ? -1 : list.findIndex((existing) => idOf(existing) === afterId);
   list.splice(anchorIndex + 1, 0, item);
+}
+
+/**
+ * Khóa gộp một câu hỏi qua các phiên bản: cùng mã và cùng dạng câu mới là một câu
+ * (đổi dạng, vd Trả lời ngắn → Bảng nhiều dòng, thì câu trả lời không đọc chung một kiểu được).
+ * @param question  câu hỏi của một phiên bản
+ * @returns         vd 'q1:table'
+ */
+function mergeKeyOf(question: AnswerableQuestion): string {
+  return `${question.id}:${question.type}`;
 }
 
 /**
  * Gộp các phần, câu hỏi của nhiều phiên bản thành một: theo thứ tự của phiên bản mới nhất,
  * phần, câu chỉ có ở phiên bản cũ chen vào sau phần, câu đứng trước nó ở phiên bản đó. Bỏ khối thông báo.
+ * Câu đổi dạng giữa các phiên bản thành nhiều câu, mỗi dạng một câu; dạng cũ đứng ngay sau dạng mới hơn.
  * @param versions  các phiên bản cần gộp
  * @returns         các phần đã gộp
  */
 function mergeVersionSections(versions: readonly StatsVersionSource[]): MergedSection[] {
   const merged: MergedSection[] = [];
-  const questionById = new Map<string, MergedQuestion>();
+  const questionByKey = new Map<string, MergedQuestion>();
 
   for (const { version, sections } of [...versions].sort((first, second) => second.version - first.version)) {
     let previousSectionId: string | null = null;
@@ -419,22 +433,24 @@ function mergeVersionSections(versions: readonly StatsVersionSource[]): MergedSe
       let mergedSection = merged.find((existing) => existing.id === section.id);
       if (!mergedSection) {
         mergedSection = { id: section.id, title: section.title, questions: [] };
-        insertAfter(merged, mergedSection, previousSectionId);
+        insertAfter(merged, mergedSection, previousSectionId, (existing) => existing.id);
       }
       previousSectionId = section.id;
 
-      // Câu hỏi: có rồi (kể cả ở phần khác) thì thêm phiên bản, chưa có thì chen sau câu đứng trước
-      let previousQuestionId: string | null = null;
+      // Câu hỏi (theo khóa gộp): có rồi (kể cả ở phần khác) thì thêm phiên bản; chưa có thì chen ngay sau dạng khác của cùng câu nếu có, không thì sau câu đứng trước
+      let previousQuestionKey: string | null = null;
       for (const question of section.questions.filter(isAnswerable)) {
-        const existing = questionById.get(question.id);
+        const key = mergeKeyOf(question);
+        const existing = questionByKey.get(key);
         if (existing) {
           existing.byVersion.set(version, question);
         } else {
-          const mergedQuestion: MergedQuestion = { id: question.id, newest: question, byVersion: new Map([[version, question]]) };
-          questionById.set(question.id, mergedQuestion);
-          insertAfter(mergedSection.questions, mergedQuestion, previousQuestionId);
+          const mergedQuestion: MergedQuestion = { key, id: question.id, newest: question, byVersion: new Map([[version, question]]) };
+          questionByKey.set(key, mergedQuestion);
+          const otherType = [...mergedSection.questions].reverse().find((mergedQuestion) => mergedQuestion.id === question.id);
+          insertAfter(mergedSection.questions, mergedQuestion, otherType ? otherType.key : previousQuestionKey, (existing) => existing.key);
         }
-        if (mergedSection.questions.some((mergedQuestion) => mergedQuestion.id === question.id)) previousQuestionId = question.id;
+        if (mergedSection.questions.some((mergedQuestion) => mergedQuestion.key === key)) previousQuestionKey = key;
       }
     }
   }
@@ -483,7 +499,7 @@ function tableStats(merged: MergedQuestion, forms: readonly StatsFormSource[]): 
     if (question.type !== 'table') continue;
     let previousLabel: string | null = null;
     for (const column of question.columns) {
-      if (!columns.some((existing) => existing.id === column.label)) insertAfter(columns, { id: column.label, newest: column }, previousLabel);
+      if (!columns.some((existing) => existing.id === column.label)) insertAfter(columns, { id: column.label, newest: column }, previousLabel, (existing) => existing.id);
       previousLabel = column.label;
     }
   }
