@@ -9,6 +9,7 @@ import { HolidaysPage } from '../pages/holidays/HolidaysPage';
 import { EmailSettingsPage } from '../pages/email-settings/EmailSettingsPage';
 import { FormDetailPage } from '../pages/form/FormDetailPage';
 import { NewFormPage } from '../pages/form/NewFormPage';
+import { SubmitLinkPage } from '../pages/form/SubmitLinkPage';
 import { FormTypeEditorPage } from '../pages/form-editor/FormTypeEditorPage';
 import { FormTypesPage } from '../pages/form-types/FormTypesPage';
 import { FormsPage } from '../pages/forms/FormsPage';
@@ -37,6 +38,7 @@ import {
   ONBOARDING_PATH,
   PAGE_PATH,
   PERSON_PROFILE_ROUTE,
+  SUBMIT_LINK_ROUTE,
   profileSubpagePath,
 } from './paths';
 
@@ -91,6 +93,8 @@ export const router = createHashRouter([
         element: <PageGuard page="forms" permission="viewApplicant"><PersonExamsPage /></PageGuard>,
       },
       { path: NEW_FORM_ROUTE, element: <PageGuard page="profile" permission="submit"><NewFormPage /></PageGuard> },
+      // Link nộp đơn gửi cho người nộp đơn: mở ra là trang nộp đơn của loại đơn trong link
+      { path: SUBMIT_LINK_ROUTE, element: <PageGuard page="profile" permission="submit"><SubmitLinkPage /></PageGuard> },
       // Nộp đơn thay cho người khác: Admin có quyền submitForApplicant (máy chủ kiểm tra lại)
       {
         path: NEW_FORM_FOR_APPLICANT_ROUTE,

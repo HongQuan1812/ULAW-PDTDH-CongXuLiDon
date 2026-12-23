@@ -354,9 +354,12 @@ Luật tính hạn: `shared/src/business-rules/forms--deadlines.ts` (hàm thuầ
 - Nộp đơn: nút **+ Nộp đơn mới** luôn mở hộp chọn loại đơn (kể cả khi chỉ có một loại), liệt kê các loại đang mở.
   Loại đơn có giờ tự đóng chưa chạy thì ghi hạn nhận đơn, vd "Nhận đơn đến 17:00 05/12/2026".
   Quy trình xử lí dùng chung cho mọi loại đơn.
-- **Link nộp đơn** (như link Google Form): mỗi loại đơn một link cố định `<trang web>/#/nop-don/<mã loại đơn>`, lấy ở mục **Link nộp đơn** trong menu ⋯ trên đầu trình soạn loại đơn (loại đơn đã lưu).
-  Bấm link là mở thẳng trang soạn đơn của loại đơn đó. Chưa đăng nhập thì đăng nhập; lần đầu thì bổ sung thông tin; xong quay lại đúng trang soạn đơn.
-  Link không có mã, không có hạn, không tắt riêng: nộp được khi loại đơn có phiên bản Đang mở; đóng phiên bản thì link báo "Loại đơn này không có hoặc đã ngừng nhận đơn."
+- **Link nộp đơn** (như link Google Form, cách làm như link mời nhóm của app Quản lý công việc): `<trang web>/#/link-nop-don/<mã ngẫu nhiên>`, quản lí ở mục **Link nộp đơn** trong menu ⋯ trên đầu trình soạn loại đơn (loại đơn đã lưu, người có quyền quản lí loại đơn).
+  - Mã trong link ngẫu nhiên, không đoán được, không theo mã đơn: đổi mã đơn không ảnh hưởng link.
+  - Mỗi loại đơn nhiều nhất một link. Chọn hạn **1 ngày · 7 ngày · 30 ngày · Không hết hạn** (tính từ lúc tạo) rồi bấm **Tạo link**; có link rồi thì **Tạo link mới** (link cũ thôi dùng) hoặc **Tắt link**. Tạo, tắt lưu ngay.
+  - Bấm link là mở thẳng trang soạn đơn của loại đơn đó. Chưa đăng nhập thì đăng nhập; lần đầu thì bổ sung thông tin; xong quay lại đúng link.
+  - Link hết hạn, bị tắt, hoặc loại đơn đã xóa thì báo "Link nộp đơn đã hết hạn hoặc bị tắt."
+  - Link chỉ dẫn tới trang soạn đơn: nộp được khi loại đơn có phiên bản Đang mở; đóng phiên bản thì báo "Loại đơn này không có hoặc đã ngừng nhận đơn."
 
 ## Lưu tất cả hoặc không lưu gì
 
