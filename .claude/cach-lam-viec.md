@@ -19,6 +19,7 @@ Rút ra từ những lần người dùng nhắc. Áp dụng cho mọi phiên, m
 
 - **Cùng một pattern, không ngoại lệ.** Người dùng chỉ ra lỗi ở một chỗ thì coi là ví dụ: tìm mọi chỗ cùng loại trong app, sửa hết trong cùng lần, báo lại danh sách. Đổi quy tắc thì sửa mọi dữ liệu, mẫu, test theo quy tắc mới, không thêm ngoại lệ giữ cái cũ.
 - **Không lặp code.** Phải sửa nhiều chỗ cùng kiểu là dấu hiệu code lặp: gom thành hàm / component dùng chung rồi mọi chỗ gọi nó. Mỗi tệp một module, một chức năng. Áp dụng cả cho artifact.
+- **Bảng: một lõi chức năng, dáng theo trang.** Mọi bảng dùng lõi ở `web/src/components/table`: khung cuộn ngang `tableScroll` (hẹp thì cuộn, không ẩn cột, không ghi tắt tên cột), cột đầu đứng yên `stickyFirst`, ô số `numeric`, hàng tổng `totalRow`, dòng bấm được `rowLinkProps` (bấm hoặc Enter) + `goCell`. Trang chỉ thêm dáng (màu, cỡ chữ, khoảng cách) cho hợp trang. Thiếu chức năng thì thêm vào lõi, không viết riêng trong trang. Từng có 3 bảng tự viết lại khung cuộn, dòng bấm, hàng tổng; một bảng ẩn cột trên điện thoại, một bảng ghi tắt tên cột, một bảng làm trang tràn ngang vì thiếu đúng chỗ lõi đã sửa.
 
 ## Giao diện
 

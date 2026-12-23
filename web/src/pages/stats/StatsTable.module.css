@@ -1,12 +1,10 @@
-/* Bảng số của trang Thống kê, dùng chung: bảng tab Tốt nghiệp (GraduationPanel.tsx), bảng Theo ngành của tab Quy mô (MajorTable.tsx).
-   Cuộn ngang khi hẹp, cột đầu đứng yên. Bảng đứng riêng (không nằm trong khung) thì thêm .tableBoxFramed. */
-/* position:relative: chữ ẩn (sr-only, định vị tuyệt đối) trong bảng nằm gọn trong khung cuộn, không đẩy trang rộng ra */
-.tableBox{position:relative;overflow-x:auto;min-width:0}
-.tableBoxFramed{border:1px solid var(--line);border-radius:var(--r);background:var(--surface)}
+/* Dáng bảng số của trang Thống kê, dùng chung: bảng tab Tốt nghiệp (GraduationPanel.tsx), bảng Theo ngành của tab Quy mô (MajorTable.tsx).
+   Chức năng (khung cuộn ngang, cột đầu đứng yên, dòng bấm được, hàng tổng) lấy từ lõi bảng components/table/table.module.css; tệp này chỉ có dáng.
+   Bảng đứng riêng (không nằm trong khung) thì khung cuộn thêm .tableFramed. */
+.tableFramed{border:1px solid var(--line);border-radius:var(--r);background:var(--surface)}
 .table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
 .table th,.table td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
-.table thead th{font-size:12.5px;font-weight:600;color:var(--muted);background:var(--surface-2)}
-.table th:first-child{position:sticky;left:0;text-align:left;background:var(--surface)}
-.table thead th:first-child{background:var(--surface-2)}
+.table thead th{--sticky-bg:var(--surface-2);font-size:12.5px;font-weight:600;color:var(--muted);background:var(--surface-2)}
+.table :is(th,td):first-child{text-align:left}
 .table tbody tr:last-child>*{border-bottom:0}
 .table tbody th{font-weight:600}

@@ -81,8 +81,19 @@
 .linkMuted{color:var(--muted)}
 .emptyNote{color:var(--muted);font-size:13px}
 
-/* ---------- bảng ---------- */
-.tableWrap{position:relative;overflow-x:auto;min-width:0;border-top:1px solid var(--line)}
+/* ---------- lõi bảng: chức năng chung của MỌI bảng trong app (bảng dữ liệu ở đây, bảng Thống kê, bảng điểm…) ----------
+   Bảng mới dùng các lớp này cho chức năng; trang chỉ thêm dáng (màu, cỡ chữ, khoảng cách), không viết lại khung cuộn, dòng bấm, hàng tổng. */
+/* khung cuộn ngang: bảng rộng hơn khung thì cuộn bên trong, không đẩy trang rộng ra; position:relative giữ chữ ẩn (sr-only) trong khung */
+.tableScroll{position:relative;overflow-x:auto;min-width:0}
+/* cột đầu đứng yên khi cuộn ngang (thêm vào <table>); nền ô theo --sticky-bg (dòng rê chuột, hàng tổng, đầu bảng tự đặt), mặc định nền thẻ */
+.stickyFirst :is(th,td):first-child{position:sticky;left:0;z-index:1;background:var(--sticky-bg,var(--surface))}
+/* ô số: canh phải, chữ số rộng đều để số thẳng hàng; chọn theo tr>… để mạnh hơn canh lề chung của trang (.table th, .table td) */
+tr>:is(th,td).numeric{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+/* hàng tổng ở <tfoot> (vd Tổng, GPA học kỳ): nền xanh nhạt, chữ xanh, đậm; chọn theo tfoot … :is(th,td) để mạnh hơn dáng ô của trang (.table th, .table td) */
+tfoot .totalRow>:is(th,td){--sticky-bg:var(--accent-soft);background:var(--accent-soft);color:var(--accent-ink);font-weight:700;border-bottom:0}
+
+/* ---------- bảng dữ liệu (có thanh công cụ, phân trang): dáng riêng ---------- */
+.tableWrap{composes:tableScroll;border-top:1px solid var(--line)}
 /* đang tải trang mới (bảng phân trang ở máy chủ): trang cũ mờ đi, không bấm được, vạch chạy ở mép trên bảng */
 .pageLoading .table{opacity:.5;pointer-events:none;transition:opacity .15s}
 .pageLoading::before{content:"";position:sticky;left:0;z-index:1;display:block;height:2px;margin-bottom:-2px;
@@ -97,9 +108,9 @@
 .indicator small{font-size:10px;font-weight:600}
 .table td{padding:15px 18px;border-bottom:1px solid var(--line);vertical-align:middle;white-space:nowrap}
 .table tbody tr:last-child>td{border-bottom:0}
-/* dòng bấm được (mở trang chi tiết) */
+/* lõi: dòng bấm được (mở trang chi tiết), dùng qua rowLinkProps (rowLink.ts) để bấm hoặc Enter đều mở; cột cuối goCell ghi "Chi tiết ›" hoặc "›" (goLabel) */
 .rowLink{cursor:pointer;transition:background .1s}
-.rowLink:hover>td{background:var(--hover)}
+.rowLink:hover>*{--sticky-bg:var(--hover);background:var(--hover)}
 .rowLink:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
 .codeCell{font-weight:600;color:var(--fg)}
 .nameCell{font-weight:500}

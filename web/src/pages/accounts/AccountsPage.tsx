@@ -3,7 +3,7 @@
    tìm kiếm / Sắp xếp / Lọc / phân trang dùng chung với các bảng khác, mặc định xếp theo họ tên A → Z.
    Bấm một dòng: mở trang thông tin của tài khoản đó (dòng của mình → Thông tin cá nhân). Nút Sửa, Xóa cuối dòng (dòng của mình không có Xóa;
    bấm Xóa thì chờ 10 giây, Hoàn tác được, rồi mới xóa), nút "+ Tạo tài khoản" ở đầu thẻ, nút Hiện CCCD cạnh nút đó. */
-import { useMemo, useState, type KeyboardEvent } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { ACCOUNT_LIST_FIELDS, ACCOUNT_MESSAGES, ROLES, type Account, type RoleId } from '@ulaw/shared';
 import { ACCOUNTS_SOURCE, useAccountCccds, useDeleteAccount } from '../../api/accounts';
@@ -17,6 +17,7 @@ import { Pager } from '../../components/table/Pager';
 import { TableToolbar } from '../../components/table/TableToolbar';
 import { createFilterGroup, displayText, type TableField } from '../../components/table/tableTools';
 import { useCccdToggle } from '../../components/table/CccdToggleButton';
+import { rowLinkProps } from '../../components/table/rowLink';
 import { useServerTable } from '../../components/table/useServerTable';
 import { useToast } from '../../components/Toast';
 import { BackToSettings } from '../settings/BackToSettings';
@@ -86,11 +87,6 @@ export function AccountsPage() {
     navigate(account.id === user.id ? PAGE_PATH.profile : personProfilePath(account.id), {
       state: { previousPageLabel: PAGE_LABEL.accounts } satisfies ReturnState,
     });
-  const openOnEnter = (event: KeyboardEvent<HTMLTableRowElement>, account: Account) => {
-    if (event.target !== event.currentTarget || event.key !== 'Enter') return;
-    event.preventDefault();
-    openAccount(account);
-  };
 
   /**
    * Vừa tạo tài khoản: bỏ lọc, tìm theo email của tài khoản đó để bảng hiện ngay dòng vừa tạo.
@@ -162,13 +158,7 @@ export function AccountsPage() {
                 <MessageRow text={hasCriteria ? 'Không có tài khoản nào khớp điều kiện tìm kiếm và bộ lọc.' : 'Chưa có tài khoản nào.'} />
               ) : (
                 pageRows.map((account) => (
-                  <tr
-                    key={account.id}
-                    className={tableStyles.rowLink}
-                    tabIndex={0}
-                    onClick={() => openAccount(account)}
-                    onKeyDown={(event) => openOnEnter(event, account)}
-                  >
+                  <tr key={account.id} {...rowLinkProps(() => openAccount(account))}>
                     {ACCOUNT_LIST_FIELDS.map((field) => (
                       <AccountCell key={field.key} field={field} account={account} query={query} isMe={account.id === user.id} />
                     ))}
