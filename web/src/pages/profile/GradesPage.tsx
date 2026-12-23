@@ -13,6 +13,7 @@ import { PAGE_LABEL, PAGE_PATH, PERSON_PROFILE_LABEL, personProfilePath } from '
 import { CollapsibleGroup, CollapsibleGroupBox } from '../../components/CollapsibleGroup';
 import { LoadError, loadErrorMessage } from '../../components/LoadError';
 import { RefreshButton } from '../../components/RefreshButton';
+import tableStyles from '../../components/table/table.module.css';
 import { formatDate } from '../../lib/format';
 import { GpaScaleSwitch, useGpaScale, type GpaScale } from './GpaScale';
 import { GpaTrendChart } from './GpaTrendChart';
@@ -203,49 +204,37 @@ function TermGpaLabel({ gpa, scale }: { gpa: TermGpa | null; scale: GpaScale }) 
   );
 }
 
+/** Ô số của bảng điểm: theo lõi bảng (numeric), cột hẹp vừa chữ */
+const NUMBER_CELL = `${tableStyles.numeric} ${styles.number}`;
+
 /**
  * Bảng điểm một học kỳ: mỗi môn một dòng, dòng cuối là GPA học kỳ; cột điểm số theo thang đang chọn.
  * @param term   học kỳ (có ít nhất một môn)
  * @param scale  thang đang chọn
- * @returns      <table>
+ * @returns      khung cuộn ngang (hẹp thì cuộn, cột Môn học đứng yên) chứa <table>
  */
 function TermTable({ term, scale }: { term: GradeTerm; scale: GpaScale }) {
   return (
-    <table className={styles.table}>
-      <thead>
-        <tr>
-          <th>Môn học</th>
-          <ColumnHead long="Tín chỉ" short="TC" />
-          <ColumnHead long={`Thang ${scale}`} short={`Hệ ${scale}`} />
-          <ColumnHead long="Điểm chữ" short="Chữ" />
-        </tr>
-      </thead>
-      <tbody>
-        {term.subjects.map((subject) => (
-          <SubjectRow key={subject.id} subject={subject} scale={scale} />
-        ))}
-      </tbody>
-      <tfoot>
-        <TermGpaRow gpa={term.gpa} scale={scale} />
-      </tfoot>
-    </table>
-  );
-}
-
-/**
- * Tên cột số: máy tính ghi đủ, điện thoại ghi tắt (bảng hẹp).
- * @param long   vd 'Tín chỉ'
- * @param short  vd 'TC'
- * @returns      <th>
- */
-function ColumnHead({ long, short }: { long: string; short: string }) {
-  return (
-    <th className={styles.number}>
-      <span className={styles.longLabel}>{long}</span>
-      <abbr className={styles.shortLabel} title={long}>
-        {short}
-      </abbr>
-    </th>
+    <div className={`${tableStyles.tableScroll} ${styles.tableFrame}`}>
+      <table className={`${styles.table} ${tableStyles.stickyFirst}`}>
+        <thead>
+          <tr>
+            <th>Môn học</th>
+            <th className={NUMBER_CELL}>Tín chỉ</th>
+            <th className={NUMBER_CELL}>Thang {scale}</th>
+            <th className={NUMBER_CELL}>Điểm chữ</th>
+          </tr>
+        </thead>
+        <tbody>
+          {term.subjects.map((subject) => (
+            <SubjectRow key={subject.id} subject={subject} scale={scale} />
+          ))}
+        </tbody>
+        <tfoot>
+          <TermGpaRow gpa={term.gpa} scale={scale} />
+        </tfoot>
+      </table>
+    </div>
   );
 }
 
@@ -265,22 +254,22 @@ function SubjectRow({ subject, scale }: { subject: SubjectGrade; scale: GpaScale
   let markCells: ReactNode;
   if (kind === 'pending') {
     markCells = (
-      <td colSpan={2} className={`${styles.number} ${styles.note}`}>
+      <td colSpan={2} className={`${NUMBER_CELL} ${styles.note}`}>
         Chưa có điểm
       </td>
     );
   } else if (kind === 'passFail') {
     markCells = (
       <>
-        <td className={`${styles.number} ${styles.note}`}>Không tính GPA</td>
-        <td className={`${styles.number} ${failed ? styles.failed : styles.passed}`}>{failed ? 'Không đạt' : 'Đạt'}</td>
+        <td className={`${NUMBER_CELL} ${styles.note}`}>Không tính GPA</td>
+        <td className={`${NUMBER_CELL} ${failed ? styles.failed : styles.passed}`}>{failed ? 'Không đạt' : 'Đạt'}</td>
       </>
     );
   } else {
     markCells = (
       <>
-        <td className={styles.number}>{markLabel(markOfScale(scale, subject.mark4, subject.mark10))}</td>
-        <td className={`${styles.number} ${styles.letter}`}>{subject.letter ?? '–'}</td>
+        <td className={NUMBER_CELL}>{markLabel(markOfScale(scale, subject.mark4, subject.mark10))}</td>
+        <td className={`${NUMBER_CELL} ${styles.letter}`}>{subject.letter ?? '–'}</td>
       </>
     );
   }
@@ -291,7 +280,7 @@ function SubjectRow({ subject, scale }: { subject: SubjectGrade; scale: GpaScale
         <span className={styles.subjectName}>{subject.subjectName}</span>
         <span className={styles.subjectCode}>{subject.subjectId}</span>
       </td>
-      <td className={styles.number}>{subject.credits ?? '–'}</td>
+      <td className={NUMBER_CELL}>{subject.credits ?? '–'}</td>
       {markCells}
     </tr>
   );
@@ -307,19 +296,19 @@ function TermGpaRow({ gpa, scale }: { gpa: TermGpa | null; scale: GpaScale }) {
   const termGpa = gpa && markOfScale(scale, gpa.gpa4, gpa.gpa10);
   if (termGpa === null) {
     return (
-      <tr>
+      <tr className={tableStyles.totalRow}>
         <th scope="row">GPA học kỳ</th>
-        <td colSpan={3} className={`${styles.number} ${styles.note}`}>
+        <td colSpan={3} className={`${NUMBER_CELL} ${styles.note}`}>
           Chưa có GPA
         </td>
       </tr>
     );
   }
   return (
-    <tr>
+    <tr className={tableStyles.totalRow}>
       <th scope="row">GPA học kỳ</th>
-      <td className={styles.number}>{gpa?.credits ?? '–'}</td>
-      <td className={styles.number}>{markLabel(termGpa)}</td>
+      <td className={NUMBER_CELL}>{gpa?.credits ?? '–'}</td>
+      <td className={NUMBER_CELL}>{markLabel(termGpa)}</td>
       <td />
     </tr>
   );

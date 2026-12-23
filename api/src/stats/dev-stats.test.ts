@@ -1,7 +1,7 @@
 /* JUST FOR DEMO: START · dev-stats: kiểm số liệu giả. Bản thật: thay bằng test của bản thật */
 import { describe, expect, it } from 'vitest';
 import { STATS_HISTORY_YEARS, STATS_YEAR_TABS } from '@ulaw/shared';
-import { devStatsFilters, devStatsGraduation, devStatsLearningUnit, devStatsTab } from './dev-stats';
+import { devStatsFilters, devStatsGraduation, devStatsLearningUnit, devStatsScaleMajor, devStatsTab } from './dev-stats';
 
 /** Các tab có số giả (Đơn từ đã là bản thật). */
 const DEMO_TABS = STATS_YEAR_TABS.filter((tab) => tab !== 'forms');
@@ -34,6 +34,19 @@ describe('dev-stats', () => {
     const unit = devStatsLearningUnit('BMLDS', query);
     expect(unit.cards.map((card) => card.key)).toEqual(['openClasses', 'avgClassSize', 'onlineRate', 'failedStudentRate']);
     expect(unit.blocks.map((block) => block.key)).toEqual(['topSubjects']);
+  });
+
+  it('Quy mô: bảng Theo ngành nhiều SV có đăng ký trước, ngành chưa mở thì không có; chi tiết ngành sáu thẻ từ năm ngành mở', () => {
+    const [majors] = devStatsTab('scale', { level: 'DH', studyType: 'CQ', year: '2025-2026' }).blocks;
+    const rows = majors!.kind === 'majors' ? majors!.rows : [];
+    expect(rows[0]!.major).toBe('Luật');
+    expect(rows.map((row) => row.registered)).toEqual(rows.map((row) => row.registered).sort((left, right) => right - left));
+    expect(rows.some((row) => row.major === 'Kinh tế số')).toBe(false);
+    expect(majors!.kind === 'majors' && majors!.total.registered).toBe(rows.reduce((sum, row) => sum + row.registered, 0));
+    const newMajor = devStatsScaleMajor({ level: 'DH', studyType: 'CQ', year: '2026-2027', major: 'Kinh tế số' });
+    expect(newMajor.cards.map((card) => card.key)).toEqual(['enrolled', 'studying', 'registered', 'dropped', 'graduated', 'paused']);
+    expect(newMajor.cards[0]!.history.map((point) => point.year)).toEqual(['2026-2027']);
+    expect(devStatsScaleMajor({ level: 'DH', studyType: 'CQ', year: '2026-2027', major: 'Không có' }).cards[0]!.history).toEqual([{ year: '2026-2027', value: null }]);
   });
 
   it('học phí chỉ có từ 2023-2024', () => {

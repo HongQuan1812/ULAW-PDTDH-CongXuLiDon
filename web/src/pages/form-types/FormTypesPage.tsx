@@ -4,7 +4,7 @@
    Mặc định xếp theo trạng thái (Đang mở → Nháp → Đã đóng) rồi theo tên. Bấm một dòng để mở trình soạn ở phiên bản đó;
    "+ Tạo loại đơn" mở trình soạn trống.
    Trên bảng: khung "Theo loại đơn" (số đơn của từng loại, như trang Quản lí đơn); bấm một loại đơn thì lọc bảng theo Mã đơn của loại đó, bấm lại để bỏ lọc. */
-import { Fragment, useMemo, useState, type KeyboardEvent } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { FORM_TYPE_STATUSES, FORM_TYPE_STATUS_LABEL, type FormTypeStatus, type FormTypeSummary } from '@ulaw/shared';
 import { useFormTypes } from '../../api/form-types';
@@ -20,6 +20,7 @@ import { Highlight } from '../../components/table/Highlight';
 import { Pager } from '../../components/table/Pager';
 import { TableToolbar } from '../../components/table/TableToolbar';
 import { displayText, equalsFilterValue, filterOptionsOf, toggleEqualsFilter, type SortRules, type TableField } from '../../components/table/tableTools';
+import { rowLinkProps } from '../../components/table/rowLink';
 import { useTableTools } from '../../components/table/useTableTools';
 import { EMPTY_TEXT } from '../../lib/format';
 import tableStyles from '../../components/table/table.module.css';
@@ -119,14 +120,9 @@ export function FormTypesPage() {
       return next;
     });
 
-  // Mở trình soạn (trang soạn có nút "‹ Quay lại Quản lí loại đơn") ở phiên bản của dòng; Enter trên dòng đang chọn cũng mở
+  // Mở trình soạn (trang soạn có nút "‹ Quay lại Quản lí loại đơn") ở phiên bản của dòng; Enter trên dòng đang chọn cũng mở (rowLinkProps)
   const openEditor = (formTypeId: string, version?: number) =>
     navigate(formTypeEditorPath(formTypeId, version), { state: { previousPageLabel: PAGE_LABEL.formTypes } satisfies ReturnState });
-  const openOnEnter = (event: KeyboardEvent<HTMLTableRowElement>, formTypeId: string, version?: number) => {
-    if (event.target !== event.currentTarget || event.key !== 'Enter') return;
-    event.preventDefault();
-    openEditor(formTypeId, version);
-  };
 
   return (
     <div className={profileStyles.page}>
@@ -219,12 +215,7 @@ export function FormTypesPage() {
                   const olderCount = formType.olderVersions.length;
                   return (
                     <Fragment key={formType.id}>
-                      <tr
-                        className={tableStyles.rowLink}
-                        tabIndex={0}
-                        onClick={() => openEditor(formType.id)}
-                        onKeyDown={(event) => openOnEnter(event, formType.id)}
-                      >
+                      <tr {...rowLinkProps(() => openEditor(formType.id))}>
                         <td className={quickStyles.expandCell}>
                           <button
                             type="button"
@@ -254,13 +245,7 @@ export function FormTypesPage() {
                         formType.olderVersions.map((olderVersion) => {
                           const versionRow: FormTypeSummary = { ...formType, ...olderVersion, olderVersions: [] };
                           return (
-                            <tr
-                              key={olderVersion.version}
-                              className={`${tableStyles.rowLink} ${styles.olderRow}`}
-                              tabIndex={0}
-                              onClick={() => openEditor(formType.id, olderVersion.version)}
-                              onKeyDown={(event) => openOnEnter(event, formType.id, olderVersion.version)}
-                            >
+                            <tr key={olderVersion.version} {...rowLinkProps(() => openEditor(formType.id, olderVersion.version), styles.olderRow)}>
                               <td className={quickStyles.expandCell} />
                               {FORM_TYPE_FIELDS.map((field) => (
                                 <FormTypeCell key={field.key} field={field} formType={versionRow} query={query} showUnsavedNote={false} />

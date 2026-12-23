@@ -1,0 +1,13 @@
+/* Dáng bảng số của trang Thống kê, dùng chung: bảng tab Tốt nghiệp (GraduationPanel.tsx), bảng Theo ngành của tab Quy mô (MajorBlock.tsx).
+   Chức năng (khung cuộn ngang, cột đầu đứng yên, dòng bấm được, hàng tổng) lấy từ lõi bảng components/table/table.module.css; tệp này chỉ có dáng.
+   Bảng đứng riêng (không nằm trong khung) thì khung cuộn thêm .tableFramed. */
+.tableFramed{border:1px solid var(--line);border-radius:var(--r);background:var(--surface)}
+.table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+.table th,.table td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+/* cột số canh trái nhưng vẫn đứng bên phải bảng: chỉ rộng vừa chữ (width:1px), chỗ thừa dồn cho cột đầu.
+   Cột cách nhau 56px, khoảng trống nằm bên phải chữ (padding-right) nên chữ sát mép trái ô như cột đầu; ô cuối không cần */
+.table :is(th,td):not(:first-child){width:1px;padding-right:56px}
+.table :is(th,td):not(:first-child):last-child{padding-right:12px}
+.table thead th{--sticky-bg:var(--surface-2);font-size:12.5px;font-weight:600;color:var(--muted);background:var(--surface-2)}
+.table tbody tr:last-child>*{border-bottom:0}
+.table tbody th{font-weight:600}

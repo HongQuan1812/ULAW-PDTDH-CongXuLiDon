@@ -32,6 +32,9 @@ function formatBarValue(value: number | null, format: StatFormat): string {
   return formatStatValue(value, format === 'days' ? 'decimal' : format);
 }
 
+/** Mũi tên trước câu so với năm trước. */
+export const CHANGE_ARROW = { up: '▲ ', down: '▼ ', same: '' } as const;
+
 /**
  * Câu so với năm trước: số đếm, số thập phân, số ngày so theo phần trăm thay đổi; tỉ lệ so theo điểm phần trăm.
  * @param current   số năm đang chọn
@@ -39,7 +42,7 @@ function formatBarValue(value: number | null, format: StatFormat): string {
  * @param format    cách ghi số của thẻ
  * @returns         direction: up / down / same · text: vd '5,2%' hoặc '1,3 điểm %'; null nếu không so được (năm trước không có hoặc bằng 0)
  */
-function changeOf(current: number, previous: number, format: StatFormat): { direction: 'up' | 'down' | 'same'; text: string } | null {
+export function changeOf(current: number, previous: number, format: StatFormat): { direction: 'up' | 'down' | 'same'; text: string } | null {
   if (format !== 'percent' && previous === 0) return null;
   const difference = format === 'percent' ? current - previous : ((current - previous) / previous) * 100;
   const rounded = Math.round(Math.abs(difference) * 10) / 10;
@@ -49,12 +52,21 @@ function changeOf(current: number, previous: number, format: StatFormat): { dire
 }
 
 /**
+ * Câu so với năm trước để hiện ra, dùng chung cho thẻ chỉ số và bảng Theo ngành.
+ * @param change  kết quả changeOf
+ * @returns       vd '▲ 5,2% so với năm trước' · 'Bằng năm trước'
+ */
+export function changeSentence(change: { direction: 'up' | 'down' | 'same'; text: string }): string {
+  return change.direction === 'same' ? 'Bằng năm trước' : `${CHANGE_ARROW[change.direction]}${change.text} so với năm trước`;
+}
+
+/**
  * Màu của câu so với năm trước: tăng / giảm là tốt hay xấu tùy thẻ.
  * @param direction  up / down / same
  * @param better     higher: tăng là tốt · lower: giảm là tốt · neither: không tốt không xấu
  * @returns          good (xanh) · bad (đỏ) · neutral (xám)
  */
-function changeTone(direction: 'up' | 'down' | 'same', better: StatBetter): 'good' | 'bad' | 'neutral' {
+export function changeTone(direction: 'up' | 'down' | 'same', better: StatBetter): 'good' | 'bad' | 'neutral' {
   if (direction === 'same' || better === 'neither') return 'neutral';
   return (direction === 'up') === (better === 'higher') ? 'good' : 'bad';
 }
@@ -96,8 +108,7 @@ export function StatCard({ card, onSelectYear }: { card: StatCardData; onSelectY
         )}
         {change && (
           <span className={`${styles.statChange} ${styles[`change_${changeTone(change.direction, card.better)}`]}`}>
-            {change.direction === 'up' ? '▲ ' : change.direction === 'down' ? '▼ ' : ''}
-            {change.direction === 'same' ? 'Bằng năm trước' : `${change.text} so với năm trước`}
+            {changeSentence(change)}
           </span>
         )}
       </div>

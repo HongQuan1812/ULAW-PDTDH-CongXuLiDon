@@ -10,13 +10,9 @@ import { percentText } from '../../components/DonutChart';
 import { LoadError, loadErrorMessage } from '../../components/LoadError';
 import { Segmented } from '../../components/Segmented';
 import styles from './GraduationPanel.module.css';
-
-/** Cách xem. */
-type GraduationView = 'table' | 'chart';
-const VIEW_OPTIONS = [
-  ['table', 'Bảng'],
-  ['chart', 'Biểu đồ'],
-] as const satisfies readonly (readonly [GraduationView, string])[];
+import tableStyles from '../../components/table/table.module.css';
+import statsTableStyles from './StatsTable.module.css';
+import { STATS_VIEW_OPTIONS, type StatsView } from './statsView';
 
 /** Một phần của cột / một cột của bảng. */
 interface CohortPart {
@@ -119,8 +115,8 @@ function GraduationLegend() {
  */
 function GraduationTable({ cohorts, currentStartYear }: { cohorts: StatsCohort[]; currentStartYear: number }) {
   return (
-    <div className={styles.tableBox}>
-      <table className={styles.table}>
+    <div className={`${tableStyles.tableScroll} ${statsTableStyles.tableFramed}`}>
+      <table className={`${statsTableStyles.table} ${tableStyles.stickyFirst}`}>
         <thead>
           <tr>
             <th scope="col">Năm nhập học</th>
@@ -283,7 +279,7 @@ function GraduationChart({ cohorts }: { cohorts: StatsCohort[] }) {
  */
 export function GraduationPanel({ query }: { query: StatsGraduationQuery }) {
   const graduationQuery = useStatsGraduation(query);
-  const [view, setView] = useState<GraduationView>('chart');
+  const [view, setView] = useState<StatsView>('chart');
   const data = graduationQuery.data;
   const loadError = loadErrorMessage(graduationQuery);
   if (!data) return loadError ? <LoadError message={loadError} /> : <p className={styles.muted}>Đang tải số liệu…</p>;
@@ -295,7 +291,7 @@ export function GraduationPanel({ query }: { query: StatsGraduationQuery }) {
         <h3 id="graduation-title" className={styles.title}>
           Tỉ lệ tốt nghiệp theo năm nhập học
         </h3>
-        <Segmented name="graduation-view" label="Cách xem" options={VIEW_OPTIONS} value={view} onChange={setView} />
+        <Segmented name="graduation-view" label="Cách xem" options={STATS_VIEW_OPTIONS} value={view} onChange={setView} />
       </div>
 
       {!data.cohorts.length ? (

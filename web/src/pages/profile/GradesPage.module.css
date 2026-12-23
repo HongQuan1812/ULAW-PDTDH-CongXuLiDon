@@ -20,23 +20,23 @@
 .termGpa b{color:var(--fg);font-size:13.5px}
 .termGpaEmpty{font-size:12.5px;color:var(--faint);white-space:nowrap}
 
-/* bảng điểm một học kỳ: ô trắng bo góc trên nền xám của nhóm (như thẻ việc bên QLCV), chữ đầu cột như bảng chung (components/table) */
-.table{width:100%;border-collapse:separate;border-spacing:0;font-size:14px;background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+/* bảng điểm một học kỳ: ô trắng bo góc trên nền xám của nhóm (như thẻ việc bên QLCV), chữ đầu cột như bảng chung (components/table).
+   Chức năng (cuộn ngang, cột Môn học đứng yên, ô số, hàng GPA học kỳ) từ lõi bảng; ở đây chỉ dáng */
+.tableFrame{background:var(--surface);border:1px solid var(--line);border-radius:12px}
+.table{width:100%;border-collapse:separate;border-spacing:0;font-size:14px}
 .table th,.table td{padding:11px 16px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
 .table thead th{font-size:12px;font-weight:500;color:var(--faint);text-transform:uppercase;letter-spacing:.05em;white-space:nowrap;background:var(--surface)}
-.table .number{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;width:1%}
-.subjectName{display:block;font-weight:600;overflow-wrap:anywhere}
+.table .number{width:1%}
+/* tên môn dài thì xuống dòng; cột không hẹp hơn 150px để bảng chật thì cuộn ngang chứ không bóp tên môn */
+.subjectName{display:block;min-width:150px;font-weight:600;overflow-wrap:anywhere}
 .subjectCode{display:block;font-size:12px;color:var(--muted)}
 .letter{font-weight:650}
 .note{color:var(--faint);font-size:13px}
 .failed td,.failed{color:var(--danger)}
 .failed .subjectCode{color:var(--danger);opacity:.8}
 .passed{color:var(--s-duyet-fg);font-weight:650}
-/* dòng cuối: GPA học kỳ, đậm, nền xanh nhạt, chữ xanh */
-.table tfoot :is(th,td){border-bottom:0;background:var(--accent-soft);color:var(--accent-ink);font-weight:700}
+/* dòng cuối GPA học kỳ: màu, đậm từ hàng tổng của lõi bảng (totalRow) */
 .table tfoot th{font-size:13.5px}
-/* tên cột: máy tính ghi đủ, điện thoại ghi tắt */
-.shortLabel{display:none;text-decoration:none}
 
 @media (max-width:600px){
   .body{padding:14px 16px 20px}
@@ -46,6 +46,4 @@
   .table :is(th,td):last-child{padding-right:12px}
   /* câu thay điểm (Chưa có điểm, Không tính GPA) được xuống dòng, chừa chỗ cho tên môn */
   .table .note{white-space:normal;font-size:12.5px}
-  .longLabel{display:none}
-  .shortLabel{display:inline}
 }

@@ -56,6 +56,7 @@ import {
   buildStudyTypesQuery,
   buildStudyingQuery,
   toSchoolStatsData,
+  type SchoolMajorYearCountRow,
   type SchoolOptionRow,
   type SchoolStudentGroupRow,
   type SchoolYearCountRow,
@@ -271,8 +272,8 @@ export class SchoolDatabaseService implements OnModuleDestroy {
         pool.request().query<SchoolOptionRow>(STATS_QUERIES.levels),
         pool.request().query<SchoolOptionRow>(STATS_QUERIES.studyTypes),
         yearRequest().query<SchoolStudentGroupRow>(STATS_QUERIES.studentGroups),
-        yearRequest().query<SchoolYearCountRow>(STATS_QUERIES.studying),
-        yearRequest().query<SchoolYearCountRow>(STATS_QUERIES.registered),
+        yearRequest().query<SchoolMajorYearCountRow>(STATS_QUERIES.studying),
+        yearRequest().query<SchoolMajorYearCountRow>(STATS_QUERIES.registered),
         yearRequest().input(STATS_PARAMETERS.debtResult, sql.NVarChar(sql.MAX), DEBT_RESULT).query<SchoolYearCountRow>(STATS_QUERIES.debtors),
       ]);
       return toSchoolStatsData({

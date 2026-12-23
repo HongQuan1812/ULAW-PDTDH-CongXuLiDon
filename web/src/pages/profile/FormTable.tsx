@@ -2,7 +2,7 @@
    cùng các cột thông tin đơn, tìm kiếm / Sắp xếp / Lọc,
    phân trang ở máy chủ (trạng thái do useServerTable giữ); bấm một dòng để mở trang chi tiết đơn.
    Nút › đầu dòng (và nút mở / đóng tất cả ở tiêu đề) sổ xuống phần xem nhanh ngay trong bảng (QuickView). */
-import { Fragment, useMemo, useRef, useState, type KeyboardEvent, type ReactElement, type ReactNode } from 'react';
+import { Fragment, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { DEADLINE_STATE_FIELD_KEY, NOTE_COUNT_FIELD_KEY, can, type DeadlineState, type FormSummary } from '@ulaw/shared';
 import { formFlashKey, formPath, PAGE_LABEL, type FormPageState } from '../../app/paths';
@@ -11,6 +11,7 @@ import { LoadError } from '../../components/LoadError';
 import { HeaderCell } from '../../components/table/HeaderCell';
 import { Highlight } from '../../components/table/Highlight';
 import { Pager } from '../../components/table/Pager';
+import { rowLinkProps } from '../../components/table/rowLink';
 import { TableToolbar } from '../../components/table/TableToolbar';
 import { displayText, type TableField } from '../../components/table/tableTools';
 import type { ServerTable } from '../../components/table/useServerTable';
@@ -115,14 +116,9 @@ export function FormTable<Row extends FormSummary>({
     />
   );
 
-  // Bấm dòng hoặc nhấn Enter khi dòng đang được chọn: mở trang chi tiết đơn (trang đó có nút "‹ Quay lại <pageLabel>")
+  // Bấm dòng hoặc nhấn Enter khi dòng đang được chọn (FormRow): mở trang chi tiết đơn (trang đó có nút "‹ Quay lại <pageLabel>")
   const openForm = (code: string, openNotes = false) =>
     navigate(formPath(code), { state: { previousPageLabel: pageLabel, openNotes } satisfies FormPageState });
-  const openOnEnter = (event: KeyboardEvent<HTMLTableRowElement>, code: string) => {
-    if (event.target !== event.currentTarget || event.key !== 'Enter') return;
-    event.preventDefault();
-    openForm(code);
-  };
 
   /**
    * Một ô của dòng: 4 cột thông tin đơn và cột Tình trạng hạn có cách hiện riêng; cột thêm hiện chữ, ô trống ghi "—".
@@ -238,7 +234,7 @@ export function FormTable<Row extends FormSummary>({
                 const isOpen = openCodes.has(form.code);
                 return (
                   <Fragment key={form.code}>
-                    <FormRow code={form.code} onOpen={() => openForm(form.code)} onKeyDown={(event) => openOnEnter(event, form.code)}>
+                    <FormRow code={form.code} onOpen={() => openForm(form.code)}>
                       <td className={quickStyles.expandCell}>
                         <button
                           type="button"
@@ -293,26 +289,15 @@ export function FormTable<Row extends FormSummary>({
 /**
  * Dòng của một đơn (bấm để mở): rời trang chi tiết của đơn này thì dòng cuộn vào tầm nhìn và chớp lên.
  * @param code       mã đơn
- * @param onOpen     mở trang chi tiết đơn
- * @param onKeyDown  phím trên dòng (Enter để mở)
+ * @param onOpen     mở trang chi tiết đơn (bấm, hoặc Enter khi dòng đang được chọn)
  * @param children   các ô của dòng
  * @returns          thẻ <tr>
  */
-function FormRow({
-  code,
-  onOpen,
-  onKeyDown,
-  children,
-}: {
-  code: string;
-  onOpen: () => void;
-  onKeyDown: (event: KeyboardEvent<HTMLTableRowElement>) => void;
-  children: ReactNode;
-}) {
+function FormRow({ code, onOpen, children }: { code: string; onOpen: () => void; children: ReactNode }) {
   const rowRef = useRef<HTMLTableRowElement>(null);
   const flashing = useFlashing(formFlashKey(code), rowRef);
   return (
-    <tr ref={rowRef} className={`${tableStyles.rowLink} ${flashing ? FLASH_CLASS : ''}`} tabIndex={0} onClick={onOpen} onKeyDown={onKeyDown}>
+    <tr ref={rowRef} {...rowLinkProps(onOpen, flashing ? FLASH_CLASS : undefined)}>
       {children}
     </tr>
   );

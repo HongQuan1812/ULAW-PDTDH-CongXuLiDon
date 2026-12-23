@@ -8,12 +8,14 @@ import {
   StatsFiltersResponseSchema,
   StatsGraduationQuerySchema,
   StatsGraduationResponseSchema,
+  StatsMajorQuerySchema,
   StatsQuerySchema,
   StatsTabResponseSchema,
   StatsUnitIdSchema,
   type StatsFiltersResponse,
   type StatsGraduationQuery,
   type StatsGraduationResponse,
+  type StatsMajorQuery,
   type StatsQuery,
   type StatsTabResponse,
   type StatsYearTab,
@@ -86,5 +88,16 @@ export class StatsController {
     @Query(new ZodValidationPipe(StatsQuerySchema, STATS_MESSAGES[422])) query: StatsQuery,
   ): Promise<StatsTabResponse> {
     return this.statsService.findLearningUnit(unit, query);
+  }
+
+  /**
+   * @param query  ?level=&studyType=&year=&major=
+   * @returns      tab Quy mô của một ngành: sáu thẻ chỉ đếm SV ngành đó
+   * @throws       422 tham số sai
+   */
+  @Get(STATS_ENDPOINTS.scaleMajor)
+  @ApiOkResponse({ schema: openApiSchemaOf(StatsTabResponseSchema) })
+  scaleMajor(@Query(new ZodValidationPipe(StatsMajorQuerySchema, STATS_MESSAGES[422])) query: StatsMajorQuery): Promise<StatsTabResponse> {
+    return this.statsService.findScaleMajor(query);
   }
 }

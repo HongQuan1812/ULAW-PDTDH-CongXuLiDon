@@ -1,6 +1,6 @@
 /* Số liệu trang Thống kê.
    - Đơn từ: bản thật, tính từ đơn của cổng (shared/business-rules/stats--forms.ts).
-   - Bộ lọc, Quy mô, Tốt nghiệp, Học phí: bản thật, đọc database trường một lần cho mọi Bậc, Hình thức rồi giữ STATS_CACHE_MINUTES phút trong bộ nhớ backend,
+   - Bộ lọc, Quy mô (cả chi tiết một ngành), Tốt nghiệp, Học phí: bản thật, đọc database trường một lần cho mọi Bậc, Hình thức rồi giữ STATS_CACHE_MINUTES phút trong bộ nhớ backend,
      lọc theo lựa chọn bằng shared/business-rules/stats--school.ts.
    - Học tập: bản thật, đọc database trường như trên (số riêng, giữ cùng thời gian), tính bằng shared/business-rules/stats--learning.ts. */
 import { Injectable } from '@nestjs/common';
@@ -12,6 +12,7 @@ import {
   graduationStats,
   learningStatsTab,
   learningUnitStatsTab,
+  scaleMajorStatsTab,
   scaleStatsTab,
   schoolStatsFilters,
   schoolYearOf,
@@ -24,6 +25,7 @@ import {
   type StatsForm,
   type StatsGraduationQuery,
   type StatsGraduationResponse,
+  type StatsMajorQuery,
   type StatsQuery,
   type StatsTabResponse,
   type StatsYearTab,
@@ -33,7 +35,7 @@ import { PrismaService } from '../common/prisma.service';
 import { AppConfig } from '../config/app-config';
 import { HolidaysService } from '../holidays/holidays.service';
 import { StudentDirectoryService } from '../student-directory/student-directory.service';
-import { devStatsFilters, devStatsGraduation, devStatsLearningUnit, devStatsTab } from './dev-stats';
+import { devStatsFilters, devStatsGraduation, devStatsLearningUnit, devStatsScaleMajor, devStatsTab } from './dev-stats';
 
 @Injectable()
 export class StatsService {
@@ -95,6 +97,19 @@ export class StatsService {
     if (this.appConfig.usesDemoApi('dev-stats')) return devStatsLearningUnit(unit, query);
     /* JUST FOR DEMO: END */
     return learningUnitStatsTab(await this.schoolLearningData(), query, unit);
+  }
+
+  /**
+   * Tab Quy mô của một ngành.
+   * @param query  Bậc, Hình thức, năm học, tên ngành
+   * @returns      sáu thẻ chỉ đếm SV ngành đó
+   * @throws       503 không đọc được database trường
+   */
+  async findScaleMajor(query: StatsMajorQuery): Promise<StatsTabResponse> {
+    /* JUST FOR DEMO: START · dev-stats: số liệu giả. Bản thật: database trường */
+    if (this.appConfig.usesDemoApi('dev-stats')) return devStatsScaleMajor(query);
+    /* JUST FOR DEMO: END */
+    return scaleMajorStatsTab(await this.schoolStatsData(vietnamNow().slice(0, 10)), query, query.major);
   }
 
   /**

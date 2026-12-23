@@ -4,10 +4,12 @@ import {
   ENDPOINTS,
   statsGraduationPath,
   statsLearningUnitPath,
+  statsScaleMajorPath,
   statsTabPath,
   type StatsFiltersResponse,
   type StatsGraduationQuery,
   type StatsGraduationResponse,
+  type StatsMajorQuery,
   type StatsQuery,
   type StatsTabResponse,
   type StatsYearTab,
@@ -50,6 +52,19 @@ export function useStatsLearningUnit(unit: string, query: StatsQuery) {
   return useQuery({
     queryKey: ['stats', 'learningUnit', unit, query.level, query.studyType, query.year],
     queryFn: () => apiFetch<StatsTabResponse>(statsLearningUnitPath(unit, query)),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/**
+ * Tab Quy mô của một ngành; đổi Bậc, Hình thức, Năm học thì giữ số cũ tới khi có số mới.
+ * @param query  Bậc, Hình thức, Năm học, tên ngành
+ * @returns      kết quả useQuery; data = { cards, blocks }
+ */
+export function useStatsScaleMajor(query: StatsMajorQuery) {
+  return useQuery({
+    queryKey: ['stats', 'scaleMajor', query.major, query.level, query.studyType, query.year],
+    queryFn: () => apiFetch<StatsTabResponse>(statsScaleMajorPath(query)),
     placeholderData: keepPreviousData,
   });
 }
