@@ -1,9 +1,13 @@
-/* Hộp "Link nộp đơn" (SubmitLinkDialog.tsx): câu hướng dẫn, link + Sao chép, tình trạng nhận đơn. */
+/* Hộp "Link nộp đơn" (SubmitLinkDialog.tsx): câu hướng dẫn, chọn hạn + Tạo link / Tắt link, link + Sao chép, hạn, tình trạng nhận đơn. */
 .dialog{width:min(560px,calc(100vw - 32px))}
 .hint{margin:0 0 12px;color:var(--muted);font-size:14px}
+/* chọn hạn một hàng, nút bên dưới; nút xuống hàng gọn trên điện thoại */
+.createRow{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+.actions{display:flex;flex-wrap:wrap;gap:8px}
 /* link dài: một dòng, cắt bằng dấu …; nút Sao chép đứng cạnh */
 .urlRow{display:flex;align-items:center;gap:8px;min-width:0}
 .url{flex:1;min-width:0;padding:7px 10px;border:1px solid var(--line-2);border-radius:8px;background:var(--surface-2);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;user-select:all}
+.expiry{margin:6px 0 0;color:var(--muted);font-size:13px}
 .status{margin:10px 0 0;font-size:13px}
 .good{color:var(--ok)}
 .bad{color:var(--danger)}

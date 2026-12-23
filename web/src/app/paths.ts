@@ -48,14 +48,17 @@ export function newFormPath(formTypeId: string): string {
   return `/nop-don/${encodeURIComponent(formTypeId)}`;
 }
 
+/** Trang mở link nộp đơn, khai báo trong router: /link-nop-don/<mã ngẫu nhiên>. */
+export const SUBMIT_LINK_ROUTE = '/link-nop-don/:code';
+
 /**
- * Link nộp đơn đầy đủ của một loại đơn, để gửi cho người nộp đơn (như link Google Form).
- * App dùng đường dẫn sau dấu # (createHashRouter) nên link là <trang web>/#/nop-don/<mã loại đơn>.
- * @param formTypeId  mã loại đơn, vd 'xmr'
- * @returns           vd 'https://don.hcmulaw.edu.vn/#/nop-don/xmr'
+ * Link nộp đơn đầy đủ để gửi cho người nộp đơn (như link Google Form). Mã trong link ngẫu nhiên, không theo mã đơn.
+ * App dùng đường dẫn sau dấu # (createHashRouter) nên link là <trang web>/#/link-nop-don/<mã>.
+ * @param code  mã ngẫu nhiên của link
+ * @returns     vd 'https://don.hcmulaw.edu.vn/#/link-nop-don/Ab3x…'
  */
-export function submitLinkUrl(formTypeId: string): string {
-  return `${location.origin}/#${newFormPath(formTypeId)}`;
+export function submitLinkUrl(code: string): string {
+  return `${location.origin}/#${SUBMIT_LINK_ROUTE.replace(':code', encodeURIComponent(code))}`;
 }
 
 /**

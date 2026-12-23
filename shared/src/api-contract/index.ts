@@ -18,6 +18,7 @@ import { PROFILE_ENDPOINTS } from './profile';
 import { SCHEDULE_ENDPOINTS } from './schedule';
 import { SCHOOL_SCHEDULE_ENDPOINTS } from './school-schedule';
 import { STATS_ENDPOINTS } from './stats';
+import { SUBMIT_LINK_ENDPOINTS } from './submit-links';
 import { UPLOAD_ENDPOINTS } from './uploads';
 
 export * from './common';
@@ -40,6 +41,7 @@ export * from './profile';
 export * from './schedule';
 export * from './school-schedule';
 export * from './stats';
+export * from './submit-links';
 export * from './uploads';
 
 /** Mọi đường dẫn API, theo nhóm. Vd ENDPOINTS.auth.me */
@@ -63,5 +65,6 @@ export const ENDPOINTS = {
   schedule: SCHEDULE_ENDPOINTS,
   schoolSchedule: SCHOOL_SCHEDULE_ENDPOINTS,
   stats: STATS_ENDPOINTS,
+  submitLinks: SUBMIT_LINK_ENDPOINTS,
   uploads: UPLOAD_ENDPOINTS,
 } as const;

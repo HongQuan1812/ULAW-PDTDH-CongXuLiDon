@@ -127,6 +127,18 @@ model FormType {
   versions        FormTypeVersion[]
   forms           Form[]
   exportTemplates ExportTemplate[]
+  submitLink      FormTypeSubmitLink?
+}
+
+// Link nộp đơn của loại đơn (hộp Link nộp đơn ở trình soạn): mỗi loại đơn nhiều nhất một link; tạo link mới thì thay mã, tắt link thì xóa dòng
+model FormTypeSubmitLink {
+  formTypeId String    @id
+  formType   FormType  @relation(fields: [formTypeId], references: [id], onDelete: Cascade)
+  // Mã ngẫu nhiên trong link (không đoán được)
+  code       String    @unique
+  // Hết hạn; Không hết hạn: null
+  expiresAt  DateTime? @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
 }
 
 model FormTypeVersion {
