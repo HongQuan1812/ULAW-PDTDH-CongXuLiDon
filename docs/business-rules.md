@@ -389,16 +389,17 @@ Form nộp đơn
 - **Đo chất lượng tệp lúc vừa chọn** (Tesseract, poppler trên máy chủ, `shared/src/api-contract/ocr.ts`): ảnh đo một trang; PDF đo từng trang, trang có lớp chữ (`pdftotext` ra từ 10 chữ, số) là trang chữ, đạt sẵn, trang scan đổi thành ảnh (200 DPI) rồi đo như ảnh.
   Phải đạt cả ba mới nhận, không thì yêu cầu tải lại: **độ tự tin** của Tesseract từ 75%, **từ đúng cấu tạo** (phần từ là âm tiết tiếng Việt hoặc trông như từ tiếng Anh; không xét nghĩa) từ 80%, **độ phủ chữ** (phần nét chữ trên ảnh đã đọc ra) từ 80%.
   Không số đo nào biết được chữ số đọc sai (ngày, điểm, MSSV).
-  **Bộ xử lí ảnh** (`api/src/ocr/prepare-image.ts`), dùng chung cho đo chất lượng và đọc chữ trong khung trích, 7 bước:
-  1 xoay đứng (theo hướng chụp; khung trích thì xoay theo góc người nộp đã xoay) · 2 đổi sang xám ·
-  3 đo cỡ chữ (các vết mực cỡ chữ cái, lấy vết ở giữa) · 4 phóng to / thu nhỏ cả ảnh cho chữ về cỡ chuẩn (vết chữ cái cao 32 px, cạnh dài ảnh tối đa 4000 px), rồi Tesseract đoán hướng trang và xoay ·
-  5 làm sáng đều nền (ảnh tối, bóng đổ) · 6 xóa đường kẻ bảng (vệt thẳng dài từ 3 lần cỡ chữ chuẩn, nét chữ không dài tới) · 7 khử nhiễu (median 3×3 khử muối tiêu, rồi Gaussian nhẹ).
+  **Bộ xử lí ảnh** (`api/src/ocr/prepare-image.ts`), dùng chung cho đo chất lượng và đọc chữ trong khung trích, 8 bước:
+  1 xoay theo hướng chụp (khung trích: xoay thêm theo góc người nộp đã xoay) · 2 đổi sang xám ·
+  3 đo cỡ chữ (các vết mực cỡ chữ cái, lấy vết ở giữa) · 4 phóng to / thu nhỏ cả ảnh cho chữ về cỡ chuẩn (vết chữ cái cao 32 px, cạnh dài ảnh tối đa 4000 px) ·
+  5 Tesseract đoán hướng trang (OSD) và xoay; khung trích bỏ bước này ·
+  6 làm sáng đều nền (ảnh tối, bóng đổ) · 7 xóa đường kẻ bảng (vệt thẳng dài từ 3 lần cỡ chữ chuẩn, nét chữ không dài tới) · 8 khử nhiễu (median 3×3 khử muối tiêu, rồi Gaussian nhẹ).
   Chữ về một cỡ nên chữ to (chụp sát thẻ, khung trích) không bị xóa nét như đường kẻ, chữ li ti được phóng to.
   Vì sao thứ tự như vậy:
-  - Làm sáng nền (5) sau đổi cỡ (4): làm sáng nền là làm nhòe ảnh (40 px) cho chữ tan hết, còn lại độ sáng nền, rồi chia ảnh cho nền. Chữ đã về 32 px thì nhòe 40 px luôn làm chữ tan; chữ to chưa đổi cỡ (vd 150 px) không tan, bị tính vào nền, chia xong nét chữ nhạt đi.
+  - Làm sáng nền (6) sau đổi cỡ (4): làm sáng nền là làm nhòe ảnh (40 px) cho chữ tan hết, còn lại độ sáng nền, rồi chia ảnh cho nền. Chữ đã về 32 px thì nhòe 40 px luôn làm chữ tan; chữ to chưa đổi cỡ (vd 150 px) không tan, bị tính vào nền, chia xong nét chữ nhạt đi.
   - Đo cỡ chữ (3) vẫn làm sáng nền trước, nhưng trên bản nháp thu nhỏ (≤ 2000 px), chỉ để thấy vết chữ trên ảnh tối; đo xong bỏ bản nháp.
-  - Đoán hướng trang sau đổi cỡ: chữ đã về cỡ chuẩn thì Tesseract đoán chắc hơn, không phải phóng to riêng để đoán.
-  - Xóa đường kẻ (6) sau làm sáng nền: tìm vệt mực theo một ngưỡng độ tối, nền phải sáng đều thì ngưỡng mới đúng cả chỗ sáng lẫn chỗ tối.
+  - Đoán hướng trang (5) sau đổi cỡ (4): chữ đã về cỡ chuẩn thì Tesseract đoán chắc hơn, không phải phóng to riêng để đoán.
+  - Xóa đường kẻ (7) sau làm sáng nền (6): tìm vệt mực theo một ngưỡng độ tối, nền phải sáng đều thì ngưỡng mới đúng cả chỗ sáng lẫn chỗ tối.
   Đọc ảnh đã xử lí; chưa đạt thì đọc lại kiểu tìm chữ rời rạc (bảng có ô lẻ), rồi đọc ảnh chưa làm sáng nền (giấy trên bàn có vân). Lần nào đạt thì nhận luôn.
   Khung trích: cắt vùng, qua bộ xử lí, thêm viền trắng rồi đọc. Ảnh đã xử lí chỉ để máy đọc; tệp gửi kèm đơn, ảnh người dùng thấy vẫn là ảnh gốc.
   Hiện chỉ máy chủ đo; giao diện nộp đơn chưa gọi (bước 4 của kế hoạch Đoạn trích minh chứng).
