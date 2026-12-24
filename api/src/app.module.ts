@@ -10,6 +10,7 @@ import { FormNotesModule } from './form-notes/form-notes.module';
 import { ExportsModule } from './exports/exports.module';
 import { FormsModule } from './forms/forms.module';
 import { HealthModule } from './health/health.module';
+import { OcrModule } from './ocr/ocr.module';
 import { ProfileModule } from './profile/profile.module';
 import { AccountsModule } from './accounts/accounts.module';
 import { EmailModule } from './email/email.module';
@@ -19,5 +20,5 @@ import { HolidaysModule } from './holidays/holidays.module';
 import { SchoolScheduleModule } from './school-schedule/school-schedule.module';
 import { StatsModule } from './stats/stats.module';
 
-@Module({ imports: [ConfigModule, PrismaModule, AuthModule, HealthModule, ProfileModule, AccountsModule, FormTypesModule, FilesModule, FormsModule, FormModule, ExportsModule, FormNotesModule, EmailModule, DataSourcesModule, BackupsModule, HolidaysModule, SchoolScheduleModule, StatsModule] })
+@Module({ imports: [ConfigModule, PrismaModule, AuthModule, HealthModule, ProfileModule, AccountsModule, FormTypesModule, FilesModule, FormsModule, FormModule, ExportsModule, FormNotesModule, EmailModule, DataSourcesModule, BackupsModule, HolidaysModule, SchoolScheduleModule, StatsModule, OcrModule] })
 export class AppModule {}

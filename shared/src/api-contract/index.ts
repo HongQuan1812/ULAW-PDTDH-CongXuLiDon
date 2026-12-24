@@ -14,6 +14,7 @@ import { FORM_ENDPOINTS } from './form';
 import { FORMS_ENDPOINTS } from './forms';
 import { HEALTH_ENDPOINTS } from './health';
 import { HOLIDAY_ENDPOINTS } from './holidays';
+import { OCR_ENDPOINTS } from './ocr';
 import { PROFILE_ENDPOINTS } from './profile';
 import { SCHEDULE_ENDPOINTS } from './schedule';
 import { SCHOOL_SCHEDULE_ENDPOINTS } from './school-schedule';
@@ -37,6 +38,7 @@ export * from './form';
 export * from './forms';
 export * from './health';
 export * from './holidays';
+export * from './ocr';
 export * from './profile';
 export * from './schedule';
 export * from './school-schedule';
@@ -61,6 +63,7 @@ export const ENDPOINTS = {
   formTypes: FORM_TYPE_ENDPOINTS,
   health: HEALTH_ENDPOINTS,
   holidays: HOLIDAY_ENDPOINTS,
+  ocr: OCR_ENDPOINTS,
   profile: PROFILE_ENDPOINTS,
   schedule: SCHEDULE_ENDPOINTS,
   schoolSchedule: SCHOOL_SCHEDULE_ENDPOINTS,

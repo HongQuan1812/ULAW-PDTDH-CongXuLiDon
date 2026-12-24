@@ -100,6 +100,13 @@
 .fileName:hover{color:var(--accent);text-decoration:underline}
 .fileName:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:4px}
 .fileSize{font-size:12.5px;color:var(--muted);white-space:nowrap}
+/* chữ đọc được trong ảnh */
+.imageText{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:12px 14px;border-radius:var(--r);background:var(--surface-2);font-size:13px;overflow-wrap:anywhere}
+.imageText pre{margin:0;max-height:260px;overflow:auto;font:inherit;line-height:1.6;white-space:pre-wrap;color:var(--muted)}
+.imageText dl{margin:0;display:grid;gap:4px}
+.imageText dl div{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:10px}
+.imageText dt{color:var(--muted)}
+.imageText dd{margin:0}
 /* khung hẹp (điện thoại): loại + tên ở trên; cỡ, tình trạng tải, nút gỡ ở dưới (như Quản lí công việc) */
 @container (max-width:520px){
 .fileList li{flex-wrap:wrap;row-gap:6px;padding:10px 8px 10px 14px}

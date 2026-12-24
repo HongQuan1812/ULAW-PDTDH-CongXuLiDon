@@ -1,9 +1,10 @@
 /* Hàng nút dính đáy của trang đơn: ô cam đoan bên trái, các nút bên phải.
    Dùng chung cho trang nộp đơn mới (Hủy / Gửi đơn) và trang chi tiết đơn khi sửa được (Bỏ thay đổi / Lưu thay đổi, chỉ hiện khi đã sửa). */
 import { useRef, useState, type ReactNode } from 'react';
-import { ANSWER_MESSAGES, type AnswersValidation } from '@ulaw/shared';
+import { ANSWER_MESSAGES, OCR_MESSAGES, type AnswersValidation } from '@ulaw/shared';
 import type { ToastTone } from '../../components/Toast';
 import { focusFirstError } from '../../features/form-renderer/FormSections';
+import { isReadingImages } from '../../features/form-renderer/imageReading';
 import styles from './FormPage.module.css';
 
 /** Câu cam đoan ở cuối lá đơn. */
@@ -43,6 +44,12 @@ export function checkBeforeSending(
   commitment: CommitmentState,
   toast: (message: string, tone?: ToastTone) => void,
 ): boolean {
+  // Ảnh đang đọc chữ chưa nằm trong câu trả lời: gửi lúc này là mất ảnh đó
+  if (isReadingImages()) {
+    toast(OCR_MESSAGES.stillReading, 'error');
+    return false;
+  }
+
   // Kiểm tra câu trả lời và ô cam đoan
   const validation = validate();
   const { invalidSectionTitles } = validation;

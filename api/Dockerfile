@@ -21,6 +21,13 @@ RUN echo 'Acquire::http::Max-Age "86400";' > /etc/apt/apt.conf.d/99max-age \
   && apt-get install -y --no-install-recommends postgresql-client-18 \
   && rm -rf /var/lib/apt/lists/* \
   && npm install -g pnpm@12.18.0
+
+# Đọc chữ trong ảnh (api/src/ocr): tesseract kèm dữ liệu tiếng Việt. Tải qua HTTPS (cần ca-certificates ở bước trên):
+# mạng của Docker Desktop trên Windows đứng 30 giây ở mỗi gói tải qua HTTP
+RUN sed -i 's#http://deb.debian.org#https://deb.debian.org#g' /etc/apt/sources.list.d/debian.sources \
+  && apt-get update \
+  && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-vie \
+  && rm -rf /var/lib/apt/lists/*
 ENV CI=true
 WORKDIR /app
 
