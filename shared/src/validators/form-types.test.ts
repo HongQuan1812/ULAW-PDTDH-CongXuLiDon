@@ -207,3 +207,33 @@ describe('SaveFormTypeTimeSettingsRequestSchema', () => {
     }
   });
 });
+
+describe('validateFormTypeDraft: thông tin cần xác minh của câu tải tệp', () => {
+  /** Bản soạn có một câu tải tệp với các thông tin cần xác minh. */
+  const draftWithChecks = (checks: { id: string; label: string; kind: 'text' | 'number' | 'date' }[], accept = ['jpg', 'pdf', 'docx']) => ({
+    ...validDraft(),
+    sections: [FormSectionSchema.parse({ id: 's1', title: 'Minh chứng', questions: [{ id: 'q1', type: 'file', label: 'Ảnh CCCD', accept, maxMB: 10, checks }] })],
+  });
+
+  it('hợp lệ, kể cả câu nhận Word', () => {
+    const checks = [
+      { id: 'c1', label: 'Họ tên', kind: 'text' as const },
+      { id: 'c2', label: 'Số CCCD', kind: 'number' as const },
+    ];
+    expect(validateFormTypeDraft(draftWithChecks(checks), [])).toEqual([]);
+  });
+
+  it('báo thông tin chưa có tên, trùng tên (không dấu, không hoa)', () => {
+    const checks = [
+      { id: 'c1', label: 'Họ tên', kind: 'text' as const },
+      { id: 'c2', label: ' ', kind: 'text' as const },
+      { id: 'c3', label: 'HỌ TÊN', kind: 'text' as const },
+    ];
+    const issues = validateFormTypeDraft(draftWithChecks(checks), []);
+    expect(issues.map((issue) => issue.target)).toEqual([FORM_TYPE_ISSUE_TARGET.checkLabel('q1', 'c2'), FORM_TYPE_ISSUE_TARGET.checkLabel('q1', 'c3')]);
+    expect(issues.map((issue) => issue.message)).toEqual([
+      FORM_TYPE_DRAFT_MESSAGES.checkLabelRequired(1, 1),
+      FORM_TYPE_DRAFT_MESSAGES.checkLabelTaken(1, 1, 'HỌ TÊN'),
+    ]);
+  });
+});

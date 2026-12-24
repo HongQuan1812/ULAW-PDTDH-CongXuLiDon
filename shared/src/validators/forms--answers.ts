@@ -1,10 +1,10 @@
 /* Kiểm tra câu trả lời của lá đơn theo cấu trúc loại đơn.
    Trang nộp đơn và backend cùng dùng validateAnswers(), nên câu báo lỗi giống nhau ở mọi nơi. */
-import type { AnswerableQuestion, QuestionOf, TableColumn } from '../aux-schema/form-types--question-types';
+import { CITE_EXTENSIONS, type AnswerableQuestion, type QuestionOf, type TableColumn } from '../aux-schema/form-types--question-types';
 import type { FormSection } from '../aux-schema/form-types--sections';
 import { RichTextDocSchema, isRichTextEmpty, type RichTextDoc } from '../aux-schema/rich-text';
 import { fileExtension } from './files';
-import { isAnswerable, type AnswerValue, type FileRef, type FormAnswers, type TableCell } from '../aux-schema/forms--answers';
+import { isAnswerable, type AnswerValue, type FileCite, type FileRef, type FormAnswers, type TableCell } from '../aux-schema/forms--answers';
 
 /** Câu báo lỗi khi kiểm tra câu trả lời (hiện ngay dưới câu hỏi, hoặc dưới nút Gửi đơn). */
 export const ANSWER_MESSAGES = {
@@ -20,6 +20,16 @@ export const ANSWER_MESSAGES = {
   notNumber: 'Nhập một số.',
   invalidDate: 'Ngày không hợp lệ.',
   fileRequired: 'Tải lên ít nhất một tệp.',
+  /** Câu tải tệp còn thông tin cần xác minh chưa trích, vd "Chưa trích đoạn cho: Họ tên, Số CCCD." */
+  citeMissing: (checkLabels: readonly string[]) => `Chưa trích đoạn cho: ${checkLabels.join(', ')}.`,
+  /** Đoạn trích chưa ghi chữ */
+  citeTextEmpty: (checkLabel: string) => `“${checkLabel}”: ghi chữ của đoạn trích.`,
+  /** Một thông tin có hơn một đoạn trích */
+  citeDuplicate: (checkLabel: string) => `“${checkLabel}” chỉ được trích một đoạn.`,
+  /** Đoạn trích nằm trên tệp không trích được (vd Word .doc cũ) */
+  citeFileType: (fileName: string) => `${fileName}: chỉ trích được đoạn trên ảnh JPG, PNG, tệp PDF hoặc Word .docx.`,
+  /** Đoạn trích không thuộc thông tin cần xác minh nào của câu hỏi */
+  citeUnknown: 'Có đoạn trích không thuộc thông tin cần xác minh nào.',
   /** Nộp / sửa đơn: câu trả lời có tệp mà máy chủ không nhận được nội dung, vd "bang-diem.pdf: không nhận được tệp. Gỡ tệp này rồi chọn lại." */
   fileMissing: (fileName: string) => `${fileName}: không nhận được tệp. Gỡ tệp này rồi chọn lại.`,
   /** Nộp / sửa đơn: có tệp gửi kèm không thuộc câu hỏi nào */
@@ -190,6 +200,56 @@ const isFileList = (value: unknown): value is FileRef[] =>
   Array.isArray(value) && value.every((file) => typeof file === 'object' && file !== null && 'id' in file);
 
 /**
+ * Tệp có trích được đoạn trích không (ảnh, PDF, Word .docx).
+ * @param fileName  tên tệp
+ * @returns         true: đuôi thuộc CITE_EXTENSIONS
+ */
+export function isCitableFile(fileName: string): boolean {
+  return (CITE_EXTENSIONS as readonly string[]).includes(fileExtension(fileName));
+}
+
+/**
+ * Kiểu trích có làm được trên tệp không: kéo khung trên ảnh, PDF (trang scan); bôi đen trên PDF (trang chữ), Word .docx.
+ * @param fileName  tên tệp
+ * @param kind      kiểu đoạn trích
+ * @returns         true: làm được
+ */
+function canCiteOn(fileName: string, kind: FileCite['kind']): boolean {
+  const extension = fileExtension(fileName);
+  if (extension === 'pdf') return true;
+  if (extension === 'docx') return kind === 'text';
+  return isCitableFile(fileName) && kind === 'box';
+}
+
+/**
+ * Kiểm tra đoạn trích của câu tải tệp: mỗi thông tin cần xác minh đúng một đoạn (ở tệp nào cũng được), có chữ người nộp ghi.
+ * @param question  câu tải tệp
+ * @param files     các tệp của câu trả lời (đã có ít nhất một tệp)
+ * @returns         "" nếu đủ, ngược lại là câu báo lỗi
+ */
+function validateCites(question: QuestionOf<'file'>, files: readonly FileRef[]): string {
+  const checks = question.checks ?? [];
+  const uncitableFile = files.find((file) => file.cites?.some((cite) => !canCiteOn(file.name, cite.kind)));
+  if (uncitableFile) return ANSWER_MESSAGES.citeFileType(uncitableFile.name);
+  const cites = files.flatMap((file) => file.cites ?? []);
+  const checkById = new Map(checks.map((check) => [check.id, check]));
+
+  // Đoạn trích phải thuộc một thông tin của câu hỏi, mỗi thông tin một đoạn, có chữ
+  const citedIds = new Set<string>();
+  for (const cite of cites) {
+    const check = checkById.get(cite.checkId);
+    if (!check) return ANSWER_MESSAGES.citeUnknown;
+    if (citedIds.has(cite.checkId)) return ANSWER_MESSAGES.citeDuplicate(check.label);
+    if (!cite.typedText.trim()) return ANSWER_MESSAGES.citeTextEmpty(check.label);
+    citedIds.add(cite.checkId);
+  }
+
+  // Thông tin chưa trích
+  const missingLabels = checks.filter((check) => !citedIds.has(check.id)).map((check) => check.label);
+  return missingLabels.length ? ANSWER_MESSAGES.citeMissing(missingLabels) : '';
+}
+
+/**
  * Kiểm tra câu trả lời của một câu hỏi.
  * @param question  câu hỏi
  * @param value     câu trả lời; undefined = chưa có
@@ -228,7 +288,8 @@ export function validateAnswer(question: AnswerableQuestion, value: AnswerValue 
     }
     case 'file': {
       const files = isFileList(value) ? value : [];
-      return question.required && !files.length ? ANSWER_MESSAGES.fileRequired : '';
+      if (!files.length) return question.required ? ANSWER_MESSAGES.fileRequired : '';
+      return validateCites(question, files);
     }
     case 'table': {
       const rows = Array.isArray(value) ? (value as unknown[]) : [];

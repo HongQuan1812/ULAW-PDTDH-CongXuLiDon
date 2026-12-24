@@ -18,15 +18,20 @@ Câu Tải tệp                         Chọn ảnh / PDF ─▶ đo chất l�
 
 ### Luật
 
-- **Thông tin cần xác minh** (key) thuộc câu Tải tệp: tên + **kiểu** Chữ / Số / Ngày. Câu có key vẫn nhận mọi đuôi người soạn chọn (kể cả Word), nhưng **chỉ trích được trên ảnh (JPG, PNG) và PDF**; tệp Word tải lên được, không trích được.
+- **Thông tin cần xác minh** (key) thuộc câu Tải tệp: tên + **kiểu** Chữ / Số / Ngày. Câu có key vẫn nhận mọi đuôi người soạn chọn. Trích được trên **ảnh (JPG, PNG), PDF, Word .docx**; Word .doc cũ (trình xem không mở được) tải lên được, không trích được.
+- **Câu không có key thì như cũ** (như `main`): không đo chất lượng, không trích, tải tệp tự do.
 - **Mỗi key đúng một đoạn trích**, ở tệp nào của câu đó cũng được. Thiếu key thì không gửi được đơn.
 - **Đo chất lượng** lúc chọn tệp (chỉ câu có key), phải đạt cả ba: độ tự tin ≥ **75**, từ đúng cấu tạo ≥ **80**, độ phủ chữ ≥ **80** (hạ từ 80 / 85 / 85). Không đạt thì không nhận, yêu cầu tải lại.
   - Ảnh: dùng lại bộ xử lí ảnh của nhánh `doc-chu-trong-anh` (xoay đứng, làm sáng nền, khử nhiễu, phóng to đọc lại). Bỏ phần tách trường dữ liệu (`paper-data.ts`) và khối chữ đọc được dưới ô tệp.
   - PDF: máy chủ **phân loại từng trang** (poppler `pdftotext`): trang có lớp chữ là **trang chữ**, đạt sẵn; trang không có chữ là **trang scan**, đổi thành ảnh (`pdftoppm`) rồi đo như ảnh. Trang scan nào không đạt thì không nhận, báo số trang.
-- **Đoạn trích** = tệp + trang (PDF) + khung `[x, y, rộng, cao]` theo % (như QLCV). Trích bằng **kéo khung** với mọi tệp.
-- **Chữ máy đọc** (bản 1) trong khung:
-  - ảnh, trang scan: cắt vùng khung → bộ xử lí ảnh → Tesseract.
-  - trang chữ: lấy chữ có sẵn trong vùng khung (`pdftotext -x -y -W -H`), không OCR.
+- **Cách trích theo chỗ có chữ hay không** (không theo đuôi tệp):
+
+  | Tệp / trang | Cách trích | Đoạn trích lưu | Chữ máy (bản 1) |
+  |---|---|---|---|
+  | PDF trang chữ, Word .docx | **Bôi đen chữ** | trang (Word: 1), đoạn chữ, lần xuất hiện thứ mấy | chính đoạn bôi đen; máy chủ kiểm đoạn đó có thật ở trang đó (PDF: `pdftotext`) / trong tệp (Word: đọc chữ của .docx), không có thì để trống |
+  | Ảnh, PDF trang scan | **Kéo khung** | trang (ảnh: 1), khung `[x, y, rộng, cao]` theo %, góc xoay | cắt vùng khung → bộ xử lí ảnh → Tesseract |
+
+- **Phóng to, thu nhỏ** (nút − 100% + của trình xem): khung và chỗ tô chữ nằm trong lớp đang phóng, to nhỏ đúng chỗ theo.
 - **Chữ người nộp** (bản 2): điền sẵn bằng bản 1, sửa được.
 - **Máy chủ đọc lại bản 1 lúc gửi / sửa đơn** từ tệp thật, không tin chữ máy đọc trình duyệt gửi lên.
 - **So khớp** (`shared`, theo kiểu key), chuẩn hoá cả hai bản rồi so bằng nhau:
@@ -43,10 +48,10 @@ Mỗi bước xong thì báo cậu xem, cậu cho phép mới commit, rồi mớ
 
 | # | Bước | Gồm | |
 |---|---|---|---|
-| 1 | Luật dùng chung | `shared`: câu Tải tệp thêm `checks` (key, kiểu) · `FileRef` thêm `cites` (key, trang, khung, xoay, chữ máy đọc, chữ người nộp) · so khớp theo kiểu (`business-rules/forms--cite-match.ts`) · kiểm đủ key lúc gửi · hợp đồng OCR: ngưỡng 75 / 80 / 80, bỏ tách trường, thêm đọc vùng khung, đo PDF · test | |
-| 2 | Máy chủ | bỏ `paper-data.ts` · đo PDF theo trang (phân loại chữ / scan) · `POST /ocr/region` đọc chữ trong khung (ảnh, trang chữ, trang scan) · gửi / sửa đơn: đọc lại bản 1 từ tệp thật · `api/Dockerfile` thêm `poppler-utils` · test | |
+| 1 | Luật dùng chung | `shared`: câu Tải tệp thêm `checks` (key, kiểu) · `FileRef` thêm `cites` (key, trang, khung, xoay, chữ máy đọc, chữ người nộp) · so khớp theo kiểu (`business-rules/forms--cite-match.ts`) · kiểm đủ key lúc gửi · hợp đồng OCR: ngưỡng 75 / 80 / 80, bỏ tách trường, thêm đọc vùng khung, đo PDF · test | ✓ |
+| 2 | Máy chủ | bỏ `paper-data.ts` · đo PDF theo trang (phân loại chữ / scan) · `POST /ocr/region` đọc chữ trong khung (ảnh, trang scan) · gửi / sửa đơn: lấy lại bản 1 từ tệp thật (khung: OCR; bôi đen: kiểm đoạn chữ có trong trang PDF / tệp Word) · `api/Dockerfile` thêm `poppler-utils` · test | |
 | 3 | Trình soạn loại đơn | câu Tải tệp: khối **Thông tin cần xác minh** (thêm, sửa tên, chọn kiểu, xoá, đổi thứ tự) | |
-| 4 | Nộp đơn, sửa đơn | ô tệp: đo ảnh và PDF lúc chọn (câu có key) · trình xem tệp: chế độ trích (kéo khung, chọn key, chữ máy đọc điền sẵn, sửa) · danh sách key dưới ô tệp (✔ đã trích / ✗ chưa trích, bấm mở đúng chỗ) · thiếu key thì báo lỗi lúc gửi · 390 / 360 / desktop | |
+| 4 | Nộp đơn, sửa đơn | ô tệp: đo ảnh và PDF lúc chọn (câu có key) · trình xem tệp: chế độ trích (ảnh, trang scan: kéo khung; trang chữ PDF, Word: bôi đen; chọn key, chữ máy điền sẵn, sửa; to nhỏ theo nút − 100% +) · danh sách key dưới ô tệp (✔ đã trích / ✗ chưa trích, bấm mở đúng chỗ) · thiếu key thì báo lỗi lúc gửi · 390 / 360 / desktop | |
 | 5 | Xem, xử lí đơn | dưới ô tệp: mỗi key một dòng gồm chữ người nộp, chữ máy đọc, nhãn Khớp / Lệch / Chưa so · trình xem tô khung trên tệp · 390 / 360 / desktop | |
 | 6 | Tài liệu | `docs/business-rules.md` mục Đoạn trích minh chứng (thay mục đọc chữ trong ảnh) · `plan.md` | |
 

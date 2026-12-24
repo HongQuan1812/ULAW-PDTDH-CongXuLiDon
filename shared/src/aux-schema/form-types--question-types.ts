@@ -68,6 +68,30 @@ const ChoiceQuestionSchema = z.object({
   optionLimits: OptionLimitsSchema.optional(),
 });
 
+/** Kiểu của một thông tin cần xác minh trên tệp: quyết định cách so chữ máy đọc với chữ người nộp (business-rules/forms--cite-match.ts). */
+export const CHECK_KINDS = ['text', 'number', 'date'] as const;
+export type CheckKind = (typeof CHECK_KINDS)[number];
+
+/** Tên kiểu hiện trong trình soạn loại đơn. */
+export const CHECK_KIND_LABEL: Record<CheckKind, string> = {
+  text: 'Chữ',
+  number: 'Số',
+  date: 'Ngày',
+};
+
+/** Đuôi tệp trích được đoạn trích: ảnh, PDF (kéo khung / bôi đen theo trang), Word .docx (bôi đen). Tệp đuôi khác (vd .doc cũ, trình xem không mở được) vẫn tải lên được nhưng không trích được. */
+export const CITE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'pdf', 'docx'] as const;
+
+/** Một thông tin cần xác minh trên tệp, vd Họ tên (Chữ), Số CCCD (Số). Người nộp trích đúng một đoạn cho mỗi thông tin. */
+export const FileCheckSchema = z.object({
+  /** Định danh, không đổi khi sửa tên; đoạn trích ghi theo id này */
+  id: z.string().min(1),
+  /** Tên thông tin, vd "Số CCCD" */
+  label: z.string(),
+  kind: z.enum(CHECK_KINDS),
+});
+export type FileCheck = z.infer<typeof FileCheckSchema>;
+
 /** Tải tệp. */
 const FileQuestionSchema = z.object({
   ...questionBase,
@@ -76,6 +100,8 @@ const FileQuestionSchema = z.object({
   accept: z.array(z.string().regex(/^[a-z0-9]+$/)).min(1),
   /** Dung lượng tối đa mỗi tệp (MB) */
   maxMB: z.number().positive(),
+  /** Thông tin cần xác minh trên tệp; bỏ trống = không cần trích đoạn nào */
+  checks: z.array(FileCheckSchema).optional(),
 });
 
 /** Kiểu ô của một cột bảng: chữ, số, ngày, chọn. */

@@ -2,6 +2,7 @@
    Trình soạn dùng để báo lỗi và tô đỏ ô sai; backend dùng lại để kiểm tra lần cuối, nên câu báo giống nhau. */
 import { FORM_TYPE_TIME_MESSAGES, type FormTypeTimeSettings, type SaveFormTypeTimeSettingsRequest } from '../api-contract/form-types';
 import type { FormSection } from '../aux-schema/form-types--sections';
+import { normalizeCiteText } from '../business-rules/forms--cite-match';
 import { MaxProcessingDaysSchema } from '../aux-schema/forms--deadlines';
 import type { FormTypeStatus } from '../aux-schema/form-types--statuses';
 import { COMMON_EXPORT_TAGS, EXPORT_TAG_PATTERN, FORM_COUNT_TAG, FORM_NUMBER_TAG, columnTag, questionTag, rowNumberTag } from '../business-rules/exports--tags';
@@ -24,6 +25,11 @@ export const FORM_TYPE_DRAFT_MESSAGES = {
   emptyColumnOption: (sectionNumber: number, questionNumber: number) =>
     `Phần ${sectionNumber}, câu ${questionNumber}: cột kiểu Chọn cần ít nhất một lựa chọn, lựa chọn không được để trống.`,
   noFileFormat: (sectionNumber: number, questionNumber: number) => `Phần ${sectionNumber}, câu ${questionNumber}: chọn ít nhất một định dạng tệp.`,
+  /** Thông tin cần xác minh chưa có tên */
+  checkLabelRequired: (sectionNumber: number, questionNumber: number) => `Phần ${sectionNumber}, câu ${questionNumber}: đặt tên cho mọi thông tin cần xác minh.`,
+  /** Hai thông tin cần xác minh trùng tên */
+  checkLabelTaken: (sectionNumber: number, questionNumber: number, checkLabel: string) =>
+    `Phần ${sectionNumber}, câu ${questionNumber}: thông tin “${checkLabel}” bị trùng.`,
   openWithoutQuestion: 'Loại đơn đang mở phải có ít nhất một câu hỏi.',
   /** Mã dùng trong file Word sai dạng */
   tagFormat: (sectionNumber: number, questionNumber: number) =>
@@ -54,6 +60,8 @@ export const FORM_TYPE_ISSUE_TARGET = {
   columnOption: (questionId: string, columnIndex: number, optionIndex: number | null) =>
     `column-option:${questionId}:${columnIndex}:${optionIndex ?? 'none'}`,
   fileFormats: (questionId: string) => `file-formats:${questionId}`,
+  /** Ô tên của một thông tin cần xác minh */
+  checkLabel: (questionId: string, checkId: string) => `check-label:${questionId}:${checkId}`,
   questionTag: (questionId: string) => `question-tag:${questionId}`,
 } as const;
 
@@ -117,6 +125,17 @@ export function validateFormTypeDraft(draft: FormTypeDraftInput, otherPrefixes: 
       }
       if (question.type === 'file' && !question.accept.length) {
         add(FORM_TYPE_ISSUE_TARGET.fileFormats(question.id), FORM_TYPE_DRAFT_MESSAGES.noFileFormat(sectionNumber, questionNumber));
+      }
+      if (question.type === 'file' && question.checks?.length) {
+        // Thông tin cần xác minh: có tên, không trùng tên (so không dấu, không hoa)
+        const seenLabels = new Set<string>();
+        question.checks.forEach((check) => {
+          const target = FORM_TYPE_ISSUE_TARGET.checkLabel(question.id, check.id);
+          const normalizedLabel = normalizeCiteText(check.label);
+          if (!normalizedLabel) add(target, FORM_TYPE_DRAFT_MESSAGES.checkLabelRequired(sectionNumber, questionNumber));
+          else if (seenLabels.has(normalizedLabel)) add(target, FORM_TYPE_DRAFT_MESSAGES.checkLabelTaken(sectionNumber, questionNumber, check.label.trim()));
+          seenLabels.add(normalizedLabel);
+        });
       }
     });
   });

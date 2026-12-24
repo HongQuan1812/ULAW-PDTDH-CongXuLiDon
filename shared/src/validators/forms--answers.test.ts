@@ -215,3 +215,55 @@ describe('validateSentFiles', () => {
     expect(validateSentFiles(XMM_SECTIONS, repeated, new Map(), new Set(['file-1']))).toBe(ANSWER_MESSAGES.fileMissing('cu.pdf'));
   });
 });
+
+describe('validateAnswer: đoạn trích của câu tải tệp', () => {
+  const question = QuestionSchema.parse({
+    id: 'cccd',
+    type: 'file',
+    label: 'Ảnh CCCD',
+    required: true,
+    accept: ['jpg', 'png', 'pdf', 'doc', 'docx'],
+    maxMB: 10,
+    checks: [
+      { id: 'ten', label: 'Họ tên', kind: 'text' },
+      { id: 'so', label: 'Số CCCD', kind: 'number' },
+    ],
+  }) as AnswerableQuestion;
+  /** Đoạn trích mẫu. */
+  const cite = (checkId: string, typedText = 'x') => ({ kind: 'box' as const, checkId, page: 1, box: [1, 1, 10, 5] as [number, number, number, number], turn: 0 as const, machineText: 'x', typedText });
+
+  it('đủ mọi thông tin, mỗi thông tin một đoạn, ở tệp nào cũng được', () => {
+    const files = [
+      { id: 'f1', name: 'truoc.jpg', sizeBytes: 1, cites: [cite('ten')] },
+      { id: 'f2', name: 'sau.pdf', sizeBytes: 1, cites: [cite('so')] },
+    ];
+    expect(validateAnswer(question, files)).toBe('');
+  });
+
+  it('thiếu thông tin thì báo tên các thông tin còn thiếu', () => {
+    expect(validateAnswer(question, [{ id: 'f1', name: 'a.jpg', sizeBytes: 1 }])).toBe(ANSWER_MESSAGES.citeMissing(['Họ tên', 'Số CCCD']));
+    expect(validateAnswer(question, [{ id: 'f1', name: 'a.jpg', sizeBytes: 1, cites: [cite('ten')] }])).toBe(ANSWER_MESSAGES.citeMissing(['Số CCCD']));
+  });
+
+  it('báo trích hai lần, chưa ghi chữ, thông tin lạ, kiểu trích không hợp tệp', () => {
+    const twice = [
+      { id: 'f1', name: 'a.jpg', sizeBytes: 1, cites: [cite('ten'), cite('so')] },
+      { id: 'f2', name: 'b.jpg', sizeBytes: 1, cites: [cite('ten')] },
+    ];
+    expect(validateAnswer(question, twice)).toBe(ANSWER_MESSAGES.citeDuplicate('Họ tên'));
+    expect(validateAnswer(question, [{ id: 'f1', name: 'a.jpg', sizeBytes: 1, cites: [cite('ten', ' '), cite('so')] }])).toBe(ANSWER_MESSAGES.citeTextEmpty('Họ tên'));
+    expect(validateAnswer(question, [{ id: 'f1', name: 'a.jpg', sizeBytes: 1, cites: [cite('khac')] }])).toBe(ANSWER_MESSAGES.citeUnknown);
+    expect(validateAnswer(question, [{ id: 'f1', name: 'don.doc', sizeBytes: 1, cites: [cite('ten'), cite('so')] }])).toBe(ANSWER_MESSAGES.citeFileType('don.doc'));
+    // Word chỉ bôi đen, không kéo khung; ảnh chỉ kéo khung, không bôi đen
+    expect(validateAnswer(question, [{ id: 'f1', name: 'don.docx', sizeBytes: 1, cites: [cite('ten'), cite('so')] }])).toBe(ANSWER_MESSAGES.citeFileType('don.docx'));
+    const quote = { kind: 'text' as const, checkId: 'ten', page: 1, quote: 'An', occurrence: 0, machineText: 'An', typedText: 'An' };
+    expect(validateAnswer(question, [{ id: 'f1', name: 'a.jpg', sizeBytes: 1, cites: [quote, cite('so')] }])).toBe(ANSWER_MESSAGES.citeFileType('a.jpg'));
+    expect(validateAnswer(question, [{ id: 'f1', name: 'don.docx', sizeBytes: 1, cites: [quote] }, { id: 'f2', name: 'b.pdf', sizeBytes: 1, cites: [cite('so')] }])).toBe('');
+  });
+
+  it('câu không bắt buộc, chưa có tệp thì không đòi trích; câu không có thông tin cần xác minh thì như cũ', () => {
+    expect(validateAnswer({ ...question, required: false } as AnswerableQuestion, [])).toBe('');
+    const plain = QuestionSchema.parse({ id: 'f', type: 'file', label: 'Tệp', required: true, accept: ['pdf'], maxMB: 10 }) as AnswerableQuestion;
+    expect(validateAnswer(plain, [{ id: 'f1', name: 'a.pdf', sizeBytes: 1 }])).toBe('');
+  });
+});

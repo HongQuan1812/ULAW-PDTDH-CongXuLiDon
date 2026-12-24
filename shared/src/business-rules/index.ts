@@ -11,6 +11,7 @@ export * from './form-types--answer-stats';
 export * from './form-types--revert-draft';
 export * from './form-types--schedule';
 export * from './form-types--stats';
+export * from './forms--cite-match';
 export * from './forms--codes';
 export * from './forms--deadlines';
 export * from './forms--option-limits';

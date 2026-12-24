@@ -10,6 +10,57 @@ import { EMPTY_RICH_TEXT_DOC, RichTextDocSchema } from './rich-text';
 export const TableCellSchema = z.union([z.string(), z.number(), z.null()]);
 export type TableCell = z.infer<typeof TableCellSchema>;
 
+/** Phần trăm của khung trên ảnh / trang. */
+const PercentSchema = z.number().min(0).max(100);
+
+/** Khung [x, y, rộng, cao] theo % của ảnh gốc / trang PDF (chưa xoay), nằm trong ảnh. */
+export const CiteBoxSchema = z
+  .tuple([PercentSchema, PercentSchema, PercentSchema, PercentSchema])
+  .refine(([x, y, width, height]) => width > 0 && height > 0 && x + width <= 100.001 && y + height <= 100.001, { message: 'Khung phải nằm trong ảnh.' });
+export type CiteBox = z.infer<typeof CiteBoxSchema>;
+
+/** Góc người nộp đã xoay ảnh / trang (theo chiều kim đồng hồ) lúc trích; máy xoay vùng cắt theo góc này rồi mới đọc chữ. */
+export const CiteTurnSchema = z.union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)]);
+export type CiteTurn = z.infer<typeof CiteTurnSchema>;
+
+/** Phần chung của mọi đoạn trích. */
+const citeBase = {
+  /** Id thông tin cần xác minh (FileCheck) */
+  checkId: z.string().min(1),
+  /** Chữ máy lấy được ở chỗ trích; máy chủ lấy lại từ tệp thật lúc gửi / sửa đơn, không tin chữ trình duyệt gửi */
+  machineText: z.string().max(2000),
+  /** Chữ người nộp ghi (điền sẵn bằng chữ máy lấy được, sửa được) */
+  typedText: z.string().max(2000),
+};
+
+/** Đoạn trích kéo khung, trên chỗ không có lớp chữ (ảnh, trang scan của PDF): máy đọc chữ trong khung bằng OCR. */
+export const BoxCiteSchema = z.object({
+  ...citeBase,
+  kind: z.literal('box'),
+  /** Trang của PDF, đếm từ 1; ảnh: 1 */
+  page: z.number().int().min(1).max(10_000),
+  box: CiteBoxSchema,
+  turn: CiteTurnSchema,
+});
+
+/** Đoạn trích bôi đen chữ, trên chỗ có lớp chữ (trang chữ của PDF, Word .docx): chữ máy lấy được chính là đoạn bôi đen. */
+export const TextCiteSchema = z.object({
+  ...citeBase,
+  kind: z.literal('text'),
+  /** Trang của PDF, đếm từ 1; Word không chia trang chắc chắn: 1 */
+  page: z.number().int().min(1).max(10_000),
+  /** Đoạn chữ bôi đen, như trong tệp */
+  quote: z.string().min(1).max(2000),
+  /** Đoạn này là lần xuất hiện thứ mấy (từ 0) của quote trong trang (PDF) / cả tệp (Word), để tô đúng chỗ khi chữ lặp lại */
+  occurrence: z.number().int().min(0),
+});
+
+/** Đoạn trích trên tệp cho một thông tin cần xác minh của câu tải tệp: kéo khung hoặc bôi đen chữ. */
+export const FileCiteSchema = z.discriminatedUnion('kind', [BoxCiteSchema, TextCiteSchema]);
+export type FileCite = z.infer<typeof FileCiteSchema>;
+export type BoxCite = z.infer<typeof BoxCiteSchema>;
+export type TextCite = z.infer<typeof TextCiteSchema>;
+
 /** Một tệp đã tải lên, là câu trả lời của câu hỏi tải tệp. */
 export const FileRefSchema = z.object({
   /** Định danh tệp ở máy chủ */
@@ -18,6 +69,8 @@ export const FileRefSchema = z.object({
   name: z.string().min(1),
   /** Dung lượng (byte) */
   sizeBytes: z.number().int().nonnegative(),
+  /** Đoạn trích trên tệp này (câu có thông tin cần xác minh); không có: bỏ trống */
+  cites: z.array(FileCiteSchema).optional(),
 });
 export type FileRef = z.infer<typeof FileRefSchema>;
 
