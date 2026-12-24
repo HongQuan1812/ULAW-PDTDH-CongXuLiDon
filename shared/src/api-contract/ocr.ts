@@ -87,6 +87,18 @@ export function needsOcr(question: Pick<QuestionOf<'file'>, 'checks'>, fileName:
   return Boolean(question.checks?.length) && OCR_EXTENSIONS.includes(fileExtension(fileName));
 }
 
+/** Trang PDF có từ chừng này chữ cái / chữ số trong lớp chữ trở lên là trang chữ; ít hơn (trang scan, hoặc chỉ có số trang) là trang scan. */
+const PDF_TEXT_PAGE_MIN_CHARS = 10;
+
+/**
+ * Phân loại một trang PDF theo lớp chữ. Máy chủ (pdftotext) và trình xem (pdf.js) cùng theo, để trang nào bôi đen, trang nào kéo khung khớp nhau.
+ * @param pageText  chữ trong lớp chữ của trang
+ * @returns         true: trang chữ (bôi đen, không cần đo) · false: trang scan (kéo khung, đo như ảnh)
+ */
+export function isPdfTextPage(pageText: string): boolean {
+  return (pageText.match(/[\p{L}\p{N}]/gu)?.length ?? 0) >= PDF_TEXT_PAGE_MIN_CHARS;
+}
+
 /** Vì sao trang không đạt: không có chữ · bỏ sót chữ · chữ nát, không chắc. */
 export type OcrIssue = 'noText' | 'missingText' | 'unclear';
 

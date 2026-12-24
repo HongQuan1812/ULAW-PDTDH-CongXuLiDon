@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { OCR_MESSAGES, OcrRegionRequestSchema, needsOcr, ocrFileIssue, ocrIssue, type OcrPageScores } from './ocr';
+import { OCR_MESSAGES, OcrRegionRequestSchema, isPdfTextPage, needsOcr, ocrFileIssue, ocrIssue, type OcrPageScores } from './ocr';
 
 /** Số đo một trang đạt cả ba ngưỡng. */
 const goodPage = (page = 1): OcrPageScores => ({ page, kind: 'scan', hasText: true, confidence: 75, realWords: 80, coverage: 80 });
@@ -46,5 +46,14 @@ describe('OcrRegionRequestSchema', () => {
     expect(OcrRegionRequestSchema.safeParse({ page: 1, box: [80, 10, 30, 5], turn: 0 }).success).toBe(false);
     expect(OcrRegionRequestSchema.safeParse({ page: 1, box: [10, 10, 0, 5], turn: 0 }).success).toBe(false);
     expect(OcrRegionRequestSchema.safeParse({ page: 1, box: [10, 10, 30, 5], turn: 45 }).success).toBe(false);
+  });
+});
+
+describe('isPdfTextPage', () => {
+  it('lớp chữ có từ 10 chữ cái / chữ số là trang chữ; chỉ có số trang, kí hiệu là trang scan', () => {
+    expect(isPdfTextPage('Họ và tên: Nguyễn A')).toBe(true);
+    expect(isPdfTextPage('  12  \n')).toBe(false);
+    expect(isPdfTextPage('-- . -- / --')).toBe(false);
+    expect(isPdfTextPage('')).toBe(false);
   });
 });

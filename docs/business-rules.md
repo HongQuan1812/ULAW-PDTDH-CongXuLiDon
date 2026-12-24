@@ -386,13 +386,17 @@ Form nộp đơn
   Hoàn tác thì máy chủ xóa ngay tệp đã tải; gửi lỗi rồi gửi lại thì tệp đã tải không tải lại.
   Gửi lỗi rồi người dùng bỏ tệp thì máy chủ xóa ngay tệp tạm đó: gỡ tệp; sửa đơn thì cả Bỏ thay đổi, rời trang (rời trang là mất phần đang sửa).
   Đơn mới rời trang thì giữ, vì nháp còn tệp, quay lại bằng nút Back vẫn gửi tiếp được. Tệp tạm quá 1 giờ chưa gắn thì máy chủ tự xóa.
-- **Ảnh giấy tờ được đọc chữ lúc vừa chọn** (Tesseract trên máy chủ, `shared/src/api-contract/ocr.ts`): chữ đọc được, ba số đo và trường dữ liệu tách được hiện dưới ô tệp.
-  Phải đạt cả ba mới nhận, không thì yêu cầu tải lại: **độ tự tin** của Tesseract từ 80%, **từ đúng cấu tạo** (phần từ là âm tiết tiếng Việt hoặc trông như từ tiếng Anh; không xét nghĩa) từ 85%, **độ phủ chữ** (phần nét chữ trên ảnh đã đọc ra) từ 85%.
+- **Đo chất lượng tệp lúc vừa chọn** (Tesseract, poppler trên máy chủ, `shared/src/api-contract/ocr.ts`): ảnh đo một trang; PDF đo từng trang, trang có lớp chữ (`pdftotext` ra từ 10 chữ, số) là trang chữ, đạt sẵn, trang scan đổi thành ảnh (200 DPI) rồi đo như ảnh.
+  Phải đạt cả ba mới nhận, không thì yêu cầu tải lại: **độ tự tin** của Tesseract từ 75%, **từ đúng cấu tạo** (phần từ là âm tiết tiếng Việt hoặc trông như từ tiếng Anh; không xét nghĩa) từ 80%, **độ phủ chữ** (phần nét chữ trên ảnh đã đọc ra) từ 80%.
   Không số đo nào biết được chữ số đọc sai (ngày, điểm, MSSV).
-  Trước khi đọc, máy chủ xoay ảnh chụp ngang, ngược cho đứng (Tesseract đoán hướng), làm sáng đều nền, xóa đường kẻ bảng và khử nhiễu nhẹ (`api/src/ocr/prepare-image.ts`), vì ảnh tối, bóng đổ hay bị bỏ sót cả vùng chữ; chưa đạt thì phóng to gấp 2, rồi gấp 3 và đọc theo kiểu tìm chữ rời rạc (cho bảng điểm chữ li ti, chữ đọc được xếp lại theo hàng trên giấy; lần nào phóng xong mà cạnh dài quá 4000 px thì bỏ qua), cuối cùng đọc lại bằng ảnh gốc. Lần nào đạt thì nhận luôn. Tệp gửi kèm đơn vẫn là ảnh gốc.
-  **Tách trường dữ liệu** (`api/src/ocr/paper-data.ts`, không theo mẫu giấy nào): từ cao ngang nhau là một hàng, cách xa nhau là hai ô. `Nhãn: giá trị`, hoặc nhãn quen mất dấu hai chấm (Họ tên, Ngày sinh…) kèm ô kế bên là một trường; dòng viết hoa chữ to nhất ở đầu là trường Loại giấy tờ, tên cơ quan phía trên nó là Nơi cấp; các hàng gần nhau từ 3 ô là bảng; còn lại là nội dung khác; quốc hiệu, tiêu ngữ bỏ.
-  Trường có độ tự tin dưới 80% ghi "cần xem lại". Còn là bản thử: 12 mẫu thật đúng 43% số trường, bảng chưa chia đúng cột, chưa sửa được tại chỗ, chưa lưu vào đơn.
-  Câu hỏi chỉ nhận ảnh (Ảnh màu 2x3) và tệp PDF thì không đọc. Hiện chỉ giao diện chặn; chữ đọc được chưa lưu vào đơn.
+  **Bộ xử lí ảnh** (`api/src/ocr/prepare-image.ts`), dùng chung cho đo chất lượng và đọc chữ trong khung trích, 7 bước:
+  1 xoay đứng (theo hướng chụp, rồi Tesseract đoán hướng; khung trích thì xoay theo góc người nộp đã xoay) · 2 đổi sang xám ·
+  3 đo cỡ chữ (các vết mực cỡ chữ cái, lấy vết ở giữa) · 4 phóng to / thu nhỏ cả ảnh cho chữ về cỡ chuẩn (vết chữ cái cao 32 px, cạnh dài ảnh tối đa 4000 px) ·
+  5 làm sáng đều nền (ảnh tối, bóng đổ) · 6 xóa đường kẻ bảng (vệt thẳng dài từ 3 lần cỡ chữ chuẩn, nét chữ không dài tới) · 7 khử nhiễu (median 3×3 khử muối tiêu, rồi Gaussian nhẹ).
+  Chữ về một cỡ nên chữ to (chụp sát thẻ, khung trích) không bị xóa nét như đường kẻ, chữ li ti được phóng to.
+  Đọc ảnh đã xử lí; chưa đạt thì đọc lại kiểu tìm chữ rời rạc (bảng có ô lẻ), rồi đọc ảnh chưa làm sáng nền (giấy trên bàn có vân). Lần nào đạt thì nhận luôn.
+  Khung trích: cắt vùng, qua bộ xử lí, thêm viền trắng rồi đọc. Ảnh đã xử lí chỉ để máy đọc; tệp gửi kèm đơn, ảnh người dùng thấy vẫn là ảnh gốc.
+  Hiện chỉ máy chủ đo; giao diện nộp đơn chưa gọi (bước 4 của kế hoạch Đoạn trích minh chứng).
 - Xem được tệp: người nộp đơn có tệp đó, hoặc cán bộ có quyền `viewAll`. Không có tệp hoặc không được xem đều trả 404.
 - Xem trước: ảnh (JPG, PNG), PDF, Word (.docx), Excel (.xlsx, hiện chữ từng sheet, tối đa 500 dòng × 40 cột); tệp khác (vd .doc, .xls cũ) thì tải về (`shared/src/validators/files.ts`).
 

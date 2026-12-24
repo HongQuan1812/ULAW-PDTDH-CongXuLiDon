@@ -1,6 +1,7 @@
 /* Độ phủ chữ: bao nhiêu phần nét chữ trên ảnh đã được Tesseract đọc ra. Bắt lỗi bỏ sót chữ, là lỗi mà độ tự tin không thấy
    (chữ nào không đọc thì không có điểm nào để tính). Đếm theo vết mực có cỡ như một chữ cái, nên kẻ bảng, con dấu, hình không tính. */
 import sharp from 'sharp';
+import { blobSides, forEachInkBlob } from './ink-blobs';
 import { textSize, type OcrWord } from './tesseract-tsv';
 
 /** Cạnh dài nhất của ảnh khi đếm (px), để ảnh lớn vẫn nhanh. */
@@ -42,39 +43,15 @@ export async function textCoverage(preparedImage: Buffer, words: readonly OcrWor
     for (let y = Math.max(0, Math.floor(word.top * scale - margin)); y < bottom; y++) isRead.fill(1, y * width + left, y * width + right);
   }
 
-  // Đi hết từng vết mực liền nhau; vết cỡ một chữ cái thì đếm, tâm nằm trong vùng đã đọc là đã đọc
-  const seen = new Uint8Array(width * height);
-  const stack: number[] = [];
-  const isInk = (index: number) => data[index * channels]! < INK_LEVEL;
+  // Vết cỡ một chữ cái thì đếm, tâm nằm trong vùng đã đọc là đã đọc
   let letterCount = 0;
   let readCount = 0;
-  for (let start = 0; start < seen.length; start++) {
-    if (seen[start] || !isInk(start)) continue;
-    let [minX, maxX, minY, maxY] = [width, 0, height, 0];
-    let darkest = 255;
-    seen[start] = 1;
-    stack.push(start);
-    while (stack.length) {
-      const index = stack.pop()!;
-      const x = index % width;
-      const y = (index - x) / width;
-      darkest = Math.min(darkest, data[index * channels]!);
-      minX = Math.min(minX, x);
-      maxX = Math.max(maxX, x);
-      minY = Math.min(minY, y);
-      maxY = Math.max(maxY, y);
-      for (const next of [x > 0 ? index - 1 : -1, x < width - 1 ? index + 1 : -1, y > 0 ? index - width : -1, y < height - 1 ? index + width : -1]) {
-        if (next < 0 || seen[next] || !isInk(next)) continue;
-        seen[next] = 1;
-        stack.push(next);
-      }
-    }
-
-    const [shortSide, longSide] = [maxX - minX + 1, maxY - minY + 1].sort((a, b) => a - b) as [number, number];
-    if (longSide < letterSize * 0.35 || longSide > letterSize * 2 || shortSide < letterSize * 0.08) continue;
-    if (darkest > DARKEST_LEVEL) continue;
+  forEachInkBlob(data, width, height, channels, INK_LEVEL, (blob) => {
+    const [shortSide, longSide] = blobSides(blob);
+    if (longSide < letterSize * 0.35 || longSide > letterSize * 2 || shortSide < letterSize * 0.08) return;
+    if (blob.darkest > DARKEST_LEVEL) return;
     letterCount++;
-    if (isRead[Math.round((minY + maxY) / 2) * width + Math.round((minX + maxX) / 2)]) readCount++;
-  }
+    if (isRead[Math.round((blob.minY + blob.maxY) / 2) * width + Math.round((blob.minX + blob.maxX) / 2)]) readCount++;
+  });
   return letterCount ? Math.floor((readCount / letterCount) * 100) : 0;
 }

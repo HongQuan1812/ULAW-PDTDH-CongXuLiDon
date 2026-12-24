@@ -40,8 +40,9 @@ import { HolidaysService } from '../holidays/holidays.service';
 import { StudentDirectoryService } from '../student-directory/student-directory.service';
 import type { Prisma, Form, FormEvent as FormEventRow, TempUpload, User } from '../generated/prisma/client';
 import { assertOptionSlotsFree, countOptionUsage, type FormTypeVersionRef } from '../form-types/option-usage';
+import { CiteReaderService } from '../ocr/cite-reader.service';
 import { deleteFormRows } from './delete-forms';
-import { fileRefsIn, mergeAnswers } from './form-answers';
+import { fileRefsIn, mergeAnswers, withMachineTexts } from './form-answers';
 
 /** Một dòng lịch sử kèm người làm và cán bộ nhận (chuyển giao). */
 type FormEventWithPeople = FormEventRow & { actor: User; toStaff: User | null };
@@ -76,6 +77,8 @@ export class FormService {
    * @param formTypes   lấy cấu trúc loại đơn đang mở
    * @param formEmail   gửi thư báo đã nhận đơn cho người nộp đơn
    * @param holidays    ngày nghỉ, để tính hạn xử lí
+   * @param studentDirectory  MSSV đang dùng của người nộp đơn
+   * @param citeReader  lấy chữ máy của đoạn trích từ tệp thật
    */
   constructor(
     private readonly prisma: PrismaService,
@@ -85,6 +88,7 @@ export class FormService {
     private readonly formEmail: FormEmailService,
     private readonly holidays: HolidaysService,
     private readonly studentDirectory: StudentDirectoryService,
+    private readonly citeReader: CiteReaderService,
   ) {}
 
   /**
@@ -206,6 +210,26 @@ export class FormService {
   }
 
   /**
+   * Lấy lại chữ máy của mọi đoạn trích từ tệp thật trên ổ đĩa (không tin chữ trình duyệt gửi lên). Chạy trước transaction vì đọc chữ có thể lâu.
+   * @param sections      các phần của loại đơn
+   * @param answers       câu trả lời đã kiểm tra; tệp mới mang id tạm
+   * @param oldAnswers    câu trả lời đang lưu ({} khi nộp đơn mới)
+   * @param storagePaths  đường dẫn trên ổ đĩa theo id tệp (tệp mới: id tạm; tệp đã lưu: id ở máy chủ)
+   * @returns             câu trả lời, đoạn trích mang chữ máy của máy chủ
+   */
+  private readCites(
+    sections: readonly FormSection[],
+    answers: FormAnswers,
+    oldAnswers: FormAnswers,
+    storagePaths: ReadonlyMap<string, string>,
+  ): Promise<FormAnswers> {
+    return withMachineTexts(sections, answers, oldAnswers, async (file, cite) => {
+      const storagePath = storagePaths.get(file.id);
+      return this.citeReader.machineText(storagePath ? await this.storage.read(storagePath) : null, cite);
+    });
+  }
+
+  /**
    * Nhận các tệp tạm trong transaction ghi đơn, trả dữ liệu tạo FileObject.
    * @param transaction  transaction đang ghi đơn
    * @param rows         tệp mới (newFormFiles)
@@ -262,7 +286,8 @@ export class FormService {
     const temps = await this.tempUploads.take(submitter.id, request.uploadIds);
     this.assertAnswersValid(formType.sections, request.answers, request.committed, temps, new Set());
 
-    // Đúng hết: lưu đơn, gắn tệp tạm thành tệp của đơn
+    // Đúng hết: lấy chữ máy của đoạn trích, lưu đơn, gắn tệp tạm thành tệp của đơn
+    const answers = await this.readCites(formType.sections, request.answers, {}, new Map([...temps].map(([tempId, temp]) => [tempId, temp.storagePath])));
     const { refs, rows } = this.newFormFiles(temps);
     const studentId = await this.studentOfNewForm(owner, request.manualStudentId);
     const summary = await this.prisma.$transaction(async (transaction) => {
@@ -280,7 +305,7 @@ export class FormService {
           status: 'nop',
           submittedAt,
           updatedAt: submittedAt,
-          answers: mergeAnswers(formType.sections, request.answers, {}, refs) as unknown as Prisma.InputJsonValue,
+          answers: mergeAnswers(formType.sections, answers, {}, refs) as unknown as Prisma.InputJsonValue,
           formTypeSnapshot: formType as unknown as Prisma.InputJsonValue,
           files: { create: await this.claimFiles(transaction, rows, submittedAt) },
           events: { create: { action: 'submit', status: 'nop', actorId: submitter.id, at: submittedAt } },
@@ -339,9 +364,15 @@ export class FormService {
     const temps = await this.tempUploads.take(editor.id, request.uploadIds);
     this.assertAnswersValid(sections, request.answers, request.committed, temps, new Set(oldFiles.map((file) => file.id)));
 
-    // Lưu đơn, gắn tệp tạm thành tệp của đơn
+    // Lấy chữ máy của đoạn trích (tệp mới ở chỗ tạm, tệp cũ của đơn); lưu đơn, gắn tệp tạm thành tệp của đơn
+    const savedPaths = await this.prisma.fileObject.findMany({ where: { formCode: code }, select: { id: true, storagePath: true } });
+    const storagePaths = new Map([
+      ...savedPaths.flatMap((file) => (file.storagePath ? [[file.id, file.storagePath] as const] : [])),
+      ...[...temps].map(([tempId, temp]) => [tempId, temp.storagePath] as const),
+    ]);
+    const answers = await this.readCites(sections, request.answers, oldAnswers, storagePaths);
     const { refs, rows } = this.newFormFiles(temps);
-    const newAnswers = mergeAnswers(sections, request.answers, oldAnswers, refs);
+    const newAnswers = mergeAnswers(sections, answers, oldAnswers, refs);
     const keptIds = new Set(fileRefsIn(sections, newAnswers).map((file) => file.id));
     const removedIds = oldFiles.map((file) => file.id).filter((id) => !keptIds.has(id));
     const nextStatus = form.status === 'bs' ? 'bsg' : form.status;
