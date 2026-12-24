@@ -8,6 +8,7 @@ import {
   insertEmptyOption,
   moveItem,
   moveQuestion,
+  newFileCheck,
   newFormTypeDraft,
   newQuestion,
   optionLimitList,
@@ -157,5 +158,20 @@ describe('xóa cột của bảng', () => {
     ];
     expect(removeTableColumn(columns, 1)[0]!.limitGroupColumns).toEqual([1]);
     expect(removeTableColumn(removeTableColumn(columns, 1), 1)[0]!.limitGroupColumns).toBeUndefined();
+  });
+});
+
+describe('thông tin cần xác minh của câu Tải tệp', () => {
+  it('thông tin mới: chưa có tên, kiểu Chữ, id riêng mỗi lần', () => {
+    const [first, second] = [newFileCheck(), newFileCheck()];
+    expect(first).toMatchObject({ label: '', kind: 'text' });
+    expect(first.id).toMatch(/^c-/);
+    expect(first.id).not.toBe(second.id);
+  });
+
+  it('đổi câu Tải tệp sang loại khác rồi đổi lại thì không còn thông tin cũ', () => {
+    const file: Question = { id: 'q1', type: 'file', label: 'CCCD', help: '', required: true, accept: ['jpg'], maxMB: 10, checks: [newFileCheck()] };
+    expect(QuestionSchema.parse(file)).toBeTruthy();
+    expect(changeQuestionType(changeQuestionType(file, 'text'), 'file')).not.toHaveProperty('checks');
   });
 });

@@ -142,6 +142,12 @@
 .fileColumn{display:grid;gap:8px;align-content:start}
 .formats{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;min-height:43px}
 .check{display:inline-flex;align-items:center;gap:8px;font-size:13.5px;cursor:pointer}
+/* thông tin cần xác minh trên tệp: dưới định dạng và dung lượng, trải hết chiều ngang; mỗi hàng: tên | kiểu | ↑ ↓ ✕ */
+.checks{grid-column:1/-1;display:grid;gap:8px;padding-top:12px;border-top:1px dashed var(--line);min-width:0}
+.checksHint{color:var(--faint);font-size:12px;line-height:1.5}
+.checkRow{display:grid;grid-template-columns:minmax(0,1fr) 100px auto;gap:8px;align-items:start}
+.checkRow>select{height:43px}
+.checkButtons{display:flex;gap:4px;margin-top:4.5px}
 
 /* hàng nút cuối trình soạn: Xóa, Bỏ thay đổi, Lưu nằm bên phải; dính đáy màn hình khi cuộn (máy tính) */
 .bottom{position:sticky;bottom:0;z-index:20;display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:color-mix(in srgb,var(--surface) 94%,transparent);backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:999px;padding:10px;margin-bottom:calc(env(safe-area-inset-bottom,0px) + 12px);box-shadow:var(--shadow)}
@@ -183,6 +189,10 @@
   .option{flex-wrap:wrap;row-gap:6px}
   .option>.growing{flex:1 1 calc(100% - 24px)}
   .optionLimit{margin-left:auto}
+  /* thông tin cần xác minh trên điện thoại: tên rộng hết hàng trên; kiểu và các nút xuống hàng dưới */
+  .checkRow{grid-template-columns:minmax(0,1fr) auto}
+  .checkRow>.growing{grid-column:1/-1}
+  .checkRow>select{width:100px}
 }
 .addButton{justify-self:start}
 /* Câu hỏi, đầu phần vừa đưa lên / xuống (nháy, cuộn tới): dừng ngay dưới thanh trên cùng và đầu trang dính, không bị che */

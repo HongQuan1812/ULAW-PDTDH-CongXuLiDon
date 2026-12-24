@@ -1,5 +1,5 @@
 /* Bản đang soạn của một loại đơn và các phép sửa trên đó. Mọi hàm đều thuần: nhận bản cũ, trả bản mới, không sửa bản cũ. */
-import { EMPTY_RICH_TEXT_DOC, FORM_TYPE_PREFIX_MAX, PLACEHOLDER_QUESTION_TYPES, type FormSection, type OptionLimits, type TableColumn, FormTypeStatus, FormTypeVersion, Question, QuestionType } from '@ulaw/shared';
+import { EMPTY_RICH_TEXT_DOC, FORM_TYPE_PREFIX_MAX, PLACEHOLDER_QUESTION_TYPES, type FileCheck, type FormSection, type OptionLimits, type TableColumn, FormTypeStatus, FormTypeVersion, Question, QuestionType } from '@ulaw/shared';
 
 /** Phần thông tin chung và nội dung của loại đơn mà trình soạn sửa được. */
 export interface FormTypeDraft {
@@ -26,11 +26,11 @@ export const DEFAULT_MAX_MB = 10;
 export const MAX_MB_LIMIT = 50;
 
 /**
- * Id mới cho phần, câu hỏi: tiền tố và 8 kí tự ngẫu nhiên, vd 'q-1a2b3c4d'.
- * @param prefix  's' cho phần, 'q' cho câu hỏi
+ * Id mới cho phần, câu hỏi, thông tin cần xác minh: tiền tố và 8 kí tự ngẫu nhiên, vd 'q-1a2b3c4d'.
+ * @param prefix  's' cho phần, 'q' cho câu hỏi, 'c' cho thông tin cần xác minh
  * @returns       id chưa dùng
  */
-function newId(prefix: 's' | 'q'): string {
+function newId(prefix: 's' | 'q' | 'c'): string {
   return `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
 }
 
@@ -41,6 +41,14 @@ function newId(prefix: 's' | 'q'): string {
  */
 export function newQuestion(type: QuestionType = 'text'): Question {
   return changeQuestionType({ id: newId('q'), type: 'text', label: '', help: '', required: false }, type);
+}
+
+/**
+ * Thông tin cần xác minh mới của câu Tải tệp: chưa có tên, kiểu Chữ.
+ * @returns  thông tin mới, id riêng (đoạn trích ghi theo id, sửa tên không mất đoạn trích)
+ */
+export function newFileCheck(): FileCheck {
+  return { id: newId('c'), label: '', kind: 'text' };
 }
 
 /**

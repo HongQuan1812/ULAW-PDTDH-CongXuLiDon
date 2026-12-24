@@ -1,5 +1,5 @@
 /* Cài đặt riêng theo loại câu hỏi trong trình soạn:
-   các lựa chọn (Chọn một / Chọn nhiều / Danh sách thả xuống), các cột của bảng, định dạng và dung lượng tệp.
+   các lựa chọn (Chọn một / Chọn nhiều / Danh sách thả xuống), các cột của bảng, định dạng, dung lượng tệp và thông tin cần xác minh trên tệp.
    Loại câu hỏi khác không có cài đặt riêng. */
 import {
   FORM_TYPE_ISSUE_TARGET,
@@ -15,6 +15,7 @@ import { RequiredMark } from '../../components/Field';
 import { GrowingTextarea } from '../../features/form-renderer/GrowingTextarea';
 import { useDraftIssues } from './draftIssues';
 import { IconButton } from '../../components/IconButton';
+import { FileChecksEditor } from './FileChecksEditor';
 import { OptionsEditor } from './OptionsEditor';
 import { DEFAULT_MAX_MB, FILE_FORMAT_GROUPS, MAX_MB_LIMIT, removeTableColumn, replaceAt } from './formTypeDraft';
 import styles from './FormTypeEditor.module.css';
@@ -258,10 +259,10 @@ function LimitGroupPicker({
 }
 
 /**
- * Cài đặt tải tệp: các nhóm định dạng cho phép (ô đánh dấu) và dung lượng tối đa mỗi tệp (1–50 MB).
+ * Cài đặt tải tệp: các nhóm định dạng cho phép (ô đánh dấu), dung lượng tối đa mỗi tệp (1–50 MB), thông tin cần xác minh trên tệp.
  * @param question  câu hỏi Tải tệp
  * @param onChange  gọi với câu hỏi đã sửa
- * @returns         hai cột: Định dạng cho phép | Tối đa mỗi tệp (MB)
+ * @returns         hai cột: Định dạng cho phép | Tối đa mỗi tệp (MB); dưới cùng, trải hết chiều ngang: Thông tin cần xác minh
  */
 function FileSettings({ question, onChange }: { question: QuestionOf<'file'>; onChange: (nextQuestion: Question) => void }) {
   /** Đánh dấu / bỏ một nhóm định dạng; giữ thứ tự đuôi tệp theo thứ tự các nhóm. */
@@ -304,6 +305,7 @@ function FileSettings({ question, onChange }: { question: QuestionOf<'file'>; on
           onChange={(event) => onChange({ ...question, maxMB: Math.min(MAX_MB_LIMIT, Math.max(1, Number(event.target.value) || DEFAULT_MAX_MB)) })}
         />
       </label>
+      <FileChecksEditor question={question} onChange={onChange} />
     </div>
   );
 }
