@@ -1,7 +1,9 @@
 /* Bộ xử lí ảnh trước khi đọc chữ, dùng chung cho đo chất lượng lúc tải lên và đọc chữ trong khung trích:
-   1 xoay theo hướng chụp (rồi OSD, ở ocr.service) · 2 đổi sang xám · 3 đo cỡ chữ · 4 đổi cỡ ảnh cho chữ về cỡ chuẩn
+   1 xoay theo hướng chụp · 2 đổi sang xám · 3 đo cỡ chữ · 4 đổi cỡ ảnh cho chữ về cỡ chuẩn (rồi OSD đoán hướng, ở ocr.service)
    · 5 làm sáng đều nền · 6 xóa đường kẻ bảng · 7 khử nhiễu (median rồi Gaussian nhẹ).
-   Chữ về một cỡ thì độ nhòe nền, độ dài đường kẻ luôn đúng tỉ lệ với chữ: chữ to không bị xóa nét như đường kẻ, chữ li ti được phóng to. */
+   Chữ về một cỡ thì độ nhòe nền, độ dài đường kẻ luôn đúng tỉ lệ với chữ: chữ to không bị xóa nét như đường kẻ, chữ li ti được phóng to.
+   Vì vậy làm sáng nền (5) để sau đổi cỡ: nhòe 40 px chỉ làm tan chữ cỡ chuẩn, chữ to chưa đổi cỡ bị tính vào nền rồi nhạt đi.
+   Đo cỡ chữ (3) cũng làm sáng nền trước, trên bản nháp thu nhỏ, chỉ để thấy vết chữ trên ảnh tối. Lí do đầy đủ: docs/business-rules.md. */
 import type { CiteBox, CiteTurn } from '@ulaw/shared';
 import sharp, { type Sharp } from 'sharp';
 import { blobSides, forEachInkBlob } from './ink-blobs';
