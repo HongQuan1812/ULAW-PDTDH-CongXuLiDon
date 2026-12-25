@@ -95,16 +95,18 @@ export function CitePanel({ editor, currentFile }: { editor: CiteEditor; current
                   {draft && (
                     <>
                       <p className={styles.where}>{draftFile ? placeText(draftFile.name, draft.place) : ''}</p>
-                      <p className={styles.machine}>
-                        <span className={styles.fieldLabel}>Máy đọc được</span>
-                        {draft.reading ? (
-                          <span className={styles.reading}>Đang đọc chữ trong khung…</span>
-                        ) : draft.machineText ? (
-                          <span className={styles.machineText}>{draft.machineText}</span>
-                        ) : (
-                          <span className={styles.reading}>Máy không đọc ra chữ. Hãy ghi chữ bạn thấy.</span>
-                        )}
-                      </p>
+                      {/* Chữ máy đọc: ô xám có khoá, chỉ xem */}
+                      <label className={styles.fieldLabel} htmlFor={`cite-machine-${check.id}`}>
+                        Máy đọc được
+                      </label>
+                      <textarea
+                        id={`cite-machine-${check.id}`}
+                        className={styles.area}
+                        rows={2}
+                        readOnly
+                        value={draft.reading ? '' : draft.machineText}
+                        placeholder={draft.reading ? 'Đang đọc chữ trong khung…' : 'Máy không đọc ra chữ. Hãy ghi chữ bạn thấy.'}
+                      />
                       <label className={styles.fieldLabel} htmlFor={`cite-typed-${check.id}`}>
                         Chữ bạn ghi
                       </label>
