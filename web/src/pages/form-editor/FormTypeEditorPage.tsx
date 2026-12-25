@@ -48,7 +48,7 @@ import { StickyHead } from '../../components/StickyHead';
 import { RefreshButton } from '../../components/RefreshButton';
 import { useToast } from '../../components/Toast';
 import { useUndoable } from '../../features/undo/UndoProvider';
-import { cancelUploads, startUploads, useReleaseDroppedUploads } from '../../features/uploads/tempUploads';
+import { startUploads, useFormUploads } from '../../features/uploads/tempUploads';
 import { flash } from '../../lib/flash';
 import { useMountedRef } from '../../lib/useMountedRef';
 import { DraftIssuesContext } from './draftIssues';
@@ -307,7 +307,7 @@ function FormTypeEditor({ managed, requestedVersion }: FormTypeEditorProps) {
   // (khung Phiên bản vẫn ghi "Chưa lưu" ở phiên bản đó). Thay đổi về mẫu xuất file thì tính ở mọi phiên bản.
   const statusChanged = isLockedVersion && statusChange?.version === selectedVersion;
   const templatesChanged = hasTemplateChanges(templateChanges);
-  // File của các mẫu mới: bấm Lưu là tải lên chỗ tạm ngay
+  // File của các mẫu mới: chọn là tải lên chỗ tạm ngay
   const templateFiles = useMemo(() => stagedTemplateFiles(templateChanges), [templateChanges]);
   const timeChanged = timeForm !== null;
   const dirty = editingSelected || statusChanged || templatesChanged || timeChanged;
@@ -453,7 +453,7 @@ function FormTypeEditor({ managed, requestedVersion }: FormTypeEditorProps) {
    * 2. Phiên bản Nháp / loại đơn mới: kiểm tra bản soạn (còn lỗi: tô đỏ, liệt kê, đưa con trỏ tới ô lỗi đầu tiên, không lưu gì)
    *    rồi tạo loại đơn, thêm phiên bản mới, hoặc lưu đè phiên bản Nháp.
    * 3. Cấu hình thời gian (loại đơn mới thì sau khi đã tạo). Còn lỗi thì kiểm tra ngay từ đầu, mở khung Cấu hình thời gian, không lưu gì.
-   * 4. Mẫu xuất file: file mới tải lên chỗ tạm ngay lúc bấm Lưu (Hoàn tác thì bỏ); gửi mọi thay đổi kèm mã tệp tạm trong một lần
+   * 4. Mẫu xuất file: file mới đã tải lên chỗ tạm từ lúc chọn (Hoàn tác thì giữ); gửi mọi thay đổi kèm mã tệp tạm trong một lần
    *    (loại đơn mới thì sau khi đã tạo).
    */
   const save = async () => {
@@ -496,8 +496,8 @@ function FormTypeEditor({ managed, requestedVersion }: FormTypeEditorProps) {
       key: undoKey,
       message: isNew ? `Tạo loại đơn ${shownDraft.name.trim()}` : `Lưu loại đơn ${versions[0]!.name}`,
       perform: send,
-      onUndo: () => cancelUploads(templateFiles),
     });
+    // File mẫu tải lỗi từ lúc chọn thì tải lại ngay trong lúc chờ
     startUploads(templateFiles);
   };
 
@@ -721,8 +721,8 @@ function FormTypeEditor({ managed, requestedVersion }: FormTypeEditorProps) {
   const isSaving =
     undoable.isPending(undoKey) || saveVersion.isPending || setVersionStatus.isPending || saveTemplates.isPending || saveTimeSettings.isPending || deleteVersion.isPending || deleteFormType.isPending;
 
-  // Lưu lỗi rồi gỡ mẫu mới, Bỏ thay đổi: máy chủ xóa tệp tạm ngay. Rời trang thì giữ, vì thay đổi chưa lưu còn giữ file (quay lại Lưu tiếp được)
-  useReleaseDroppedUploads(templateFiles, isSaving, false);
+  // Chọn file mẫu là tải lên chỗ tạm ngay; gỡ mẫu mới, Bỏ thay đổi thì máy chủ xóa. Rời trang thì giữ, vì thay đổi chưa lưu còn giữ file (quay lại Lưu tiếp được)
+  useFormUploads(templateFiles, isSaving, false);
 
   return (
     <DraftIssuesContext.Provider value={invalidTargets}>

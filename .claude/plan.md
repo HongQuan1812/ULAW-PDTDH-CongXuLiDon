@@ -92,7 +92,7 @@ Mỗi bước xong thì báo cậu xem, cậu cho phép mới commit, rồi mớ
 | 5 | Lọc cạnh | viết lại bản thử Python bằng TypeScript, chạy ở luồng riêng để không làm đứng máy chủ, **chưa nối vào app** · so với bản Python trên 62 ảnh đã thử (3 số đo, số ảnh đạt), đo thời gian, RAM · báo số rồi mới làm tiếp | ✓ |
 | 6 | Đọc khung | lọc kí tự rác, xếp lại chữ, cắt khung từ ảnh sạch · so với cách đọc khung hiện tại trên ảnh có sẵn; kém hơn thì báo trước, không tự đổi hướng · nối bước 5, 6 vào bộ xử lí ảnh · test | ✓ |
 | 7 | Vùng tạm ở máy chủ | hạn 10 phút tính từ lần dùng cuối, dọn mỗi phút · ảnh sạch đi theo bản gốc (kể cả khi xóa tài khoản) · đo chất lượng, đọc khung theo mã tệp thay vì gửi tệp · lưu đơn đọc từ ảnh sạch rồi xóa · sửa đơn: tạo ảnh sạch từ tệp của đơn · hợp đồng API ở `shared` · test · giao diện mới đổi chỗ gọi hai API này (gửi mã tệp, hết hạn thì tự gửi lại) | ✓ |
-| 8 | Tải tệp ở giao diện | tải lên ngay lúc chọn (nộp, sửa đơn, mẫu ở trình soạn) · Hoàn tác không xóa tệp tạm · hết hạn thì tự gửi lại · gỡ tệp lúc đang tải thì hủy · test, thử trên app thật: ảnh, PDF chữ, PDF scan, Word · 390 / 360 / desktop | |
+| 8 | Tải tệp ở giao diện | tải lên ngay lúc chọn (nộp, sửa đơn, mẫu ở trình soạn) · Hoàn tác không xóa tệp tạm · hết hạn thì tự gửi lại · gỡ tệp lúc đang tải thì hủy · test, thử trên app thật: ảnh, PDF chữ, PDF scan, Word · 390 / 360 / desktop | ✓ |
 | 9 | Xem, xử lí đơn | dưới ô tệp: mỗi key một dòng gồm chữ người nộp, chữ máy đọc, nhãn Khớp / Lệch / Chưa so · trình xem tô khung trên tệp · 390 / 360 / desktop | |
 | 10 | Tài liệu | `docs/business-rules.md`: mục Đoạn trích minh chứng (thay mục đọc chữ trong ảnh), mục Gửi tệp và Tệp đính kèm (chọn tệp là lên vùng tạm, Hoàn tác giữ tệp, hạn 10 phút) · `plan.md` | |
 

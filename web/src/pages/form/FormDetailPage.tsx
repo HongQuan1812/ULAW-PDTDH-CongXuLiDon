@@ -29,7 +29,7 @@ import { useFormAnswers } from '../../features/form-renderer/useFormAnswers';
 import { useSaveFormChanges } from '../../features/form-renderer/useSaveFormChanges';
 import { ReceiveFormButton } from '../../features/receive/ReceiveFormButton';
 import { useUndoable } from '../../features/undo/UndoProvider';
-import { cancelUploads, startUploads, useReleaseDroppedUploads } from '../../features/uploads/tempUploads';
+import { cancelUploads, startUploads, useFormUploads } from '../../features/uploads/tempUploads';
 import { flash } from '../../lib/flash';
 import { useMountedRef } from '../../lib/useMountedRef';
 import { EMPTY_TEXT, formatDateTime } from '../../lib/format';
@@ -251,8 +251,8 @@ function FormEditor({ form, onReset }: { form: FormDetail; onReset: () => void }
   const changed = answersChanged(form.sections, form.answers, answers);
   const localFiles = useMemo(() => localFilesIn(form.sections, answers), [form.sections, answers]);
 
-  // Gửi lỗi rồi gỡ tệp, Bỏ thay đổi, rời trang (mất phần đang sửa): máy chủ xóa tệp tạm ngay
-  useReleaseDroppedUploads(localFiles, busy, true);
+  // Chọn tệp là tải lên chỗ tạm ngay; gỡ tệp, Bỏ thay đổi, rời trang (mất phần đang sửa) thì máy chủ xóa
+  useFormUploads(localFiles, busy, true);
 
   /**
    * Bấm Lưu thay đổi (đang chờ / đang lưu thì bỏ qua lần bấm thêm).
@@ -269,15 +269,18 @@ function FormEditor({ form, onReset }: { form: FormDetail; onReset: () => void }
     }
     if (!checkBeforeSending(validate, commitment, toast)) return;
 
-    // Tệp mới tải lên chỗ tạm ngay, song song 10 giây chờ; hết giờ gửi lên máy chủ, xong thì báo giờ lưu (đơn Cần bổ sung báo đã chuyển sang Đã bổ sung).
-    // Hoàn tác, hoặc gửi lỗi khi đã rời trang (phần đang sửa đã mất): bỏ tệp đang tải, đã tải
+    // Hết 10 giây chờ thì gửi lên máy chủ (tệp chưa tải xong thì đợi), xong thì báo giờ lưu (đơn Cần bổ sung báo đã chuyển sang Đã bổ sung).
+    // Hoàn tác, gửi lỗi: giữ nguyên tệp tạm; đã rời trang (phần đang sửa đã mất) thì bỏ. Tệp tải lỗi từ lúc chọn thì tải lại ngay trong lúc chờ
     const committed = commitment.committed;
+    const releaseIfLeft = () => {
+      if (!mountedRef.current) cancelUploads(localFiles);
+    };
     undoable.run({
       key: form.code,
       message: `Lưu thay đổi đơn ${form.code}`,
       perform: async () => {
         const savedForm = await saveChanges.mutateAsync({ answers, committed }).catch((error: unknown) => {
-          if (!mountedRef.current) cancelUploads(localFiles);
+          releaseIfLeft();
           throw error;
         });
         const timeText = formatDateTime(savedForm.updatedAt);
@@ -285,7 +288,7 @@ function FormEditor({ form, onReset }: { form: FormDetail; onReset: () => void }
         toast(supplemented ? FORM_MESSAGES.supplemented(timeText) : FORM_MESSAGES.saved(timeText), 'success');
         if (mountedRef.current) onReset();
       },
-      onUndo: () => cancelUploads(localFiles),
+      onUndo: releaseIfLeft,
     });
     startUploads(localFiles);
   };

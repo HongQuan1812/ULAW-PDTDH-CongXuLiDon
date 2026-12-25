@@ -24,7 +24,7 @@ import { discardNewFormDraft, keepNewFormDraft, readNewFormDraft } from '../../f
 import { useFormAnswers } from '../../features/form-renderer/useFormAnswers';
 import { useSubmitNewForm } from '../../features/form-renderer/useSubmitNewForm';
 import { useUndoable } from '../../features/undo/UndoProvider';
-import { cancelUploads, startUploads, useReleaseDroppedUploads } from '../../features/uploads/tempUploads';
+import { startUploads, useFormUploads } from '../../features/uploads/tempUploads';
 import { useMountedRef } from '../../lib/useMountedRef';
 import { SHOW_DEMO } from '../../lib/env';
 import { FormInfoPanel, FormInfoPanelToggle, FormInfoSection, INFO_SECTION_STORAGE_KEY, useFormInfoPanel } from './FormInfoPanel';
@@ -127,8 +127,8 @@ function NewForm({
   const mountedRef = useMountedRef();
   const localFiles = useMemo(() => localFilesIn(formType.sections, answers), [formType.sections, answers]);
 
-  // Gửi lỗi rồi gỡ tệp: máy chủ xóa tệp tạm ngay. Rời trang thì giữ, vì nháp còn tệp (quay lại bằng Back gửi tiếp được)
-  useReleaseDroppedUploads(localFiles, busy, false);
+  // Chọn tệp là tải lên chỗ tạm ngay, gỡ tệp thì máy chủ xóa. Rời trang thì giữ, vì nháp còn tệp (quay lại bằng Back gửi tiếp được)
+  useFormUploads(localFiles, busy, false);
 
   // Giữ nháp mỗi khi đổi câu trả lời hoặc ô cam đoan, để rời trang rồi quay lại vẫn còn
   useEffect(() => keepNewFormDraft(draftKey, { answers, committed }), [draftKey, answers, committed]);
@@ -152,8 +152,8 @@ function NewForm({
   const send = (manualStudentId: string | null | undefined) => {
     setAskingStudent(false);
 
-    // Hợp lệ: tệp vừa chọn tải lên chỗ tạm ngay, song song 10 giây chờ; hết giờ gửi đơn, xong thì bỏ nháp, rời trang, báo mã đơn (nộp thay thì kèm tên người nộp đơn).
-    // Hoàn tác: bỏ tệp đang tải, đã tải
+    // Hợp lệ: hết 10 giây chờ thì gửi đơn (tệp chưa tải xong thì đợi), xong thì bỏ nháp, rời trang, báo mã đơn (nộp thay thì kèm tên người nộp đơn).
+    // Hoàn tác: giữ nguyên tệp tạm. Tệp tải lỗi từ lúc chọn thì tải lại ngay trong lúc chờ
     const applicantName = applicantQuery.data?.name;
     undoable.run({
       key: undoKey,
@@ -164,7 +164,6 @@ function NewForm({
         if (mountedRef.current) onSubmitted();
         toast(applicantName ? FORM_MESSAGES.submittedFor(newForm.code, applicantName) : FORM_MESSAGES.submitted(newForm.code), 'success');
       },
-      onUndo: () => cancelUploads(localFiles),
     });
     startUploads(localFiles);
   };

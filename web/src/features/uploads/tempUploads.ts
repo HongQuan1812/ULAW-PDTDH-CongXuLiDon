@@ -1,8 +1,8 @@
 /* Tệp đang tải lên chỗ tạm (docs/business-rules.md, mục Lưu tất cả hoặc không lưu gì), dùng chung cho mọi form gửi tệp. Làm như Quản lí công việc.
-   Bấm gửi là tải ngay, song song với 10 giây Hoàn tác; hết giờ thì sendWithUploads đợi tải xong rồi gửi nội dung kèm mã tệp tạm.
+   Chọn tệp là tải ngay (useFormUploads). Bấm gửi, hết 10 giây Hoàn tác thì sendWithUploads đợi tải xong rồi gửi nội dung kèm mã tệp tạm; Hoàn tác giữ nguyên tệp tạm.
    Giữ theo từng tệp (đối tượng File) ngoài React: rời trang rồi vẫn tải tiếp, gửi lỗi rồi gửi lại thì tệp đã tải không tải lại.
    Mỗi lần tải tối đa 2 tệp, tệp sau ghi Đang chờ.
-   Gửi lỗi rồi người dùng bỏ tệp (gỡ tệp, Bỏ thay đổi, rời trang) thì máy chủ xóa tệp tạm ngay (useReleaseDroppedUploads), không đợi tới lúc dọn quá hạn.
+   Người dùng bỏ tệp (gỡ tệp, Bỏ thay đổi, rời trang) thì hủy lần tải đang chạy, máy chủ xóa tệp tạm ngay, không đợi tới lúc dọn quá hạn.
    Tệp tạm hết hạn (10 phút không dùng tới) mà form còn mở: withUploads tự tải lại rồi làm tiếp. */
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { UPLOAD_MESSAGES } from '@ulaw/shared';
@@ -60,7 +60,7 @@ function setProgress(entry: UploadEntry, progress: UploadProgress | null) {
   notify();
 }
 
-/** Bắt đầu tải các tệp đang chờ, theo thứ tự bấm gửi, tới khi đủ số tệp tải cùng lúc. */
+/** Bắt đầu tải các tệp đang chờ, theo thứ tự chọn, tới khi đủ số tệp tải cùng lúc. */
 function startWaiting() {
   const all = [...entries.values()];
   let running = all.filter((entry) => entry.progress?.status === 'uploading').length;
@@ -117,7 +117,7 @@ function createEntry(file: File): UploadEntry {
 }
 
 /**
- * Tải các tệp lên chỗ tạm ngay (gọi lúc bấm gửi). Tệp đang tải, đã tải thì dùng lại; tệp tải lỗi thì tải lại.
+ * Tải các tệp lên chỗ tạm ngay (gọi lúc chọn tệp, và lúc bấm gửi để tải lại tệp đã lỗi). Tệp đang tải, đã tải thì dùng lại; tệp tải lỗi thì tải lại.
  * @param files  tệp theo thứ tự gửi
  */
 export function startUploads(files: readonly File[]): void {
@@ -129,8 +129,11 @@ export function startUploads(files: readonly File[]): void {
   startWaiting();
 }
 
+/** @returns  lỗi báo tệp đã bị bỏ, cho việc đang đợi tệp đó */
+const cancelledError = () => new DOMException('Đã hủy tải lên', 'AbortError');
+
 /**
- * Bỏ các tệp (Hoàn tác): hủy lần tải đang chạy, máy chủ xóa tệp tạm đã tải.
+ * Bỏ các tệp: hủy lần tải đang chạy, máy chủ xóa tệp tạm đã tải. Việc đang đợi tệp (kể cả tệp chưa tới lượt tải) thì dừng với lỗi AbortError.
  * @param files  tệp
  */
 export function cancelUploads(files: readonly File[]): void {
@@ -139,6 +142,7 @@ export function cancelUploads(files: readonly File[]): void {
     if (!entry) continue;
     entries.delete(file);
     entry.abort?.();
+    entry.reject(cancelledError());
     if (entry.uploadId) removeTempUpload(entry.uploadId);
   }
   notify();
@@ -159,7 +163,7 @@ function forgetUploads(files: readonly File[]) {
  * @param files  tệp (chưa tải thì tải luôn)
  * @param task   việc cần làm, nhận mã tệp tạm theo thứ tự files
  * @returns      giá trị task trả về
- * @throws       lỗi tải lên (ApiError, câu của máy chủ), lỗi của task
+ * @throws       lỗi tải lên (ApiError, câu của máy chủ) · lỗi của task · tệp bị bỏ giữa chừng: AbortError
  */
 export async function withUploads<Result>(files: readonly File[], task: (uploadIds: string[]) => Promise<Result>): Promise<Result> {
   const uploadIds = await uploadedIdsOf(files);
@@ -167,6 +171,8 @@ export async function withUploads<Result>(files: readonly File[], task: (uploadI
     return await task(uploadIds);
   } catch (error) {
     if (!(error instanceof ApiError && error.message === UPLOAD_MESSAGES.gone)) throw error;
+    // Người dùng đã bỏ tệp trong lúc làm: không tải lại
+    if (files.some((file) => !entries.has(file))) throw cancelledError();
     // Chỉ bỏ mã đã hết hạn: việc khác cùng tệp có thể vừa tải lại xong
     forgetUploads(files.filter((file, index) => entries.get(file)?.uploadId === uploadIds[index]));
     return task(await uploadedIdsOf(files));
@@ -207,21 +213,26 @@ export function useUploadProgress(file: File | undefined): UploadProgress | null
 }
 
 /**
- * Bỏ tệp tạm của các tệp người dùng đã bỏ khỏi form (gửi lỗi rồi gỡ tệp, Bỏ thay đổi, rời trang): máy chủ xóa ngay.
- * Đang chờ 10 giây hoặc đang gửi thì không động tới (lần gửi đó vẫn dùng tệp); xong lượt đó thì bỏ các tệp đã gỡ trong lúc chờ.
- * Tệp chưa tải lên lần nào thì không có gì để bỏ.
+ * Giữ chỗ tạm khớp với các tệp trên một form: tệp vừa thêm vào thì tải lên ngay, tệp đã bỏ khỏi form (gỡ tệp, Bỏ thay đổi, rời trang) thì hủy tải, máy chủ xóa.
+ * Đang chờ 10 giây hoặc đang gửi thì không bỏ tệp nào (lần gửi đó vẫn dùng tệp); xong lượt đó, hoặc Hoàn tác, thì bỏ các tệp đã gỡ trong lúc chờ.
  * @param files           tệp vừa chọn đang có trên form (giữ cùng mảng khi không đổi, vd useMemo)
  * @param busy            đang chờ 10 giây hoặc đang gửi
  * @param releaseOnLeave  rời form (unmount) thì bỏ luôn các tệp đang có: true khi rời là mất phần đang soạn (sửa đơn); false khi nháp còn giữ tệp (đơn mới)
  */
-export function useReleaseDroppedUploads(files: readonly File[], busy: boolean, releaseOnLeave: boolean): void {
+export function useFormUploads(files: readonly File[], busy: boolean, releaseOnLeave: boolean): void {
   const seenRef = useRef(new Set<File>());
   const busyRef = useRef(busy);
 
-  // Nhớ mọi tệp từng có trên form; không bận thì bỏ tệp đã gỡ
+  // Tệp chưa thấy lần nào thì tải lên. Tệp đã thấy thì không tải lại ở đây: gửi xong form có thể vẽ lại với đúng các tệp vừa gắn vào đơn
+  useEffect(() => {
+    const added = files.filter((file) => !seenRef.current.has(file));
+    added.forEach((file) => seenRef.current.add(file));
+    if (added.length) startUploads(added);
+  }, [files]);
+
+  // Không bận thì bỏ các tệp đã gỡ khỏi form
   useEffect(() => {
     busyRef.current = busy;
-    files.forEach((file) => seenRef.current.add(file));
     if (busy) return;
     const dropped = [...seenRef.current].filter((file) => !files.includes(file));
     dropped.forEach((file) => seenRef.current.delete(file));

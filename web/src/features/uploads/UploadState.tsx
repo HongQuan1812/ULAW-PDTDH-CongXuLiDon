@@ -5,13 +5,14 @@ import { useUploadProgress } from './tempUploads';
 import styles from './UploadState.module.css';
 
 /**
- * Tình trạng tải lên chỗ tạm của một tệp vừa chọn. Không đang tải (tệp đã ở máy chủ, chưa bấm gửi, tải xong): không hiện.
- * @param file  tệp vừa chọn; không có (tệp đã ở máy chủ) thì undefined
- * @returns     chữ và thanh; không đang tải thì null
+ * Tình trạng tải lên chỗ tạm của một tệp vừa chọn. Không đang tải (tệp đã ở máy chủ, tải xong): chỉ hiện uploadedLabel, không có thì không hiện gì.
+ * @param file           tệp vừa chọn; không có (tệp đã ở máy chủ) thì undefined
+ * @param uploadedLabel  chữ hiện khi đã tải xong mà còn việc phải đợi (vd đang kiểm tra chữ)
+ * @returns              chữ và thanh; không có gì để hiện thì null
  */
-export function UploadState({ file }: { file: File | undefined }) {
+export function UploadState({ file, uploadedLabel }: { file: File | undefined; uploadedLabel?: string }) {
   const progress = useUploadProgress(file);
-  if (!progress) return null;
+  if (!progress) return uploadedLabel ? <span className={styles.uploadLabel}>{uploadedLabel}</span> : null;
   const percent = progress.status === 'uploading' ? progress.percent : 0;
   return (
     <>

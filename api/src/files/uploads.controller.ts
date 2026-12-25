@@ -1,4 +1,4 @@
-/* Nhóm API tệp tạm (docs/business-rules.md, mục Gửi tệp): tải một tệp lên chỗ tạm ngay lúc bấm gửi, bỏ tệp tạm (Hoàn tác). Form gửi kèm mã tệp tạm, máy chủ gắn lúc lưu. */
+/* Nhóm API tệp tạm (docs/business-rules.md, mục Gửi tệp): tải một tệp lên chỗ tạm ngay lúc chọn, bỏ tệp tạm (gỡ tệp). Form gửi kèm mã tệp tạm, máy chủ gắn lúc lưu. */
 import { Controller, Delete, HttpCode, Param, Post, UploadedFile as UploadedFormFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiNoContentResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';

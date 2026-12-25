@@ -45,12 +45,12 @@ export const PANEL_TEXT: Record<ExportTemplatePurpose, { title: string; intro: s
   form: {
     title: 'Mẫu xuất đơn',
     intro: 'File Word có chèn mã. Khi bấm “Xuất đơn” ở chi tiết đơn, các mã được thay bằng dữ liệu của đơn.',
-    dropHint: 'Chỉ nhận file Word .docx — bấm Lưu để tải lên',
+    dropHint: 'Chỉ nhận file Word .docx — bấm Lưu để lưu mẫu',
   },
   list: {
     title: 'Mẫu xuất danh sách đơn',
     intro: 'File Excel có một hàng mẫu chứa mã. Khi xuất, hàng mẫu nhân lên thành mỗi đơn một hàng.',
-    dropHint: 'Chỉ nhận file Excel .xlsx — bấm Lưu để tải lên',
+    dropHint: 'Chỉ nhận file Excel .xlsx — bấm Lưu để lưu mẫu',
   },
 };
 
@@ -299,7 +299,7 @@ function TemplateList({
       {/* Cách tạo một mẫu: ngay trên khung chọn file, đọc xong là chọn file luôn */}
       {howTo(saving ? undefined : (file) => addFiles([file]))}
 
-      {/* Chọn file: bấm hoặc kéo thả, như câu hỏi tải tệp của lá đơn; bấm Lưu mới tải lên */}
+      {/* Chọn file: bấm hoặc kéo thả, như câu hỏi tải tệp của lá đơn; chọn là tải lên chỗ tạm, bấm Lưu mới lưu */}
       {!saving && (
         <FileDropZone
           accept={`${fileInfo.extension},${fileInfo.contentType}`}

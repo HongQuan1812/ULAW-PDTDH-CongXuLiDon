@@ -7,7 +7,7 @@
    - Mẫu xuất danh sách đơn (purpose 'list'): file Excel .xlsx, điền MỌI lá đơn của loại đơn, mỗi đơn một hàng
      (xem business-rules/exports--xlsx.ts).
    Cán bộ quản lí mẫu ở trình soạn loại đơn:
-   thêm, đổi tên, xóa mẫu chỉ ghi nhận trong trình duyệt; bấm Lưu thì file mới tải lên chỗ tạm ngay (POST /uploads, song song 10 giây Hoàn tác),
+   thêm, đổi tên, xóa mẫu chỉ ghi nhận trong trình duyệt; file mới tải lên chỗ tạm ngay lúc chọn (POST /uploads); bấm Lưu, hết 10 giây Hoàn tác,
    hết giờ gửi mọi thay đổi kèm mã tệp tạm trong MỘT lần (như nộp đơn kèm tệp). Mẫu chưa lưu vẫn kiểm tra mã được bằng cách gửi kèm file.
    Máy chủ điền mẫu (Word: docxtemplater · Excel: ExcelJS) và trả file; định dạng của mẫu (font, bảng, căn lề) giữ nguyên.
    Các lệnh trả file (xem mẫu gốc, xuất file) trả nội dung .docx / .xlsx, không phải JSON;

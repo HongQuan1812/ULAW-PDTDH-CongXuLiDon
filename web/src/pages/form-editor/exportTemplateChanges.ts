@@ -1,12 +1,12 @@
 /* Thay đổi chưa lưu về mẫu xuất file của một loại đơn (như tệp người nộp đơn vừa chọn, xem form-renderer/localFiles.ts):
-   thêm (file giữ trong trình duyệt), đổi tên, xóa chỉ ghi nhận ở đây; bấm Lưu ở trình soạn thì file mới tải lên chỗ tạm ngay
-   (features/uploads/tempUploads.ts), hết 10 giây chờ thì gửi mọi thay đổi kèm mã tệp tạm trong một lần.
+   thêm, đổi tên, xóa chỉ ghi nhận ở đây; file mới giữ trong trình duyệt và tải lên chỗ tạm ngay lúc chọn
+   (features/uploads/tempUploads.ts); bấm Lưu ở trình soạn, hết 10 giây chờ thì gửi mọi thay đổi kèm mã tệp tạm trong một lần.
    Mẫu thuộc loại đơn (mọi phiên bản), nên thay đổi này không theo phiên bản đang soạn.
    Mẫu xuất đơn và mẫu xuất danh sách đơn dùng chung một bộ thay đổi; mỗi khung chỉ hiện các mẫu cùng mục đích. */
 import { EXPORT_TEMPLATE_FILE, type ExportTemplate, type ExportTemplatePurpose, type SaveExportTemplatesRequest } from '@ulaw/shared';
 import { sendWithUploads } from '../../features/uploads/tempUploads';
 
-/** Mẫu mới chọn từ máy, chưa tải lên. */
+/** Mẫu mới chọn từ máy, chưa lưu. */
 export interface StagedTemplate {
   /** Id tạm, dạng 'local-…'; khi lưu gửi kèm mã tệp tạm của file theo id này */
   tempId: string;
@@ -101,7 +101,7 @@ export function removeRow(changes: ExportTemplateChanges, row: TemplateRow): Exp
 }
 
 /**
- * File của các mẫu mới, theo thứ tự thêm (tải lên chỗ tạm lúc bấm Lưu).
+ * File của các mẫu mới, theo thứ tự thêm (tải lên chỗ tạm lúc chọn).
  * @param changes  các thay đổi chưa lưu
  * @returns        các file
  */

@@ -1,10 +1,10 @@
-/* Tệp người nộp đơn vừa chọn, chưa tải lên máy chủ.
+/* Tệp người nộp đơn vừa chọn, chưa thuộc đơn nào ở máy chủ.
    Câu trả lời của câu hỏi tải tệp chỉ lưu FileRef (id, tên, dung lượng); nội dung tệp giữ ở đây theo id,
-   để lúc bấm Gửi đơn / Lưu thay đổi tải lên chỗ tạm (tempUploads) rồi gửi kèm mã tệp tạm, hoặc để xem lại tệp trước khi gửi. Tải lại trang thì mất. */
+   để tải lên chỗ tạm ngay lúc chọn (tempUploads), tải lại khi tệp tạm hết hạn, và xem lại tệp trước khi gửi. Tải lại trang thì mất. */
 import { ANSWER_MESSAGES, type FileRef, type FormAnswers, type FormSection } from '@ulaw/shared';
 import { sendWithUploads } from '../uploads/tempUploads';
 
-/** Tiền tố id của tệp chưa tải lên, để phân biệt với tệp đã có ở máy chủ. */
+/** Tiền tố id của tệp vừa chọn, để phân biệt với tệp đã có ở máy chủ. */
 export const LOCAL_FILE_ID_PREFIX = 'local-';
 
 const localFiles = new Map<string, File>();
@@ -44,7 +44,7 @@ function localFileRefs(sections: readonly FormSection[], answers: FormAnswers): 
 }
 
 /**
- * Nội dung các tệp vừa chọn còn trong trình duyệt, để tải lên chỗ tạm lúc bấm gửi hoặc bỏ khi Hoàn tác.
+ * Nội dung các tệp vừa chọn còn trong trình duyệt, để tải lên chỗ tạm.
  * @param sections  các phần của loại đơn
  * @param answers   câu trả lời trên trang
  * @returns         các tệp; tệp không còn (đã tải lại trang) thì bỏ qua, lúc gửi sẽ báo lỗi

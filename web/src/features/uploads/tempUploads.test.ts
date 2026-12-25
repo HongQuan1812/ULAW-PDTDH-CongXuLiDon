@@ -79,7 +79,7 @@ describe('tempUploads', () => {
     expect(await done).toBe('id-moi');
   });
 
-  test('Hoàn tác: hủy tệp đang tải, máy chủ xóa tệp đã tải', async () => {
+  test('bỏ tệp: hủy tệp đang tải, máy chủ xóa tệp đã tải', async () => {
     const files = [fileOf('a.pdf'), fileOf('b.pdf')];
     startUploads(files);
     requests[0]!.finish('id-a');
@@ -87,5 +87,29 @@ describe('tempUploads', () => {
     cancelUploads(files);
     expect(requests[1]!.aborted).toBe(true);
     expect(removed).toEqual(['id-a']);
+  });
+
+  test('bỏ tệp chưa tới lượt tải: việc đang đợi tệp đó dừng, không treo', async () => {
+    const files = [fileOf('a.pdf'), fileOf('b.pdf'), fileOf('c.pdf')];
+    startUploads(files);
+    const task = vi.fn();
+    const waiting = withUploads([files[2]!], task);
+    cancelUploads([files[2]!]);
+    await expect(waiting).rejects.toMatchObject({ name: 'AbortError' });
+    expect(task).not.toHaveBeenCalled();
+    cancelUploads(files);
+  });
+
+  test('bỏ tệp trong lúc máy chủ đang làm: máy chủ báo hết hạn thì không tải lại', async () => {
+    const file = fileOf('a.pdf');
+    startUploads([file]);
+    requests[0]!.finish('id-a');
+    await settle();
+    const working = withUploads([file], async () => {
+      cancelUploads([file]);
+      throw new ApiError(422, UPLOAD_MESSAGES.gone);
+    });
+    await expect(working).rejects.toMatchObject({ name: 'AbortError' });
+    expect(requests).toHaveLength(1);
   });
 });

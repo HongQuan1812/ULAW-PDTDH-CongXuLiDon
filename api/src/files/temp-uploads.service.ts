@@ -1,4 +1,4 @@
-/* Tệp tạm (docs/business-rules.md, mục Gửi tệp; làm như Quản lí công việc): bấm gửi là tải từng tệp lên ngay, song song với 10 giây Hoàn tác; form gửi kèm mã tệp tạm.
+/* Tệp tạm (docs/business-rules.md, mục Gửi tệp; làm như Quản lí công việc): chọn tệp là tải lên ngay; hết 10 giây Hoàn tác form gửi kèm mã tệp tạm.
    Tệp tạm nằm cùng thư mục với tệp thật. Chỉ người tải dùng, gắn, xóa được tệp tạm của mình.
    Quá TEMP_UPLOAD_TTL_MS không dùng tới thì xóa, cả ảnh sạch của tệp (kiểm lúc bật backend rồi mỗi phút). */
 import { randomUUID } from 'node:crypto';
@@ -82,7 +82,7 @@ export class TempUploadsService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * Bỏ một tệp tạm của mình (Hoàn tác, gỡ tệp). Không có, của người khác, đã gắn: bỏ qua.
+   * Bỏ một tệp tạm của mình (gỡ tệp, Bỏ thay đổi). Không có, của người khác, đã gắn: bỏ qua.
    * @param userId    người tải
    * @param uploadId  mã tệp tạm
    */

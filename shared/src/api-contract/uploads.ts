@@ -1,15 +1,15 @@
-/* HỢP ĐỒNG nhóm API tệp tạm (docs/business-rules.md, mục Gửi tệp): bấm gửi là tải từng tệp lên chỗ tạm ngay, song song với 10 giây Hoàn tác;
-   hết giờ form chỉ gửi nội dung kèm mã tệp tạm (UploadIdsSchema). Tệp tạm chỉ người tải gắn, xóa được; gắn rồi thì thành tệp thật; quá 10 phút không dùng tới thì máy chủ tự xóa.
+/* HỢP ĐỒNG nhóm API tệp tạm (docs/business-rules.md, mục Gửi tệp): chọn tệp là tải lên chỗ tạm ngay; bấm gửi, hết 10 giây Hoàn tác (Hoàn tác giữ tệp tạm)
+   form chỉ gửi nội dung kèm mã tệp tạm (UploadIdsSchema). Tệp tạm chỉ người tải gắn, xóa được; gắn rồi thì thành tệp thật; quá 10 phút không dùng tới thì máy chủ tự xóa.
    Làm như Quản lí công việc. Frontend và backend cùng theo file này. */
 import { z } from 'zod';
 
 /* ---------- Đường dẫn (phần sau /api) ---------- */
 
 export const UPLOAD_ENDPOINTS = {
-  /** POST multipart (một tệp ở trường UPLOAD_FORM_PARTS.file) → TempUpload. Lưu ngay, không chờ 10 giây (giao diện đã chờ ở thứ chứa tệp).
+  /** POST multipart (một tệp ở trường UPLOAD_FORM_PARTS.file) → TempUpload. Lưu ngay, không chờ 10 giây (giao diện chờ ở thứ chứa tệp).
       Chỉ kiểm có tệp (422) và không quá UPLOAD_FILE_MAX_MB (413); đuôi tệp, cỡ theo câu hỏi, file mẫu đúng loại thì kiểm lúc gắn */
   uploads: '/uploads',
-  /** DELETE → 204: bỏ tệp tạm của mình (Hoàn tác, gỡ tệp đang tải). Không có, của người khác, đã gắn: vẫn 204 (không lộ tệp của người khác) */
+  /** DELETE → 204: bỏ tệp tạm của mình (gỡ tệp, Bỏ thay đổi). Không có, của người khác, đã gắn: vẫn 204 (không lộ tệp của người khác) */
   upload: '/uploads/:uploadId',
 } as const;
 

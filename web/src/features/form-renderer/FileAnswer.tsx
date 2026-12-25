@@ -1,7 +1,7 @@
-/* Ô trả lời tải tệp. Tệp vừa chọn đang tải lên chỗ tạm (bấm gửi rồi, trong 10 giây chờ) thì dòng tệp ghi Đang chờ / Đang tải lên 45%, thanh % ở đáy dòng.
+/* Ô trả lời tải tệp. Tệp vừa chọn tải lên chỗ tạm ngay: dòng tệp ghi Đang chờ / Đang tải lên 45%, thanh % ở đáy dòng.
    Câu có thông tin cần xác minh: ảnh / PDF đo chất lượng chữ lúc chọn (đạt mới nhận); dưới danh sách tệp là các thông tin cần trích (CiteChecklist),
    trình xem tệp mở kèm bảng trích. */
-import { useCallback, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { acceptedExtensions, acceptedExtensionsText, fileExtLabel, formatFileSize, needsOcr, OCR_MESSAGES, validateFile, type FileRef } from '@ulaw/shared';
 import { ApiError } from '../../api/client';
 import { FileDropZone } from '../../components/FileDropZone';
@@ -9,10 +9,9 @@ import { FilePreview } from '../file-preview/FilePreview';
 import type { CiteEditing } from '../file-preview/useCiteEditor';
 import type { AnswerProps } from './answerProps';
 import { CiteChecklist } from './CiteChecklist';
-import { checkFile } from './fileChecking';
+import { cancelCheck, checkFile } from './fileChecking';
 import { keepLocalFile, readLocalFile } from './localFiles';
 import { UploadState } from '../uploads/UploadState';
-import { useMountedRef } from '../../lib/useMountedRef';
 import { CloseIcon } from '../../components/CloseIcon';
 import styles from './FormRenderer.module.css';
 
@@ -39,11 +38,52 @@ function readFiles(answerValue: unknown): FileRef[] {
 }
 
 /**
+ * Một dòng tệp: đuôi tệp, tên, cỡ, tình trạng tải lên, nút Gỡ.
+ * @param name           tên tệp
+ * @param sizeBytes      cỡ tệp
+ * @param localFile      tệp vừa chọn (có tình trạng tải lên); tệp đã ở máy chủ: undefined
+ * @param uploadedLabel  chữ hiện khi tải xong mà còn việc phải đợi (đang đo)
+ * @param onRemove       bấm Gỡ; không gỡ được (chỉ xem): undefined
+ * @param children       tên tệp (nút Xem trước, hoặc chữ thường khi chưa xem được)
+ * @returns              thẻ <li>
+ */
+function FileRow({
+  name,
+  sizeBytes,
+  localFile,
+  uploadedLabel,
+  onRemove,
+  children,
+}: {
+  name: string;
+  sizeBytes: number;
+  localFile: File | undefined;
+  uploadedLabel?: string;
+  onRemove?: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <li>
+      <span className={styles.fileType}>{fileExtLabel(name)}</span>
+      {children}
+      <span className={styles.fileSize}>{formatFileSize(sizeBytes)}</span>
+      <UploadState file={localFile} uploadedLabel={uploadedLabel} />
+      {onRemove && (
+        <button type="button" className={styles.iconButton} aria-label={`Gỡ tệp ${name}`} title="Gỡ tệp" onClick={onRemove}>
+          <CloseIcon size={18} strokeWidth={1.8} />
+        </button>
+      )}
+    </li>
+  );
+}
+
+/**
  * Tải tệp: bấm hoặc kéo thả vào khung để chọn; tệp sai định dạng hoặc quá dung lượng bị bỏ và báo ngay.
  * Ảnh / PDF ở câu có thông tin cần xác minh (needsOcr) được đo chất lượng chữ trước: mọi trang đạt ngưỡng mới nhận, không đạt thì yêu cầu tải lại.
+ * Tệp đang đo đã có dòng riêng (chưa xem trước, chưa trích được), gỡ thì dừng tải, dừng đo.
  * Câu có thông tin cần xác minh: dưới danh sách tệp là các thông tin, bấm Trích để mở trình xem ở chế độ trích; đoạn trích lưu trong FileRef.cites.
  * Chỉ xem: chỉ có danh sách tệp.
- * Câu trả lời lưu: các tệp (FileRef). Tệp vừa chọn giữ trong trình duyệt (localFiles.ts), bấm gửi đơn mới tải lên chỗ tạm.
+ * Câu trả lời lưu: các tệp (FileRef). Tệp vừa chọn giữ trong trình duyệt (localFiles.ts), trang chứa đơn tải lên chỗ tạm ngay (useFormUploads).
  * @returns  khung chọn tệp, danh sách tệp, câu báo tệp bị bỏ
  */
 export function FileAnswer({
@@ -68,8 +108,14 @@ export function FileAnswer({
   // Đo tệp mất vài giây, trong lúc đó câu trả lời có thể đổi: lúc nhận tệp lấy danh sách tệp, hàm ghi mới nhất
   const latestRef = useRef({ files, onAnswerChange });
   latestRef.current = { files, onAnswerChange };
-  const mountedRef = useMountedRef();
-  const [readingNames, setReadingNames] = useState<string[]>([]);
+  const [checkingFiles, setCheckingFiles] = useState<File[]>([]);
+
+  // Rời trang trong lúc đo: dừng, vì tệp chưa vào câu trả lời
+  const checkingRef = useRef(new Set<File>());
+  useEffect(() => {
+    const checkingNow = checkingRef.current;
+    return () => checkingNow.forEach(cancelCheck);
+  }, []);
 
   /**
    * Thêm một tệp vào câu trả lời; trùng tên tệp đã có thì bỏ qua.
@@ -83,21 +129,23 @@ export function FileAnswer({
   };
 
   /**
-   * Đo chất lượng chữ của một ảnh / PDF rồi nhận hoặc trả lại. Rời trang trong lúc đo thì bỏ tệp.
+   * Đo chất lượng chữ của một ảnh / PDF rồi nhận hoặc trả lại. Bị gỡ, rời trang trong lúc đo thì thôi, không báo gì.
    * @param file  tệp vừa chọn
    */
   const checkAndAdd = async (file: File) => {
-    setReadingNames((names) => [...names, file.name]);
+    checkingRef.current.add(file);
+    setCheckingFiles([...checkingRef.current]);
     try {
       const issue = await checkFile(file);
-      if (!mountedRef.current) return;
       if (!issue) addFile(file);
       else setRejectedMessages((messages) => [...messages, OCR_MESSAGES.rejected(file.name, issue)]);
     } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return;
       const reason = error instanceof ApiError ? error.message : OCR_MESSAGES[503];
       setRejectedMessages((messages) => [...messages, OCR_MESSAGES.failed(file.name, reason)]);
     } finally {
-      setReadingNames((names) => names.filter((name) => name !== file.name));
+      checkingRef.current.delete(file);
+      setCheckingFiles([...checkingRef.current]);
     }
   };
 
@@ -109,7 +157,7 @@ export function FileAnswer({
     const messages: string[] = [];
     Array.from(chosenFiles).forEach((file) => {
       const message = validateFile(question, file.name, file.size);
-      const isDuplicate = readingNames.includes(file.name) || latestRef.current.files.some((existing) => existing.name === file.name);
+      const isDuplicate = [...checkingRef.current].some((checked) => checked.name === file.name) || latestRef.current.files.some((existing) => existing.name === file.name);
       if (message) messages.push(message);
       else if (isDuplicate) return;
       else if (needsOcr(question, file.name)) void checkAndAdd(file);
@@ -158,11 +206,16 @@ export function FileAnswer({
         />
       )}
 
-      {files.length ? (
+      {files.length + checkingFiles.length ? (
         <ul className={styles.fileList} aria-label="Các tệp đã chọn">
           {files.map((file, index) => (
-            <li key={file.id}>
-              <span className={styles.fileType}>{fileExtLabel(file.name)}</span>
+            <FileRow
+              key={file.id}
+              name={file.name}
+              sizeBytes={file.sizeBytes}
+              localFile={readLocalFile(file.id)}
+              onRemove={readOnly ? undefined : () => removeFile(file.id)}
+            >
               <button
                 type="button"
                 className={styles.fileName}
@@ -172,35 +225,25 @@ export function FileAnswer({
               >
                 {file.name}
               </button>
-              <span className={styles.fileSize}>{formatFileSize(file.sizeBytes)}</span>
-              <UploadState file={readLocalFile(file.id)} />
-              {!readOnly && (
-                <button
-                  type="button"
-                  className={styles.iconButton}
-                  aria-label={`Gỡ tệp ${file.name}`}
-                  title="Gỡ tệp"
-                  onClick={() => removeFile(file.id)}
-                >
-                  <CloseIcon size={18} strokeWidth={1.8} />
-                </button>
-              )}
-            </li>
+            </FileRow>
+          ))}
+          {checkingFiles.map((file) => (
+            <FileRow
+              key={`${file.name}-${file.lastModified}`}
+              name={file.name}
+              sizeBytes={file.size}
+              localFile={file}
+              uploadedLabel={OCR_MESSAGES.reading}
+              onRemove={() => cancelCheck(file)}
+            >
+              <span className={styles.checkingName}>{file.name}</span>
+            </FileRow>
           ))}
         </ul>
       ) : (
         <p className={styles.emptyValue}>Chưa có tệp nào.</p>
       )}
 
-      {readingNames.length > 0 && (
-        <p className={styles.emptyValue} role="status">
-          {readingNames.map((name) => (
-            <span key={name} className={styles.errorLine}>
-              {OCR_MESSAGES.reading(name)}
-            </span>
-          ))}
-        </p>
-      )}
       {citing && <CiteChecklist checks={checks} files={files} onOpen={openPreview} />}
 
       <FilePreview

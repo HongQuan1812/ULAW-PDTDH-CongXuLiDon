@@ -15,7 +15,7 @@ import { UploadIdsSchema } from './uploads';
 /* ---------- Đường dẫn (phần sau /api) ---------- */
 
 export const FORM_ENDPOINTS = {
-  /** POST SubmitFormRequest → FormSummary (201): nộp đơn mới. Tệp đã tải lên chỗ tạm từ trước (POST /uploads, song song 10 giây Hoàn tác), ở đây chỉ gửi mã tệp tạm (uploadIds).
+  /** POST SubmitFormRequest → FormSummary (201): nộp đơn mới. Tệp đã tải lên chỗ tạm từ trước (POST /uploads, ngay lúc chọn), ở đây chỉ gửi mã tệp tạm (uploadIds).
       Cần quyền submit; nộp thay (có applicantId) cần quyền submitForApplicant. Máy chủ kiểm tra hết (câu trả lời, ô cam đoan, từng tệp); sai một chỗ thì trả lỗi và KHÔNG lưu gì (tệp tạm vẫn còn, gửi lại được).
       Tệp tạm không có, của người khác, đã gắn hoặc quá hạn: 422 UPLOAD_MESSAGES.gone.
       Lựa chọn đã đủ số lượng tối đa (business-rules/forms--option-limits.ts) thì 409 với ANSWER_MESSAGES.optionFull.

@@ -166,8 +166,8 @@ export const OCR_MESSAGES = {
     `${fileName}${fileIssue.kind === 'image' ? '' : `, trang ${fileIssue.page}`}: ${OCR_ISSUE_TEXT[fileIssue.issue]}`,
   /** Đọc lỗi, không nhận */
   failed: (fileName: string, reason: string) => `${fileName}: ${reason}`,
-  /** Dòng tệp đang đo */
-  reading: (fileName: string) => `Đang kiểm tra chữ trong ${fileName}…`,
+  /** Dòng tệp đã tải lên, đang đo */
+  reading: 'Đang kiểm tra chữ…',
   /** Bấm gửi khi còn tệp đang đo */
   stillReading: 'Đang kiểm tra chữ trong tệp vừa chọn. Đợi xong rồi gửi.',
 } as const;
