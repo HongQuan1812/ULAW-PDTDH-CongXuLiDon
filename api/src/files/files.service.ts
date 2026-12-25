@@ -1,6 +1,6 @@
 /* Đọc tệp đính kèm: kiểm tra quyền xem rồi lấy nội dung từ ổ đĩa máy chủ. */
 import { Injectable } from '@nestjs/common';
-import { buildSamplePdfText, can } from '@ulaw/shared';
+import { buildSamplePdfText, can, canEditForm } from '@ulaw/shared';
 import { PrismaService } from '../common/prisma.service';
 import type { User } from '../generated/prisma/client';
 import { FileStorageService } from './file-storage.service';
@@ -40,5 +40,17 @@ export class FilesService {
     // Tệp có trong database nhưng mất trên ổ đĩa: coi như không có
     const content = await this.storage.read(file.storagePath);
     return content ? { name: file.name, content } : null;
+  }
+
+  /**
+   * Chỗ lưu một tệp của đơn mà người gọi đang sửa được (để đọc chữ trong khung trích lúc sửa đơn).
+   * @param fileId  id tệp
+   * @param editor  người đang đăng nhập
+   * @returns       đường dẫn lưu; không có tệp, không sửa được đơn, tệp mẫu của seed (không có nội dung thật): null
+   */
+  async findEditablePath(fileId: string, editor: User): Promise<string | null> {
+    const file = await this.prisma.fileObject.findUnique({ where: { id: fileId }, include: { form: { select: { ownerId: true, status: true } } } });
+    if (!file?.form || !canEditForm(editor, { status: file.form.status, applicantId: file.form.ownerId })) return null;
+    return file.storagePath;
   }
 }

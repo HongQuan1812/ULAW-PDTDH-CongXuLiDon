@@ -376,7 +376,7 @@ Form nộp đơn
 
 - Áp dụng cho mọi thứ **đi kèm một form**: tệp của đơn (nộp, sửa đơn), mẫu Word / Excel ở trình soạn loại đơn. Không được để thứ đi kèm lưu hẳn trước, rồi form chính mới lưu theo sau.
 - **Không phải quy định về code**: không bắt buộc một API lưu hết tất cả. Bên trong vẫn gửi từng thứ bằng API riêng của nó (tệp lên chỗ tạm trước, form chính sau cùng, chỉ trỏ tới mã tệp tạm), để mạng yếu thì thử lại được từng phần.
-  Tệp tạm chưa gắn vào đâu thì không phải là đã lưu: Hoàn tác, hoặc gửi lỗi rồi người dùng bỏ tệp, thì máy chủ xóa ngay; bỏ quên thì quá 1 giờ tự xóa.
+  Tệp tạm chưa gắn vào đâu thì không phải là đã lưu: Hoàn tác, hoặc gửi lỗi rồi người dùng bỏ tệp, thì máy chủ xóa ngay; bỏ quên thì quá 10 phút không dùng tới tự xóa.
 - **Lỗi lúc gửi** (mất mạng, máy chủ từ chối…), áp dụng **mọi form**: báo lỗi, hộp hiện lại đúng như lúc bấm lưu, đầu hộp ghi lí do (chữ đỏ), kể cả khi đã sang trang khác.
   Thứ nào đã lưu (vd tệp đã tải lên) thì bấm lưu lại không lưu lần nữa, không tạo trùng. Đóng hộp là bỏ.
 
@@ -385,7 +385,7 @@ Form nộp đơn
 - Tệp lưu ở ổ đĩa máy chủ. Bấm Nộp đơn / Lưu thay đổi là tệp mới tải lên chỗ tạm ngay (tối đa 2 tệp cùng lúc, dòng tệp ghi Đang chờ / Đang tải lên 45%), song song với 10 giây Hoàn tác; hết giờ chỉ gửi câu trả lời kèm mã tệp tạm, máy chủ gắn tệp tạm vào đơn, không chép tệp.
   Hoàn tác thì máy chủ xóa ngay tệp đã tải; gửi lỗi rồi gửi lại thì tệp đã tải không tải lại.
   Gửi lỗi rồi người dùng bỏ tệp thì máy chủ xóa ngay tệp tạm đó: gỡ tệp; sửa đơn thì cả Bỏ thay đổi, rời trang (rời trang là mất phần đang sửa).
-  Đơn mới rời trang thì giữ, vì nháp còn tệp, quay lại bằng nút Back vẫn gửi tiếp được. Tệp tạm quá 1 giờ chưa gắn thì máy chủ tự xóa.
+  Đơn mới rời trang thì giữ, vì nháp còn tệp, quay lại bằng nút Back vẫn gửi tiếp được. Tệp tạm quá 10 phút không dùng tới (giờ máy chủ, tính từ lần tải lên, đo, đọc khung, gửi form gần nhất) thì máy chủ tự xóa; form còn mở thì trình duyệt tự tải lại.
 - **Đo chất lượng tệp lúc vừa chọn** (Tesseract, poppler trên máy chủ, `shared/src/api-contract/ocr.ts`): ảnh đo một trang; PDF đo từng trang, trang có lớp chữ (`pdftotext` ra từ 10 chữ, số) là trang chữ, đạt sẵn, trang scan đổi thành ảnh (200 DPI) rồi đo như ảnh.
   Phải đạt cả ba mới nhận, không thì yêu cầu tải lại: **độ tự tin** của Tesseract từ 75%, **từ đúng cấu tạo** (phần từ là âm tiết tiếng Việt hoặc trông như từ tiếng Anh; không xét nghĩa) từ 80%, **độ phủ chữ** (phần nét chữ trên ảnh đã đọc ra) từ 80%.
   Không số đo nào biết được chữ số đọc sai (ngày, điểm, MSSV).

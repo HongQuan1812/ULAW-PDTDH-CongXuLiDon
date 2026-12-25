@@ -142,7 +142,7 @@ function OpenFilePreview({ file, tabs, onClose, citeEditor }: Omit<FilePreviewPr
   };
   // Đoạn trích: tô trên tệp đang mở; có thông tin đang trích thì trình xem nhận kéo khung / bôi đen
   const citeHits = citeEditor.hitsFor(tabIndex);
-  const pick = citeEditor.pickFor({ index: tabIndex, name: file.name, content });
+  const pick = citeEditor.pickFor({ index: tabIndex, name: file.name });
   const swipe = useSwipeFiles(goToFile, fileTabs.files.length > 1 && !pick);
 
   // Dải tab: tiếp vị trí cuộn cũ (cùng bộ tệp), rồi trượt cho tab đang mở vào giữa; mở lần đầu thì đặt thẳng, không trượt

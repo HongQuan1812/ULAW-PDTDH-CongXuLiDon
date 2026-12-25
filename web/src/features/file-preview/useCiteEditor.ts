@@ -4,7 +4,7 @@
 import { useRef, useState } from 'react';
 import { CITE_EXTENSIONS, fileExtension, findCite, previewKindOf, type FileCheck, type FileCite, type FileRef } from '@ulaw/shared';
 import { ApiError } from '../../api/client';
-import { readRegionText } from '../../api/ocr';
+import { readFileRegion } from '../form-renderer/regionReading';
 import { hueOf, type CiteHits } from './citeHits';
 import type { CitePick, CitePlace, PickProps } from './citePick';
 
@@ -31,12 +31,10 @@ interface CiteDraft {
   reading: boolean;
 }
 
-/** Tệp đang mở trong trình xem, để đọc chữ trong khung. */
+/** Tệp đang mở trong trình xem. */
 export interface OpenCiteFile {
   index: number;
   name: string;
-  /** nội dung tệp; chưa tải xong: undefined */
-  content: Blob | undefined;
 }
 
 /**
@@ -116,13 +114,14 @@ export function useCiteEditor(editing: CiteEditing | undefined, onSelectFile: (i
     setError(pickError ?? '');
     if (!pick) return;
     const token = ++readTokenRef.current;
-    const isBox = pick.place.kind === 'box';
-    setDraft({ fileIndex: file.index, place: pick.place, machineText: pick.text, typedText: pick.text, reading: isBox && !!file.content });
-    if (pick.place.kind !== 'box' || !file.content) return;
+    const openFile = files[file.index];
+    const needsReading = pick.place.kind === 'box' && !!openFile;
+    setDraft({ fileIndex: file.index, place: pick.place, machineText: pick.text, typedText: pick.text, reading: needsReading });
+    if (pick.place.kind !== 'box' || !openFile) return;
 
     // Đọc chữ trong khung; người nộp đã gõ trong lúc chờ thì giữ chữ họ gõ
     const { page, box, turn } = pick.place;
-    readRegionText(file.content, file.name, { page, box, turn })
+    readFileRegion(openFile, { page, box, turn })
       .then((text) => {
         if (token !== readTokenRef.current) return;
         setDraft((current) => current && { ...current, machineText: text, typedText: current.typedText || text, reading: false });

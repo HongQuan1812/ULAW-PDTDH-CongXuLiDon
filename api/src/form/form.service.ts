@@ -33,6 +33,7 @@ import {
 import { ApiException } from '../common/api-exception';
 import { PrismaService } from '../common/prisma.service';
 import { FormEmailService } from '../email/form-email.service';
+import { CleanPagesService } from '../files/clean-pages.service';
 import { FileStorageService } from '../files/file-storage.service';
 import { TempUploadsService, claimTempUpload } from '../files/temp-uploads.service';
 import { FormTypesService } from '../form-types/form-types.service';
@@ -79,6 +80,7 @@ export class FormService {
    * @param holidays    ngày nghỉ, để tính hạn xử lí
    * @param studentDirectory  MSSV đang dùng của người nộp đơn
    * @param citeReader  lấy chữ máy của đoạn trích từ tệp thật
+   * @param cleanPages  bỏ ảnh sạch của các tệp khi đơn đã lưu
    */
   constructor(
     private readonly prisma: PrismaService,
@@ -89,6 +91,7 @@ export class FormService {
     private readonly holidays: HolidaysService,
     private readonly studentDirectory: StudentDirectoryService,
     private readonly citeReader: CiteReaderService,
+    private readonly cleanPages: CleanPagesService,
   ) {}
 
   /**
@@ -225,7 +228,7 @@ export class FormService {
   ): Promise<FormAnswers> {
     return withMachineTexts(sections, answers, oldAnswers, async (file, cite) => {
       const storagePath = storagePaths.get(file.id);
-      return this.citeReader.machineText(storagePath ? await this.storage.read(storagePath) : null, cite);
+      return storagePath ? this.citeReader.machineText(storagePath, cite) : '';
     });
   }
 
@@ -287,7 +290,8 @@ export class FormService {
     this.assertAnswersValid(formType.sections, request.answers, request.committed, temps, new Set());
 
     // Đúng hết: lấy chữ máy của đoạn trích, lưu đơn, gắn tệp tạm thành tệp của đơn
-    const answers = await this.readCites(formType.sections, request.answers, {}, new Map([...temps].map(([tempId, temp]) => [tempId, temp.storagePath])));
+    const storagePaths = new Map([...temps].map(([tempId, temp]) => [tempId, temp.storagePath]));
+    const answers = await this.readCites(formType.sections, request.answers, {}, storagePaths);
     const { refs, rows } = this.newFormFiles(temps);
     const studentId = await this.studentOfNewForm(owner, request.manualStudentId);
     const summary = await this.prisma.$transaction(async (transaction) => {
@@ -314,7 +318,8 @@ export class FormService {
       return { code, formTypeId: form.formTypeId, formTypeName: formType.name, submittedAt: toVietnamTime(submittedAt), status: form.status };
     });
 
-    // Đơn đã lưu: báo cho người nộp đơn
+    // Đơn đã lưu: ảnh sạch hết việc; báo cho người nộp đơn
+    await this.cleanPages.removeQuietly([...storagePaths.values()]);
     this.formEmail.notifyStatusChange(summary.code, 'nop');
     return summary;
   }
@@ -396,8 +401,9 @@ export class FormService {
       });
     });
 
-    // Đơn đã lưu xong: xóa hẳn nội dung các tệp bị gỡ trên ổ đĩa
+    // Đơn đã lưu xong: xóa hẳn nội dung các tệp bị gỡ trên ổ đĩa, bỏ ảnh sạch của các tệp còn lại
     await this.storage.removeQuietly(removedPaths);
+    await this.cleanPages.removeQuietly([...storagePaths.values()]);
     return this.findDetail(code, editor);
   }
 

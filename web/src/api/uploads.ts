@@ -44,7 +44,7 @@ export function uploadTempFile(file: File, onProgress: (percent: number) => void
 }
 
 /**
- * Bỏ một tệp tạm (Hoàn tác). Lỗi thì thôi: máy chủ tự xóa sau 1 giờ.
+ * Bỏ một tệp tạm (Hoàn tác). Lỗi thì thôi: máy chủ tự xóa khi quá hạn.
  * @param uploadId  mã tệp tạm
  */
 export function removeTempUpload(uploadId: string): void {

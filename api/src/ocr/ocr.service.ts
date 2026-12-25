@@ -1,8 +1,11 @@
 /* Đọc chữ trong tệp cho đoạn trích minh chứng: đo chất lượng ảnh / PDF lúc chọn tệp, đọc chữ trong khung người nộp kéo.
-   Ảnh đọc bằng Tesseract, PDF đọc bằng poppler (cài trong image, xem api/Dockerfile). Tệp chỉ đọc rồi bỏ, không lưu. */
+   Ảnh đọc bằng Tesseract, PDF đọc bằng poppler (cài trong image, xem api/Dockerfile).
+   Mỗi trang chỉ làm sạch một lần: ảnh sạch giữ tạm theo tệp gốc (CleanPagesService), mất hoặc hết hạn thì làm lại từ tệp gốc. */
 import { Injectable, Logger } from '@nestjs/common';
-import { OCR_MESSAGES, isPdfTextPage, ocrIssue, type OcrCheckResult, type OcrPageScores, type OcrRegionRequest } from '@ulaw/shared';
+import { OCR_MESSAGES, isPdfTextPage, ocrIssue, type OcrCheckResult, type OcrPageScores, type OcrRegion } from '@ulaw/shared';
 import { ApiException } from '../common/api-exception';
+import { CleanPagesService } from '../files/clean-pages.service';
+import { FileStorageService } from '../files/file-storage.service';
 import { withoutJunk } from './junk-text';
 import { measurePage, type PageMeasure } from './measure-page';
 import { pdfPageTexts, renderPdfPage, withPdfFile } from './pdf-pages';
@@ -31,10 +34,10 @@ const TEXT_PAGE_MEASURE: PageMeasure = { hasText: true, confidence: 100, realWor
 
 /**
  * Loại tệp theo nội dung (không tin đuôi tệp).
- * @param content  nội dung tệp; không gửi tệp: undefined
+ * @param content  nội dung tệp; không có tệp: null
  * @returns        'image' JPG / PNG · 'pdf' · không phải hai loại này: null
  */
-export function ocrFileKind(content: Buffer | undefined): 'image' | 'pdf' | null {
+export function ocrFileKind(content: Buffer | null): 'image' | 'pdf' | null {
   if (!content) return null;
   const startsWith = (signature: Buffer) => content.subarray(0, signature.length).equals(signature);
   if (IMAGE_SIGNATURES.some(startsWith)) return 'image';
@@ -47,28 +50,43 @@ export class OcrService {
   private running = 0;
   /** Các ảnh đang chờ tới lượt. */
   private readonly waiting: (() => void)[] = [];
+  /** Các trang đang làm sạch, theo '<chỗ lưu tệp>/<trang>'. */
+  private readonly cleaning = new Map<string, Promise<Buffer>>();
 
   /**
-   * Đo chất lượng một tệp lúc người nộp chọn: ảnh đo một trang; PDF đo từng trang, trang chữ đạt sẵn, trang scan đổi thành ảnh rồi đo.
+   * @param storage     đọc tệp gốc
+   * @param cleanPages  giữ ảnh sạch của từng trang
+   */
+  constructor(
+    private readonly storage: FileStorageService,
+    private readonly cleanPages: CleanPagesService,
+  ) {}
+
+  /**
+   * Đo chất lượng một tệp tạm lúc người nộp chọn: ảnh đo một trang; PDF đo từng trang, trang chữ đạt sẵn, trang scan đổi thành ảnh rồi đo.
    * Gặp trang không đạt thì dừng, không đo các trang sau (tệp đã không nhận).
-   * @param upload  nội dung tệp; không gửi tệp: undefined
-   * @returns       số đo các trang đã đo
+   * @param storagePath     chỗ lưu tệp
+   * @param onPageMeasured  gọi sau mỗi trang phải đo (tệp nhiều trang đo lâu: tính lại hạn của tệp tạm)
+   * @returns               số đo các trang đã đo
    * @throws        ApiException 422 không phải JPG / PNG / PDF, tệp hỏng · 503 chưa cài Tesseract / poppler, đọc quá lâu
    */
-  async check(upload: Buffer | undefined): Promise<OcrCheckResult> {
-    const kind = ocrFileKind(upload);
-    if (!kind) throw new ApiException(422, OCR_MESSAGES[422]);
-    if (kind === 'image') return { pages: [{ page: 1, kind: 'image', ...(await this.inQueue(() => this.measureImage(upload!))) }] };
+  async check(storagePath: string, onPageMeasured: () => Promise<unknown>): Promise<OcrCheckResult> {
+    const { kind, content } = await this.readOriginal(storagePath);
+    if (kind === 'image') return { pages: [{ page: 1, kind: 'image', ...(await this.inQueue(() => this.measureImage(storagePath, 1, content))) }] };
 
-    return withPdfFile(upload!, async (pdfPath) => {
+    return withPdfFile(content, async (pdfPath) => {
       const pageTexts = await pdfPageTexts(pdfPath);
       const pages: OcrPageScores[] = [];
       for (const [index, pageText] of pageTexts.entries()) {
         const page = index + 1;
-        const scores: OcrPageScores = isPdfTextPage(pageText)
-          ? { page, kind: 'text', ...TEXT_PAGE_MEASURE }
-          : { page, kind: 'scan', ...(await this.inQueue(async () => this.measureImage(await renderPdfPage(pdfPath, page, PAGE_DPI)))) };
+        if (isPdfTextPage(pageText)) {
+          pages.push({ page, kind: 'text', ...TEXT_PAGE_MEASURE });
+          continue;
+        }
+        const measure = await this.inQueue(async () => this.measureImage(storagePath, page, await renderPdfPage(pdfPath, page, PAGE_DPI)));
+        const scores: OcrPageScores = { page, kind: 'scan', ...measure };
         pages.push(scores);
+        await onPageMeasured();
         if (ocrIssue(scores)) break;
       }
       if (!pages.length) throw new ApiException(422, OCR_MESSAGES[422]);
@@ -77,19 +95,71 @@ export class OcrService {
   }
 
   /**
-   * Đọc chữ trong khung người nộp kéo trên ảnh / trang PDF.
-   * @param upload  nội dung tệp; không gửi tệp: undefined
-   * @param region  trang, khung, góc xoay
-   * @returns       chữ trong khung, mỗi hàng trên ảnh một dòng; không đọc được chữ nào: ''
-   * @throws        ApiException 422 không phải JPG / PNG / PDF, tệp hỏng, không có trang đó · 503 như check
+   * Đọc chữ trong khung người nộp kéo trên ảnh / trang PDF: cắt từ ảnh sạch đang giữ, không có thì làm sạch trang đó trước.
+   * @param storagePath  chỗ lưu tệp (tệp tạm, hoặc tệp của đơn)
+   * @param region       trang, khung, góc xoay
+   * @returns            chữ trong khung, mỗi hàng trên ảnh một dòng; không đọc được chữ nào: ''
+   * @throws             ApiException 422 không phải JPG / PNG / PDF, tệp hỏng, không có trang đó · 503 như check
    */
-  async readRegion(upload: Buffer | undefined, region: OcrRegionRequest): Promise<string> {
-    const kind = ocrFileKind(upload);
-    if (!kind || (kind === 'image' && region.page !== 1)) throw new ApiException(422, OCR_MESSAGES[422]);
+  async readRegion(storagePath: string, region: OcrRegion): Promise<string> {
+    const clean = await this.ensureCleanPage(storagePath, region.page);
     return this.inQueue(async () => {
-      const pageImage = kind === 'image' ? upload! : await withPdfFile(upload!, (pdfPath) => renderPdfPage(pdfPath, region.page, PAGE_DPI));
-      return this.readRegionImage(pageImage, region);
+      // Cắt từ ảnh sạch; không ra chữ nào thì đọc lại từ ảnh chưa làm phẳng nền
+      const cleanText = await this.readRegionImage(clean, region);
+      if (cleanText) return cleanText;
+      return this.readRegionImage(await this.normalizedPage(await this.pageImage(storagePath, region.page)), region);
     });
+  }
+
+  /**
+   * Đọc tệp gốc.
+   * @param storagePath  chỗ lưu tệp
+   * @returns            nội dung, loại tệp
+   * @throws             ApiException 422 tệp mất, không phải JPG / PNG / PDF
+   */
+  private async readOriginal(storagePath: string): Promise<{ content: Buffer; kind: 'image' | 'pdf' }> {
+    const content = await this.storage.read(storagePath);
+    const kind = ocrFileKind(content);
+    if (!content || !kind) throw new ApiException(422, OCR_MESSAGES[422]);
+    return { content, kind };
+  }
+
+  /**
+   * Ảnh gốc của một trang: chính tệp ảnh, hoặc trang PDF đổi thành ảnh.
+   * @param storagePath  chỗ lưu tệp
+   * @param page         trang, đếm từ 1; ảnh: 1
+   * @returns            ảnh JPG / PNG
+   * @throws             như readRegion
+   */
+  private async pageImage(storagePath: string, page: number): Promise<Buffer> {
+    const { content, kind } = await this.readOriginal(storagePath);
+    if (kind === 'pdf') return withPdfFile(content, (pdfPath) => renderPdfPage(pdfPath, page, PAGE_DPI));
+    if (page !== 1) throw new ApiException(422, OCR_MESSAGES[422]);
+    return content;
+  }
+
+  /**
+   * Ảnh sạch của một trang: đang giữ thì lấy ra, không có thì làm từ tệp gốc rồi giữ. Nhiều khung cùng cần một trang thì chỉ làm một lần.
+   * @param storagePath  chỗ lưu tệp
+   * @param page         trang, đếm từ 1; ảnh: 1
+   * @returns            ảnh sạch
+   * @throws             như readRegion
+   */
+  private async ensureCleanPage(storagePath: string, page: number): Promise<Buffer> {
+    const pageKey = `${storagePath}/${page}`;
+    const running = this.cleaning.get(pageKey);
+    if (running) return running;
+
+    const cleaning = (async () => {
+      const kept = await this.cleanPages.read(storagePath, page);
+      return kept ?? this.inQueue(async () => (await this.cleanPage(storagePath, page, await this.pageImage(storagePath, page))).clean);
+    })();
+    this.cleaning.set(pageKey, cleaning);
+    try {
+      return await cleaning;
+    } finally {
+      this.cleaning.delete(pageKey);
+    }
   }
 
   /**
@@ -121,25 +191,41 @@ export class OcrService {
   }
 
   /**
-   * Làm sạch ảnh cả trang: đưa chữ về cỡ chuẩn, làm phẳng nền, xóa đường kẻ bảng, khử nhiễu.
+   * Đưa chữ của ảnh cả trang về cỡ chuẩn, chưa làm sạch.
    * @param pageImage  ảnh JPG / PNG
-   * @returns          normalized: ảnh mới đổi cỡ chữ · clean: ảnh sạch, cùng cỡ
+   * @returns          ảnh đã đổi cỡ
    * @throws           ApiException 422 ảnh hỏng
    */
-  private async cleanPage(pageImage: Buffer): Promise<{ normalized: Buffer; clean: Buffer }> {
-    const normalized = await normalizeImage(pageImage).catch((error: unknown) => this.cannotOpen(error));
-    return { normalized, clean: await prepareImage(normalized) };
+  private normalizedPage(pageImage: Buffer): Promise<Buffer> {
+    return normalizeImage(pageImage).catch((error: unknown) => this.cannotOpen(error));
+  }
+
+  /**
+   * Làm sạch ảnh cả trang (đưa chữ về cỡ chuẩn, làm phẳng nền, xóa đường kẻ bảng, khử nhiễu) rồi giữ ảnh sạch cho các lần đọc khung.
+   * @param storagePath  chỗ lưu tệp gốc
+   * @param page         trang, đếm từ 1; ảnh: 1
+   * @param pageImage    ảnh JPG / PNG của trang
+   * @returns            normalized: ảnh mới đổi cỡ chữ · clean: ảnh sạch, cùng cỡ
+   * @throws             ApiException 422 ảnh hỏng
+   */
+  private async cleanPage(storagePath: string, page: number, pageImage: Buffer): Promise<{ normalized: Buffer; clean: Buffer }> {
+    const normalized = await this.normalizedPage(pageImage);
+    const clean = await prepareImage(normalized);
+    await this.cleanPages.save(storagePath, page, clean);
+    return { normalized, clean };
   }
 
   /**
    * Đo một ảnh: đọc ảnh sạch; chưa đạt thì đọc lại kiểu tìm chữ rời rạc (bảng có ô lẻ),
    * rồi đọc ảnh chưa làm phẳng nền (giấy chụp trên mặt bàn có vân thì làm phẳng nền lại làm nổi vân).
-   * @param upload  ảnh JPG / PNG
-   * @returns       số đo của lần đạt; không lần nào đạt: số đo lần đầu
-   * @throws        như check
+   * @param storagePath  chỗ lưu tệp gốc
+   * @param page         trang, đếm từ 1; ảnh: 1
+   * @param pageImage    ảnh JPG / PNG của trang
+   * @returns            số đo của lần đạt; không lần nào đạt: số đo lần đầu
+   * @throws             như check
    */
-  private async measureImage(upload: Buffer): Promise<PageMeasure> {
-    const { normalized, clean } = await this.cleanPage(upload);
+  private async measureImage(storagePath: string, page: number, pageImage: Buffer): Promise<PageMeasure> {
+    const { normalized, clean } = await this.cleanPage(storagePath, page, pageImage);
 
     // Lần 1: ảnh sạch
     const firstMeasure = await this.measureRead(clean, clean, 'page');
@@ -166,21 +252,17 @@ export class OcrService {
   }
 
   /**
-   * Đọc chữ trong khung: làm sạch cả trang rồi mới cắt (cắt trước thì khung nhỏ không đủ chữ, đủ kẻ để nhận ra bảng), thêm viền trắng,
-   * đọc cả vùng như một khối chữ, xếp lại theo hàng; không ra chữ nào thì đọc lại từ ảnh chưa làm phẳng nền.
+   * Đọc chữ trong khung: cắt khung từ ảnh cả trang (làm sạch cả trang rồi mới cắt: cắt trước thì khung nhỏ không đủ chữ, đủ kẻ để nhận ra bảng),
+   * thêm viền trắng, đọc cả vùng như một khối chữ, xếp lại theo hàng.
    * @param pageImage  ảnh cả trang
    * @param region     khung, góc xoay
    * @returns          chữ, mỗi hàng trên ảnh một dòng; không đọc được: ''
-   * @throws           ApiException 422 ảnh hỏng
    */
-  private async readRegionImage(pageImage: Buffer, { box, turn }: OcrRegionRequest): Promise<string> {
-    const { normalized, clean } = await this.cleanPage(pageImage);
-    for (const candidate of [clean, normalized]) {
-      const words = await this.readWords(await padRegion(await cropRegion(candidate, box, turn)), 'block');
-      const rows = toReadingOrder(words).map((row) => row.map((word) => word.text).join(' '));
-      if (rows.length) return rows.join('\n');
-    }
-    return '';
+  private async readRegionImage(pageImage: Buffer, { box, turn }: OcrRegion): Promise<string> {
+    const words = await this.readWords(await padRegion(await cropRegion(pageImage, box, turn)), 'block');
+    return toReadingOrder(words)
+      .map((row) => row.map((word) => word.text).join(' '))
+      .join('\n');
   }
 
   /**

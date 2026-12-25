@@ -257,7 +257,7 @@ model FileObject {
   @@index([formCode])
 }
 
-// Tệp tạm: tải lên ngay lúc bấm gửi (song song 10 giây Hoàn tác), chưa gắn vào đơn / mẫu xuất. Chỉ người tải gắn, xóa được; quá 1 giờ chưa gắn thì máy chủ xóa
+// Tệp tạm: tải lên ngay lúc bấm gửi (song song 10 giây Hoàn tác), chưa gắn vào đơn / mẫu xuất. Chỉ người tải gắn, xóa được; quá 10 phút không dùng tới thì máy chủ xóa
 model TempUpload {
   id          String   @id
   userId      String
@@ -266,10 +266,11 @@ model TempUpload {
   sizeBytes   Int
   // Đường dẫn trên ổ đĩa máy chủ (cùng thư mục với tệp thật); gắn vào đơn thì tệp thật dùng lại đường dẫn này, không chép tệp
   storagePath String
-  uploadedAt  DateTime @default(now()) @db.Timestamptz(3)
+  // Lần dùng cuối (tải lên, đo, đọc khung, gửi form), để tính hạn xóa
+  lastUsedAt  DateTime @default(now()) @db.Timestamptz(3)
 
   @@index([userId])
-  @@index([uploadedAt])
+  @@index([lastUsedAt])
 }
 
 // Mẫu xuất file của một lá đơn (Word) hoặc danh sách mọi lá đơn (Excel)

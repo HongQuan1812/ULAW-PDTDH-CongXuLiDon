@@ -116,10 +116,10 @@ describe('uploads', () => {
       .expect(204);
   });
 
-  it('dọn quá hạn: xóa tệp tạm quá 1 giờ, giữ tệp mới', async () => {
+  it('dọn quá hạn: xóa tệp tạm quá 10 phút không dùng tới, giữ tệp mới', async () => {
     const oldId = await upload(applicantCookie, 'cu.pdf');
     const newId = await upload(applicantCookie, 'moi.pdf');
-    const oldRow = await prisma.tempUpload.update({ where: { id: oldId }, data: { uploadedAt: new Date(Date.now() - TEMP_UPLOAD_TTL_MS - 1000) } });
+    const oldRow = await prisma.tempUpload.update({ where: { id: oldId }, data: { lastUsedAt: new Date(Date.now() - TEMP_UPLOAD_TTL_MS - 1000) } });
 
     await app.get(TempUploadsService).removeExpired();
     expect(await prisma.tempUpload.findUnique({ where: { id: oldId } })).toBeNull();

@@ -7,6 +7,6 @@ describe('ocrFileKind', () => {
     expect(ocrFileKind(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d]))).toBe('image');
     expect(ocrFileKind(Buffer.from('%PDF-1.7\n'))).toBe('pdf');
     expect(ocrFileKind(Buffer.from('PK\u0003\u0004'))).toBeNull();
-    expect(ocrFileKind(undefined)).toBeNull();
+    expect(ocrFileKind(null)).toBeNull();
   });
 });

@@ -1,5 +1,5 @@
 /* HỢP ĐỒNG nhóm API tệp tạm (docs/business-rules.md, mục Gửi tệp): bấm gửi là tải từng tệp lên chỗ tạm ngay, song song với 10 giây Hoàn tác;
-   hết giờ form chỉ gửi nội dung kèm mã tệp tạm (UploadIdsSchema). Tệp tạm chỉ người tải gắn, xóa được; gắn rồi thì thành tệp thật; quá 1 giờ chưa gắn thì máy chủ tự xóa.
+   hết giờ form chỉ gửi nội dung kèm mã tệp tạm (UploadIdsSchema). Tệp tạm chỉ người tải gắn, xóa được; gắn rồi thì thành tệp thật; quá 10 phút không dùng tới thì máy chủ tự xóa.
    Làm như Quản lí công việc. Frontend và backend cùng theo file này. */
 import { z } from 'zod';
 
@@ -19,8 +19,8 @@ export const UPLOAD_FORM_PARTS = { file: 'file' } as const;
 /** Tệp tạm lớn nhất (MB): bằng mức chặn chung khi nộp, sửa đơn (cỡ theo từng câu hỏi kiểm lúc gắn). */
 export const UPLOAD_FILE_MAX_MB = 200;
 
-/** Tệp tạm chưa gắn vào đâu thì máy chủ xóa sau chừng này (mili giây). */
-export const TEMP_UPLOAD_TTL_MS = 60 * 60 * 1000;
+/** Tệp tạm (và ảnh sạch của tệp) không ai dùng tới thì máy chủ xóa sau chừng này (mili giây), tính theo giờ máy chủ từ lần dùng cuối: tải lên, đo, đọc khung, gửi form. */
+export const TEMP_UPLOAD_TTL_MS = 10 * 60 * 1000;
 
 /**
  * Đường dẫn API bỏ một tệp tạm.
@@ -53,7 +53,7 @@ export const UPLOAD_MESSAGES = {
   401: 'Bạn chưa đăng nhập.',
   /** POST /uploads không có tệp (422) */
   fileRequired: 'Chọn tệp để tải lên.',
-  /** Gắn tệp tạm không có, của người khác, đã gắn hoặc quá 1 giờ đã xóa (422) */
+  /** Gắn tệp tạm không có, của người khác, đã gắn hoặc quá hạn đã xóa (422) */
   gone: 'Tệp tải lên đã hết hạn. Chọn lại tệp rồi gửi lại.',
   /** Tải lên lỗi mạng (giao diện) */
   failed: 'Chưa tải được tệp lên. Kiểm tra kết nối mạng rồi thử lại.',

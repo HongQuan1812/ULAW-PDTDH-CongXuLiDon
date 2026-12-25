@@ -5,6 +5,7 @@ import { spawn } from 'node:child_process';
 import { mkdir, mkdtemp, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { CLEAN_PAGES_FOLDER } from '../files/clean-pages.service';
 
 /** Tối đa bao nhiêu kí tự lỗi của lệnh (stderr) đưa vào câu báo. */
 const STDERR_LIMIT = 500;
@@ -76,7 +77,7 @@ export async function createBackupArchive({ databaseUrl, uploadDir, outputPath, 
       JSON.stringify({ app: 'cong-xu-li-don', startedAt, contents: ['database.dump', 'uploads/'], restore: 'pg_restore --clean --if-exists database.dump; chép uploads/ vào UPLOAD_DIR' }, null, 2),
     );
 
-    // Nén chung với thư mục tệp tải lên (chưa có thì coi như trống), trong tệp luôn tên uploads/
+    // Nén chung với thư mục tệp tải lên (chưa có thì coi như trống), trong tệp luôn tên uploads/; bỏ ảnh sạch: chỉ giữ tạm, tạo lại được từ bản gốc
     const uploads = path.resolve(uploadDir);
     await mkdir(uploads, { recursive: true });
     await mkdir(path.dirname(outputPath), { recursive: true });
@@ -89,6 +90,7 @@ export async function createBackupArchive({ databaseUrl, uploadDir, outputPath, 
       'database.dump',
       '-C',
       path.dirname(uploads),
+      `--exclude=${path.basename(uploads)}/${CLEAN_PAGES_FOLDER}`,
       `--transform=s,^${path.basename(uploads)},uploads,`,
       path.basename(uploads),
     ]);

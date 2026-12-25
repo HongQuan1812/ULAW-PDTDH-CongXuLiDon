@@ -1,4 +1,5 @@
-/* HỢP ĐỒNG nhóm API đọc chữ trong tệp (OCR, Tesseract tiếng Việt chạy trên máy chủ) cho đoạn trích minh chứng. Tệp chỉ đọc rồi bỏ, không lưu.
+/* HỢP ĐỒNG nhóm API đọc chữ trong tệp (OCR, Tesseract tiếng Việt chạy trên máy chủ) cho đoạn trích minh chứng.
+   Trình duyệt chỉ gửi mã tệp (tệp tạm đã tải lên, hoặc tệp của đơn đang sửa), không gửi lại nội dung tệp. Máy chủ làm sạch mỗi trang một lần rồi giữ tạm ảnh sạch.
    Chỉ dùng cho câu tải tệp có thông tin cần xác minh (needsOcr); câu không có thì như cũ, không đọc.
    - Lúc chọn tệp: đo chất lượng từng trang (ảnh: 1 trang), trang nào dưới ngưỡng (OCR_MIN) thì không nhận tệp, yêu cầu tải lại.
    - Lúc kéo khung: đọc chữ trong khung, điền sẵn cho người nộp.
@@ -14,14 +15,11 @@ const OCR_EXTENSIONS = ['jpg', 'jpeg', 'png', 'pdf'];
 /* ---------- Đường dẫn (phần sau /api) ---------- */
 
 export const OCR_ENDPOINTS = {
-  /** POST multipart (một ảnh JPG / PNG hoặc PDF ở trường UPLOAD_FORM_PARTS.file) → OcrCheckResult */
+  /** POST OcrCheckRequest (tệp tạm là ảnh JPG / PNG hoặc PDF) → OcrCheckResult. Dưới ngưỡng thì máy chủ xóa luôn tệp tạm */
   check: '/ocr',
-  /** POST multipart (tệp ở trường UPLOAD_FORM_PARTS.file, vị trí ở trường OCR_REGION_PART dạng JSON OcrRegionRequest) → OcrRegionResult */
+  /** POST OcrRegionRequest (mã tệp, vị trí khung) → OcrRegionResult */
   region: '/ocr/region',
 } as const;
-
-/** Tên trường multipart chứa vị trí khung (JSON) của POST /ocr/region. */
-export const OCR_REGION_PART = 'region';
 
 /* ---------- Schema ---------- */
 
@@ -51,20 +49,35 @@ export const OcrPageScoresSchema = z.object({
 });
 export type OcrPageScores = z.infer<typeof OcrPageScoresSchema>;
 
+/** POST /ocr: tệp tạm cần đo. */
+export const OcrCheckRequestSchema = z.object({
+  /** mã tệp tạm (POST /uploads) của chính người gọi */
+  uploadId: z.string().min(1),
+});
+export type OcrCheckRequest = z.infer<typeof OcrCheckRequestSchema>;
+
 /** Trả về từ POST /ocr. */
 export const OcrCheckResultSchema = z.object({
   pages: z.array(OcrPageScoresSchema).min(1),
 });
 export type OcrCheckResult = z.infer<typeof OcrCheckResultSchema>;
 
-/** Vị trí khung cần đọc chữ, gửi ở trường OCR_REGION_PART của POST /ocr/region. */
-export const OcrRegionRequestSchema = z.object({
+/** Vị trí khung cần đọc chữ. */
+export const OcrRegionSchema = z.object({
   /** Trang của PDF, đếm từ 1; ảnh: 1 */
   page: z.number().int().min(1).max(10_000),
   box: CiteBoxSchema,
   /** Góc người nộp đã xoay ảnh / trang lúc kéo khung */
   turn: CiteTurnSchema,
 });
+export type OcrRegion = z.infer<typeof OcrRegionSchema>;
+
+/** Tệp chứa khung: tệp tạm của chính người gọi, hoặc tệp của đơn mà người gọi sửa được. */
+export const OcrFileSourceSchema = z.union([z.object({ uploadId: z.string().min(1) }), z.object({ fileId: z.string().min(1) })]);
+export type OcrFileSource = z.infer<typeof OcrFileSourceSchema>;
+
+/** POST /ocr/region: tệp và vị trí khung. */
+export const OcrRegionRequestSchema = OcrRegionSchema.extend({ source: OcrFileSourceSchema });
 export type OcrRegionRequest = z.infer<typeof OcrRegionRequestSchema>;
 
 /** Trả về từ POST /ocr/region (chỉ khung trên ảnh / trang scan; trang chữ thì bôi đen, không gọi). */
@@ -144,7 +157,7 @@ const OCR_ISSUE_TEXT: Record<OcrIssue, string> = {
 
 export const OCR_MESSAGES = {
   401: 'Bạn chưa đăng nhập.',
-  /** Không có tệp, nội dung không phải JPG / PNG / PDF, tệp hỏng, vị trí khung sai (422) */
+  /** Nội dung không phải JPG / PNG / PDF, tệp hỏng, vị trí khung sai (422). Tệp tạm hết hạn: UPLOAD_MESSAGES.gone (422) · tệp của đơn không có, không sửa được: FILE_MESSAGES.notFound (404) */
   422: 'Không đọc được tệp. Hãy dùng ảnh JPG, PNG hoặc tệp PDF khác.',
   /** Máy chủ chưa cài Tesseract / poppler, hoặc đọc quá lâu (503) */
   503: 'Chưa đọc được chữ trong tệp. Thử tải lại sau ít phút.',

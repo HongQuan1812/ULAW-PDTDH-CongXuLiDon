@@ -2,7 +2,8 @@
    Bấm gửi là tải ngay, song song với 10 giây Hoàn tác; hết giờ thì sendWithUploads đợi tải xong rồi gửi nội dung kèm mã tệp tạm.
    Giữ theo từng tệp (đối tượng File) ngoài React: rời trang rồi vẫn tải tiếp, gửi lỗi rồi gửi lại thì tệp đã tải không tải lại.
    Mỗi lần tải tối đa 2 tệp, tệp sau ghi Đang chờ.
-   Gửi lỗi rồi người dùng bỏ tệp (gỡ tệp, Bỏ thay đổi, rời trang) thì máy chủ xóa tệp tạm ngay (useReleaseDroppedUploads), không đợi dọn sau 1 giờ. */
+   Gửi lỗi rồi người dùng bỏ tệp (gỡ tệp, Bỏ thay đổi, rời trang) thì máy chủ xóa tệp tạm ngay (useReleaseDroppedUploads), không đợi tới lúc dọn quá hạn.
+   Tệp tạm hết hạn (10 phút không dùng tới) mà form còn mở: withUploads tự tải lại rồi làm tiếp. */
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { UPLOAD_MESSAGES } from '@ulaw/shared';
 import { ApiError } from '../../api/client';
@@ -154,24 +155,46 @@ function forgetUploads(files: readonly File[]) {
 }
 
 /**
- * Đợi các tệp tải xong rồi gửi nội dung kèm mã tệp tạm (hết 10 giây, hoặc Ngay và luôn). Gửi xong thì thôi giữ tệp;
- * máy chủ báo tệp tạm đã hết hạn thì cũng thôi giữ, lần gửi lại tải lại.
+ * Làm một việc cần tệp đã ở máy chủ: đợi các tệp tải xong rồi làm. Máy chủ báo tệp tạm đã hết hạn thì tải lại rồi làm lại một lần.
+ * @param files  tệp (chưa tải thì tải luôn)
+ * @param task   việc cần làm, nhận mã tệp tạm theo thứ tự files
+ * @returns      giá trị task trả về
+ * @throws       lỗi tải lên (ApiError, câu của máy chủ), lỗi của task
+ */
+export async function withUploads<Result>(files: readonly File[], task: (uploadIds: string[]) => Promise<Result>): Promise<Result> {
+  const uploadIds = await uploadedIdsOf(files);
+  try {
+    return await task(uploadIds);
+  } catch (error) {
+    if (!(error instanceof ApiError && error.message === UPLOAD_MESSAGES.gone)) throw error;
+    // Chỉ bỏ mã đã hết hạn: việc khác cùng tệp có thể vừa tải lại xong
+    forgetUploads(files.filter((file, index) => entries.get(file)?.uploadId === uploadIds[index]));
+    return task(await uploadedIdsOf(files));
+  }
+}
+
+/**
+ * Tải các tệp (đang tải, đã tải thì dùng lại) và đợi xong.
+ * @param files  tệp
+ * @returns      mã tệp tạm theo thứ tự files
+ * @throws       lỗi tải lên
+ */
+function uploadedIdsOf(files: readonly File[]): Promise<string[]> {
+  startUploads(files);
+  return Promise.all(files.map((file) => entries.get(file)!.ready));
+}
+
+/**
+ * Đợi các tệp tải xong rồi gửi nội dung kèm mã tệp tạm (hết 10 giây, hoặc Ngay và luôn). Gửi xong thì thôi giữ tệp.
  * @param files  tệp theo thứ tự gửi (đã startUploads; chưa thì tải luôn)
  * @param send   gửi nội dung, nhận mã tệp tạm theo thứ tự files
  * @returns      giá trị send trả về
  * @throws       lỗi tải lên (ApiError, câu của máy chủ), lỗi của send
  */
 export async function sendWithUploads<Result>(files: readonly File[], send: (uploadIds: string[]) => Promise<Result>): Promise<Result> {
-  startUploads(files);
-  const uploadIds = await Promise.all(files.map((file) => entries.get(file)!.ready));
-  try {
-    const result = await send(uploadIds);
-    forgetUploads(files);
-    return result;
-  } catch (error) {
-    if (error instanceof ApiError && error.message === UPLOAD_MESSAGES.gone) forgetUploads(files);
-    throw error;
-  }
+  const result = await withUploads(files, send);
+  forgetUploads(files);
+  return result;
 }
 
 /**

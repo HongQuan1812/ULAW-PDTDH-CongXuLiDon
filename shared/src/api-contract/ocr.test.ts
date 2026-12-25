@@ -42,10 +42,12 @@ describe('ocrIssue, ocrFileIssue', () => {
 
 describe('OcrRegionRequestSchema', () => {
   it('khung phải nằm trong ảnh, góc xoay chỉ 0 / 90 / 180 / 270', () => {
-    expect(OcrRegionRequestSchema.safeParse({ page: 1, box: [10, 10, 30, 5], turn: 90 }).success).toBe(true);
-    expect(OcrRegionRequestSchema.safeParse({ page: 1, box: [80, 10, 30, 5], turn: 0 }).success).toBe(false);
-    expect(OcrRegionRequestSchema.safeParse({ page: 1, box: [10, 10, 0, 5], turn: 0 }).success).toBe(false);
-    expect(OcrRegionRequestSchema.safeParse({ page: 1, box: [10, 10, 30, 5], turn: 45 }).success).toBe(false);
+    expect(OcrRegionRequestSchema.safeParse({ source: { uploadId: 'tam-1' }, page: 1, box: [10, 10, 30, 5], turn: 90 }).success).toBe(true);
+    expect(OcrRegionRequestSchema.safeParse({ source: { fileId: 'file-1' }, page: 1, box: [10, 10, 30, 5], turn: 0 }).success).toBe(true);
+    expect(OcrRegionRequestSchema.safeParse({ source: {}, page: 1, box: [10, 10, 30, 5], turn: 0 }).success).toBe(false);
+    expect(OcrRegionRequestSchema.safeParse({ source: { uploadId: 'tam-1' }, page: 1, box: [80, 10, 30, 5], turn: 0 }).success).toBe(false);
+    expect(OcrRegionRequestSchema.safeParse({ source: { uploadId: 'tam-1' }, page: 1, box: [10, 10, 0, 5], turn: 0 }).success).toBe(false);
+    expect(OcrRegionRequestSchema.safeParse({ source: { uploadId: 'tam-1' }, page: 1, box: [10, 10, 30, 5], turn: 45 }).success).toBe(false);
   });
 });
 

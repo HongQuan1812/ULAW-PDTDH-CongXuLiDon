@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { CleanPagesService } from './clean-pages.service';
 import { FileStorageService } from './file-storage.service';
 import { FilesController } from './files.controller';
 import { FilesService } from './files.service';
@@ -7,7 +8,7 @@ import { UploadsController } from './uploads.controller';
 
 @Module({
   controllers: [FilesController, UploadsController],
-  providers: [FilesService, FileStorageService, TempUploadsService],
-  exports: [FileStorageService, TempUploadsService],
+  providers: [FilesService, FileStorageService, CleanPagesService, TempUploadsService],
+  exports: [FilesService, FileStorageService, CleanPagesService, TempUploadsService],
 })
 export class FilesModule {}

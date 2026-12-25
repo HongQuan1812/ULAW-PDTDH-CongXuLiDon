@@ -27,7 +27,7 @@ vi.mock('../../api/uploads', () => ({
   removeTempUpload: (uploadId: string) => removed.push(uploadId),
 }));
 
-const { cancelUploads, sendWithUploads, startUploads } = await import('./tempUploads');
+const { cancelUploads, sendWithUploads, startUploads, withUploads } = await import('./tempUploads');
 
 /** Đợi các promise đang chạy xong một lượt. */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -55,22 +55,28 @@ describe('tempUploads', () => {
     expect(send).toHaveBeenCalledTimes(1);
   });
 
-  test('gửi lỗi rồi gửi lại: tệp đã tải không tải lại; máy chủ báo tệp tạm hết hạn thì lần sau tải lại', async () => {
+  test('gửi lỗi rồi gửi lại: tệp đã tải không tải lại', async () => {
     const file = fileOf('a.pdf');
     startUploads([file]);
     requests[0]!.finish('id-1');
     await expect(sendWithUploads([file], () => Promise.reject(new ApiError(0, 'mất mạng')))).rejects.toThrow('mất mạng');
     expect(await sendWithUploads([file], async (uploadIds) => uploadIds)).toEqual(['id-1']);
     expect(requests).toHaveLength(1);
+  });
 
-    const expired = fileOf('b.pdf');
-    startUploads([expired]);
-    requests[1]!.finish('id-2');
-    await expect(sendWithUploads([expired], () => Promise.reject(new ApiError(422, UPLOAD_MESSAGES.gone)))).rejects.toThrow(UPLOAD_MESSAGES.gone);
-    startUploads([expired]);
-    expect(requests).toHaveLength(3);
-    requests[2]!.finish('id-3');
+  test('máy chủ báo tệp tạm hết hạn: tự tải lại rồi làm lại đúng một lần', async () => {
+    const file = fileOf('b.pdf');
+    startUploads([file]);
+    requests[0]!.finish('id-cu');
+    const task = vi.fn(async ([uploadId]: string[]) => {
+      if (uploadId === 'id-cu') throw new ApiError(422, UPLOAD_MESSAGES.gone);
+      return uploadId;
+    });
+    const done = withUploads([file], task);
     await settle();
+    expect(requests).toHaveLength(2);
+    requests[1]!.finish('id-moi');
+    expect(await done).toBe('id-moi');
   });
 
   test('Hoàn tác: hủy tệp đang tải, máy chủ xóa tệp đã tải', async () => {

@@ -4,11 +4,18 @@ import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, extname, isAbsolute, relative, resolve } from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { AppConfig } from '../config/app-config';
+import { CleanPagesService } from './clean-pages.service';
 
 @Injectable()
 export class FileStorageService {
-  /** @param config  cho biết thư mục lưu tệp */
-  constructor(private readonly config: AppConfig) {}
+  /**
+   * @param config      cho biết thư mục lưu tệp
+   * @param cleanPages  ảnh sạch của tệp, xóa cùng tệp
+   */
+  constructor(
+    private readonly config: AppConfig,
+    private readonly cleanPages: CleanPagesService,
+  ) {}
 
   /**
    * Ghép đường dẫn lưu trong database với thư mục tệp, từ chối đường dẫn chui ra ngoài thư mục.
@@ -53,12 +60,13 @@ export class FileStorageService {
   }
 
   /**
-   * Xóa hẳn một tệp khỏi ổ đĩa. Không có tệp thì bỏ qua.
+   * Xóa hẳn một tệp khỏi ổ đĩa, kèm ảnh sạch của tệp. Không có tệp thì bỏ qua.
    * @param storagePath  đường dẫn tương đối lấy từ database
    */
   async remove(storagePath: string): Promise<void> {
     const absolutePath = this.resolveInUploadDir(storagePath);
     if (absolutePath) await rm(absolutePath, { force: true });
+    await this.cleanPages.remove(storagePath);
   }
 
   /**
