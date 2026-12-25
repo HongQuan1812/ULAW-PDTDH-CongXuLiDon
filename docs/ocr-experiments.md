@@ -179,3 +179,58 @@ RAM thêm lúc chạy: khoảng 470–570 MB một ảnh 12 MP, 940 MB khi hai �
 |---|---|---|
 | 50 ảnh văn bằng 2 | 29 | 41, không ảnh nào từ đạt thành không đạt |
 | 12 ảnh mẫu | 8 | 8 (thêm 2, mất 2 ảnh) |
+
+## 25/12/2026 · Đọc chữ trong khung: VietOCR thay Tesseract, có và không tiền xử lí
+
+**Bộ khung**: như lần đo trên (17 bảng điểm: 266 khung tên môn, 106 ô điểm, 87 khung cả dòng, 77 khung bốn dòng). Khung vẫn dựng theo chữ Tesseract tìm thấy.
+
+**VietOCR** 0.3.13, trọng số có sẵn, chạy CPU: bản nhanh `vgg_seq2seq`, bản nặng `vgg_transformer`. VietOCR chỉ đọc được mỗi lần một dòng, nên khung nhiều dòng, nhiều cột phải **tách hàng** trước: tìm các nét chữ, gom thành hàng, cắt mỗi cụm chữ thành một ảnh, đọc từng ảnh rồi ghép lại. Khung chỉ có một cụm chữ thì đưa nguyên khung.
+
+### Hai pipeline so với nhau
+
+Phần làm sạch ảnh giống hệt nhau, từ lúc đọc chữ trở đi thì khác, không chỉ là đổi máy đọc:
+
+| Bước | Tesseract (app đang dùng) | VietOCR (bản thử) |
+|---|---|---|
+| 1. Làm sạch cả trang | xoay theo hướng chụp · xám · đổi cỡ chữ về 32 px · làm sáng nền · xóa kẻ bằng lọc cạnh · khử nhiễu | như bên |
+| 2. Cắt khung từ ảnh sạch | có, thêm viền trắng | có, không thêm viền |
+| 3. **Tách hàng, tách cụm chữ** | không có bước riêng: Tesseract tự tìm dòng | **bước mới**, chạy trước khi đọc |
+| 4. Đọc chữ | cả khung một lần (psm 6) | từng cụm chữ một |
+| 5. Lọc kí tự rác | có | không |
+| 6. Xếp chữ theo hàng | xếp lại sau khi đọc, theo vị trí từng từ | không cần: ghép theo hàng đã tách ở bước 3 |
+| 7. Không ra chữ nào | đọc lại từ ảnh chưa làm sáng nền | không đọc lại |
+
+### Kết quả trên cùng ảnh sạch
+
+Tỉ lệ khung đọc đúng hoàn toàn (%); bốn dòng tính từng dòng:
+
+| Khung | Tesseract (app) | VietOCR bản nhanh | VietOCR bản nặng |
+|---|---|---|---|
+| Tên môn, bỏ dấu (như khi so đoạn trích) | 77,1 | **93,2** | 92,9 |
+| Tên môn, đúng cả dấu (bỏ qua hoa thường, dấu câu, khoảng trắng) | 65,8 | 82,0 | **84,6** |
+| Tên môn, tính từng chữ cái có dấu | 92,8 | 96,4 | 96,6 |
+| Ô điểm | 75,5 | **100** | 99,1 |
+| Cả dòng (tên, số tín chỉ, điểm) | 62,1 | **95,4** | 94,3 |
+| Bốn dòng | 50,3 | 91,9 | 91,9 |
+
+Bản nhanh, một nhân CPU: khung một dòng khoảng 0,05–0,2 giây, khung bốn dòng khoảng 1 giây; bản nặng chậm gấp 2–3 lần. RAM bản nhanh khoảng 900 MB.
+
+### Có cần tiền xử lí không (bản nhanh)
+
+| Ảnh đưa cho VietOCR đọc | Ảnh dùng để tách hàng | Tên môn, bỏ dấu | Tên môn, đúng cả dấu | Ô điểm | Cả dòng | Bốn dòng |
+|---|---|---|---|---|---|---|
+| Ảnh gốc | không tách | 93,6 | 84,2 | 100 | | |
+| Đổi cỡ, làm sáng nền, còn kẻ | không tách | 96,6 | 85,3 | 100 | | |
+| Ảnh sạch | không tách | 96,6 | 83,1 | 100 | | |
+| Ảnh gốc | ảnh gốc | 86,1 | 78,6 | 100 | 66,7 | 57,5 |
+| Ảnh gốc | ảnh sạch | 90,6 | 82,3 | 100 | 94,3 | 89,3 |
+| Ảnh sạch | ảnh sạch | 93,2 | 82,0 | 100 | 95,4 | 91,9 |
+
+### Kết luận
+
+- **Pipeline VietOCR hơn hẳn pipeline Tesseract** trên cùng ảnh sạch, ở mọi loại khung. Khung nhiều dòng, nhiều cột là điểm của cả tách hàng lẫn VietOCR, không riêng máy đọc.
+- **Bản thân VietOCR gần như không cần tiền xử lí**: đọc thẳng ảnh gốc chỉ kém 0–3 điểm.
+- **Bước tách hàng thì cần ảnh sạch**: tách trên ảnh gốc, khung bốn dòng còn 57,5%.
+- Chưa đạt 90%: tên môn đúng cả dấu. Lỗi thường gặp là sai một dấu, nhiều ở ảnh mờ.
+
+**Giới hạn**: bước tách hàng được chỉnh ngay trên bộ khung này và chỉnh theo ảnh sạch, nên các số có tách hàng có thể đẹp hơn thực tế, và số tách trên ảnh gốc có thể thấp hơn mức làm được nếu có cách tách khác. Chưa đo trên bảng điểm mới. Chưa đưa vào app.

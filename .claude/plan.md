@@ -96,6 +96,24 @@ Mỗi bước xong thì báo cậu xem, cậu cho phép mới commit, rồi mớ
 | 9 | Xem, xử lí đơn | dưới ô tệp: mỗi key một dòng gồm chữ người nộp, chữ máy đọc, nhãn Khớp / Lệch / Không đọc được · trình xem tô khung trên tệp · 390 / 360 / desktop | ✓ |
 | 10 | Tài liệu | `docs/business-rules.md`: mục Đoạn trích minh chứng (thay mục đọc chữ trong ảnh), mục Gửi tệp và Tệp đính kèm (chọn tệp là lên vùng tạm, Hoàn tác giữ tệp, hạn 10 phút) · `plan.md` | ✓ |
 
+### Việc tiếp theo: VietOCR đọc chữ trong khung (chưa đưa vào app)
+
+Tesseract đọc khung sai nhiều (tên môn đúng 77%, ô điểm 75%); mốc cần đạt là **90%**. Thử VietOCR trên cùng ảnh sạch thì tên môn 93%, ô điểm 100%, cả dòng 95%, bốn dòng 92% (`docs/ocr-experiments.md`). Code thử, cách chạy lại: `experiments/vietocr/`.
+
+```
+Bây giờ:  ảnh sạch → cắt khung → Tesseract đọc cả khung → lọc kí tự rác → xếp lại chữ theo hàng
+Đề xuất:  ảnh sạch → cắt khung → tách hàng, cụm chữ → VietOCR đọc từng cụm → ghép theo hàng
+```
+
+- Giữ tiền xử lí: VietOCR đọc ảnh gốc vẫn tốt, nhưng tách hàng cần ảnh sạch.
+- Tesseract vẫn đo chất lượng ảnh lúc tải lên (ba số đo, ngưỡng dựa vào nó).
+- Dùng bản nhanh `vgg_seq2seq`. Cần thêm một container Python: khoảng 900 MB RAM, 1 GB ổ đĩa.
+
+| # | Bước | Gồm | |
+|---|---|---|---|
+| 1 | Đo lại trên ảnh mới | khoảng 10 bảng điểm chưa dùng lần nào, vì tách hàng đã chỉnh trên bộ cũ; dưới 90% thì báo trước | |
+| 2 | Đưa vào app | container VietOCR, `api` gọi thay Tesseract khi đọc khung; **chờ duyệt sau bước 1** | |
+
 ## Giai đoạn 3: Container hóa, triển khai (đang làm)
 
 Ứng dụng đã đủ chức năng, kể cả `student-directory` bản thật (đọc database trường).
