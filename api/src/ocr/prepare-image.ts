@@ -1,8 +1,8 @@
 /* Bộ xử lí ảnh trước khi đọc chữ, dùng chung cho đo chất lượng lúc tải lên và đọc chữ trong khung trích:
-   1 xoay theo hướng chụp · 2 đổi sang xám · 3 đo cỡ chữ · 4 đổi cỡ ảnh cho chữ về cỡ chuẩn · 5 OSD đoán hướng, xoay (ở ocr.service; khung trích bỏ bước này)
-   · 6 làm sáng đều nền · 7 xóa đường kẻ bảng · 8 khử nhiễu (median rồi Gaussian nhẹ).
+   1 xoay theo hướng chụp · 2 đổi sang xám · 3 đo cỡ chữ · 4 đổi cỡ ảnh cho chữ về cỡ chuẩn
+   · 5 làm sáng đều nền · 6 xóa đường kẻ bảng · 7 khử nhiễu (median rồi Gaussian nhẹ). Không đoán hướng trang (OSD): ảnh chụp ngang, ngược thì người nộp xoay rồi tải lại.
    Chữ về một cỡ thì độ nhòe nền, độ dài đường kẻ luôn đúng tỉ lệ với chữ: chữ to không bị xóa nét như đường kẻ, chữ li ti được phóng to.
-   Vì vậy làm sáng nền (6) để sau đổi cỡ (4): nhòe 40 px chỉ làm tan chữ cỡ chuẩn, chữ to chưa đổi cỡ bị tính vào nền rồi nhạt đi.
+   Vì vậy làm sáng nền (5) để sau đổi cỡ (4): nhòe 40 px chỉ làm tan chữ cỡ chuẩn, chữ to chưa đổi cỡ bị tính vào nền rồi nhạt đi.
    Đo cỡ chữ (3) cũng làm sáng nền trước, trên bản nháp thu nhỏ, chỉ để thấy vết chữ trên ảnh tối. Lí do đầy đủ: docs/business-rules.md. */
 import type { CiteBox, CiteTurn } from '@ulaw/shared';
 import sharp, { type Sharp } from 'sharp';
@@ -70,7 +70,7 @@ async function grayPixels(image: Sharp): Promise<GrayPixels> {
 }
 
 /**
- * Bước 6, làm sáng đều nền: chia mỗi điểm cho độ sáng nền quanh nó. Sửa thẳng trên mảng điểm ảnh.
+ * Bước 5, làm sáng đều nền: chia mỗi điểm cho độ sáng nền quanh nó. Sửa thẳng trên mảng điểm ảnh.
  * @param gray  điểm ảnh xám
  */
 async function flattenBackground({ pixels, raw }: GrayPixels): Promise<void> {
@@ -110,7 +110,7 @@ async function measureLetterSize(image: Sharp): Promise<number | null> {
 }
 
 /**
- * Bước 1–4 (bước 5 OSD ở ocr.service): xoay theo hướng chụp, nền trong suốt thành trắng, đổi sang xám, đổi cỡ ảnh cho chữ về cỡ chuẩn.
+ * Bước 1–4: xoay theo hướng chụp, nền trong suốt thành trắng, đổi sang xám, đổi cỡ ảnh cho chữ về cỡ chuẩn.
  * Ảnh này chỉ để máy đọc; người dùng vẫn thấy ảnh gốc, khung trích lưu theo % nên không lệch.
  * @param image  ảnh JPG / PNG
  * @returns      ảnh PNG xám; ít chữ quá để đo, hoặc chữ đã gần cỡ chuẩn: giữ cỡ
@@ -131,7 +131,7 @@ export async function normalizeImage(image: Buffer): Promise<Buffer> {
 }
 
 /**
- * Bước 7, xóa đường kẻ ngang, dọc (bảng điểm kẻ ô làm Tesseract bỏ sót chữ trong ô). Sửa thẳng trên mảng điểm ảnh.
+ * Bước 6, xóa đường kẻ ngang, dọc (bảng điểm kẻ ô làm Tesseract bỏ sót chữ trong ô). Sửa thẳng trên mảng điểm ảnh.
  * @param gray  điểm ảnh xám, chữ đã về cỡ chuẩn
  */
 function eraseRules({ pixels, raw: { width, height } }: GrayPixels): void {
@@ -156,8 +156,8 @@ function eraseRules({ pixels, raw: { width, height } }: GrayPixels): void {
 }
 
 /**
- * Bước 6–8: làm sáng đều nền, xóa đường kẻ bảng, khử nhiễu (median rồi Gaussian nhẹ).
- * @param normalized  ảnh đã qua normalizeImage (và đã xoay đứng)
+ * Bước 5–7: làm sáng đều nền, xóa đường kẻ bảng, khử nhiễu (median rồi Gaussian nhẹ).
+ * @param normalized  ảnh đã qua normalizeImage
  * @returns           ảnh PNG xám, cùng cỡ
  * @throws            Error ảnh hỏng
  */
@@ -166,16 +166,6 @@ export async function prepareImage(normalized: Buffer): Promise<Buffer> {
   await flattenBackground(gray);
   eraseRules(gray);
   return sharp(gray.pixels, { raw: gray.raw }).median(MEDIAN_SIZE).blur(NOISE_BLUR).png({ compressionLevel: 1 }).toBuffer();
-}
-
-/**
- * Xoay hẳn ảnh chụp ngang, ngược cho đứng.
- * @param image    ảnh PNG (đã xoay theo hướng chụp)
- * @param degrees  xoay thêm theo chiều kim đồng hồ: 90, 180, 270
- * @returns        ảnh PNG đã đứng
- */
-export function turnImage(image: Buffer, degrees: number): Promise<Buffer> {
-  return sharp(image).autoOrient().rotate(degrees).png({ compressionLevel: 1 }).toBuffer();
 }
 
 /** Vùng cắt tính bằng px. */

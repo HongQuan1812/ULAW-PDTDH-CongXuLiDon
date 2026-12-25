@@ -58,3 +58,35 @@ Histogram: 38 ảnh Tesseract đọc quá 30 giây bị dừng (ở cổng là l
 - Còn 35% ảnh trượt với bản Mới, phần lớn vì chữ nát, không chắc (155 ảnh).
 
 Cách chạy (để chạy lại khi cần): build target `dev` của `api/Dockerfile` (có Tesseract), chép code cũ bằng `git show 621b726:api/src/ocr/prepare-image.ts`, viết script tạm trong `api/` gọi bộ xử lí ảnh + `measurePage` + `ocrIssue`, gắn thư mục ảnh vào container chỉ đọc; 8 ảnh song song (thời gian chỉ để so giữa các bản, máy chủ chạy 2 ảnh song song).
+
+---
+
+## 25/12/2026 · Pipeline mới: có OSD / bỏ OSD
+
+**Bộ ảnh**: như lần 24/12/2026 (546 ảnh).
+
+**Hai bản so**, cùng thứ tự đọc của bản Mới (psm 1 → psm 12 → ảnh chưa làm sáng nền psm 1), cùng ngưỡng 75 / 80 / 80:
+
+| Bản | Bộ xử lí ảnh |
+|---|---|
+| Có OSD (bản Mới, commit `beea183`; số lấy từ lần 24/12/2026) | 8 bước: xoay EXIF · xám · đo cỡ chữ · đổi cỡ · **OSD đoán hướng, xoay** · làm sáng nền · xóa đường kẻ · khử nhiễu |
+| Bỏ OSD | như trên, bỏ bước 5 (OSD); ảnh chụp ngang / ngược đọc nguyên hướng |
+
+**Kết quả** (độ tự tin / từ đúng cấu tạo / độ phủ chữ, trung bình 546 ảnh):
+
+| | Có OSD | Bỏ OSD |
+|---|---|---|
+| Lần đầu | 72,9 / 84,1 / 78,7 | 73,2 / 84,6 / 78,9 |
+| Đạt ngay lần đầu | 230 (42%) | 228 (42%) |
+| Sau cả luồng | 74,5 / 84,7 / 80,6 | 75,0 / 85,4 / 80,8 |
+| **Đạt sau cả luồng** | **357 (65,4%)** | **353 (64,7%)** |
+| Thời gian mỗi ảnh (trung bình) | 8,0 s | 6,6 s |
+
+**Kết luận**
+
+- Bỏ OSD nhanh hơn khoảng 1,4 giây mỗi ảnh (17%), đạt ít hơn 4 ảnh.
+- Điểm trung bình gần như bằng nhau, bỏ OSD nhỉnh hơn chút (có thể OSD thỉnh thoảng đoán sai, xoay hỏng ảnh vốn đã đứng).
+- 4 ảnh hụt có lẽ là ảnh chụp ngang / ngược chỉ OSD xoay lại được; chưa kiểm từng ảnh (lần 24/12/2026 không lưu kết quả từng ảnh).
+- Đã chọn bỏ OSD (25/12/2026): bộ xử lí ảnh còn 7 bước.
+
+Cách chạy: như lần 24/12/2026, script tạm gọi `normalizeImage` → `prepareImage` (bỏ `turnUpright` của `ocr.service`) rồi đọc theo thứ tự trên; 8 ảnh song song.

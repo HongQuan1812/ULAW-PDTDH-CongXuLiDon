@@ -5,7 +5,7 @@ import { OCR_MESSAGES, isPdfTextPage, ocrIssue, type OcrCheckResult, type OcrPag
 import { ApiException } from '../common/api-exception';
 import { measurePage, type PageMeasure } from './measure-page';
 import { pdfPageTexts, renderPdfPage, withPdfFile } from './pdf-pages';
-import { cropRegion, normalizeImage, padRegion, prepareImage, turnImage } from './prepare-image';
+import { cropRegion, normalizeImage, padRegion, prepareImage } from './prepare-image';
 import { runCommand } from './run-command';
 import { parseTesseractTsv, type OcrWord } from './tesseract-tsv';
 
@@ -16,9 +16,6 @@ const PARALLEL_READS = 2;
     trong bảng (cách page bỏ qua) · block: cả ảnh là một khối chữ, hợp với vùng khung nhỏ. */
 const PAGE_MODE = { page: '1', scattered: '12', block: '6' } as const;
 type PageMode = keyof typeof PAGE_MODE;
-
-/** Tesseract đoán hướng trang chắc từ mức này mới xoay ảnh; thấp hơn là đoán bừa. */
-const MIN_TURN_CONFIDENCE = 1;
 
 /** Độ phân giải đổi trang scan thành ảnh để đo: cỡ ảnh chụp điện thoại, đủ rõ mà không chậm. */
 const MEASURE_DPI = 200;
@@ -126,14 +123,14 @@ export class OcrService {
   }
 
   /**
-   * Đo một ảnh: đưa chữ về cỡ chuẩn, xoay đứng, đọc ảnh đã tiền xử lí; chưa đạt thì đọc lại kiểu tìm chữ rời rạc (bảng có ô lẻ),
+   * Đo một ảnh: đưa chữ về cỡ chuẩn, đọc ảnh đã tiền xử lí; chưa đạt thì đọc lại kiểu tìm chữ rời rạc (bảng có ô lẻ),
    * rồi đọc ảnh chưa làm phẳng nền (giấy chụp trên mặt bàn có vân thì làm phẳng nền lại làm nổi vân).
    * @param upload  ảnh JPG / PNG
    * @returns       số đo của lần đạt; không lần nào đạt: số đo lần đầu
    * @throws        như check
    */
   private async measureImage(upload: Buffer): Promise<PageMeasure> {
-    const image = await this.turnUpright(await normalizeImage(upload).catch((error: unknown) => this.cannotOpen(error)));
+    const image = await normalizeImage(upload).catch((error: unknown) => this.cannotOpen(error));
     const prepared = await prepareImage(image).catch((error: unknown) => this.cannotOpen(error));
 
     // Lần 1: ảnh đã tiền xử lí
@@ -147,19 +144,6 @@ export class OcrService {
     // Lần 3: ảnh chưa làm phẳng nền (cùng cỡ); vẫn chưa đạt thì trả số đo lần 1
     const plainMeasure = await this.measureRead(image, prepared, 'page');
     return ocrIssue({ page: 1, kind: 'image', ...plainMeasure }) ? firstMeasure : plainMeasure;
-  }
-
-  /**
-   * Xoay ảnh chụp ngang, ngược cho đứng: đo độ phủ chữ, phân dòng cần trang đứng.
-   * @param image  ảnh xám, chữ đã về cỡ chuẩn (normalizeImage)
-   * @returns      ảnh đã xoay; đã đứng sẵn, không đoán được hướng (ít chữ): ảnh như cũ
-   */
-  private async turnUpright(image: Buffer): Promise<Buffer> {
-    // Ít chữ quá thì Tesseract báo lỗi, coi như đã đứng
-    const guess = (await runCommand('tesseract', ['stdin', 'stdout', '-l', 'osd', '--psm', '0'], image).catch(() => '')).toString();
-    const numberAfter = (label: string) => Number(new RegExp(`${label}: ([\\d.]+)`).exec(guess)?.[1] ?? 0);
-    const degrees = numberAfter('Rotate');
-    return degrees && numberAfter('Orientation confidence') > MIN_TURN_CONFIDENCE ? turnImage(image, degrees) : image;
   }
 
   /**

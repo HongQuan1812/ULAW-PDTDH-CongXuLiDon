@@ -22,7 +22,7 @@ Câu Tải tệp                         Chọn ảnh / PDF ─▶ đo chất l�
 - **Câu không có key thì như cũ** (như `main`): không đo chất lượng, không trích, tải tệp tự do.
 - **Mỗi key đúng một đoạn trích**, ở tệp nào của câu đó cũng được. Thiếu key thì không gửi được đơn.
 - **Đo chất lượng** lúc chọn tệp (chỉ câu có key), phải đạt cả ba: độ tự tin ≥ **75**, từ đúng cấu tạo ≥ **80**, độ phủ chữ ≥ **80** (hạ từ 80 / 85 / 85). Không đạt thì không nhận, yêu cầu tải lại.
-  - Ảnh: bộ xử lí ảnh 8 bước, dùng chung cho đo chất lượng và đọc khung: xoay theo hướng chụp · xám · đo cỡ chữ · đổi cỡ ảnh cho chữ về cỡ chuẩn · OSD đoán hướng (khung trích bỏ) · làm sáng nền · xóa đường kẻ (≥ 3 lần cỡ chữ) · khử nhiễu (median, Gaussian). Bỏ phóng to ×2, ×3; đọc lại kiểu rời rạc, rồi ảnh chưa làm sáng nền. Bỏ phần tách trường dữ liệu (`paper-data.ts`) và khối chữ đọc được dưới ô tệp.
+  - Ảnh: bộ xử lí ảnh 7 bước, dùng chung cho đo chất lượng và đọc khung: xoay theo hướng chụp · xám · đo cỡ chữ · đổi cỡ ảnh cho chữ về cỡ chuẩn · làm sáng nền · xóa đường kẻ (≥ 3 lần cỡ chữ) · khử nhiễu (median, Gaussian). Bỏ phóng to ×2, ×3, bỏ đoán hướng trang (OSD); đọc lại kiểu rời rạc, rồi ảnh chưa làm sáng nền. Bỏ phần tách trường dữ liệu (`paper-data.ts`) và khối chữ đọc được dưới ô tệp.
   - PDF: máy chủ **phân loại từng trang** (poppler `pdftotext`): trang có lớp chữ là **trang chữ**, đạt sẵn; trang không có chữ là **trang scan**, đổi thành ảnh (`pdftoppm`) rồi đo như ảnh. Trang scan nào không đạt thì không nhận, báo số trang.
 - **Cách trích theo chỗ có chữ hay không** (không theo đuôi tệp):
 
@@ -49,7 +49,7 @@ Mỗi bước xong thì báo cậu xem, cậu cho phép mới commit, rồi mớ
 | # | Bước | Gồm | |
 |---|---|---|---|
 | 1 | Luật dùng chung | `shared`: câu Tải tệp thêm `checks` (key, kiểu) · `FileRef` thêm `cites` (key, trang, khung, xoay, chữ máy đọc, chữ người nộp) · so khớp theo kiểu (`business-rules/forms--cite-match.ts`) · kiểm đủ key lúc gửi · hợp đồng OCR: ngưỡng 75 / 80 / 80, bỏ tách trường, thêm đọc vùng khung, đo PDF · test | ✓ |
-| 2 | Máy chủ | bỏ `paper-data.ts` · đo PDF theo trang (phân loại chữ / scan) · `POST /ocr/region` đọc chữ trong khung (ảnh, trang scan) · gửi / sửa đơn: lấy lại bản 1 từ tệp thật (khung: OCR; bôi đen: kiểm đoạn chữ có trong trang PDF / tệp Word) · `api/Dockerfile` thêm `poppler-utils` · bộ xử lí ảnh 8 bước · test | ✓ |
+| 2 | Máy chủ | bỏ `paper-data.ts` · đo PDF theo trang (phân loại chữ / scan) · `POST /ocr/region` đọc chữ trong khung (ảnh, trang scan) · gửi / sửa đơn: lấy lại bản 1 từ tệp thật (khung: OCR; bôi đen: kiểm đoạn chữ có trong trang PDF / tệp Word) · `api/Dockerfile` thêm `poppler-utils` · bộ xử lí ảnh 7 bước · test | ✓ |
 | 3 | Trình soạn loại đơn | câu Tải tệp: khối **Thông tin cần xác minh** (thêm, sửa tên, chọn kiểu, xoá, đổi thứ tự) | ✓ |
 | 4 | Nộp đơn, sửa đơn | ô tệp: đo ảnh và PDF lúc chọn (câu có key) · trình xem tệp: chế độ trích (ảnh, trang scan: kéo khung; trang chữ PDF, Word: bôi đen; chọn key, chữ máy điền sẵn, sửa; to nhỏ theo nút − 100% +) · danh sách key dưới ô tệp (✔ đã trích / ✗ chưa trích, bấm mở đúng chỗ) · thiếu key thì báo lỗi lúc gửi · 390 / 360 / desktop | |
 | 5 | Xem, xử lí đơn | dưới ô tệp: mỗi key một dòng gồm chữ người nộp, chữ máy đọc, nhãn Khớp / Lệch / Chưa so · trình xem tô khung trên tệp · 390 / 360 / desktop | |
