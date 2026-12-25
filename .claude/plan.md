@@ -2,7 +2,7 @@
 
 Các giai đoạn, việc đã xong (✓) đã bỏ khỏi đây; chi tiết xem git log và code.
 
-## Đoạn trích minh chứng (đang làm, nhánh `doan-trich-minh-chung`)
+## Đoạn trích minh chứng (đã làm đủ 10 bước, nhánh `doan-trich-minh-chung`)
 
 Thay cho cách cũ "AI đọc hết ảnh rồi ép về bảng" (nhánh `doc-chu-trong-anh`: giấy tờ không có cấu trúc, tách trường chỉ đúng 43%).
 Cách mới: người soạn loại đơn nói trước **cần xác minh thông tin nào**; người nộp tự chỉ chỗ thông tin đó trên tệp (đoạn trích, như QLCV); máy đọc lại đúng chỗ đó để so.
@@ -94,7 +94,7 @@ Mỗi bước xong thì báo cậu xem, cậu cho phép mới commit, rồi mớ
 | 7 | Vùng tạm ở máy chủ | hạn 10 phút tính từ lần dùng cuối, dọn mỗi phút · ảnh sạch đi theo bản gốc (kể cả khi xóa tài khoản) · đo chất lượng, đọc khung theo mã tệp thay vì gửi tệp · lưu đơn đọc từ ảnh sạch rồi xóa · sửa đơn: tạo ảnh sạch từ tệp của đơn · hợp đồng API ở `shared` · test · giao diện mới đổi chỗ gọi hai API này (gửi mã tệp, hết hạn thì tự gửi lại) | ✓ |
 | 8 | Tải tệp ở giao diện | tải lên ngay lúc chọn (nộp, sửa đơn, mẫu ở trình soạn) · Hoàn tác không xóa tệp tạm · hết hạn thì tự gửi lại · gỡ tệp lúc đang tải thì hủy · test, thử trên app thật: ảnh, PDF chữ, PDF scan, Word · 390 / 360 / desktop | ✓ |
 | 9 | Xem, xử lí đơn | dưới ô tệp: mỗi key một dòng gồm chữ người nộp, chữ máy đọc, nhãn Khớp / Lệch / Không đọc được · trình xem tô khung trên tệp · 390 / 360 / desktop | ✓ |
-| 10 | Tài liệu | `docs/business-rules.md`: mục Đoạn trích minh chứng (thay mục đọc chữ trong ảnh), mục Gửi tệp và Tệp đính kèm (chọn tệp là lên vùng tạm, Hoàn tác giữ tệp, hạn 10 phút) · `plan.md` | |
+| 10 | Tài liệu | `docs/business-rules.md`: mục Đoạn trích minh chứng (thay mục đọc chữ trong ảnh), mục Gửi tệp và Tệp đính kèm (chọn tệp là lên vùng tạm, Hoàn tác giữ tệp, hạn 10 phút) · `plan.md` | ✓ |
 
 ## Giai đoạn 3: Container hóa, triển khai (đang làm)
 

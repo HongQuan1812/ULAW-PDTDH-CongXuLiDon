@@ -268,7 +268,7 @@ nop Đã nộp ──Tiếp nhận──▶ xet Đang xét ──▶ duyet Đã 
   cũ nhất ở trên, chấm màu theo trạng thái sau việc đó (sửa đơn, chuyển giao không đổi trạng thái thì chấm xám).
 - **Mã đơn** `<TIỀN TỐ>-<NĂM>-<PHIÊN BẢN>-<STT>`, vd `XMR-2026-001-00001` (`shared/src/business-rules/forms--codes.ts`).
   Số thứ tự tăng theo từng tiền tố và từng năm, đếm tiếp qua các phiên bản. Máy chủ sinh mã trong transaction.
-- **Nộp đơn lưu câu trả lời và mọi tệp trong một lần** (tệp đã tải lên chỗ tạm từ lúc bấm gửi, mục Lưu tất cả hoặc không lưu gì). Máy chủ kiểm tra hết; sai một chỗ thì không lưu gì.
+- **Nộp đơn lưu câu trả lời và mọi tệp trong một lần** (tệp đã tải lên chỗ tạm từ lúc chọn, mục Gửi tệp). Máy chủ kiểm tra hết; sai một chỗ thì không lưu gì.
   Đơn lưu kèm **bản chụp cấu trúc loại đơn lúc nộp**, nên sửa loại đơn sau này không làm hỏng đơn cũ.
 
 ### Câu thông báo trên trang chi tiết đơn
@@ -335,7 +335,7 @@ Luật tính hạn: `shared/src/business-rules/forms--deadlines.ts` (hàm thuầ
   - Mọi thời điểm trong database lưu theo giờ chuẩn UTC (phiên kết nối đặt múi giờ UTC, `api/src/common/database-adapter.ts`); API và giao diện dùng giờ Việt Nam.
 - Mỗi phần có công tắc **Nội dung chính**: chỉ các phần này hiện ở xem nhanh (dòng xổ ra trong các bảng đơn).
 - **Các loại câu hỏi** (`shared/src/aux-schema/form-types--question-types.ts`): trả lời ngắn, đoạn văn, số, ngày, chọn một, chọn nhiều,
-  danh sách thả xuống, tải tệp (đuôi tệp và dung lượng tối đa), bảng nhiều dòng (các cột kiểu chữ / số / ngày / chọn, cột số có thể tính tổng, cột ngày xuất file dạng dd/mm/yyyy), khối thông báo.
+  danh sách thả xuống, tải tệp (đuôi tệp, dung lượng tối đa, có thể kèm thông tin cần xác minh: mục Đoạn trích minh chứng), bảng nhiều dòng (các cột kiểu chữ / số / ngày / chọn, cột số có thể tính tổng, cột ngày xuất file dạng dd/mm/yyyy), khối thông báo.
   Câu trả lời ngắn, đoạn văn, số và cột chữ, cột số của bảng có **chữ gợi ý** (chữ mờ trong ô, vd "VD: 2026 - 2027"): ví dụ để ở đây, không để ở mô tả, nên đơn đã nộp không còn dòng ví dụ thừa.
   Câu trả lời lưu theo **id câu hỏi**; kiểm tra câu trả lời ở `shared/src/validators/forms--answers.ts`.
 - **Số lượng tối đa của lựa chọn** (`shared/src/business-rules/forms--option-limits.ts`): câu chọn một, chọn nhiều, danh sách thả xuống và cột chọn của bảng
@@ -368,42 +368,103 @@ Như Quản lí công việc. Nói về **cách người dùng thao tác**: bấ
 
 ```
 Form nộp đơn
-  chọn tệp ở câu Tệp        chỉ ghi trong form, chưa tải lên
+  chọn tệp ở câu Tệp        tệp lên chỗ tạm ngay, chưa phải là đã lưu
   sửa tiếp câu trả lời…     vẫn chưa lưu gì
-  [Nộp đơn]                 lúc này mới lưu: tệp, rồi đơn
-  [Hủy] / Hoàn tác          không lưu gì, kể cả tệp
+  [Nộp đơn]                 chờ 10 giây rồi mới lưu: đơn và tệp cùng một lần
+  Hoàn tác                  không lưu gì; form giữ nguyên, tệp vẫn ở chỗ tạm để gửi lại
 ```
 
 - Áp dụng cho mọi thứ **đi kèm một form**: tệp của đơn (nộp, sửa đơn), mẫu Word / Excel ở trình soạn loại đơn. Không được để thứ đi kèm lưu hẳn trước, rồi form chính mới lưu theo sau.
-- **Không phải quy định về code**: không bắt buộc một API lưu hết tất cả. Bên trong vẫn gửi từng thứ bằng API riêng của nó (tệp lên chỗ tạm trước, form chính sau cùng, chỉ trỏ tới mã tệp tạm), để mạng yếu thì thử lại được từng phần.
-  Tệp tạm chưa gắn vào đâu thì không phải là đã lưu: Hoàn tác, hoặc gửi lỗi rồi người dùng bỏ tệp, thì máy chủ xóa ngay; bỏ quên thì quá 10 phút không dùng tới tự xóa.
+- **Không phải quy định về code**: không bắt buộc một API lưu hết tất cả. Bên trong vẫn gửi từng thứ bằng API riêng của nó (tệp lên chỗ tạm trước, từ lúc chọn; form chính sau cùng, chỉ trỏ tới mã tệp tạm), để mạng yếu thì thử lại được từng phần.
+  Tệp tạm chưa gắn vào đâu thì không phải là đã lưu: người dùng bỏ tệp thì máy chủ xóa ngay; bỏ quên thì quá 10 phút không dùng tới tự xóa (mục Gửi tệp).
 - **Lỗi lúc gửi** (mất mạng, máy chủ từ chối…), áp dụng **mọi form**: báo lỗi, hộp hiện lại đúng như lúc bấm lưu, đầu hộp ghi lí do (chữ đỏ), kể cả khi đã sang trang khác.
   Thứ nào đã lưu (vd tệp đã tải lên) thì bấm lưu lại không lưu lần nữa, không tạo trùng. Đóng hộp là bỏ.
 
 ## Tệp đính kèm
 
-- Tệp lưu ở ổ đĩa máy chủ. Bấm Nộp đơn / Lưu thay đổi là tệp mới tải lên chỗ tạm ngay (tối đa 2 tệp cùng lúc, dòng tệp ghi Đang chờ / Đang tải lên 45%), song song với 10 giây Hoàn tác; hết giờ chỉ gửi câu trả lời kèm mã tệp tạm, máy chủ gắn tệp tạm vào đơn, không chép tệp.
-  Hoàn tác thì máy chủ xóa ngay tệp đã tải; gửi lỗi rồi gửi lại thì tệp đã tải không tải lại.
-  Gửi lỗi rồi người dùng bỏ tệp thì máy chủ xóa ngay tệp tạm đó: gỡ tệp; sửa đơn thì cả Bỏ thay đổi, rời trang (rời trang là mất phần đang sửa).
-  Đơn mới rời trang thì giữ, vì nháp còn tệp, quay lại bằng nút Back vẫn gửi tiếp được. Tệp tạm quá 10 phút không dùng tới (giờ máy chủ, tính từ lần tải lên, đo, đọc khung, gửi form gần nhất) thì máy chủ tự xóa; form còn mở thì trình duyệt tự tải lại.
-- **Đo chất lượng tệp lúc vừa chọn** (Tesseract, poppler trên máy chủ, `shared/src/api-contract/ocr.ts`): ảnh đo một trang; PDF đo từng trang, trang có lớp chữ (`pdftotext` ra từ 10 chữ, số) là trang chữ, đạt sẵn, trang scan đổi thành ảnh (200 DPI) rồi đo như ảnh.
-  Phải đạt cả ba mới nhận, không thì yêu cầu tải lại: **độ tự tin** của Tesseract từ 75%, **từ đúng cấu tạo** (phần từ là âm tiết tiếng Việt hoặc trông như từ tiếng Anh; không xét nghĩa) từ 80%, **độ phủ chữ** (phần nét chữ trên ảnh đã đọc ra) từ 80%.
-  Không số đo nào biết được chữ số đọc sai (ngày, điểm, MSSV).
-  **Bộ xử lí ảnh** (`api/src/ocr/prepare-image.ts`), dùng chung cho đo chất lượng và đọc chữ trong khung trích, 7 bước:
-  1 xoay theo hướng chụp (khung trích: xoay thêm theo góc người nộp đã xoay) · 2 đổi sang xám ·
-  3 đo cỡ chữ (các vết mực cỡ chữ cái, lấy vết ở giữa) · 4 phóng to / thu nhỏ cả ảnh cho chữ về cỡ chuẩn (vết chữ cái cao 32 px, cạnh dài ảnh tối đa 4000 px) ·
-  5 làm sáng đều nền (ảnh tối, bóng đổ) · 6 xóa đường kẻ bảng (vệt thẳng dài từ 3 lần cỡ chữ chuẩn, nét chữ không dài tới) · 7 khử nhiễu (median 3×3 khử muối tiêu, rồi Gaussian nhẹ).
-  Không đoán hướng trang (OSD): ảnh chụp ngang, ngược thường không đạt, người nộp xoay rồi tải lại. Bỏ OSD nhanh hơn khoảng 17%, chỉ ít hơn 4 / 546 ảnh đạt (`docs/ocr-experiments.md`).
-  Chữ về một cỡ nên chữ to (chụp sát thẻ, khung trích) không bị xóa nét như đường kẻ, chữ li ti được phóng to.
-  Vì sao thứ tự như vậy:
-  - Làm sáng nền (5) sau đổi cỡ (4): làm sáng nền là làm nhòe ảnh (40 px) cho chữ tan hết, còn lại độ sáng nền, rồi chia ảnh cho nền. Chữ đã về 32 px thì nhòe 40 px luôn làm chữ tan; chữ to chưa đổi cỡ (vd 150 px) không tan, bị tính vào nền, chia xong nét chữ nhạt đi.
-  - Đo cỡ chữ (3) vẫn làm sáng nền trước, nhưng trên bản nháp thu nhỏ (≤ 2000 px), chỉ để thấy vết chữ trên ảnh tối; đo xong bỏ bản nháp.
-  - Xóa đường kẻ (6) sau làm sáng nền (5): tìm vệt mực theo một ngưỡng độ tối, nền phải sáng đều thì ngưỡng mới đúng cả chỗ sáng lẫn chỗ tối.
-  Đọc ảnh đã xử lí; chưa đạt thì đọc lại kiểu tìm chữ rời rạc (bảng có ô lẻ), rồi đọc ảnh chưa làm sáng nền (giấy trên bàn có vân). Lần nào đạt thì nhận luôn.
-  Khung trích: cắt vùng, qua bộ xử lí, thêm viền trắng rồi đọc. Ảnh đã xử lí chỉ để máy đọc; tệp gửi kèm đơn, ảnh người dùng thấy vẫn là ảnh gốc.
-  Hiện chỉ máy chủ đo; giao diện nộp đơn chưa gọi (bước 4 của kế hoạch Đoạn trích minh chứng).
+- Tệp lưu ở ổ đĩa máy chủ.
 - Xem được tệp: người nộp đơn có tệp đó, hoặc cán bộ có quyền `viewAll`. Không có tệp hoặc không được xem đều trả 404.
 - Xem trước: ảnh (JPG, PNG), PDF, Word (.docx), Excel (.xlsx, hiện chữ từng sheet, tối đa 500 dòng × 40 cột); tệp khác (vd .doc, .xls cũ) thì tải về (`shared/src/validators/files.ts`).
+
+### Gửi tệp
+
+Một cách làm cho **mọi tệp đi kèm form**: tệp của đơn (nộp, sửa đơn), mẫu Word / Excel ở trình soạn loại đơn (`shared/src/api-contract/uploads.ts`, `web/src/features/uploads/tempUploads.ts`).
+
+```
+Chọn tệp            tải lên chỗ tạm ngay (câu có thông tin cần xác minh: đo chất lượng, không đạt thì xóa, báo tải lại)
+[Nộp đơn] / [Lưu]   chờ 10 giây, không gửi lại tệp
+  Hoàn tác          giữ nguyên tệp tạm, đoạn trích; bấm gửi lại thì không phải tải lại
+  hết 10 giây       đợi tệp tải xong, gửi nội dung kèm mã tệp tạm; máy chủ gắn tệp tạm vào đơn, không chép tệp
+```
+
+- Tải tối đa 2 tệp cùng lúc; dòng tệp ghi Đang chờ / Đang tải lên 45%. Gửi lỗi rồi gửi lại thì tệp đã tải không tải lại.
+- **Người dùng bỏ tệp** thì hủy lần tải đang chạy, máy chủ xóa ngay tệp tạm: gỡ tệp (kể cả lúc đang tải, đang kiểm tra chữ), Bỏ thay đổi, rời trang sửa đơn (rời là mất phần đang sửa).
+  Đang chờ 10 giây hoặc đang gửi thì chưa xóa, vì lần gửi đó còn dùng tệp.
+- **Rời trang nộp đơn mới, rời trình soạn loại đơn** thì giữ tệp tạm, vì nháp còn tệp, quay lại vẫn gửi tiếp được.
+- **Hạn 10 phút**: tệp tạm không ai dùng tới thì máy chủ tự xóa (kiểm mỗi phút). Tính theo giờ máy chủ, từ lần dùng gần nhất: tải lên, đo chất lượng, đọc chữ trong khung, gửi form.
+  Hết hạn mà form còn mở thì lần dùng kế tiếp trình duyệt tự tải lại tệp nó đang giữ rồi làm tiếp, người dùng không phải chọn lại. Tải lại trang, đóng thẻ thì mất phần đang soạn.
+- Tệp tạm chỉ người tải lên dùng được.
+
+## Đoạn trích minh chứng
+
+Người soạn loại đơn nói trước **cần xác minh thông tin nào**; người nộp chỉ chỗ có thông tin đó trên tệp; máy đọc đúng chỗ đó để so với chữ người nộp ghi.
+
+- **Thông tin cần xác minh** thuộc câu Tải tệp (khai báo ở trình soạn loại đơn): tên (bắt buộc, không trùng nhau trong một câu) và **kiểu** Chữ / Số / Ngày. Câu không có thông tin nào thì tải tệp tự do: không đo chất lượng, không trích.
+- **Mỗi thông tin đúng một đoạn trích**, ở tệp nào của câu đó cũng được. Đã có tệp mà thiếu đoạn trích, hoặc đoạn trích chưa ghi chữ, thì không gửi được đơn. Câu không bắt buộc mà không có tệp thì không cần trích.
+- **Cách trích** tùy chỗ đó có sẵn chữ hay không, không theo đuôi tệp:
+
+  | Chỗ trích | Cách trích | Chữ máy đọc |
+  |---|---|---|
+  | Trang chữ của PDF, Word `.docx` | bôi đen chữ | chính đoạn bôi đen, nếu đoạn đó có thật ở trang đó (PDF) / trong tệp (Word) |
+  | Ảnh JPG, PNG, trang scan của PDF | kéo khung (xoay ảnh trước nếu chữ nằm ngang, ngược) | Tesseract đọc trong khung |
+
+  Trang PDF có từ 10 chữ, số trong lớp chữ trở lên là trang chữ, ít hơn là trang scan. Tệp khác (vd Word `.doc` cũ) tải lên được nhưng không trích được.
+- **Chữ người nộp ghi** được điền sẵn bằng chữ máy đọc, sửa được. Ô chữ máy đọc màu xám, có khóa, không sửa được.
+- **Lúc gửi, sửa đơn, máy chủ tự lấy lại chữ máy đọc** từ tệp thật, không tin chữ trình duyệt gửi lên. Sửa đơn mà đoạn trích trên tệp đã lưu không đổi chỗ thì giữ chữ máy cũ. Máy đọc lỗi thì để trống, không chặn gửi đơn.
+- **So khớp** (`shared/src/business-rules/forms--cite-match.ts`): chuẩn hóa cả hai bản rồi so bằng nhau.
+  - Chữ: bỏ dấu (cả `đ` → `d`), chữ thường, bỏ kí tự không phải chữ, số, gộp khoảng trắng.
+  - Số: chỉ giữ chữ số. Riêng bản máy đọc đổi trước các chữ hay đọc nhầm (O → 0, l → 1, S → 5…) trong cụm đã có chữ số.
+  - Ngày: đọc ngày, tháng, năm với mọi dấu ngăn, kể cả "ngày … tháng … năm …"; không ra ngày thì so như Số.
+- **Kết quả** chỉ để người xử lí đơn xem, không chặn gửi đơn: **Khớp** · **Lệch** · **Không đọc được** (máy không đọc ra chữ nào; chỉ hiện chữ người nộp ghi).
+- **Lúc xem đơn**: dưới ô tệp, mỗi thông tin có nhãn, chữ người nộp ghi, chữ máy đọc và nút Xem. Bấm Xem thì trình xem mở đúng tệp, cuộn tới chỗ đã trích và tô đậm; chọn thông tin khác ở bảng trong trình xem thì nhảy sang chỗ đó, kể cả ở tệp khác.
+  Người nộp lúc còn sửa được đơn thì thấy danh sách để trích thay cho kết quả này.
+
+### Đo chất lượng tệp
+
+Lúc vừa chọn ảnh, PDF ở câu có thông tin cần xác minh (`shared/src/api-contract/ocr.ts`; Tesseract, poppler trên máy chủ). Word có sẵn chữ nên không đo.
+
+- Ảnh đo một trang. PDF đo từng trang: trang chữ đạt sẵn, trang scan đổi thành ảnh (300 DPI) rồi đo như ảnh; gặp trang không đạt thì dừng, báo số trang.
+- Mọi trang phải đạt cả ba mới nhận tệp, không thì xóa tệp tạm, yêu cầu tải lại:
+  - **độ tự tin** của Tesseract từ 75%;
+  - **từ đúng cấu tạo** (phần từ là âm tiết tiếng Việt hoặc trông như từ tiếng Anh; không xét nghĩa) từ 80%;
+  - **độ phủ chữ** (phần nét chữ trên ảnh đã đọc ra) từ 80%.
+- Không số đo nào biết được chữ số đọc sai (ngày, điểm, MSSV). Máy hay sót dấu chấm của điểm (`8.4` → `84`).
+- Chưa đạt thì đọc lại kiểu tìm chữ rời rạc (bảng có ô lẻ), rồi đọc ảnh chưa làm sáng nền (giấy trên bàn có vân). Lần nào đạt thì nhận luôn.
+
+### Ảnh sạch, đọc chữ trong khung
+
+- **Ảnh sạch** là ảnh cả trang đã qua bộ xử lí ảnh, chỉ để máy đọc; tệp gửi kèm đơn, ảnh người dùng thấy vẫn là ảnh gốc.
+  Mỗi trang chỉ làm một lần rồi giữ tạm theo tệp gốc (`UPLOAD_DIR/clean-pages`), đo chất lượng và đọc khung cùng dùng. Lưu đơn xong, tệp gốc bị xóa, hoặc quá 10 phút không dùng tới thì xóa. Mất thì làm lại từ tệp gốc, vd lúc sửa đơn đã nộp. Bản sao lưu bỏ qua ảnh sạch.
+- **Đọc khung**: cắt khung từ ảnh sạch, xoay theo góc người nộp đã xoay, thêm viền trắng rồi đọc; không ra chữ nào thì đọc lại từ ảnh chưa làm sáng nền. Làm sạch cả trang rồi mới cắt, vì khung nhỏ không đủ chữ, đủ kẻ để nhận ra bảng.
+- **Sau khi đọc** (cả đo chất lượng lẫn đọc khung): bỏ kí tự rác do nét kẻ, vết bẩn (`|`, `~`, `—`, phụ âm thường đứng lẻ). Đọc khung thì còn xếp lại chữ theo hàng trên ảnh, mỗi hàng một dòng.
+
+**Bộ xử lí ảnh** (`api/src/ocr/prepare-image.ts`), 7 bước:
+
+1. Xoay theo hướng chụp.
+2. Đổi sang xám.
+3. Đo cỡ chữ (các vết mực cỡ chữ cái, lấy vết ở giữa).
+4. Phóng to / thu nhỏ cả ảnh cho chữ về cỡ chuẩn (vết chữ cái cao 32 px, cạnh dài ảnh tối đa 4000 px).
+5. Làm sáng đều nền (ảnh tối, bóng đổ).
+6. Xóa đường kẻ bảng (`api/src/ocr/erase-rules/`): lọc cạnh để tìm vệt thẳng dài, ghép thành thanh kẻ, chỉ xóa đoạn là cạnh của một ô bảng. Nét chữ thẳng, gạch chân không nằm giữa hai đường kẻ vuông góc nên còn nguyên. Chạy ở luồng riêng để không làm đứng máy chủ.
+7. Khử nhiễu (median 3×3 khử muối tiêu, rồi Gaussian nhẹ).
+
+Không đoán hướng trang (OSD): ảnh chụp ngang, ngược thường không đạt, người nộp xoay rồi tải lại. Bỏ OSD nhanh hơn khoảng 17%, chỉ ít hơn 4 / 546 ảnh đạt (`docs/ocr-experiments.md`).
+
+Vì sao thứ tự như vậy:
+- Đổi cỡ (4) đưa chữ về một cỡ, nên độ nhòe nền, độ dài đường kẻ luôn đúng tỉ lệ với chữ, chữ li ti được phóng to.
+- Làm sáng nền (5) sau đổi cỡ (4): làm sáng nền là làm nhòe ảnh (40 px) cho chữ tan hết, còn lại độ sáng nền, rồi chia ảnh cho nền. Chữ đã về 32 px thì nhòe 40 px luôn làm chữ tan; chữ to chưa đổi cỡ (vd 150 px) không tan, bị tính vào nền, chia xong nét chữ nhạt đi.
+- Đo cỡ chữ (3) vẫn làm sáng nền trước, nhưng trên bản nháp thu nhỏ (≤ 2000 px), chỉ để thấy vết chữ trên ảnh tối; đo xong bỏ bản nháp.
+- Xóa đường kẻ (6) sau làm sáng nền (5): nền sáng đều thì mới tách được mực với giấy ở cả chỗ sáng lẫn chỗ tối.
 
 ## Xuất file theo mẫu
 
@@ -411,8 +472,8 @@ Mỗi loại đơn có hai nhóm mẫu, lưu ở máy chủ theo loại đơn, d
 - **Mẫu xuất đơn** (Word `.docx`): điền dữ liệu của một lá đơn.
 - **Mẫu xuất danh sách đơn** (Excel `.xlsx`): điền các lá đơn của loại đơn theo phiên bản và ngày nộp, mỗi đơn một hàng.
 
-Thêm, đổi tên, xóa mẫu ở trình soạn loại đơn chỉ là thay đổi chưa lưu. Bấm Lưu thì file mẫu mới tải lên chỗ tạm ngay như tệp của đơn (dòng mẫu ghi Đang chờ / Đang tải lên 45%), song song với 10 giây Hoàn tác; hết giờ gửi mọi thay đổi kèm mã tệp tạm trong một lần, máy chủ chép nội dung file vào mẫu rồi xóa tệp tạm. File mẫu tối đa 20 MB.
-Hoàn tác, gửi lỗi rồi gỡ mẫu mới hoặc Bỏ thay đổi thì máy chủ xóa ngay tệp tạm. Rời trình soạn thì giữ, vì thay đổi chưa lưu còn giữ file.
+Thêm, đổi tên, xóa mẫu ở trình soạn loại đơn chỉ là thay đổi chưa lưu. Chọn file mẫu thì file tải lên chỗ tạm ngay như tệp của đơn (mục Gửi tệp). Bấm Lưu, hết 10 giây Hoàn tác thì gửi mọi thay đổi kèm mã tệp tạm trong một lần, máy chủ chép nội dung file vào mẫu rồi xóa tệp tạm. File mẫu tối đa 20 MB.
+Hoàn tác thì giữ file; gỡ mẫu mới hoặc Bỏ thay đổi thì máy chủ xóa ngay tệp tạm. Rời trình soạn thì giữ, vì thay đổi chưa lưu còn giữ file.
 
 ### Mẫu xuất đơn (Word)
 
