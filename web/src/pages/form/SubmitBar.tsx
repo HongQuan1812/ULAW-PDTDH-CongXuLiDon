@@ -4,7 +4,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { ANSWER_MESSAGES, OCR_MESSAGES, type AnswersValidation } from '@ulaw/shared';
 import type { ToastTone } from '../../components/Toast';
 import { focusFirstError } from '../../features/form-renderer/FormSections';
-import { isReadingImages } from '../../features/form-renderer/imageReading';
+import { isCheckingFiles } from '../../features/form-renderer/fileChecking';
 import styles from './FormPage.module.css';
 
 /** Câu cam đoan ở cuối lá đơn. */
@@ -44,8 +44,8 @@ export function checkBeforeSending(
   commitment: CommitmentState,
   toast: (message: string, tone?: ToastTone) => void,
 ): boolean {
-  // Ảnh đang đọc chữ chưa nằm trong câu trả lời: gửi lúc này là mất ảnh đó
-  if (isReadingImages()) {
+  // Tệp đang đo chất lượng chưa nằm trong câu trả lời: gửi lúc này là mất tệp đó
+  if (isCheckingFiles()) {
     toast(OCR_MESSAGES.stillReading, 'error');
     return false;
   }

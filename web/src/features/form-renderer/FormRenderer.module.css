@@ -100,13 +100,20 @@
 .fileName:hover{color:var(--accent);text-decoration:underline}
 .fileName:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:4px}
 .fileSize{font-size:12.5px;color:var(--muted);white-space:nowrap}
-/* chữ đọc được trong ảnh */
-.imageText{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:12px 14px;border-radius:var(--r);background:var(--surface-2);font-size:13px;overflow-wrap:anywhere}
-.imageText pre{margin:0;max-height:260px;overflow:auto;font:inherit;line-height:1.6;white-space:pre-wrap;color:var(--muted)}
-.imageText dl{margin:0;display:grid;gap:4px}
-.imageText dl div{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:10px}
-.imageText dt{color:var(--muted)}
-.imageText dd{margin:0}
+/* thông tin cần xác minh dưới danh sách tệp (CiteChecklist): mỗi thông tin một dòng, đã trích ✔ xanh / chưa trích ✗ đỏ, nút Trích / Sửa */
+.citeList{list-style:none;margin:0;padding:10px 12px;display:grid;grid-template-columns:minmax(0,1fr);gap:6px;border-radius:var(--r);background:var(--surface-2)}
+.citeListTitle{font-size:13px;font-weight:600;color:var(--muted)}
+.citeRow{display:flex;align-items:center;gap:10px;min-height:36px}
+.citeMark{flex:none;width:20px;text-align:center;font-weight:700}
+.citeDone{color:var(--ok)}
+.citeMissing{color:var(--danger)}
+.citeMain{flex:1;min-width:0;display:grid;gap:1px}
+.citeLabel{font-weight:600;font-size:14px;overflow-wrap:anywhere}
+.citeText{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.citeButton{flex:none;min-height:32px;padding:0 14px;border-radius:999px;border:1px solid var(--line-2);background:var(--surface);color:var(--fg);font:inherit;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
+.citeButton:hover:not(:disabled){background:var(--hover)}
+.citeButton:disabled{opacity:.45;cursor:default}
+.citeButton:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 /* khung hẹp (điện thoại): loại + tên ở trên; cỡ, tình trạng tải, nút gỡ ở dưới (như Quản lí công việc) */
 @container (max-width:520px){
 .fileList li{flex-wrap:wrap;row-gap:6px;padding:10px 8px 10px 14px}

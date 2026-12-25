@@ -1,9 +1,11 @@
-/* Trình xem tệp toàn màn hình (theo trình xem của Quản lý công việc, bỏ phần đoạn trích): ảnh, PDF, Word, Excel.
+/* Trình xem tệp toàn màn hình (theo trình xem của Quản lý công việc): ảnh, PDF, Word, Excel.
    Thanh trên (một hàng, máy tính và điện thoại như nhau): loại tệp, tên tệp, nút ⋯ (dòng đầu: cỡ tệp, số trang, ghi chú; mục Tải về), nút ×.
    Thanh nổi dưới tệp (như app camera, tự ẩn): − 100% + (đổi cỡ thì giữ chỗ đang xem ở giữa; điện thoại chụm hai ngón), Xoay, Lật (ảnh).
    Nhiều tệp cùng chỗ (tabs, vd các tệp của một câu trả lời): dải tab tệp; chuyển tệp bằng tab, mũi tên ‹ › ở hai cạnh (máy tính), vuốt ngang (điện thoại).
    Có sẵn nội dung (content) thì xem thẳng, vd file Word vừa xuất từ mẫu; tệp người nộp vừa chọn (id 'local-…') xem từ trình duyệt;
-   còn lại là tệp đã lưu, tải nội dung từ máy chủ. Loại tệp chưa xem trước được (vd .doc cũ) thì chỉ có Tải về. Esc hoặc × để đóng. */
+   còn lại là tệp đã lưu, tải nội dung từ máy chủ. Loại tệp chưa xem trước được (vd .doc cũ) thì chỉ có Tải về. Esc hoặc × để đóng.
+   Đoạn trích minh chứng (citing, câu tải tệp có thông tin cần xác minh): bảng Thông tin cần xác minh bên trái tệp (≤ 720px: dưới tệp),
+   chọn một thông tin thì kéo khung (ảnh, trang scan) / bôi đen (trang chữ PDF, Word) trên tệp; đang chọn thì vuốt ngang không chuyển tệp. */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { fileExtLabel, formatFileSize, previewKindOf, type FileRef } from '@ulaw/shared';
@@ -16,6 +18,7 @@ import { NO_TURN, type PictureTurn } from '../../lib/pictureTurn';
 import { saveToDevice } from '../../lib/saveToDevice';
 import { useCloseOnEscape } from '../../lib/useCloseOnEscape';
 import { LOCAL_FILE_ID_PREFIX, readLocalFile } from '../form-renderer/localFiles';
+import { CitePanel } from './CitePanel';
 import { ExcelView } from './ExcelView';
 import { ImageView } from './ImageView';
 import { PdfView } from './PdfView';
@@ -23,6 +26,7 @@ import { PictureTurnButtons } from './PictureTurnButtons';
 import { PreviewMessage } from './PreviewMessage';
 import { useAutoHideBar } from './useAutoHideBar';
 import { usePreviewZoom } from './usePreviewZoom';
+import { useCiteEditor, type CiteEditing, type CiteEditor } from './useCiteEditor';
 import { useSwipeFiles, type FileStep } from './useSwipeFiles';
 import { WordView } from './WordView';
 import styles from './FilePreview.module.css';
@@ -58,6 +62,8 @@ interface FilePreviewProps {
   tabs?: PreviewTabs;
   /** gọi khi người dùng muốn đóng */
   onClose: () => void;
+  /** trích đoạn minh chứng trên các tệp của dải tab (nộp đơn, sửa đơn); không có: chỉ xem */
+  citing?: CiteEditing;
 }
 
 /** Vị trí cuộn của dải tab lần trước, theo bộ tệp: chuyển tệp thì trình xem dựng lại, dải tab tiếp từ chỗ cũ thay vì về đầu. */
@@ -70,8 +76,18 @@ let lastTabsScroll: { filesKey: string; left: number } | null = null;
  * @param props  xem FilePreviewProps
  * @returns      lớp phủ toàn màn hình, hoặc không gì cả
  */
-export function FilePreview({ file, tabs, onClose }: FilePreviewProps) {
-  return file ? createPortal(<OpenFilePreview key={file.id} file={file} tabs={tabs} onClose={onClose} />, document.body) : null;
+export function FilePreview({ file, tabs, onClose, citing }: FilePreviewProps) {
+  return file ? createPortal(<FilePreviewWithCites file={file} tabs={tabs} onClose={onClose} citing={citing} />, document.body) : null;
+}
+
+/**
+ * Giữ trạng thái trích qua các lần chuyển tệp (phần xem một tệp dựng lại theo tệp).
+ * @param props  xem FilePreviewProps (đang mở một tệp)
+ * @returns      phần xem tệp đang mở
+ */
+function FilePreviewWithCites({ file, tabs, onClose, citing }: FilePreviewProps & { file: PreviewFile }) {
+  const citeEditor = useCiteEditor(citing, (index) => tabs?.onSelect(index));
+  return <OpenFilePreview key={file.id} file={file} tabs={tabs} onClose={onClose} citeEditor={citeEditor} />;
 }
 
 /**
@@ -79,7 +95,7 @@ export function FilePreview({ file, tabs, onClose }: FilePreviewProps) {
  * @param props  xem FilePreviewProps (tệp đang mở)
  * @returns      lớp phủ có thanh trên, dải tab (nhiều tệp), phần xem tệp và thanh nổi đổi cỡ
  */
-function OpenFilePreview({ file, tabs, onClose }: FilePreviewProps & { file: PreviewFile }) {
+function OpenFilePreview({ file, tabs, onClose, citeEditor }: Omit<FilePreviewProps, 'citing'> & { file: PreviewFile; citeEditor: CiteEditor }) {
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const tabsRef = useRef<HTMLDivElement>(null);
@@ -124,7 +140,10 @@ function OpenFilePreview({ file, tabs, onClose }: FilePreviewProps & { file: Pre
   const goToFile = (step: FileStep) => {
     if (stepFile(step)) fileTabs.onSelect(tabIndex + step);
   };
-  const swipe = useSwipeFiles(goToFile, fileTabs.files.length > 1);
+  // Đoạn trích: tô trên tệp đang mở; có thông tin đang trích thì trình xem nhận kéo khung / bôi đen
+  const citeHits = citeEditor.hitsFor(tabIndex);
+  const pick = citeEditor.pickFor({ index: tabIndex, name: file.name, content });
+  const swipe = useSwipeFiles(goToFile, fileTabs.files.length > 1 && !pick);
 
   // Dải tab: tiếp vị trí cuộn cũ (cùng bộ tệp), rồi trượt cho tab đang mở vào giữa; mở lần đầu thì đặt thẳng, không trượt
   const filesKey = fileTabs.files.map((tabFile) => tabFile.id).join('|');
@@ -176,9 +195,9 @@ function OpenFilePreview({ file, tabs, onClose }: FilePreviewProps & { file: Pre
       }
       return contentQuery.isError ? <LoadError message={contentQuery.error.message} /> : <PreviewMessage>Đang tải tệp…</PreviewMessage>;
     }
-    if (kind === 'image') return <ImageView blob={content} fileName={file.name} turn={turn} />;
-    if (kind === 'pdf') return <PdfView blob={content} zoom={zoom} onMeta={showExtraMeta} />;
-    if (kind === 'word') return <WordView blob={content} />;
+    if (kind === 'image') return <ImageView blob={content} fileName={file.name} turn={turn} citeHits={citeHits} pick={pick} />;
+    if (kind === 'pdf') return <PdfView blob={content} zoom={zoom} onMeta={showExtraMeta} citeHits={citeHits} pick={pick} />;
+    if (kind === 'word') return <WordView blob={content} citeHits={citeHits} pick={pick} />;
     if (kind === 'excel') return <ExcelView blob={content} />;
     return <PreviewMessage title="Chưa xem trước được loại tệp này">Tải tệp về máy để mở (menu ⋯).</PreviewMessage>;
   };
@@ -200,90 +219,95 @@ function OpenFilePreview({ file, tabs, onClose }: FilePreviewProps & { file: Pre
           <CloseIcon strokeWidth={1.8} />
         </button>
       </div>
-      {fileTabs.files.length > 1 && (
-        <div
-          ref={tabsRef}
-          className={styles.fileTabs}
-          role="tablist"
-          aria-label={fileTabs.label}
-          onScroll={(event) =>
-            (lastTabsScroll = {
-              filesKey,
-              left: event.currentTarget.scrollLeft,
-            })
-          }
-        >
-          {fileTabs.files.map((tabFile, index) => (
-            <button
-              key={tabFile.id}
-              type="button"
-              role="tab"
-              className={styles.fileTab}
-              aria-selected={index === tabIndex}
-              onClick={() => index !== tabIndex && fileTabs.onSelect(index)}
+      <div className={styles.main}>
+        {citeEditor.enabled && <CitePanel editor={citeEditor} currentFile={file.name} />}
+        <div className={styles.stage}>
+          {fileTabs.files.length > 1 && (
+            <div
+              ref={tabsRef}
+              className={styles.fileTabs}
+              role="tablist"
+              aria-label={fileTabs.label}
+              onScroll={(event) =>
+                (lastTabsScroll = {
+                  filesKey,
+                  left: event.currentTarget.scrollLeft,
+                })
+              }
             >
-              <span className={styles.fileTabExt}>{fileExtLabel(tabFile.name)}</span>
-              <span className={styles.fileTabName}>{tabFile.title ?? tabFile.name}</span>
-            </button>
-          ))}
-        </div>
-      )}
-      <div className={styles.bodyWrap} onPointerMove={zoomable ? viewBar.poke : undefined} onPointerDown={zoomable ? viewBar.poke : undefined}>
-        <div ref={bodyRef} className={styles.body} {...swipe}>
-          {renderBody()}
-        </div>
-        {([-1, 1] as const).map((step) => {
-          const target = stepFile(step);
-          const text = `${step < 0 ? 'Tệp trước' : 'Tệp sau'}: ${target?.title ?? target?.name}`;
-          return (
-            target && (
-              <button
-                key={step}
-                type="button"
-                className={`${styles.fileNav} ${step < 0 ? styles.fileNavPrev : styles.fileNavNext}`}
-                aria-label={text}
-                title={text}
-                onClick={() => goToFile(step)}
-              >
-                <svg
-                  width="22"
-                  height="22"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
+              {fileTabs.files.map((tabFile, index) => (
+                <button
+                  key={tabFile.id}
+                  type="button"
+                  role="tab"
+                  className={styles.fileTab}
+                  aria-selected={index === tabIndex}
+                  onClick={() => index !== tabIndex && fileTabs.onSelect(index)}
                 >
-                  <path d={step < 0 ? 'm15 18-6-6 6-6' : 'm9 18 6-6-6-6'} />
-                </svg>
-              </button>
-            )
-          );
-        })}
-        {zoomable && (
-          <div
-            className={`${styles.viewBar} ${viewBar.shown ? '' : styles.viewBarHidden}`}
-            role="toolbar"
-            aria-label="Kiểu xem"
-            onPointerEnter={(event) => event.pointerType === 'mouse' && viewBar.hold(true)}
-            onPointerLeave={(event) => event.pointerType === 'mouse' && viewBar.hold(false)}
-          >
-            <ZoomButtons
-              className={styles.viewGroup}
-              text={`${Math.round(zoom * 100)}%`}
-              resetTitle="Về vừa khung"
-              atMin={atMin}
-              atMax={atMax}
-              atDefault={zoom === 1}
-              onZoomOut={zoomOut}
-              onZoomIn={zoomIn}
-              onReset={reset}
-            />
-            {kind === 'image' && <PictureTurnButtons className={styles.viewGroup} turn={turn} onChange={setTurn} />}
+                  <span className={styles.fileTabExt}>{fileExtLabel(tabFile.name)}</span>
+                  <span className={styles.fileTabName}>{tabFile.title ?? tabFile.name}</span>
+                </button>
+              ))}
+            </div>
+          )}
+          <div className={styles.bodyWrap} onPointerMove={zoomable ? viewBar.poke : undefined} onPointerDown={zoomable ? viewBar.poke : undefined}>
+            <div ref={bodyRef} className={`${styles.body} ${pick ? styles.picking : ''}`} {...swipe}>
+              {renderBody()}
+            </div>
+            {([-1, 1] as const).map((step) => {
+              const target = stepFile(step);
+              const text = `${step < 0 ? 'Tệp trước' : 'Tệp sau'}: ${target?.title ?? target?.name}`;
+              return (
+                target && (
+                  <button
+                    key={step}
+                    type="button"
+                    className={`${styles.fileNav} ${step < 0 ? styles.fileNavPrev : styles.fileNavNext}`}
+                    aria-label={text}
+                    title={text}
+                    onClick={() => goToFile(step)}
+                  >
+                    <svg
+                      width="22"
+                      height="22"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d={step < 0 ? 'm15 18-6-6 6-6' : 'm9 18 6-6-6-6'} />
+                    </svg>
+                  </button>
+                )
+              );
+            })}
+            {zoomable && (
+              <div
+                className={`${styles.viewBar} ${viewBar.shown ? '' : styles.viewBarHidden}`}
+                role="toolbar"
+                aria-label="Kiểu xem"
+                onPointerEnter={(event) => event.pointerType === 'mouse' && viewBar.hold(true)}
+                onPointerLeave={(event) => event.pointerType === 'mouse' && viewBar.hold(false)}
+              >
+                <ZoomButtons
+                  className={styles.viewGroup}
+                  text={`${Math.round(zoom * 100)}%`}
+                  resetTitle="Về vừa khung"
+                  atMin={atMin}
+                  atMax={atMax}
+                  atDefault={zoom === 1}
+                  onZoomOut={zoomOut}
+                  onZoomIn={zoomIn}
+                  onReset={reset}
+                />
+                {kind === 'image' && <PictureTurnButtons className={styles.viewGroup} turn={turn} onChange={setTurn} />}
+              </div>
+            )}
           </div>
-        )}
+        </div>
       </div>
     </div>
   );

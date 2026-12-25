@@ -100,3 +100,26 @@
   .name{font-size:14.5px;padding-inline:8px}
   .body{padding:16px 12px 24px}
 }
+
+/* Đoạn trích minh chứng: bảng Thông tin cần xác minh bên trái tệp (CitePanel; ≤ 720px: dưới tệp), dải tab và phần xem tệp bên phải */
+.main{flex:1;min-height:0;display:flex}
+.stage{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
+.hitFrame{position:relative;width:100%}
+.hitLayer{position:absolute;inset:0;pointer-events:none;z-index:2}
+.hit{position:absolute;box-sizing:border-box;background:var(--hitFill);box-shadow:inset 0 0 0 2px var(--hitLine);border-radius:3px;pointer-events:none}
+.hitCurrent{box-shadow:inset 0 0 0 3px var(--hitLine)}
+/* PDF, Word: các dòng của một đoạn trích gộp thành một khối (SVG), nền một lớp, chỉ viền ngoài */
+.hitLayer .hitShape{background:none;box-shadow:none;border-radius:0;overflow:visible}
+.hitShapeFill{fill:var(--hitFill)}
+.hitShapeEdge{fill:none;stroke:var(--hitLine);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.hitCurrent .hitShapeEdge{stroke-width:2.5}
+/* khung đang kéo / vừa chọn: viền đứt */
+.pickBox{position:absolute;box-sizing:border-box;border:2px dashed #1A73E8;background:rgba(26,115,232,.12);pointer-events:none}
+/* khung trên trang scan của PDF: lớp phủ cùng cỡ trang */
+.boxLayer{position:absolute;inset:0;z-index:2;pointer-events:none}
+/* chế độ trích: kéo khung trên ảnh, trang scan (ngón tay kéo khung, không cuộn trang) */
+.boxPicking,.pdfPicking .pdfPage[data-kind=scan]{cursor:crosshair;touch-action:none;user-select:none;-webkit-user-select:none}
+.picking .textLayer :global(::selection){background:rgba(26,115,232,.3)}
+@media (max-width:720px){
+  .main{flex-direction:column}
+}

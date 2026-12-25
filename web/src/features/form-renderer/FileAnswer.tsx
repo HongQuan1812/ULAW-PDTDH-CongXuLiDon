@@ -1,11 +1,15 @@
-/* Ô trả lời tải tệp. Tệp vừa chọn đang tải lên chỗ tạm (bấm gửi rồi, trong 10 giây chờ) thì dòng tệp ghi Đang chờ / Đang tải lên 45%, thanh % ở đáy dòng. */
+/* Ô trả lời tải tệp. Tệp vừa chọn đang tải lên chỗ tạm (bấm gửi rồi, trong 10 giây chờ) thì dòng tệp ghi Đang chờ / Đang tải lên 45%, thanh % ở đáy dòng.
+   Câu có thông tin cần xác minh: ảnh / PDF đo chất lượng chữ lúc chọn (đạt mới nhận); dưới danh sách tệp là các thông tin cần trích (CiteChecklist),
+   trình xem tệp mở kèm bảng trích. */
 import { useCallback, useId, useRef, useState } from 'react';
-import { acceptedExtensions, acceptedExtensionsText, fileExtLabel, formatFileSize, needsOcr, OCR_MESSAGES, OCR_MIN, ocrIssue, validateFile, type FileRef, type OcrResult } from '@ulaw/shared';
+import { acceptedExtensions, acceptedExtensionsText, fileExtLabel, formatFileSize, needsOcr, OCR_MESSAGES, validateFile, type FileRef } from '@ulaw/shared';
 import { ApiError } from '../../api/client';
 import { FileDropZone } from '../../components/FileDropZone';
 import { FilePreview } from '../file-preview/FilePreview';
+import type { CiteEditing } from '../file-preview/useCiteEditor';
 import type { AnswerProps } from './answerProps';
-import { imageTextOf, readImageText } from './imageReading';
+import { CiteChecklist } from './CiteChecklist';
+import { checkFile } from './fileChecking';
 import { keepLocalFile, readLocalFile } from './localFiles';
 import { UploadState } from '../uploads/UploadState';
 import { useMountedRef } from '../../lib/useMountedRef';
@@ -35,42 +39,9 @@ function readFiles(answerValue: unknown): FileRef[] {
 }
 
 /**
- * Chữ đọc được trong một ảnh, kèm các số đo, trường dữ liệu tách được.
- * @param fileName  tên ảnh
- * @param result    kết quả đọc
- * @returns         khối chữ
- */
-function ImageText({ fileName, result }: { fileName: string; result: OcrResult }) {
-  const { fields, tables } = result.data;
-  return (
-    <div className={styles.imageText}>
-      <strong>{OCR_MESSAGES.resultTitle(fileName)}</strong>
-      <span>{OCR_MESSAGES.scores(result)}</span>
-      <pre>{result.text || OCR_MESSAGES.noText}</pre>
-      {fields.length > 0 && (
-        <>
-          <strong>{OCR_MESSAGES.fieldsTitle}</strong>
-          <dl>
-            {fields.map(({ key, value, confidence }, index) => (
-              <div key={index}>
-                <dt>{key}</dt>
-                <dd>
-                  {value || OCR_MESSAGES.emptyValue}
-                  {confidence < OCR_MIN.confidence && <em> ({OCR_MESSAGES.checkAgain})</em>}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </>
-      )}
-      {tables.length > 0 && <span>{OCR_MESSAGES.tables(tables)}</span>}
-    </div>
-  );
-}
-
-/**
  * Tải tệp: bấm hoặc kéo thả vào khung để chọn; tệp sai định dạng hoặc quá dung lượng bị bỏ và báo ngay.
- * Ảnh giấy tờ (needsOcr) được đọc chữ trước: đạt các ngưỡng (ocrIssue) mới nhận, không đạt thì yêu cầu tải lại; chữ đọc được hiện dưới danh sách tệp.
+ * Ảnh / PDF ở câu có thông tin cần xác minh (needsOcr) được đo chất lượng chữ trước: mọi trang đạt ngưỡng mới nhận, không đạt thì yêu cầu tải lại.
+ * Câu có thông tin cần xác minh: dưới danh sách tệp là các thông tin, bấm Trích để mở trình xem ở chế độ trích; đoạn trích lưu trong FileRef.cites.
  * Chỉ xem: chỉ có danh sách tệp.
  * Câu trả lời lưu: các tệp (FileRef). Tệp vừa chọn giữ trong trình duyệt (localFiles.ts), bấm gửi đơn mới tải lên chỗ tạm.
  * @returns  khung chọn tệp, danh sách tệp, câu báo tệp bị bỏ
@@ -89,16 +60,16 @@ export function FileAnswer({
   const [rejectedMessages, setRejectedMessages] = useState<string[]>([]);
   // Tệp đang xem: vị trí trong danh sách; đóng: null. Trình xem có dải tab để chuyển sang các tệp khác của câu trả lời
   const [previewedIndex, setPreviewedIndex] = useState<number | null>(null);
+  // Mở trình xem từ nút Trích: thông tin cần trích
+  const [startCheckId, setStartCheckId] = useState<string | undefined>(undefined);
   const closePreview = useCallback(() => setPreviewedIndex(null), []);
   const previewedFile = previewedIndex === null ? null : (files[previewedIndex] ?? null);
 
-  // Đọc ảnh mất vài giây, trong lúc đó câu trả lời có thể đổi: lúc nhận ảnh lấy danh sách tệp, hàm ghi mới nhất
+  // Đo tệp mất vài giây, trong lúc đó câu trả lời có thể đổi: lúc nhận tệp lấy danh sách tệp, hàm ghi mới nhất
   const latestRef = useRef({ files, onAnswerChange });
   latestRef.current = { files, onAnswerChange };
   const mountedRef = useMountedRef();
   const [readingNames, setReadingNames] = useState<string[]>([]);
-  // Ảnh bị trả lại ở lần chọn gần nhất, kèm chữ đọc được
-  const [unclearImages, setUnclearImages] = useState<{ fileName: string; result: OcrResult }[]>([]);
 
   /**
    * Thêm một tệp vào câu trả lời; trùng tên tệp đã có thì bỏ qua.
@@ -112,20 +83,16 @@ export function FileAnswer({
   };
 
   /**
-   * Đọc chữ trong một ảnh rồi nhận hoặc trả lại. Rời trang trong lúc đọc thì bỏ ảnh.
-   * @param file  ảnh vừa chọn
+   * Đo chất lượng chữ của một ảnh / PDF rồi nhận hoặc trả lại. Rời trang trong lúc đo thì bỏ tệp.
+   * @param file  tệp vừa chọn
    */
-  const checkImage = async (file: File) => {
+  const checkAndAdd = async (file: File) => {
     setReadingNames((names) => [...names, file.name]);
     try {
-      const result = await readImageText(file);
+      const issue = await checkFile(file);
       if (!mountedRef.current) return;
-      const issue = ocrIssue(result);
       if (!issue) addFile(file);
-      else {
-        setRejectedMessages((messages) => [...messages, OCR_MESSAGES.rejected(file.name, issue)]);
-        setUnclearImages((images) => [...images, { fileName: file.name, result }]);
-      }
+      else setRejectedMessages((messages) => [...messages, OCR_MESSAGES.rejected(file.name, issue)]);
     } catch (error) {
       const reason = error instanceof ApiError ? error.message : OCR_MESSAGES[503];
       setRejectedMessages((messages) => [...messages, OCR_MESSAGES.failed(file.name, reason)]);
@@ -135,18 +102,17 @@ export function FileAnswer({
   };
 
   /**
-   * Thêm các tệp vừa chọn: bỏ tệp sai định dạng / quá dung lượng (ghi lí do), bỏ tệp trùng tên đã có; ảnh giấy tờ thì đọc chữ trước.
+   * Thêm các tệp vừa chọn: bỏ tệp sai định dạng / quá dung lượng (ghi lí do), bỏ tệp trùng tên đã có; ảnh / PDF cần đo thì đo trước.
    * @param chosenFiles  tệp từ hộp chọn tệp hoặc kéo thả
    */
   const addFiles = (chosenFiles: FileList) => {
     const messages: string[] = [];
-    setUnclearImages([]);
     Array.from(chosenFiles).forEach((file) => {
       const message = validateFile(question, file.name, file.size);
       const isDuplicate = readingNames.includes(file.name) || latestRef.current.files.some((existing) => existing.name === file.name);
       if (message) messages.push(message);
       else if (isDuplicate) return;
-      else if (needsOcr(question, file.name)) void checkImage(file);
+      else if (needsOcr(question, file.name)) void checkAndAdd(file);
       else addFile(file);
     });
     setRejectedMessages(messages);
@@ -157,6 +123,21 @@ export function FileAnswer({
    * @param fileId  id tệp cần gỡ
    */
   const removeFile = (fileId: string) => onAnswerChange(files.filter((file) => file.id !== fileId));
+
+  /**
+   * Mở trình xem một tệp; từ nút Trích thì kèm thông tin cần trích.
+   * @param index    vị trí tệp
+   * @param checkId  thông tin cần trích; bấm tên tệp: undefined
+   */
+  const openPreview = (index: number, checkId?: string) => {
+    setStartCheckId(checkId);
+    setPreviewedIndex(index);
+  };
+
+  // Trích đoạn minh chứng trong trình xem: chỉ câu có thông tin cần xác minh, lúc nộp / sửa đơn
+  const checks = question.checks ?? [];
+  const citing: CiteEditing | undefined =
+    checks.length && !readOnly ? { checks, files, onFilesChange: (nextFiles) => onAnswerChange(nextFiles), startCheckId } : undefined;
 
   const extensions = acceptedExtensions(question);
   const acceptAttribute = [
@@ -187,7 +168,7 @@ export function FileAnswer({
                 className={styles.fileName}
                 title={`Xem trước ${file.name}`}
                 aria-label={`Xem trước tệp ${file.name}`}
-                onClick={() => setPreviewedIndex(index)}
+                onClick={() => openPreview(index)}
               >
                 {file.name}
               </button>
@@ -220,15 +201,13 @@ export function FileAnswer({
           ))}
         </p>
       )}
-      {files.map((file) => {
-        const result = imageTextOf(readLocalFile(file.id));
-        return result && <ImageText key={file.id} fileName={file.name} result={result} />;
-      })}
+      {citing && <CiteChecklist checks={checks} files={files} onOpen={openPreview} />}
 
       <FilePreview
         file={previewedFile}
         tabs={previewedIndex === null ? undefined : { label: 'Các tệp đã chọn', files, index: previewedIndex, onSelect: setPreviewedIndex }}
         onClose={closePreview}
+        citing={citing}
       />
 
       {!readOnly && rejectedMessages.length > 0 && (
@@ -240,9 +219,6 @@ export function FileAnswer({
           ))}
         </p>
       )}
-      {unclearImages.map(({ fileName, result }) => (
-        <ImageText key={fileName} fileName={fileName} result={result} />
-      ))}
     </>
   );
 }
