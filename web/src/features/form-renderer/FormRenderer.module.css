@@ -116,6 +116,11 @@
 .citeButton:hover:not(:disabled){background:var(--hover)}
 .citeButton:disabled{opacity:.45;cursor:default}
 .citeButton:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+/* kết quả so lúc xem đơn (CiteResults): tên, nhãn (hẹp thì xuống dòng), nút Xem bên phải; hai bản chữ ở dưới */
+.citeResult{display:grid;gap:6px;padding:8px 0}
+.citeResult+.citeResult{border-top:1px solid var(--line)}
+.citeResultHead{display:flex;align-items:center;gap:10px}
+.citeResultName{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
 /* khung hẹp (điện thoại): loại + tên ở trên; cỡ, tình trạng tải, nút gỡ ở dưới (như Quản lí công việc) */
 @container (max-width:520px){
 .fileList li{flex-wrap:wrap;row-gap:6px;padding:10px 8px 10px 14px}

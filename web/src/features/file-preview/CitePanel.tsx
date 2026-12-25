@@ -1,6 +1,10 @@
 /* Bảng Thông tin cần xác minh trong trình xem tệp (nộp đơn, sửa đơn), theo bảng Đoạn trích của trình xem Quản lý công việc: nằm bên trái tệp (≤ 720px: dưới tệp).
-   Mỗi thông tin một dòng (màu, tên, kiểu, chữ đã ghi hoặc Chưa trích). Bấm một dòng để trích: chỉ chỗ trên tệp → máy điền chữ → sửa nếu cần → Lưu. */
+   Mỗi thông tin một dòng (màu, tên, kiểu, chữ đã ghi hoặc Chưa trích). Bấm một dòng để trích: chỉ chỗ trên tệp → máy điền chữ → sửa nếu cần → Lưu.
+   Lúc xem đơn: mỗi dòng có nhãn so, chữ người nộp ghi, chữ máy đọc; bấm thì tới chỗ đã trích. */
+import { useEffect, useRef } from 'react';
 import { CHECK_KIND_LABEL, previewKindOf, type CiteTurn } from '@ulaw/shared';
+import { CiteMatchPill } from '../../components/StatusPill';
+import { CiteTexts } from './CiteTexts';
 import { hueOf, hitStyle } from './citeHits';
 import type { CitePlace } from './citePick';
 import { canCiteFile, type CiteEditor } from './useCiteEditor';
@@ -44,18 +48,24 @@ function placeText(fileName: string, place: CitePlace): string {
  * @returns            bảng bên cạnh tệp
  */
 export function CitePanel({ editor, currentFile }: { editor: CiteEditor; currentFile: string }) {
-  const { checks, files, activeId, draft, error } = editor;
+  const { checks, files, activeId, draft, error, readOnly } = editor;
   const citedCount = checks.filter((check) => files.some((file) => file.cites?.some((cite) => cite.checkId === check.id))).length;
+
+  // Chỉ xem: thông tin đang chọn nằm khuất dưới bảng (nhiều thông tin, điện thoại) thì cuộn bảng tới nó
+  const listRef = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    if (readOnly && activeId) listRef.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest' });
+  }, [readOnly, activeId]);
 
   return (
     <aside className={styles.panel} aria-labelledby="cite-panel-title">
       <div className={styles.head}>
         <h2 id="cite-panel-title">Thông tin cần xác minh</h2>
         <p className={styles.sub}>
-          Đã trích {citedCount}/{checks.length}. Chọn một thông tin rồi chỉ chỗ có nó trên tệp.
+          {readOnly ? 'Bấm một thông tin để tới chỗ đã trích trên tệp.' : `Đã trích ${citedCount}/${checks.length}. Chọn một thông tin rồi chỉ chỗ có nó trên tệp.`}
         </p>
       </div>
-      <ul className={styles.list}>
+      <ul ref={listRef} className={styles.list}>
         {checks.map((check, index) => {
           const [fill, line] = hueOf(index);
           const fileIndex = files.findIndex((file) => file.cites?.some((cite) => cite.checkId === check.id));
@@ -64,17 +74,22 @@ export function CitePanel({ editor, currentFile }: { editor: CiteEditor; current
           const draftFile = draft ? files[draft.fileIndex] : undefined;
           return (
             <li key={check.id} className={`${styles.item} ${active ? styles.active : ''}`} style={hitStyle({ fill, line })}>
-              <button type="button" className={styles.itemButton} aria-expanded={active} onClick={() => editor.choose(check.id)}>
+              <button type="button" className={styles.itemButton} aria-expanded={readOnly ? undefined : active} aria-current={readOnly && active} disabled={readOnly && !saved} onClick={() => editor.choose(check.id)}>
                 <span className={styles.itemHead}>
                   <span className={styles.dot} aria-hidden="true" />
                   <span className={styles.label}>{check.label}</span>
                   <span className={styles.kindTag}>{CHECK_KIND_LABEL[check.kind]}</span>
-                  <span className={saved ? styles.done : styles.missing}>{saved ? '✔ Đã trích' : 'Chưa trích'}</span>
+                  {readOnly && saved ? (
+                    <CiteMatchPill kind={check.kind} cite={saved} />
+                  ) : (
+                    <span className={saved ? styles.done : styles.missing}>{saved ? '✔ Đã trích' : 'Chưa trích'}</span>
+                  )}
                 </span>
-                {saved && !active && <span className={styles.text}>{saved.typedText}</span>}
+                {readOnly && saved && <CiteTexts kind={check.kind} cite={saved} />}
+                {!readOnly && saved && !active && <span className={styles.text}>{saved.typedText}</span>}
               </button>
 
-              {active && (
+              {active && !readOnly && (
                 <div className={styles.compose}>
                   {!draft && <p className={styles.hint}>{pickHint(currentFile, files.length > 1)}</p>}
                   {draft && (

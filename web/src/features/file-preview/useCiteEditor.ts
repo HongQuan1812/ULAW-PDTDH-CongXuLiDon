@@ -1,4 +1,5 @@
 /* Trích đoạn minh chứng trong trình xem tệp (nộp đơn, sửa đơn): chọn thông tin cần xác minh, chỉ chỗ trên tệp, máy điền sẵn chữ, người nộp sửa rồi lưu.
+   Lúc xem đơn (không có onFilesChange) thì chỉ xem: chọn thông tin để tới chỗ đã trích, không trích, không sửa.
    Mỗi thông tin đúng một đoạn trích, ở tệp nào của câu trả lời cũng được: lưu ở tệp này thì bỏ đoạn cũ ở tệp khác.
    Trạng thái nằm ngoài phần xem một tệp (chuyển tab tệp thì phần đó dựng lại), nên chọn thông tin rồi sang tệp khác vẫn còn. */
 import { useRef, useState } from 'react';
@@ -13,9 +14,9 @@ export interface CiteEditing {
   checks: readonly FileCheck[];
   /** các tệp của câu trả lời, cùng thứ tự với dải tab của trình xem */
   files: readonly FileRef[];
-  /** lưu / xoá đoạn trích: các tệp kèm đoạn trích mới */
-  onFilesChange: (files: FileRef[]) => void;
-  /** mở trình xem để trích thông tin này; không có: thông tin đầu tiên chưa trích */
+  /** lưu / xoá đoạn trích: các tệp kèm đoạn trích mới; không có: chỉ xem các đoạn đã trích */
+  onFilesChange?: (files: FileRef[]) => void;
+  /** mở trình xem ở thông tin này; không có: thông tin đầu tiên chưa trích (chỉ xem: không chọn thông tin nào) */
   startCheckId?: string;
 }
 
@@ -75,25 +76,30 @@ function draftOf(files: readonly FileRef[], checkId: string): CiteDraft | null {
 export function useCiteEditor(editing: CiteEditing | undefined, onSelectFile: (index: number) => void) {
   const checks = editing?.checks ?? [];
   const files = editing?.files ?? [];
+  const readOnly = !editing?.onFilesChange;
 
   // Thông tin đang trích: mở theo startCheckId, không có thì thông tin đầu tiên chưa trích
   const [activeId, setActiveId] = useState<string | null>(() => {
     if (!editing) return null;
-    return editing.startCheckId ?? checks.find((check) => !findCite(files, check.id))?.id ?? null;
+    if (editing.startCheckId || readOnly) return editing.startCheckId ?? null;
+    return checks.find((check) => !findCite(files, check.id))?.id ?? null;
   });
   const [draft, setDraft] = useState<CiteDraft | null>(() => (activeId ? draftOf(files, activeId) : null));
   const [error, setError] = useState('');
+  // Số lần bấm chọn thông tin, để bấm lại thì trình xem cuộn lại tới chỗ trích
+  const [chooseTurn, setChooseTurn] = useState(0);
   // Lần đọc khung mới nhất: kết quả của lần cũ hơn thì bỏ
   const readTokenRef = useRef(0);
 
   /**
-   * Chọn thông tin để trích; đã trích thì mở lại đoạn đó (sang đúng tệp). Bấm lại thông tin đang chọn thì thu lại.
+   * Chọn thông tin để trích; đã trích thì mở lại đoạn đó (sang đúng tệp). Bấm lại thông tin đang chọn thì thu lại (chỉ xem: tới lại chỗ trích).
    * @param checkId  thông tin
    */
   const choose = (checkId: string) => {
     readTokenRef.current++;
     setError('');
-    if (checkId === activeId) {
+    setChooseTurn((turn) => turn + 1);
+    if (checkId === activeId && !readOnly) {
       setActiveId(null);
       setDraft(null);
       return;
@@ -156,7 +162,7 @@ export function useCiteEditor(editing: CiteEditing | undefined, onSelectFile: (i
 
   /** Lưu bản nháp, rồi chuyển sang thông tin tiếp theo chưa trích (hết thì thu lại). */
   const save = () => {
-    if (!editing || !activeId || !draft || draft.reading || !draft.typedText.trim()) return;
+    if (!editing?.onFilesChange || !activeId || !draft || draft.reading || !draft.typedText.trim()) return;
     const texts = { checkId: activeId, machineText: draft.machineText, typedText: draft.typedText.trim() };
     const cite: FileCite = draft.place.kind === 'box' ? { ...texts, ...draft.place } : { ...texts, ...draft.place };
     const nextFiles = filesWith(activeId, { fileIndex: draft.fileIndex, cite });
@@ -178,7 +184,7 @@ export function useCiteEditor(editing: CiteEditing | undefined, onSelectFile: (i
 
   /** Xoá đoạn trích đã lưu của thông tin đang chọn. */
   const remove = () => {
-    if (!editing || !activeId) return;
+    if (!editing?.onFilesChange || !activeId) return;
     readTokenRef.current++;
     editing.onFilesChange(filesWith(activeId));
     setDraft(null);
@@ -186,7 +192,7 @@ export function useCiteEditor(editing: CiteEditing | undefined, onSelectFile: (i
   };
 
   /**
-   * Khung tô trên tệp đang mở: đoạn đã lưu của các thông tin khác; đoạn đang trích (bôi đen) tô đậm.
+   * Khung tô trên tệp đang mở: đoạn đã lưu của các thông tin khác; đoạn đang trích (bôi đen) tô đậm. Chỉ xem: mọi đoạn đã lưu, đoạn đang chọn tô đậm.
    * @param fileIndex  tệp đang mở
    * @returns          khung tô; không trích: undefined
    */
@@ -194,7 +200,7 @@ export function useCiteEditor(editing: CiteEditing | undefined, onSelectFile: (i
     if (!editing) return undefined;
     const hits = checks.flatMap((check, index) => {
       const [fill, line] = hueOf(index);
-      if (check.id === activeId) {
+      if (check.id === activeId && !readOnly) {
         return draft && draft.fileIndex === fileIndex && draft.place.kind === 'text' ? [{ id: check.id, place: draft.place, fill, line }] : [];
       }
       const cite = files[fileIndex]?.cites?.find((candidate) => candidate.checkId === check.id);
@@ -209,11 +215,11 @@ export function useCiteEditor(editing: CiteEditing | undefined, onSelectFile: (i
    * @returns     chỗ đang chọn, báo chỗ mới; không chọn được: undefined
    */
   const pickFor = (file: OpenCiteFile): PickProps | undefined => {
-    if (!editing || !activeId || !canCiteFile(file.name)) return undefined;
+    if (readOnly || !activeId || !canCiteFile(file.name)) return undefined;
     return { picked: draft && draft.fileIndex === file.index ? draft.place : null, onPick: (picked, pickError) => pick(picked, file, pickError) };
   };
 
-  return { enabled: !!editing, checks, files, activeId, draft, error, choose, setTypedText, save, revert, remove, hitsFor, pickFor };
+  return { enabled: !!editing, readOnly, chooseTurn, checks, files, activeId, draft, error, choose, setTypedText, save, revert, remove, hitsFor, pickFor };
 }
 
 export type CiteEditor = ReturnType<typeof useCiteEditor>;

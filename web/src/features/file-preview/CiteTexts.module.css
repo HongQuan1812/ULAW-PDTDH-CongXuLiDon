@@ -1,0 +1,5 @@
+/* Hai bản chữ của một đoạn trích, đặt cạnh nhau để so; khung hẹp thì xếp dọc. */
+.texts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:6px 16px;min-width:0}
+.version{display:grid;align-content:start;gap:1px;min-width:0}
+.name{font-size:12px;font-weight:600;color:var(--muted)}
+.text{font-size:14px;line-height:1.5;color:var(--fg);overflow-wrap:anywhere;white-space:pre-line}

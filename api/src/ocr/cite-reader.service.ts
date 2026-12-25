@@ -24,7 +24,7 @@ export class CiteReaderService {
   ) {}
 
   /**
-   * Chữ máy của một đoạn trích. Đọc lỗi (tệp hỏng, chưa cài Tesseract / poppler, quá lâu) thì để trống, không chặn gửi đơn: đoạn trích thành Chưa so.
+   * Chữ máy của một đoạn trích. Đọc lỗi (tệp hỏng, chưa cài Tesseract / poppler, quá lâu) thì để trống, không chặn gửi đơn: đoạn trích thành Không đọc được.
    * @param storagePath  chỗ lưu tệp
    * @param cite         đoạn trích
    * @returns            chữ máy, tối đa MACHINE_TEXT_MAX kí tự; không lấy được: ''

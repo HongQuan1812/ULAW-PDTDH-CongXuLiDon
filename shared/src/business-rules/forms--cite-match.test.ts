@@ -57,7 +57,7 @@ describe('matchCite', () => {
     expect(matchCite('date', '06/05/1993', '07/05/1993')).toBe('mismatch');
   });
 
-  it('máy không đọc ra chữ nào thì Chưa so', () => {
+  it('máy không đọc ra chữ nào thì Không đọc được', () => {
     expect(matchCite('text', ' ', 'An')).toBe('unread');
     expect(matchCite('number', 'không có số', '123')).toBe('unread');
   });

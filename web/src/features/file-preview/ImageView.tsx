@@ -55,7 +55,8 @@ export function ImageView({ blob, fileName, turn, citeHits, pick }: { blob: Blob
           draggable={false}
           onLoad={(event) => setNatural({ width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight })}
         />
-        <BoxMarks hits={citeHits?.hits ?? []} currentId={citeHits?.currentId ?? null} pickedBox={draggingBox ?? pickedBox} />
+        {/* Biết cỡ ảnh rồi mới vẽ khung, để cuộn tới khung đúng chỗ */}
+        <BoxMarks hits={(natural && citeHits?.hits) || []} currentId={citeHits?.currentId ?? null} pickedBox={draggingBox ?? pickedBox} />
       </div>
     </div>
   );

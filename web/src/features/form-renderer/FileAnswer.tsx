@@ -1,6 +1,6 @@
 /* Ô trả lời tải tệp. Tệp vừa chọn tải lên chỗ tạm ngay: dòng tệp ghi Đang chờ / Đang tải lên 45%, thanh % ở đáy dòng.
    Câu có thông tin cần xác minh: ảnh / PDF đo chất lượng chữ lúc chọn (đạt mới nhận); dưới danh sách tệp là các thông tin cần trích (CiteChecklist),
-   trình xem tệp mở kèm bảng trích. */
+   trình xem tệp mở kèm bảng trích. Lúc xem đơn: dưới danh sách tệp là kết quả so các thông tin đó (CiteResults). */
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { acceptedExtensions, acceptedExtensionsText, fileExtLabel, formatFileSize, needsOcr, OCR_MESSAGES, validateFile, type FileRef } from '@ulaw/shared';
 import { ApiError } from '../../api/client';
@@ -9,6 +9,7 @@ import { FilePreview } from '../file-preview/FilePreview';
 import type { CiteEditing } from '../file-preview/useCiteEditor';
 import type { AnswerProps } from './answerProps';
 import { CiteChecklist } from './CiteChecklist';
+import { CiteResults } from './CiteResults';
 import { cancelCheck, checkFile } from './fileChecking';
 import { keepLocalFile, readLocalFile } from './localFiles';
 import { UploadState } from '../uploads/UploadState';
@@ -82,7 +83,7 @@ function FileRow({
  * Ảnh / PDF ở câu có thông tin cần xác minh (needsOcr) được đo chất lượng chữ trước: mọi trang đạt ngưỡng mới nhận, không đạt thì yêu cầu tải lại.
  * Tệp đang đo đã có dòng riêng (chưa xem trước, chưa trích được), gỡ thì dừng tải, dừng đo.
  * Câu có thông tin cần xác minh: dưới danh sách tệp là các thông tin, bấm Trích để mở trình xem ở chế độ trích; đoạn trích lưu trong FileRef.cites.
- * Chỉ xem: chỉ có danh sách tệp.
+ * Chỉ xem: danh sách tệp, kết quả so các thông tin cần xác minh.
  * Câu trả lời lưu: các tệp (FileRef). Tệp vừa chọn giữ trong trình duyệt (localFiles.ts), trang chứa đơn tải lên chỗ tạm ngay (useFormUploads).
  * @returns  khung chọn tệp, danh sách tệp, câu báo tệp bị bỏ
  */
@@ -100,7 +101,7 @@ export function FileAnswer({
   const [rejectedMessages, setRejectedMessages] = useState<string[]>([]);
   // Tệp đang xem: vị trí trong danh sách; đóng: null. Trình xem có dải tab để chuyển sang các tệp khác của câu trả lời
   const [previewedIndex, setPreviewedIndex] = useState<number | null>(null);
-  // Mở trình xem từ nút Trích: thông tin cần trích
+  // Mở trình xem từ nút Trích / Xem: thông tin cần trích / cần tới
   const [startCheckId, setStartCheckId] = useState<string | undefined>(undefined);
   const closePreview = useCallback(() => setPreviewedIndex(null), []);
   const previewedFile = previewedIndex === null ? null : (files[previewedIndex] ?? null);
@@ -173,19 +174,19 @@ export function FileAnswer({
   const removeFile = (fileId: string) => onAnswerChange(files.filter((file) => file.id !== fileId));
 
   /**
-   * Mở trình xem một tệp; từ nút Trích thì kèm thông tin cần trích.
+   * Mở trình xem một tệp; từ nút Trích / Xem thì kèm thông tin đó.
    * @param index    vị trí tệp
-   * @param checkId  thông tin cần trích; bấm tên tệp: undefined
+   * @param checkId  thông tin cần trích / cần tới; bấm tên tệp: undefined
    */
   const openPreview = (index: number, checkId?: string) => {
     setStartCheckId(checkId);
     setPreviewedIndex(index);
   };
 
-  // Trích đoạn minh chứng trong trình xem: chỉ câu có thông tin cần xác minh, lúc nộp / sửa đơn
+  // Đoạn trích minh chứng trong trình xem: chỉ câu có thông tin cần xác minh; nộp / sửa đơn thì trích được, xem đơn thì chỉ xem
   const checks = question.checks ?? [];
   const citing: CiteEditing | undefined =
-    checks.length && !readOnly ? { checks, files, onFilesChange: (nextFiles) => onAnswerChange(nextFiles), startCheckId } : undefined;
+    checks.length ? { checks, files, onFilesChange: readOnly ? undefined : (nextFiles) => onAnswerChange(nextFiles), startCheckId } : undefined;
 
   const extensions = acceptedExtensions(question);
   const acceptAttribute = [
@@ -244,7 +245,8 @@ export function FileAnswer({
         <p className={styles.emptyValue}>Chưa có tệp nào.</p>
       )}
 
-      {citing && <CiteChecklist checks={checks} files={files} onOpen={openPreview} />}
+      {citing && !readOnly && <CiteChecklist checks={checks} files={files} onOpen={openPreview} />}
+      {citing && readOnly && files.length > 0 && <CiteResults checks={checks} files={files} onOpen={openPreview} />}
 
       <FilePreview
         file={previewedFile}

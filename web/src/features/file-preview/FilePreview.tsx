@@ -5,7 +5,8 @@
    Có sẵn nội dung (content) thì xem thẳng, vd file Word vừa xuất từ mẫu; tệp người nộp vừa chọn (id 'local-…') xem từ trình duyệt;
    còn lại là tệp đã lưu, tải nội dung từ máy chủ. Loại tệp chưa xem trước được (vd .doc cũ) thì chỉ có Tải về. Esc hoặc × để đóng.
    Đoạn trích minh chứng (citing, câu tải tệp có thông tin cần xác minh): bảng Thông tin cần xác minh bên trái tệp (≤ 720px: dưới tệp),
-   chọn một thông tin thì kéo khung (ảnh, trang scan) / bôi đen (trang chữ PDF, Word) trên tệp; đang chọn thì vuốt ngang không chuyển tệp. */
+   chọn một thông tin thì kéo khung (ảnh, trang scan) / bôi đen (trang chữ PDF, Word) trên tệp; đang chọn thì vuốt ngang không chuyển tệp.
+   Lúc xem đơn, bảng đó chỉ xem: nhãn Khớp / Lệch / Không đọc được, hai bản chữ; bấm một thông tin thì tới chỗ đã trích. */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { fileExtLabel, formatFileSize, previewKindOf, type FileRef } from '@ulaw/shared';
@@ -27,6 +28,7 @@ import { PreviewMessage } from './PreviewMessage';
 import { useAutoHideBar } from './useAutoHideBar';
 import { usePreviewZoom } from './usePreviewZoom';
 import { useCiteEditor, type CiteEditing, type CiteEditor } from './useCiteEditor';
+import { useScrollToCite } from './useScrollToCite';
 import { useSwipeFiles, type FileStep } from './useSwipeFiles';
 import { WordView } from './WordView';
 import styles from './FilePreview.module.css';
@@ -62,7 +64,7 @@ interface FilePreviewProps {
   tabs?: PreviewTabs;
   /** gọi khi người dùng muốn đóng */
   onClose: () => void;
-  /** trích đoạn minh chứng trên các tệp của dải tab (nộp đơn, sửa đơn); không có: chỉ xem */
+  /** đoạn trích minh chứng trên các tệp của dải tab: trích (nộp đơn, sửa đơn) hoặc chỉ xem (xem đơn); không có: chỉ xem tệp */
   citing?: CiteEditing;
 }
 
@@ -143,6 +145,7 @@ function OpenFilePreview({ file, tabs, onClose, citeEditor }: Omit<FilePreviewPr
   // Đoạn trích: tô trên tệp đang mở; có thông tin đang trích thì trình xem nhận kéo khung / bôi đen
   const citeHits = citeEditor.hitsFor(tabIndex);
   const pick = citeEditor.pickFor({ index: tabIndex, name: file.name });
+  useScrollToCite(bodyRef, citeEditor.readOnly ? citeEditor.activeId : null, citeEditor.chooseTurn);
   const swipe = useSwipeFiles(goToFile, fileTabs.files.length > 1 && !pick);
 
   // Dải tab: tiếp vị trí cuộn cũ (cùng bộ tệp), rồi trượt cho tab đang mở vào giữa; mở lần đầu thì đặt thẳng, không trượt

@@ -1,4 +1,16 @@
-import { DEADLINE_STATE_LABEL, FORM_STATUS_LABEL, FORM_TYPE_STATUS_LABEL, type DeadlineState, type FormStatus, type FormTypeStatus } from '@ulaw/shared';
+import {
+  CITE_MATCH_LABEL,
+  DEADLINE_STATE_LABEL,
+  FORM_STATUS_LABEL,
+  FORM_TYPE_STATUS_LABEL,
+  matchCite,
+  type CheckKind,
+  type CiteMatch,
+  type DeadlineState,
+  type FileCite,
+  type FormStatus,
+  type FormTypeStatus,
+} from '@ulaw/shared';
 import { Highlight } from './table/Highlight';
 import styles from './StatusPill.module.css';
 
@@ -50,4 +62,18 @@ export function DeadlinePill({ state, query = '' }: { state: DeadlineState; quer
       <Highlight text={DEADLINE_STATE_LABEL[state]} query={query} />
     </span>
   );
+}
+
+/* Màu nhãn so đoạn trích cũng mượn màu trạng thái lá đơn: Khớp xanh lá, Lệch vàng (cần xem lại), Không đọc được xám có viền. */
+const CITE_MATCH_COLOR: Record<CiteMatch, FormStatus | 'unread'> = { match: 'duyet', mismatch: 'bs', unread: 'unread' };
+
+/**
+ * Nhãn so chữ máy đọc với chữ người nộp ghi của một đoạn trích.
+ * @param kind  kiểu thông tin (Chữ / Số / Ngày)
+ * @param cite  đoạn trích
+ * @returns     thẻ <span>: Khớp, Lệch hoặc Không đọc được
+ */
+export function CiteMatchPill({ kind, cite }: { kind: CheckKind; cite: FileCite }) {
+  const match = matchCite(kind, cite.machineText, cite.typedText);
+  return <span className={`${styles.pill} ${styles[CITE_MATCH_COLOR[match]]}`}>{CITE_MATCH_LABEL[match]}</span>;
 }

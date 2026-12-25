@@ -100,7 +100,12 @@ export function BoxMarks({ hits, currentId, pickedBox }: { hits: readonly CiteHi
       {hits.map(
         (hit) =>
           hit.place.kind === 'box' && (
-            <div key={hit.id} className={`${styles.hit} ${hit.id === currentId ? styles.hitCurrent : ''}`} style={{ ...hitStyle(hit), ...boxPosition(hit.place.box) }} />
+            <div
+              key={hit.id}
+              data-cite-id={hit.id}
+              className={`${styles.hit} ${hit.id === currentId ? styles.hitCurrent : ''}`}
+              style={{ ...hitStyle(hit), ...boxPosition(hit.place.box) }}
+            />
           ),
       )}
       {pickedBox && <div className={styles.pickBox} style={boxPosition(pickedBox)} />}
@@ -120,6 +125,7 @@ export function drawBoxMarks(layer: HTMLElement, hits: readonly CiteHit[], curre
     if (hit.place.kind !== 'box') return [];
     const mark = document.createElement('div');
     mark.className = `${styles.hit} ${hit.id === currentId ? styles.hitCurrent : ''}`;
+    mark.dataset.citeId = hit.id;
     Object.assign(mark.style, boxPosition(hit.place.box));
     mark.style.setProperty('--hitFill', hit.fill);
     mark.style.setProperty('--hitLine', hit.line);

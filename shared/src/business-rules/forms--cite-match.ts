@@ -3,14 +3,14 @@
 import type { CheckKind, FileCheck } from '../aux-schema/form-types--question-types';
 import type { FileCite, FileRef } from '../aux-schema/forms--answers';
 
-/** Kết quả so: khớp · lệch · chưa so (máy không đọc ra chữ nào). */
+/** Kết quả so: khớp · lệch · không đọc được (máy không đọc ra chữ nào). */
 export type CiteMatch = 'match' | 'mismatch' | 'unread';
 
 /** Tên nhãn kết quả so. */
 export const CITE_MATCH_LABEL: Record<CiteMatch, string> = {
   match: 'Khớp',
   mismatch: 'Lệch',
-  unread: 'Chưa so',
+  unread: 'Không đọc được',
 };
 
 /** Chữ máy hay đọc nhầm thành chữ số, đổi lại trước khi so kiểu Số (chỉ bản máy đọc). */
@@ -90,7 +90,7 @@ function normalizeByKind(kind: CheckKind, text: string, fromMachine: boolean): s
  * @param kind         kiểu thông tin
  * @param machineText  chữ máy đọc trong khung
  * @param typedText    chữ người nộp ghi
- * @returns            khớp · lệch · chưa so (máy không đọc ra chữ nào)
+ * @returns            khớp · lệch · không đọc được (máy không đọc ra chữ nào)
  */
 export function matchCite(kind: CheckKind, machineText: string, typedText: string): CiteMatch {
   const machine = normalizeByKind(kind, machineText, true);

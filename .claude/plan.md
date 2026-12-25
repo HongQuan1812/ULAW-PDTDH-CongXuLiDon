@@ -38,7 +38,7 @@ Câu Tải tệp                         Chọn ảnh / PDF ─▶ đo chất l�
   - Chữ: bỏ dấu (cả `đ` → `d`), chữ thường, bỏ kí tự không phải chữ / số, gộp khoảng trắng, bỏ khoảng trắng hai đầu.
   - Số: chỉ giữ chữ số; bản máy đọc đổi chữ hay nhầm trước (O, o → 0; I, l, | → 1).
   - Ngày: đọc ngày / tháng / năm với mọi dấu ngăn (`/ - .` khoảng trắng, "ngày … tháng … năm …"), so theo `YYYY-MM-DD`; không đọc được ngày thì so như Số.
-  - Kết quả: **Khớp** · **Lệch** · **Chưa so** (máy không đọc ra chữ nào).
+  - Kết quả: **Khớp** · **Lệch** · **Không đọc được** (máy không đọc ra chữ nào).
 - **Lệch chỉ gắn cờ** cho người xử lí đơn, không chặn gửi.
 - Ảnh hiện cho người nộp, người xử lí là **ảnh gốc** (xoay được như trình xem hiện có); khung lưu theo ảnh gốc, máy chủ xoay vùng cắt theo hướng người nộp đã xoay rồi mới đọc. Ảnh sạch chỉ giữ tạm (mục Luồng tệp), không lưu theo đơn.
 
@@ -93,7 +93,7 @@ Mỗi bước xong thì báo cậu xem, cậu cho phép mới commit, rồi mớ
 | 6 | Đọc khung | lọc kí tự rác, xếp lại chữ, cắt khung từ ảnh sạch · so với cách đọc khung hiện tại trên ảnh có sẵn; kém hơn thì báo trước, không tự đổi hướng · nối bước 5, 6 vào bộ xử lí ảnh · test | ✓ |
 | 7 | Vùng tạm ở máy chủ | hạn 10 phút tính từ lần dùng cuối, dọn mỗi phút · ảnh sạch đi theo bản gốc (kể cả khi xóa tài khoản) · đo chất lượng, đọc khung theo mã tệp thay vì gửi tệp · lưu đơn đọc từ ảnh sạch rồi xóa · sửa đơn: tạo ảnh sạch từ tệp của đơn · hợp đồng API ở `shared` · test · giao diện mới đổi chỗ gọi hai API này (gửi mã tệp, hết hạn thì tự gửi lại) | ✓ |
 | 8 | Tải tệp ở giao diện | tải lên ngay lúc chọn (nộp, sửa đơn, mẫu ở trình soạn) · Hoàn tác không xóa tệp tạm · hết hạn thì tự gửi lại · gỡ tệp lúc đang tải thì hủy · test, thử trên app thật: ảnh, PDF chữ, PDF scan, Word · 390 / 360 / desktop | ✓ |
-| 9 | Xem, xử lí đơn | dưới ô tệp: mỗi key một dòng gồm chữ người nộp, chữ máy đọc, nhãn Khớp / Lệch / Chưa so · trình xem tô khung trên tệp · 390 / 360 / desktop | |
+| 9 | Xem, xử lí đơn | dưới ô tệp: mỗi key một dòng gồm chữ người nộp, chữ máy đọc, nhãn Khớp / Lệch / Không đọc được · trình xem tô khung trên tệp · 390 / 360 / desktop | ✓ |
 | 10 | Tài liệu | `docs/business-rules.md`: mục Đoạn trích minh chứng (thay mục đọc chữ trong ảnh), mục Gửi tệp và Tệp đính kèm (chọn tệp là lên vùng tạm, Hoàn tác giữ tệp, hạn 10 phút) · `plan.md` | |
 
 ## Giai đoạn 3: Container hóa, triển khai (đang làm)
