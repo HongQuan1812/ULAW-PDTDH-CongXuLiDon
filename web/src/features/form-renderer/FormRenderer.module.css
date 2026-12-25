@@ -109,7 +109,7 @@
 .citeMissing{color:var(--danger)}
 .citeMain{flex:1;min-width:0;display:grid;gap:1px}
 .citeLabel{font-weight:600;font-size:14px;overflow-wrap:anywhere}
-.citeText{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.citeText{font-size:13px;color:var(--muted);overflow-wrap:anywhere;white-space:pre-line}
 .citeButton{flex:none;min-height:32px;padding:0 14px;border-radius:999px;border:1px solid var(--line-2);background:var(--surface);color:var(--fg);font:inherit;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
 .citeButton:hover:not(:disabled){background:var(--hover)}
 .citeButton:disabled{opacity:.45;cursor:default}

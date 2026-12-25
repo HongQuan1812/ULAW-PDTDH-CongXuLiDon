@@ -69,14 +69,15 @@ Nộp / Lưu     ─▶ chờ 10 giây, không gửi lại tệp (tệp chưa t�
 - **Sửa đơn đã nộp**: bản gốc đã ở vùng thật; kéo lại khung thì máy chủ tạo ảnh sạch từ bản gốc đó một lần, lưu xong hoặc hết 10 phút thì xóa ảnh sạch, không động tới bản gốc.
 - **Quyền**: chỉ người tải dùng được mã tệp tạm; tệp của đơn thì phải sửa được đơn đó.
 
-### Xử lí ảnh, đọc chữ (chưa code)
+### Xử lí ảnh, đọc chữ
 
 Theo pipeline 5 của thực nghiệm (`docs/ocr-experiment-plan.md`, kết quả ở `docs/ocr-experiments.md`):
 
 - **Lọc cạnh** thay bước xóa đường kẻ (≥ 3 lần cỡ chữ) của bộ xử lí ảnh; các bước khác giữ nguyên.
 - **Lọc kí tự rác** sau khi Tesseract đọc, trước khi đo và trước khi trả chữ.
-- **Xếp lại chữ** trong khung theo vị trí từ: cùng hàng thì trái sang phải.
-- Đã biết còn yếu: điểm số hay sót hoặc sai (`8.4` → `84`); ảnh không có bảng đạt ít hơn một ảnh so với cách cũ. Pipeline 5 mới thử trên cả trang, chưa thử trên vùng khung.
+- **Xếp lại chữ** trong khung theo vị trí từ: cùng hàng thì trái sang phải (Tesseract thường đọc đúng hàng sẵn; bước này giữ chắc cho khung nhiều dòng, kéo lệch).
+- Đã biết còn yếu: điểm số hay sót hoặc sai (`8.4` → `84`); ảnh không có bảng đạt ít hơn một ảnh so với cách cũ. Trên khung: ô điểm đúng 75,5% (cách cũ 30,2%).
+- Đang tạm chậm: mỗi lần kéo khung, và mỗi đoạn trích lúc gửi đơn, làm sạch lại cả trang (khoảng 5 giây); bước 7 giữ ảnh sạch thì hết.
 
 ### Các bước
 
@@ -88,8 +89,8 @@ Mỗi bước xong thì báo cậu xem, cậu cho phép mới commit, rồi mớ
 | 2 | Máy chủ | bỏ `paper-data.ts` · đo PDF theo trang (phân loại chữ / scan) · `POST /ocr/region` đọc chữ trong khung (ảnh, trang scan) · gửi / sửa đơn: lấy lại bản 1 từ tệp thật (khung: OCR; bôi đen: kiểm đoạn chữ có trong trang PDF / tệp Word) · `api/Dockerfile` thêm `poppler-utils` · bộ xử lí ảnh 7 bước · test | ✓ |
 | 3 | Trình soạn loại đơn | câu Tải tệp: khối **Thông tin cần xác minh** (thêm, sửa tên, chọn kiểu, xoá, đổi thứ tự) | ✓ |
 | 4 | Nộp đơn, sửa đơn | ô tệp: đo ảnh và PDF lúc chọn (câu có key) · trình xem tệp: chế độ trích (ảnh, trang scan: kéo khung; trang chữ PDF, Word: bôi đen; chọn key, chữ máy điền sẵn, sửa; to nhỏ theo nút − 100% +) · danh sách key dưới ô tệp (✔ đã trích / ✗ chưa trích, bấm mở đúng chỗ) · thiếu key thì báo lỗi lúc gửi · 390 / 360 / desktop | ✓ chưa duyệt |
-| 5 | Lọc cạnh | viết lại bản thử Python bằng TypeScript, chạy ở luồng riêng để không làm đứng máy chủ, **chưa nối vào app** · so với bản Python trên 62 ảnh đã thử (3 số đo, số ảnh đạt), đo thời gian, RAM · báo số rồi mới làm tiếp | ✓ chưa duyệt |
-| 6 | Đọc khung | lọc kí tự rác, xếp lại chữ, cắt khung từ ảnh sạch · so với cách đọc khung hiện tại trên ảnh có sẵn; kém hơn thì báo trước, không tự đổi hướng · nối bước 5, 6 vào bộ xử lí ảnh · test | |
+| 5 | Lọc cạnh | viết lại bản thử Python bằng TypeScript, chạy ở luồng riêng để không làm đứng máy chủ, **chưa nối vào app** · so với bản Python trên 62 ảnh đã thử (3 số đo, số ảnh đạt), đo thời gian, RAM · báo số rồi mới làm tiếp | ✓ |
+| 6 | Đọc khung | lọc kí tự rác, xếp lại chữ, cắt khung từ ảnh sạch · so với cách đọc khung hiện tại trên ảnh có sẵn; kém hơn thì báo trước, không tự đổi hướng · nối bước 5, 6 vào bộ xử lí ảnh · test | ✓ |
 | 7 | Vùng tạm ở máy chủ | hạn 10 phút tính từ lần dùng cuối, dọn mỗi phút · ảnh sạch đi theo bản gốc (kể cả khi xóa tài khoản) · đo chất lượng, đọc khung theo mã tệp thay vì gửi tệp · lưu đơn đọc từ ảnh sạch rồi xóa · sửa đơn: tạo ảnh sạch từ tệp của đơn · hợp đồng API ở `shared` · test | |
 | 8 | Tải tệp ở giao diện | tải lên ngay lúc chọn (nộp, sửa đơn, mẫu ở trình soạn) · Hoàn tác không xóa tệp tạm · hết hạn thì tự gửi lại · gỡ tệp lúc đang tải thì hủy · test, thử trên app thật: ảnh, PDF chữ, PDF scan, Word · 390 / 360 / desktop | |
 | 9 | Xem, xử lí đơn | dưới ô tệp: mỗi key một dòng gồm chữ người nộp, chữ máy đọc, nhãn Khớp / Lệch / Chưa so · trình xem tô khung trên tệp · 390 / 360 / desktop | |

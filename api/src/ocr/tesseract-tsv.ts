@@ -1,4 +1,4 @@
-/* Đọc kết quả dạng TSV của Tesseract: mỗi dòng một từ, kèm vị trí khối / đoạn / dòng, khung và độ tự tin. */
+/* Đọc kết quả dạng TSV của Tesseract: mỗi dòng một từ, kèm khung và độ tự tin. */
 
 /** Dòng TSV cấp "từ" (các cấp khác là trang, khối, đoạn, dòng). */
 const WORD_LEVEL = '5';
@@ -12,13 +12,8 @@ export interface OcrWord {
   top: number;
   width: number;
   height: number;
-}
-
-/** Chữ trên cả ảnh. */
-export interface OcrPage {
-  /** mỗi dòng trên ảnh một dòng, giữa hai khối cách một dòng trống */
-  text: string;
-  words: OcrWord[];
+  /** Dòng Tesseract xếp từ này vào, vd '1.2.1.3' (trang, khối, đoạn, dòng) */
+  line: string;
 }
 
 /**
@@ -32,30 +27,18 @@ export function textSize(words: readonly OcrWord[]): number {
 }
 
 /**
- * Đọc các từ và ghép thành văn bản.
+ * Đọc các từ.
  * @param tsv  đầu ra của `tesseract … tsv`: level page block par line word left top width height conf text
- * @returns    văn bản, các từ
+ * @returns    các từ, theo thứ tự Tesseract đọc
  */
-export function parseTesseractTsv(tsv: string): OcrPage {
+export function parseTesseractTsv(tsv: string): OcrWord[] {
   const words: OcrWord[] = [];
-  let text = '';
-  let lastLine = '';
-  let lastBlock = '';
-
   for (const row of tsv.split(/\r?\n/)) {
     const cells = row.split('\t');
     const word = cells.slice(11).join('\t').trim();
     if (cells[0] !== WORD_LEVEL || !word) continue;
-
-    const block = cells.slice(1, 3).join('.');
-    const line = cells.slice(1, 5).join('.');
-    if (text) text += block !== lastBlock ? '\n\n' : line !== lastLine ? '\n' : ' ';
-    text += word;
-    lastBlock = block;
-    lastLine = line;
-
     const [left, top, width, height, confidence] = cells.slice(6, 11).map(Number) as [number, number, number, number, number];
-    words.push({ text: word, confidence: Math.min(100, Math.max(0, confidence)), left, top, width, height });
+    words.push({ text: word, confidence: Math.min(100, Math.max(0, confidence)), left, top, width, height, line: cells.slice(1, 5).join('.') });
   }
-  return { text, words };
+  return words;
 }

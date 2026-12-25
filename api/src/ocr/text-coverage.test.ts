@@ -14,7 +14,7 @@ describe('textCoverage', () => {
     fill(20, 120, 500, 3, 20);
     fill(300, 150, 14, 20, 140);
     const image = await sharp(pixels, { raw: { width, height, channels: 1 } }).png().toBuffer();
-    const word = (left: number, w: number, confidence = 90) => ({ text: 'chữ', confidence, left, top: 48, width: w, height: 24 });
+    const word = (left: number, w: number, confidence = 90) => ({ text: 'chữ', confidence, left, top: 48, width: w, height: 24, line: '1.1.1.1' });
 
     expect(await textCoverage(image, [word(15, 480)])).toBe(100);
     expect(await textCoverage(image, [word(15, 230)])).toBe(50);

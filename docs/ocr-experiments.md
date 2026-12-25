@@ -157,3 +157,25 @@ Mã ở `api/src/ocr/erase-rules/`, chạy ở luồng riêng, chưa nối vào 
 | Thời gian mỗi ảnh | khoảng 10 giây, lâu nhất 36 | khoảng 4 giây, lâu nhất 5,7 |
 
 RAM thêm lúc chạy: khoảng 470–570 MB một ảnh 12 MP, 940 MB khi hai ảnh cùng lúc; xong thì luồng tắt. Luồng chính của máy chủ không bị đứng (chậm nhất 2 ms).
+
+## 25/12/2026 · Đọc chữ trong khung từ ảnh sạch, đo lại cả app
+
+**Khung**: dựng từ đáp án 17 bảng điểm (10 văn bằng 2, 7 ảnh mẫu), giả khung người nộp kéo quanh tên môn, ô điểm, cả dòng. Vị trí khung suy từ chữ máy đọc cả trang, nên môn nào máy không thấy tên thì không có trong bộ thử. Tỉ lệ khung đọc đúng hoàn toàn (tên môn: bỏ dấu, hoa thường như khi so đoạn trích):
+
+| Khung | Số khung | Cách cũ: cắt ảnh gốc rồi xử lí | Mới: cắt từ ảnh sạch, lọc rác |
+|---|---|---|---|
+| Tên môn | 266 | 56,0% | 77,1% |
+| Ô điểm | 106 | 30,2% | 75,5% |
+| Cả dòng (tên, số tín chỉ, điểm) | 87 | 46,0% | 63,2% |
+| Bốn dòng, tính từng dòng | 77 khung | 23,4% | 50,0% |
+
+- Đổi lại cỡ chữ theo từng khung hầu như không hơn (chênh dưới 3 điểm, lúc hơn lúc kém) mà chậm hơn: không làm.
+- Xếp lại chữ theo vị trí: Tesseract thường đã đọc đúng hàng, nên chênh rất ít (cả dòng 63,2% → 62,1%, bốn dòng 50,0% → 50,3%; thử thêm 62 khung kéo lệch trên một ảnh, thứ tự đổi ở 7 khung). Vẫn đưa vào app theo yêu cầu, để khung nhiều dòng luôn theo hàng.
+- Lọc rác giữ nguyên âm đứng một mình (ý, y, ở) và chữ hoa đứng một mình.
+
+**Đo chất lượng cả trang bằng luồng thật của app** (đọc tối đa ba lần), số ảnh đạt:
+
+| | Cũ | Mới |
+|---|---|---|
+| 50 ảnh văn bằng 2 | 29 | 41, không ảnh nào từ đạt thành không đạt |
+| 12 ảnh mẫu | 8 | 8 (thêm 2, mất 2 ảnh) |

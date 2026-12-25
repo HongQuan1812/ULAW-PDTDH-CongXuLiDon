@@ -1,11 +1,12 @@
-/* Bộ xử lí ảnh trước khi đọc chữ, dùng chung cho đo chất lượng lúc tải lên và đọc chữ trong khung trích:
+/* Bộ xử lí ảnh trước khi đọc chữ, làm trên cả trang ra ảnh sạch; đo chất lượng và đọc chữ trong khung trích cùng dùng ảnh sạch này:
    1 xoay theo hướng chụp · 2 đổi sang xám · 3 đo cỡ chữ · 4 đổi cỡ ảnh cho chữ về cỡ chuẩn
-   · 5 làm sáng đều nền · 6 xóa đường kẻ bảng · 7 khử nhiễu (median rồi Gaussian nhẹ). Không đoán hướng trang (OSD): ảnh chụp ngang, ngược thì người nộp xoay rồi tải lại.
+   · 5 làm sáng đều nền · 6 xóa đường kẻ bảng (erase-rules/) · 7 khử nhiễu (median rồi Gaussian nhẹ). Không đoán hướng trang (OSD): ảnh chụp ngang, ngược thì người nộp xoay rồi tải lại.
    Chữ về một cỡ thì độ nhòe nền, độ dài đường kẻ luôn đúng tỉ lệ với chữ: chữ to không bị xóa nét như đường kẻ, chữ li ti được phóng to.
    Vì vậy làm sáng nền (5) để sau đổi cỡ (4): nhòe 40 px chỉ làm tan chữ cỡ chuẩn, chữ to chưa đổi cỡ bị tính vào nền rồi nhạt đi.
    Đo cỡ chữ (3) cũng làm sáng nền trước, trên bản nháp thu nhỏ, chỉ để thấy vết chữ trên ảnh tối. Lí do đầy đủ: docs/business-rules.md. */
 import type { CiteBox, CiteTurn } from '@ulaw/shared';
 import sharp, { type Sharp } from 'sharp';
+import { eraseRulesInWorker } from './erase-rules/erase-rules-in-worker';
 import { blobSides, forEachInkBlob } from './ink-blobs';
 
 /** Cỡ chữ chuẩn (px): cạnh dài của vết mực một chữ cái, lấy vết ở giữa. Tesseract đọc tốt nhất quanh cỡ này. */
@@ -40,9 +41,6 @@ const INK_LEVEL = 160;
 
 /** Vết mực phải có điểm tối hơn mức này mới là chữ: vân bàn, vết ố thì nhạt đều. */
 const DARKEST_LEVEL = 110;
-
-/** Đường kẻ bảng: vệt mực thẳng dài từ chừng này lần cỡ chữ chuẩn; nét chữ dài nhất (có dấu) chừng 1,5 lần. */
-const RULE_MIN_LENGTH = 3 * LETTER_SIZE;
 
 /** Median 3×3: xóa hạt muối tiêu, chấm đen còn sót sau khi xóa đường kẻ. */
 const MEDIAN_SIZE = 3;
@@ -131,41 +129,16 @@ export async function normalizeImage(image: Buffer): Promise<Buffer> {
 }
 
 /**
- * Bước 6, xóa đường kẻ ngang, dọc (bảng điểm kẻ ô làm Tesseract bỏ sót chữ trong ô). Sửa thẳng trên mảng điểm ảnh.
- * @param gray  điểm ảnh xám, chữ đã về cỡ chuẩn
- */
-function eraseRules({ pixels, raw: { width, height } }: GrayPixels): void {
-  // Đi dọc một hàng / cột: vệt mực đủ dài thì tẩy, kèm một điểm hai bên cho hết viền mờ
-  const eraseAlong = (start: number, step: number, count: number, side: number) => {
-    let runStart = 0;
-    for (let position = 0; position <= count; position++) {
-      if (position < count && pixels[start + position * step]! < INK_LEVEL) continue;
-      if (position - runStart >= RULE_MIN_LENGTH) {
-        for (let at = runStart; at < position; at++) {
-          const index = start + at * step;
-          for (const target of [index - side, index, index + side]) {
-            if (target >= 0 && target < pixels.length) pixels[target] = BACKGROUND_LEVEL;
-          }
-        }
-      }
-      runStart = position + 1;
-    }
-  };
-  for (let y = 0; y < height; y++) eraseAlong(y * width, 1, width, width);
-  for (let x = 0; x < width; x++) eraseAlong(x, width, height, 1);
-}
-
-/**
  * Bước 5–7: làm sáng đều nền, xóa đường kẻ bảng, khử nhiễu (median rồi Gaussian nhẹ).
- * @param normalized  ảnh đã qua normalizeImage
- * @returns           ảnh PNG xám, cùng cỡ
+ * @param normalized  ảnh cả trang đã qua normalizeImage
+ * @returns           ảnh sạch: PNG xám, cùng cỡ
  * @throws            Error ảnh hỏng
  */
 export async function prepareImage(normalized: Buffer): Promise<Buffer> {
-  const gray = await grayPixels(sharp(normalized));
-  await flattenBackground(gray);
-  eraseRules(gray);
-  return sharp(gray.pixels, { raw: gray.raw }).median(MEDIAN_SIZE).blur(NOISE_BLUR).png({ compressionLevel: 1 }).toBuffer();
+  const { pixels, raw } = await grayPixels(sharp(normalized));
+  await flattenBackground({ pixels, raw });
+  const erased = await eraseRulesInWorker({ pixels, width: raw.width, height: raw.height });
+  return sharp(erased.pixels, { raw }).median(MEDIAN_SIZE).blur(NOISE_BLUR).png({ compressionLevel: 1 }).toBuffer();
 }
 
 /** Vùng cắt tính bằng px. */
@@ -193,7 +166,7 @@ export function boxToPixels([x, y, boxWidth, boxHeight]: CiteBox, width: number,
 
 /**
  * Cắt vùng khung của đoạn trích rồi xoay cho chữ đứng như người nộp đã thấy.
- * @param image  ảnh JPG / PNG (ảnh tải lên, hoặc trang PDF đã đổi thành ảnh); xoay theo hướng chụp trước, như trình duyệt hiện
+ * @param image  ảnh JPG / PNG (ảnh sạch, ảnh tải lên, hoặc trang PDF đã đổi thành ảnh); xoay theo hướng chụp trước, như trình duyệt hiện
  * @param box    khung theo % của ảnh đã xoay theo hướng chụp
  * @param turn   góc người nộp đã xoay ảnh lúc kéo khung
  * @returns      ảnh PNG của vùng khung
@@ -207,9 +180,8 @@ export async function cropRegion(image: Buffer, box: CiteBox, turn: CiteTurn): P
 }
 
 /**
- * Thêm viền trắng quanh vùng khung đã xử lí: Tesseract đọc sót chữ sát mép ảnh.
- * Thêm sau khi xử lí, không thêm trước: viền trắng sát vùng tối làm sai độ sáng nền.
- * @param image  ảnh vùng khung đã xử lí
+ * Thêm viền trắng quanh vùng khung: Tesseract đọc sót chữ sát mép ảnh.
+ * @param image  ảnh vùng khung (cropRegion)
  * @returns      ảnh PNG có viền
  */
 export function padRegion(image: Buffer): Promise<Buffer> {

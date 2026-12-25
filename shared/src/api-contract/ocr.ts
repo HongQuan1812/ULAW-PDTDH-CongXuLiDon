@@ -69,7 +69,7 @@ export type OcrRegionRequest = z.infer<typeof OcrRegionRequestSchema>;
 
 /** Trả về từ POST /ocr/region (chỉ khung trên ảnh / trang scan; trang chữ thì bôi đen, không gọi). */
 export const OcrRegionResultSchema = z.object({
-  /** Chữ đọc được trong khung, gộp thành một dòng; không đọc được chữ nào: '' */
+  /** Chữ đọc được trong khung, mỗi hàng trên ảnh một dòng; không đọc được chữ nào: '' */
   text: z.string(),
 });
 export type OcrRegionResult = z.infer<typeof OcrRegionResultSchema>;

@@ -3,9 +3,11 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { OCR_MESSAGES, isPdfTextPage, ocrIssue, type OcrCheckResult, type OcrPageScores, type OcrRegionRequest } from '@ulaw/shared';
 import { ApiException } from '../common/api-exception';
+import { withoutJunk } from './junk-text';
 import { measurePage, type PageMeasure } from './measure-page';
 import { pdfPageTexts, renderPdfPage, withPdfFile } from './pdf-pages';
 import { cropRegion, normalizeImage, padRegion, prepareImage } from './prepare-image';
+import { toReadingOrder } from './reading-order';
 import { runCommand } from './run-command';
 import { parseTesseractTsv, type OcrWord } from './tesseract-tsv';
 
@@ -17,11 +19,8 @@ const PARALLEL_READS = 2;
 const PAGE_MODE = { page: '1', scattered: '12', block: '6' } as const;
 type PageMode = keyof typeof PAGE_MODE;
 
-/** Độ phân giải đổi trang scan thành ảnh để đo: cỡ ảnh chụp điện thoại, đủ rõ mà không chậm. */
-const MEASURE_DPI = 200;
-
-/** Độ phân giải đổi trang thành ảnh để đọc chữ trong khung: vùng nhỏ nên lấy nét hơn. */
-const REGION_DPI = 300;
+/** Độ phân giải đổi trang PDF thành ảnh, để đo và để đọc chữ trong khung: chữ cỡ 12 gần cỡ chuẩn của bộ xử lí ảnh. */
+const PAGE_DPI = 300;
 
 /** Các byte đầu của tệp JPG, PNG, PDF. */
 const IMAGE_SIGNATURES = [Buffer.from([0xff, 0xd8, 0xff]), Buffer.from([0x89, 0x50, 0x4e, 0x47])];
@@ -68,7 +67,7 @@ export class OcrService {
         const page = index + 1;
         const scores: OcrPageScores = isPdfTextPage(pageText)
           ? { page, kind: 'text', ...TEXT_PAGE_MEASURE }
-          : { page, kind: 'scan', ...(await this.inQueue(async () => this.measureImage(await renderPdfPage(pdfPath, page, MEASURE_DPI)))) };
+          : { page, kind: 'scan', ...(await this.inQueue(async () => this.measureImage(await renderPdfPage(pdfPath, page, PAGE_DPI)))) };
         pages.push(scores);
         if (ocrIssue(scores)) break;
       }
@@ -81,16 +80,15 @@ export class OcrService {
    * Đọc chữ trong khung người nộp kéo trên ảnh / trang PDF.
    * @param upload  nội dung tệp; không gửi tệp: undefined
    * @param region  trang, khung, góc xoay
-   * @returns       chữ trong khung, gộp thành một dòng; không đọc được chữ nào: ''
+   * @returns       chữ trong khung, mỗi hàng trên ảnh một dòng; không đọc được chữ nào: ''
    * @throws        ApiException 422 không phải JPG / PNG / PDF, tệp hỏng, không có trang đó · 503 như check
    */
   async readRegion(upload: Buffer | undefined, region: OcrRegionRequest): Promise<string> {
     const kind = ocrFileKind(upload);
     if (!kind || (kind === 'image' && region.page !== 1)) throw new ApiException(422, OCR_MESSAGES[422]);
     return this.inQueue(async () => {
-      const pageImage = kind === 'image' ? upload! : await withPdfFile(upload!, (pdfPath) => renderPdfPage(pdfPath, region.page, REGION_DPI));
-      const area = await cropRegion(pageImage, region.box, region.turn).catch((error: unknown) => this.cannotOpen(error));
-      return this.readRegionImage(area);
+      const pageImage = kind === 'image' ? upload! : await withPdfFile(upload!, (pdfPath) => renderPdfPage(pdfPath, region.page, PAGE_DPI));
+      return this.readRegionImage(pageImage, region);
     });
   }
 
@@ -123,63 +121,77 @@ export class OcrService {
   }
 
   /**
-   * Đo một ảnh: đưa chữ về cỡ chuẩn, đọc ảnh đã tiền xử lí; chưa đạt thì đọc lại kiểu tìm chữ rời rạc (bảng có ô lẻ),
+   * Làm sạch ảnh cả trang: đưa chữ về cỡ chuẩn, làm phẳng nền, xóa đường kẻ bảng, khử nhiễu.
+   * @param pageImage  ảnh JPG / PNG
+   * @returns          normalized: ảnh mới đổi cỡ chữ · clean: ảnh sạch, cùng cỡ
+   * @throws           ApiException 422 ảnh hỏng
+   */
+  private async cleanPage(pageImage: Buffer): Promise<{ normalized: Buffer; clean: Buffer }> {
+    const normalized = await normalizeImage(pageImage).catch((error: unknown) => this.cannotOpen(error));
+    return { normalized, clean: await prepareImage(normalized) };
+  }
+
+  /**
+   * Đo một ảnh: đọc ảnh sạch; chưa đạt thì đọc lại kiểu tìm chữ rời rạc (bảng có ô lẻ),
    * rồi đọc ảnh chưa làm phẳng nền (giấy chụp trên mặt bàn có vân thì làm phẳng nền lại làm nổi vân).
    * @param upload  ảnh JPG / PNG
    * @returns       số đo của lần đạt; không lần nào đạt: số đo lần đầu
    * @throws        như check
    */
   private async measureImage(upload: Buffer): Promise<PageMeasure> {
-    const image = await normalizeImage(upload).catch((error: unknown) => this.cannotOpen(error));
-    const prepared = await prepareImage(image).catch((error: unknown) => this.cannotOpen(error));
+    const { normalized, clean } = await this.cleanPage(upload);
 
-    // Lần 1: ảnh đã tiền xử lí
-    const firstMeasure = await this.measureRead(prepared, prepared, 'page');
+    // Lần 1: ảnh sạch
+    const firstMeasure = await this.measureRead(clean, clean, 'page');
     if (!ocrIssue({ page: 1, kind: 'image', ...firstMeasure })) return firstMeasure;
 
     // Lần 2: cùng ảnh, tìm chữ rời rạc
-    const scatteredMeasure = await this.measureRead(prepared, prepared, 'scattered');
+    const scatteredMeasure = await this.measureRead(clean, clean, 'scattered');
     if (!ocrIssue({ page: 1, kind: 'image', ...scatteredMeasure })) return scatteredMeasure;
 
     // Lần 3: ảnh chưa làm phẳng nền (cùng cỡ); vẫn chưa đạt thì trả số đo lần 1
-    const plainMeasure = await this.measureRead(image, prepared, 'page');
+    const plainMeasure = await this.measureRead(normalized, clean, 'page');
     return ocrIssue({ page: 1, kind: 'image', ...plainMeasure }) ? firstMeasure : plainMeasure;
   }
 
   /**
    * Đọc một ảnh và đo kết quả.
-   * @param image     ảnh đưa vào Tesseract
-   * @param prepared  ảnh đã tiền xử lí (cùng cỡ), để đo độ phủ chữ
-   * @param mode      cách tìm chữ
-   * @returns         số đo
+   * @param image  ảnh đưa vào Tesseract
+   * @param clean  ảnh sạch (cùng cỡ), để đo độ phủ chữ
+   * @param mode   cách tìm chữ
+   * @returns      số đo
    */
-  private async measureRead(image: Buffer, prepared: Buffer, mode: PageMode): Promise<PageMeasure> {
-    return measurePage((await this.readWords(image, mode)).words, prepared);
+  private async measureRead(image: Buffer, clean: Buffer, mode: PageMode): Promise<PageMeasure> {
+    return measurePage(await this.readWords(image, mode), clean);
   }
 
   /**
-   * Đọc chữ trong vùng khung: qua bộ xử lí ảnh như khi đo, thêm viền trắng, đọc cả vùng như một khối chữ; không ra chữ nào thì đọc lại ảnh chưa làm phẳng nền.
-   * @param area  ảnh vùng khung đã cắt, xoay đứng (cropRegion)
-   * @returns     chữ gộp thành một dòng; không đọc được: ''
+   * Đọc chữ trong khung: làm sạch cả trang rồi mới cắt (cắt trước thì khung nhỏ không đủ chữ, đủ kẻ để nhận ra bảng), thêm viền trắng,
+   * đọc cả vùng như một khối chữ, xếp lại theo hàng; không ra chữ nào thì đọc lại từ ảnh chưa làm phẳng nền.
+   * @param pageImage  ảnh cả trang
+   * @param region     khung, góc xoay
+   * @returns          chữ, mỗi hàng trên ảnh một dòng; không đọc được: ''
+   * @throws           ApiException 422 ảnh hỏng
    */
-  private async readRegionImage(area: Buffer): Promise<string> {
-    const image = await normalizeImage(area);
-    for (const candidate of [await prepareImage(image), image]) {
-      const text = (await this.readWords(await padRegion(candidate), 'block')).text.replace(/\s+/g, ' ').trim();
-      if (text) return text;
+  private async readRegionImage(pageImage: Buffer, { box, turn }: OcrRegionRequest): Promise<string> {
+    const { normalized, clean } = await this.cleanPage(pageImage);
+    for (const candidate of [clean, normalized]) {
+      const words = await this.readWords(await padRegion(await cropRegion(candidate, box, turn)), 'block');
+      const rows = toReadingOrder(words).map((row) => row.map((word) => word.text).join(' '));
+      if (rows.length) return rows.join('\n');
     }
     return '';
   }
 
   /**
-   * Chạy Tesseract tiếng Việt với một ảnh.
+   * Chạy Tesseract tiếng Việt với một ảnh, bỏ kí tự rác.
    * @param image  ảnh cần đọc
    * @param mode   cách tìm chữ
-   * @returns      chữ và các từ kèm khung
+   * @returns      các từ kèm khung
    * @throws       như check
    */
-  private async readWords(image: Buffer, mode: PageMode): Promise<{ text: string; words: OcrWord[] }> {
+  private async readWords(image: Buffer, mode: PageMode): Promise<OcrWord[]> {
     const tsv = await runCommand('tesseract', ['stdin', 'stdout', '-l', 'vie', '--psm', PAGE_MODE[mode], 'tsv'], image);
-    return parseTesseractTsv(tsv.toString('utf8'));
+    return withoutJunk(parseTesseractTsv(tsv.toString('utf8')));
   }
 }
