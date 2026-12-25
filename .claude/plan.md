@@ -33,14 +33,50 @@ Câu Tải tệp                         Chọn ảnh / PDF ─▶ đo chất l�
 
 - **Phóng to, thu nhỏ** (nút − 100% + của trình xem): khung và chỗ tô chữ nằm trong lớp đang phóng, to nhỏ đúng chỗ theo.
 - **Chữ người nộp** (bản 2): điền sẵn bằng bản 1, sửa được.
-- **Máy chủ đọc lại bản 1 lúc gửi / sửa đơn** từ tệp thật, không tin chữ máy đọc trình duyệt gửi lên.
+- **Máy chủ đọc lại bản 1 lúc gửi / sửa đơn**, không tin chữ máy đọc trình duyệt gửi lên: khung đọc từ ảnh sạch do chính máy chủ tạo (hết hạn thì tạo lại từ bản gốc), bôi đen kiểm trong bản gốc.
 - **So khớp** (`shared`, theo kiểu key), chuẩn hoá cả hai bản rồi so bằng nhau:
   - Chữ: bỏ dấu (cả `đ` → `d`), chữ thường, bỏ kí tự không phải chữ / số, gộp khoảng trắng, bỏ khoảng trắng hai đầu.
   - Số: chỉ giữ chữ số; bản máy đọc đổi chữ hay nhầm trước (O, o → 0; I, l, | → 1).
   - Ngày: đọc ngày / tháng / năm với mọi dấu ngăn (`/ - .` khoảng trắng, "ngày … tháng … năm …"), so theo `YYYY-MM-DD`; không đọc được ngày thì so như Số.
   - Kết quả: **Khớp** · **Lệch** · **Chưa so** (máy không đọc ra chữ nào).
 - **Lệch chỉ gắn cờ** cho người xử lí đơn, không chặn gửi.
-- Ảnh hiện cho người nộp, người xử lí là **ảnh gốc** (xoay được như trình xem hiện có); khung lưu theo ảnh gốc, máy chủ xoay vùng cắt theo hướng người nộp đã xoay rồi mới đọc. Không lưu thêm bản ảnh đã xử lí.
+- Ảnh hiện cho người nộp, người xử lí là **ảnh gốc** (xoay được như trình xem hiện có); khung lưu theo ảnh gốc, máy chủ xoay vùng cắt theo hướng người nộp đã xoay rồi mới đọc. Ảnh sạch chỉ giữ tạm (mục Luồng tệp), không lưu theo đơn.
+
+### Luồng tệp (chưa code)
+
+Áp dụng cho **mọi tệp đi kèm form**: ảnh, PDF, Word của đơn (nộp, sửa đơn, câu có key hay không), mẫu Word / Excel ở trình soạn loại đơn. Một cơ chế tải tệp chung, không có luồng riêng cho ảnh.
+
+```
+Chọn tệp      ─▶ bản gốc lên vùng tạm ─▶ (câu có key) xử lí, đo; không đạt: xóa, báo tải lại
+Kéo khung     ─▶ gửi mã tệp + vị trí khung ─▶ cắt từ ảnh sạch, đọc chữ
+Nộp / Lưu     ─▶ chờ 10 giây, không gửi lại tệp (tệp chưa tải xong thì đợi)
+  Hoàn tác    ─▶ giữ nguyên tệp tạm, ảnh sạch, đoạn trích
+  hết 10 giây ─▶ lưu đơn: bản gốc chuyển sang vùng thật, xóa ảnh sạch
+```
+
+| Khi nào | Bản gốc ở vùng tạm | Ảnh sạch |
+|---|---|---|
+| Hoàn tác | giữ | giữ |
+| Lưu xong | chuyển sang vùng thật | xóa |
+| Không đạt chất lượng | xóa | xóa |
+| Gỡ tệp; sửa đơn: Bỏ thay đổi, rời trang | xóa | xóa |
+| 10 phút không dùng tới | xóa | xóa |
+
+- **Vẫn chưa lưu gì** khi mới chọn tệp: vùng tạm không phải là đã lưu, chỉ Nộp / Lưu mới lưu.
+- **Ảnh sạch luôn đi theo bản gốc**, chỉ có ở câu có key: ảnh → một ảnh sạch; PDF trang scan → mỗi trang một ảnh sạch; PDF trang chữ, Word → không có (trích bằng bôi đen). Xử lí một lần, không xử lí lại mỗi khung.
+- **Hạn 10 phút** (thay cho 1 giờ), máy chủ tính từ lần cuối có yêu cầu dùng tới tệp (tải lên, kéo khung, nộp); máy chủ không biết người nộp còn đang soạn hay không. Bộ dọn chạy mỗi phút (thay cho 10 phút).
+- **Tệp hết hạn mà form còn mở**: lần dùng kế tiếp máy chủ báo hết hạn, trình duyệt tự gửi lại bản gốc nó đang giữ rồi làm tiếp, người nộp không phải chọn lại. Tải lại trang, đóng tab thì mất phần đang soạn, như hiện nay.
+- **Sửa đơn đã nộp**: bản gốc đã ở vùng thật; kéo lại khung thì máy chủ tạo ảnh sạch từ bản gốc đó một lần, lưu xong hoặc hết 10 phút thì xóa ảnh sạch, không động tới bản gốc.
+- **Quyền**: chỉ người tải dùng được mã tệp tạm; tệp của đơn thì phải sửa được đơn đó.
+
+### Xử lí ảnh, đọc chữ (chưa code)
+
+Theo pipeline 5 của thực nghiệm (`docs/ocr-experiment-plan.md`, kết quả ở `docs/ocr-experiments.md`):
+
+- **Lọc cạnh** thay bước xóa đường kẻ (≥ 3 lần cỡ chữ) của bộ xử lí ảnh; các bước khác giữ nguyên.
+- **Lọc kí tự rác** sau khi Tesseract đọc, trước khi đo và trước khi trả chữ.
+- **Xếp lại chữ** trong khung theo vị trí từ: cùng hàng thì trái sang phải.
+- Đã biết còn yếu: điểm số hay sót hoặc sai (`8.4` → `84`); ảnh không có bảng đạt ít hơn một ảnh so với cách cũ. Pipeline 5 mới thử trên cả trang, chưa thử trên vùng khung.
 
 ### Các bước
 
@@ -52,8 +88,12 @@ Mỗi bước xong thì báo cậu xem, cậu cho phép mới commit, rồi mớ
 | 2 | Máy chủ | bỏ `paper-data.ts` · đo PDF theo trang (phân loại chữ / scan) · `POST /ocr/region` đọc chữ trong khung (ảnh, trang scan) · gửi / sửa đơn: lấy lại bản 1 từ tệp thật (khung: OCR; bôi đen: kiểm đoạn chữ có trong trang PDF / tệp Word) · `api/Dockerfile` thêm `poppler-utils` · bộ xử lí ảnh 7 bước · test | ✓ |
 | 3 | Trình soạn loại đơn | câu Tải tệp: khối **Thông tin cần xác minh** (thêm, sửa tên, chọn kiểu, xoá, đổi thứ tự) | ✓ |
 | 4 | Nộp đơn, sửa đơn | ô tệp: đo ảnh và PDF lúc chọn (câu có key) · trình xem tệp: chế độ trích (ảnh, trang scan: kéo khung; trang chữ PDF, Word: bôi đen; chọn key, chữ máy điền sẵn, sửa; to nhỏ theo nút − 100% +) · danh sách key dưới ô tệp (✔ đã trích / ✗ chưa trích, bấm mở đúng chỗ) · thiếu key thì báo lỗi lúc gửi · 390 / 360 / desktop | ✓ chưa duyệt |
-| 5 | Xem, xử lí đơn | dưới ô tệp: mỗi key một dòng gồm chữ người nộp, chữ máy đọc, nhãn Khớp / Lệch / Chưa so · trình xem tô khung trên tệp · 390 / 360 / desktop | |
-| 6 | Tài liệu | `docs/business-rules.md` mục Đoạn trích minh chứng (thay mục đọc chữ trong ảnh) · `plan.md` | |
+| 5 | Lọc cạnh | viết lại bản thử Python bằng TypeScript, chạy ở luồng riêng để không làm đứng máy chủ, **chưa nối vào app** · so với bản Python trên 62 ảnh đã thử (3 số đo, số ảnh đạt), đo thời gian, RAM · báo số rồi mới làm tiếp | ✓ chưa duyệt |
+| 6 | Đọc khung | lọc kí tự rác, xếp lại chữ, cắt khung từ ảnh sạch · so với cách đọc khung hiện tại trên ảnh có sẵn; kém hơn thì báo trước, không tự đổi hướng · nối bước 5, 6 vào bộ xử lí ảnh · test | |
+| 7 | Vùng tạm ở máy chủ | hạn 10 phút tính từ lần dùng cuối, dọn mỗi phút · ảnh sạch đi theo bản gốc (kể cả khi xóa tài khoản) · đo chất lượng, đọc khung theo mã tệp thay vì gửi tệp · lưu đơn đọc từ ảnh sạch rồi xóa · sửa đơn: tạo ảnh sạch từ tệp của đơn · hợp đồng API ở `shared` · test | |
+| 8 | Tải tệp ở giao diện | tải lên ngay lúc chọn (nộp, sửa đơn, mẫu ở trình soạn) · Hoàn tác không xóa tệp tạm · hết hạn thì tự gửi lại · gỡ tệp lúc đang tải thì hủy · test, thử trên app thật: ảnh, PDF chữ, PDF scan, Word · 390 / 360 / desktop | |
+| 9 | Xem, xử lí đơn | dưới ô tệp: mỗi key một dòng gồm chữ người nộp, chữ máy đọc, nhãn Khớp / Lệch / Chưa so · trình xem tô khung trên tệp · 390 / 360 / desktop | |
+| 10 | Tài liệu | `docs/business-rules.md`: mục Đoạn trích minh chứng (thay mục đọc chữ trong ảnh), mục Gửi tệp và Tệp đính kèm (chọn tệp là lên vùng tạm, Hoàn tác giữ tệp, hạn 10 phút) · `plan.md` | |
 
 ## Giai đoạn 3: Container hóa, triển khai (đang làm)
 

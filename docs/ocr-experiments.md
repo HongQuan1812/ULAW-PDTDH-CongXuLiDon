@@ -90,3 +90,70 @@ Cách chạy (để chạy lại khi cần): build target `dev` của `api/Docke
 - Đã chọn bỏ OSD (25/12/2026): bộ xử lí ảnh còn 7 bước.
 
 Cách chạy: như lần 24/12/2026, script tạm gọi `normalizeImage` → `prepareImage` (bỏ `turnUpright` của `ocr.service`) rồi đọc theo thứ tự trên; 8 ảnh song song.
+
+---
+
+## 25/12/2026 · Xóa đường kẻ: cách của app / lọc cạnh / không xóa, và xếp lại chữ
+
+Kế hoạch, cách chấm: [ocr-experiment-plan.md](ocr-experiment-plan.md).
+
+**Bộ ảnh**: 50 ảnh rút ngẫu nhiên từ bộ 546 ảnh VB2 2026 Đợt 1 (42 có bảng kẻ, 8 không bảng). 12 ảnh mẫu báo riêng, vì bộ lọc cạnh đã được chỉnh trên các ảnh đó.
+
+**Sáu pipeline**: chỉ khác bước xóa đường kẻ, các bước khác như app; mỗi ảnh đọc một lần (psm 1), lọc kí tự rác rồi mới chấm.
+
+| Bước xóa đường kẻ | Giữ thứ tự Tesseract | Xếp lại theo vị trí |
+|---|---|---|
+| Cách app đang dùng | 1 | 4 |
+| Lọc cạnh | 2 | 5 |
+| Không xóa | 3 | 6 |
+
+**Ba số đo** (độ tự tin / từ đúng cấu tạo / độ phủ chữ, trung bình; xếp lại chữ không đổi các số này):
+
+| | App (1, 4) | Lọc cạnh (2, 5) | Không xóa (3, 6) |
+|---|---|---|---|
+| 50 ảnh VB2 | 74,7 / 86,5 / 76,0 | **78,8 / 88,1 / 81,5** | 71,3 / 84,6 / 63,5 |
+| Kí tự rác đã lọc | 20,9% | **10,1%** | 16,6% |
+| **Đạt** | 22 (44%) | **31 (62%)** | 8 (16%) |
+| 42 ảnh có bảng: đạt | 17 | **27** | 4 |
+| 8 ảnh không bảng: đạt | **5** | 4 | 4 |
+| 7 ảnh mẫu có bảng: đạt | 3 | **6** | 2 |
+| 5 ảnh mẫu không bảng: đạt | **3** | 2 | 2 |
+
+Từng ảnh VB2, app so với lọc cạnh: chỉ lọc cạnh đạt 13 · chỉ app đạt 4.
+
+Số ảnh đạt phụ thuộc cách đo độ phủ chữ: mỗi cách xóa kẻ để lại vết mực khác nhau nên mẫu số khác nhau. Đo cả hai trên cùng một ảnh chuẩn: ảnh của app thì 22 và 24, ảnh của lọc cạnh thì 26 và 31. Lọc cạnh vẫn hơn, nhưng khoảng cách nhỏ lại còn 2–5 ảnh.
+
+**Độ có nghĩa** (%, trung bình; trong ngoặc: số dòng đúng cả tên lẫn điểm):
+
+| | 1 | 2 | 3 | 4 | 5 | 6 |
+|---|---|---|---|---|---|---|
+| 10 ảnh VB2 | 47,0 (13,8) | 54,3 (20,4) | 40,6 (13,5) | 51,4 (22,8) | **63,8 (40,8)** | 40,8 (13,8) |
+| 7 ảnh mẫu có bảng | 58,6 (33,6) | 57,1 (30,4) | 46,7 (17,9) | 60,1 (36,3) | **65,4 (47,0)** | 46,7 (17,9) |
+
+Cách chấm: Claude đọc ảnh, chép đáp án các dòng đọc rõ (không phải mọi dòng trên ảnh), rồi máy so theo thang 1 / 0,5 / 0. Đúng tên = giống từ 80% sau khi bỏ dấu; đúng điểm = có đúng số trong 9 từ tiếp theo cùng dòng.
+
+**Kết luận**
+
+- **Đường kẻ có làm Tesseract đọc kém đi**: không xóa thì chỉ 4/42 ảnh có bảng đạt, xóa bằng cách của app được 17, bằng lọc cạnh được 27.
+- **Lọc cạnh hơn cách của app trên ảnh có bảng**: độ tự tin cao hơn 5 điểm, rác còn dưới một nửa (22,6% → 9,3%).
+- **Ảnh không bảng**: lọc cạnh kém hơn chút ở cả hai bộ, mỗi bộ ít hơn 1 ảnh đạt; số ảnh quá ít để kết luận.
+- **Xếp lại chữ chỉ có ích nhiều khi đã xóa sạch kẻ**: số dòng đúng cả tên lẫn điểm tăng gấp đôi ở lọc cạnh (20,4% → 40,8%), tăng ít hơn ở cách của app, gần như không đổi khi không xóa kẻ.
+- **Pipeline 5 tốt nhất nhưng vẫn chưa tin được điểm số**: trên 10 ảnh VB2, khoảng 59% số dòng vẫn thiếu hoặc sai điểm. Hai lỗi chính: Tesseract bỏ sót ô chỉ có số, và rớt dấu chấm (8.4 thành 84).
+- **Lọc cạnh còn quá chậm và tốn RAM** ở bản thử (Python): trung bình khoảng 10 giây mỗi ảnh, lâu nhất 36 giây khi chạy nhiều ảnh song song; 8 ảnh cùng lúc vượt 5 GB RAM. Phải viết lại gọn hơn mới đưa vào app được.
+- Một ảnh mẫu chụp ngang bị đọc ngược đầu sau khi lọc cạnh (Tesseract đoán sai hướng), chữ ra vô nghĩa.
+
+**Giới hạn**: độ có nghĩa chỉ đo 10 ảnh VB2; chưa chạy cả luồng đọc lại của app nên số đạt ở đây không so thẳng với các lần trước. Script chấm được sửa một lần sau khi xem kết quả đầu, vì bắt đúng cả số tín chỉ, gắt hơn kế hoạch; thứ hạng pipeline 5 đứng đầu không đổi.
+
+## 25/12/2026 · Lọc cạnh viết lại bằng TypeScript
+
+Mã ở `api/src/ocr/erase-rules/`, chạy ở luồng riêng, chưa nối vào app. So với bản Python trên cùng 62 ảnh (50 ảnh văn bằng 2, 12 ảnh mẫu), cùng cách khử nhiễu, đọc, lọc rác:
+
+| | Python | TypeScript |
+|---|---|---|
+| Điểm ảnh bị sửa trùng nhau | | 99,1–100% mỗi ảnh; ảnh Python để nguyên thì cũng để nguyên |
+| Tự tin / từ có nghĩa / độ phủ (50 ảnh) | 78,8 / 88,1 / 81,5 | 78,8 / 88,1 / 81,5 |
+| Số ảnh đạt (50 ảnh) | 31 | 31, đúng các ảnh đó |
+| Số ảnh đạt (12 ảnh mẫu) | 8 | 8, đúng các ảnh đó |
+| Thời gian mỗi ảnh | khoảng 10 giây, lâu nhất 36 | khoảng 4 giây, lâu nhất 5,7 |
+
+RAM thêm lúc chạy: khoảng 470–570 MB một ảnh 12 MP, 940 MB khi hai ảnh cùng lúc; xong thì luồng tắt. Luồng chính của máy chủ không bị đứng (chậm nhất 2 ms).
