@@ -30,7 +30,7 @@
   },
   "NO_PHI_TABLE": {
     "NAME": "psc_EX_SinhVienNoPhi",
-    "MO_TA": "Tình trạng đóng học phí của SV theo từng lớp học phần; SV còn nợ ở lớp nào thì không được dự thi lớp đó. Chỉ có trạng thái (KetQua = 'Nợ HP' hoặc rỗng), không có số tiền. Lớp HP -> psc_ScheduleStudyUnits -> psc_StudyUnits (YearStudy, TermID) nên tách được theo năm học, học kỳ. Dữ liệu chỉ có từ 2023-2024 HK02, không có dòng học kỳ hè. SV nợ cả năm đếm riêng, không cộng các kỳ (vd 2025-2026: HK01 331, HK02 302, cả năm 544)",
+    "MO_TA": "Tình trạng đóng học phí của SV theo từng lớp học phần; SV còn nợ ở lớp nào thì không được dự thi lớp đó. Chỉ có trạng thái (KetQua = 'Nợ HP' hoặc rỗng), không có số tiền. Lớp HP -> psc_ScheduleStudyUnits -> psc_StudyUnits (YearStudy, TermID) nên tách được theo năm học, học kỳ. Dữ liệu chỉ có từ 2023-2024 HK02, không có dòng học kỳ hè. SV nợ cả năm đếm riêng, không cộng các kỳ (vd 2025-2026: HK01 331, HK02 302, cả năm 544). File Excel bảng điểm UIS xuất vẫn giữ SV nợ, cột Nợ phí ghi 'x' (25/12/2026)",
     "GIA_TRI_NO": "Nợ HP",
     "COLUMNS": {
       "MSSV": "StudentID",
