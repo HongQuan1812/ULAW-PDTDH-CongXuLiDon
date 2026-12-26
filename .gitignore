@@ -38,3 +38,8 @@ Thumbs.db
 
 # Prisma Client sinh từ api/prisma/schema.prisma (chạy prisma generate)
 api/src/generated/
+
+# Thực nghiệm: mẫu thử và kết quả chạy có thông tin sinh viên, chỉ README lên git (experiments/README.md)
+experiments/samples/*/*
+!experiments/samples/*/README.md
+experiments/*/out/
