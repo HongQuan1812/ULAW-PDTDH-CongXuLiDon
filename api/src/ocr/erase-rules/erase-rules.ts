@@ -118,11 +118,38 @@ function paintOver({ pixels, width, height }: Plane, bars: GridBar[]): void {
 }
 
 /**
- * Xóa đường kẻ bảng.
- * @param gray  ảnh xám đã làm phẳng nền, chữ đã về cỡ chuẩn
- * @returns     ảnh mới cùng cỡ; ảnh không có bảng thì giống hệt
+ * Đánh dấu các đoạn kẻ sẽ xóa lên mặt nạ (đúng phần paintOver tô). Sửa thẳng trên mặt nạ.
+ * @param mask  mặt nạ 0 / 1, cùng trục với các thanh
+ * @param bars  các thanh có đoạn cần xóa
  */
-export function eraseRules(gray: Plane): Plane {
+function markBars({ pixels, width, height }: Plane, bars: GridBar[]): void {
+  for (const bar of bars) {
+    for (const [start, end] of bar.spans) {
+      for (let x = Math.max(0, Math.round(start)); x <= Math.min(width - 1, Math.round(end)); x++) {
+        const center = bar.center[Math.min(bar.to, Math.max(bar.from, x)) - bar.from]!;
+        const top = Math.max(0, Math.round(center - bar.above));
+        const bottom = Math.min(height - 1, Math.round(center + bar.below));
+        for (let y = top; y <= bottom; y++) pixels[y * width + x] = 1;
+      }
+    }
+  }
+}
+
+/** Kết quả xóa kẻ kèm hai mặt nạ (0 / 1, cùng cỡ ảnh) để dùng lại về sau. */
+export interface ErasedWithMasks {
+  erased: Plane;
+  /** Vùng chữ (findLetterZones) */
+  letters: Plane;
+  /** Đường kẻ bảng đã xóa */
+  grid: Plane;
+}
+
+/**
+ * Xóa đường kẻ bảng, trả kèm mặt nạ vùng chữ và mặt nạ đường kẻ.
+ * @param gray  ảnh xám đã làm phẳng nền, chữ đã về cỡ chuẩn
+ * @returns     ảnh mới cùng cỡ (ảnh không có bảng thì giống hệt), hai mặt nạ
+ */
+export function eraseRulesWithMasks(gray: Plane): ErasedWithMasks {
   const { width, height } = gray;
   const turnedGray = transpose(gray);
 
@@ -140,12 +167,25 @@ export function eraseRules(gray: Plane): Plane {
   const horizontalBars = findGridBars(across, darkness, letters, letterSize);
   const verticalBars = findGridBars(down, transpose(darkness), transpose(letters), letterSize);
   const grid = selectGrid(horizontalBars, verticalBars, width, height, letterSize);
-  if (!grid.horizontal.length && !grid.vertical.length) return { ...gray, pixels: gray.pixels.slice() };
+  const gridMask: Plane = { width, height, pixels: new Uint8Array(width * height) };
+  if (!grid.horizontal.length && !grid.vertical.length) return { erased: { ...gray, pixels: gray.pixels.slice() }, letters, grid: gridMask };
 
   // Tô đường ngang trên ảnh, rồi đổi trục tô đường dọc
   const erased: Plane = { ...gray, pixels: gray.pixels.slice() };
   paintOver(erased, grid.horizontal);
+  markBars(gridMask, grid.horizontal);
   const turnedErased = transpose(erased);
   paintOver(turnedErased, grid.vertical);
-  return transpose(turnedErased);
+  const turnedMask = transpose(gridMask);
+  markBars(turnedMask, grid.vertical);
+  return { erased: transpose(turnedErased), letters, grid: transpose(turnedMask) };
+}
+
+/**
+ * Xóa đường kẻ bảng.
+ * @param gray  ảnh xám đã làm phẳng nền, chữ đã về cỡ chuẩn
+ * @returns     ảnh mới cùng cỡ; ảnh không có bảng thì giống hệt
+ */
+export function eraseRules(gray: Plane): Plane {
+  return eraseRulesWithMasks(gray).erased;
 }
