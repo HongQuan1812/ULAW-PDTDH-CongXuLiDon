@@ -170,3 +170,21 @@ pnpm --filter web test
   (comment `/* */`, trong JSX `{/* */}`). Tìm tất cả: `grep -rn "JUST FOR DEMO" web/src`.
 - Việc còn treo: xác nhận tên miền email thật của sinh viên và cán bộ.
 
+
+## Thực nghiệm
+
+Mọi thực nghiệm (so model, so cách làm, đo chất lượng) để trong `experiments/`, theo đúng khuôn:
+
+```
+experiments/
+├── README.md              mục lục: mỗi thực nghiệm một dòng (so gì, kết luận ngắn), mỗi bộ mẫu một dòng
+├── samples/<bộ mẫu>/      có thể nhiều bộ; README (mẫu gì, lấy ở đâu) + tệp mẫu
+└── <thực nghiệm>/
+    ├── README.md          3 mục: Làm gì · So sánh gì · Kết quả (thêm Chạy lại, Chi tiết nếu cần)
+    ├── code, Dockerfile
+    └── out/               kết quả chạy (chữ ra, JSON…)
+```
+
+- Mẫu thử và `out/` có dữ liệu cá nhân: **không lên git** (`.gitignore`: `experiments/samples/*/*` trừ README, `experiments/*/out/`). Chỉ README và code lên git.
+- Tên thư mục, tệp tiếng Anh. Thực nghiệm mới: tạo thư mục theo khuôn, thêm dòng vào `experiments/README.md`.
+- Chạy model AI qua dịch vụ của ai-service hoặc container có `--memory`, không cài vào máy.
