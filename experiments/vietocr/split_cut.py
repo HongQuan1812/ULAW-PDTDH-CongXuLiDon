@@ -15,7 +15,9 @@ CUT_X = int(1.6 * LETTER)         # bản 1–3: khe dọc từ 51 px thì cắt
 # Các ngưỡng còn lại nhân với cỡ chữ (bản 1–3: 32 px, bản 4: cỡ đo được):
 # dải ngang mỏng hơn 0,5 cỡ chữ nhập vào hàng bên cạnh · viền 0,5 / 0,45 cỡ chữ chừa cho dấu
 TALL = 110                        # bản 6: ô (đã chừa viền) cao hơn 110 px là ô nhiều dòng, tách lại bằng split_rows
-MIN_PIECE_MARKS = 5               # bản 7: mảnh dưới 5 vết thì dùng cỡ chữ của lượt, không đo trong mảnh
+MIN_PIECE_MARKS = 5
+# Bản 9: xoay trái phải hơn hướng gốc chừng này (phần ô chứa cả từ) mới coi là trang dọc
+VERTICAL_MARGIN = 0.05               # bản 7: mảnh dưới 5 vết thì dùng cỡ chữ của lượt, không đo trong mảnh
 SPARSE = 0.25                     # bản 4: dòng có mực ≤ 25% đỉnh thấp hơn hai bên là chỗ thưa
 
 
@@ -279,8 +281,9 @@ def split_cut(page, grid_image, version=4, letters_image=None):
 
     # Bản 7: hai lượt (vết thường theo L nhỏ, vết quá to theo L to), mọi ngưỡng cắt theo cỡ chữ đo trong mảnh
     # Bản 8: như bản 7, nhưng chỉ khe dọc theo L mảnh (1,8 L), dải mỏng và chỗ mực thưa theo L của lượt
-    if version in (7, 8):
-        local_only_x = 1.8 if version == 8 else None
+    # Bản 9: cắt như bản 8 (xoay ô lúc đọc, ở read_cut.py)
+    if version in (7, 8, 9):
+        local_only_x = 1.8 if version >= 8 else None
         label_heights = stats[:, 3].astype(float)
         boxes = cut_pass(marks, grid, letter, loop, sparse, cut_x, labels, label_heights, local_only_x)
         big, big_letter = big_marks(labels, stats, letter, height)
@@ -297,3 +300,29 @@ def split_cut(page, grid_image, version=4, letters_image=None):
         for row in split_rows(page[y0:y1, x0:x1]):
             resplit += [(x0 + cx0, y0 + cy0, x0 + cx1, y0 + cy1) for cx0, cy0, cx1, cy1 in row]
     return group_rows(resplit, letter)
+
+
+def word_share(page, grid_image):
+    """Bản 9, bước A: phần ô (cắt như bản 8) chứa ≥ 3 vết, tức ô chứa cả từ.
+    Đầu vào: ảnh sạch, mặt nạ kẻ (ảnh xám). Đầu ra: tỉ lệ 0–1."""
+    marks, _, labels, stats = found_marks(page, grid_image > 0)
+    ids = np.array(sorted(set(np.unique(labels[marks]).tolist()) - {0}))
+    if not len(ids): return 0.0
+    centre_x, centre_y = stats[ids, 0] + stats[ids, 2] / 2, stats[ids, 1] + stats[ids, 3] / 2
+    boxes = [box for row in split_cut(page, grid_image, 8) for box in row]
+    words = sum(((x0 <= centre_x) & (centre_x < x1) & (y0 <= centre_y) & (centre_y < y1)).sum() >= 3 for x0, y0, x1, y1 in boxes)
+    return words / max(1, len(boxes))
+
+
+def is_vertical(page, grid_image):
+    """Bản 9, bước A: trang nằm dọc (chữ nằm dọc) không: xoay trái 90° có nhiều ô chứa cả từ hơn hướng gốc ít nhất VERTICAL_MARGIN.
+    Đầu vào: ảnh sạch, mặt nạ kẻ (ảnh xám). Đầu ra: True nếu trang dọc."""
+    turned = word_share(cv2.rotate(page, cv2.ROTATE_90_COUNTERCLOCKWISE), cv2.rotate(grid_image, cv2.ROTATE_90_COUNTERCLOCKWISE))
+    return turned - word_share(page, grid_image) >= VERTICAL_MARGIN
+
+
+def box_from_left_turn(box, width):
+    """Bản 9: đổi ô trên trang đã xoay trái 90° về toạ độ trang gốc.
+    Đầu vào: ô (x0, y0, x1, y1) trên trang xoay; chiều rộng trang gốc. Đầu ra: ô trên trang gốc."""
+    x0, y0, x1, y1 = box
+    return (width - y1, x0, width - y0, x1)

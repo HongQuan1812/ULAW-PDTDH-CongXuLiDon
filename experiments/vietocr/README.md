@@ -78,6 +78,26 @@ dòng chữ 2   ████████████   ← đỉnh
 - Khe dọc so với 1,6 L không làm tròn (như `split_rows`: khe < 1,6 L thì nối); bản 1–3 giữ 51 px để chạy lại ra đúng kết quả đã ghi.
 - Dấu bị `is_letter` bỏ (thấp hơn 0,55 L) nên không thành dải riêng; viền trên dưới đủ chứa dấu (như `split_rows`).
 
+### Bản 9: bản 8, nhận trang dọc rồi xoay
+
+Bản 8 cắt trang nằm nguyên hướng; trang chụp ngang thì chữ nằm dọc, bị cắt thành từng chữ cái, VietOCR đọc ra rác.
+
+```
+Bước A: trang nằm dọc hay ngang (chưa xoay)
+   cắt thử như bản 8 ở hướng gốc và xoay trái 90°, đếm phần ô chứa ≥ 3 vết (ô chứa cả từ)
+   hướng xoay hơn hướng gốc ≥ 0,05 → trang dọc
+Bước B: xoay
+   trang dọc → xoay trái 90° → cắt như bản 8 → đọc;   trang ngang → cắt như bản 8 → đọc
+   ô tự tin ≥ 0,5 → giữ
+   không → xoay ô 180°, đọc lại → tự tin ≥ 0,5 → giữ bản lật;  không → giữ bản nào tự tin cao hơn
+```
+
+- Hướng chữ nằm ngang có nhiều ô chứa cả từ; hướng sai thì chữ rời nhau, thành nhiều ô 1 vết. Hình dáng ô không dùng được: chữ cái nằm nghiêng cũng rộng hơn cao.
+- Xoay trái mà sai chiều (trang nghiêng qua phải) thì chữ lộn ngược, ô đọc ra rác, xoay ô 180° là đúng chiều. Trang ngang lộn ngược cũng vậy.
+- Thử bước A trên 546 trang: 44 trang dọc với chênh > 0; xem tận mắt, 43 trang dọc thật, 1 trang đứng nhận nhầm (chênh 0,03, dưới ngưỡng 0,05); sót `TXB2LU260559` (nền gỗ nhiều vết rác).
+- Ô lưu toạ độ trên trang gốc (ô của trang xoay đổi về trang gốc), thêm `turn`: 0 / 180 (ô lật), trang có `turned`: true nếu trang dọc.
+- `read_cut.py` với `VERSION=9`, trên `out/clean/`, khóa `cut_turn`.
+
 ### Bản 8: chỉ cắt dọc theo L mảnh, khe 1,8 L
 
 Bản 7:
@@ -389,8 +409,28 @@ Lí do (từ kết quả 2): `split_mask` gom các mảng của vết chữ, và
 | Ô cao hơn 110 px (nhiều dòng) | **0,33%** | 0,72% | 3,38% | 3,45% | | |
 
 - Thời gian 12,1 giây mỗi trang.
+- Thời gian của `rows` (43,8 giây) đo qua dịch vụ, gửi 4 trang cùng lúc, có cả chờ hàng đợi: không so được. Đo lại trong cùng một tiến trình trên 20 trang, phần tách chỉ 0,18 giây (`rows`), 0,18 (bản 4), 0,34 (bản 8); còn lại là VietOCR đọc, khoảng 0,03 giây mỗi ô, nên `rows` (460 ô/trang) ước khoảng 13–14 giây/trang.
 - Bản 7, 8: ô cao hơn 110 px không còn nghĩa là nhiều dòng (lượt 2 cắt theo L to, một dòng chữ to cũng cao hơn 110 px). Bản 8: 1028 ô cao có sẵn ở bản 4, 4501 ô cao mới; 86% ô cao mới VietOCR đọc ra ≤ 3 kí tự (hình, khung, con dấu, nền gỗ).
 - Xem tận mắt 20 trang (bản 4 / bản 8): ô rác của lượt 2 vẫn như bản 7 (hình, khung, con dấu, nền gỗ: `TXB2LU260559` thêm 193 ô, `TXB2LU260365(1)` 108 ô). Đọc thêm được "Tốt nghiệp theo quyết định số: 1527/QĐ-ĐHVL-ĐT, ngày 12 tháng 9 năm 2024" (`TXB2LU260389`); TOEIC: "SCORE CERTIFICATE" đọc ra "SCORECERTIFICATED", "OFFICIAL" vẫn bị chặt; dải chấm đọc ra câu lặp "cho thu nhông…".
+
+**3i. Bản 9: nhận trang dọc rồi xoay** (27/12/2026, cùng 546 ảnh, `read_cut.py` `VERSION=9`, khóa `cut_turn`): **chọn dùng bản 9; số tăng rõ nhưng một phần do cách chọn; trang dọc xoay đúng, trang lộn ngược chưa bắt được hết**.
+
+| | `rows` | bản 4 | bản 8 | bản 9 | bản 9 so `rows`: tốt hơn / kém hơn / ngang | bản 9 so bản 8 |
+|---|---|---|---|---|---|---|
+| Độ tự tin | 76,4 | 77,2 | 76,5 | **80,6** | 126 / 88 / 332 | 76 / 27 / 443 |
+| Từ đúng cấu tạo | 87,9 | 88,3 | 88,5 | **91,3** | 163 / 68 / 315 | 74 / 51 / 421 |
+| Độ phủ chữ | 91,0 | 89,5 | 90,5 | **95,0** | 147 / 42 / 357 | 88 / 0 / 458 |
+| Perplexity (trung vị) | 70,3 | 64,8 | 65,3 | **63,8** | 283 / 108 / 155 | 73 / 91 / 382 |
+| Số ô / số hàng mỗi trang | 313 / 65 | 286 / 60 | 293 / 63 | 239 / 58 | | |
+
+- Thời gian 14,6 giây mỗi trang (bản 8: 12,1): thêm lượt đọc lại các ô lật.
+- 43 trang nhận là dọc. 12.818 ô lật 180° (bản lật tự tin cao hơn bản đầu), chỉ 2.577 ô lật đạt ≥ 0,5; còn lại là ô rác ("1", "L", "I"…) mà bản lật nhỉnh hơn một chút.
+- **Số đo lệch lên**: lấy bản tự tin cao hơn trong hai lần đọc thì độ tự tin luôn tăng, kể cả ô rác; độ phủ chữ cũng tăng vì nhiều từ vượt mức 30 của app. Phần tăng thật nằm ở trang dọc và trang lộn ngược.
+- Xem tận mắt 20 trang (seed 20) + 4 trang dọc + 1 trang lộn ngược:
+  - Trang dọc xoay đúng, đọc ra cả dòng: `CQB2LU260556` (xoay trái sai chiều, chữ lộn ngược, lật 180° đọc ra "Thực tập tốt nghiệp", "Trung bình HK5: 7.00"…).
+  - `CQB2LU260557_ccgdqp` (chứng chỉ quốc phòng nằm dọc) xoay đúng, nhưng nền đá quanh tờ sinh rất nhiều ô rác.
+  - **Trang lộn ngược chưa bắt được hết**: `VLB2LU260131` lật đúng 145 ô, nhưng 106 ô chữ lộn ngược VietOCR vẫn đọc tự tin ≥ 0,5 (vd "uẹs Suộp 199 Suonn Iul" 0,59, mã môn "E07607" 0,79), nên không được lật. Ngưỡng 0,5 không đủ để biết chữ lộn ngược.
+  - Trang ngang thường: lật chủ yếu ô rác; TOEIC: dải chấm đọc ra "0".
 
 ## Tệp
 
@@ -404,7 +444,7 @@ Lí do (từ kết quả 2): `split_mask` gom các mảng của vết chữ, và
 | `read_pages.py` | gửi cả trang cho `ai-vietocr`, mỗi trang hai lần (`split=rows`, `split=mask`) (so cách tách) |
 | `measure_pages.mts` | ba số đo của app cho chữ VietOCR đọc; tham số thứ tư: chỉ đo các cách đó trên thư mục ảnh sạch khác, gộp vào tệp số đo đã có |
 | `split_cut.py` | tách hàng kiểu cắt (mục Tách hàng kiểu cắt) |
-| `read_cut.py` | tách kiểu cắt rồi VietOCR đọc, chạy trong container tạm dựng từ image `ai-vietocr:cpu`; ghi thêm khóa `cut_sparse` (bản 4, mặc định; `cut_local` (`VERSION=7`, cỡ chữ theo mảnh, vết quá to cắt riêng), `cut_split` (`VERSION=6`, ô nhiều dòng của bản 4 tách lại bằng `split_rows`), `cut_native` (`VERSION=5`, bản 4 trên ảnh không đổi cỡ), `cut_loop` (`VERSION=3`), `cut_ink` (`VERSION=2`) hoặc `cut` (`VERSION=1`) vào kết quả của `read_pages.py` |
+| `read_cut.py` | tách kiểu cắt rồi VietOCR đọc, chạy trong container tạm dựng từ image `ai-vietocr:cpu`; ghi thêm khóa `cut_sparse` (bản 4, mặc định; `cut_turn` (`VERSION=9`, bản 8 + nhận trang dọc rồi xoay), `cut_local_x` (`VERSION=8`, chỉ cắt dọc theo L mảnh), `cut_local` (`VERSION=7`, cỡ chữ theo mảnh, vết quá to cắt riêng), `cut_split` (`VERSION=6`, ô nhiều dòng của bản 4 tách lại bằng `split_rows`), `cut_native` (`VERSION=5`, bản 4 trên ảnh không đổi cỡ), `cut_loop` (`VERSION=3`), `cut_ink` (`VERSION=2`) hoặc `cut` (`VERSION=1`) vào kết quả của `read_pages.py` |
 | `perplexity.py` | gửi chữ đọc được cho `ai-perplexity` (Qwen3-0.6B-Base), lấy perplexity mỗi trang |
 | `summarize.py` | gộp ba số đo, perplexity của các cách tách (`rows`, `mask`, `cut`, `cut_ink`, `cut_loop`, `cut_sparse`, `cut_native`, `cut_split`, `cut_local`) |
 

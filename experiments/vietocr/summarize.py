@@ -1,15 +1,15 @@
-"""Gộp kết quả so ba cách tách hàng (rows, mask, cut, cut_ink, cut_loop, cut_sparse, cut_native, cut_split, cut_local, cut_local_x): ba số đo của app, perplexity; tách ảnh có bảng / không bảng.
+"""Gộp kết quả so ba cách tách hàng (rows, mask, cut, cut_ink, cut_loop, cut_sparse, cut_native, cut_split, cut_local, cut_local_x, cut_turn): ba số đo của app, perplexity; tách ảnh có bảng / không bảng.
 Chạy: python summarize.py <kết quả read_pages.json> <ba số đo.json> <perplexity.json>"""
 import json
 import statistics
 import sys
 from pathlib import Path
 
-METHODS = ('rows', 'mask', 'cut', 'cut_ink', 'cut_loop', 'cut_sparse', 'cut_native', 'cut_split', 'cut_local', 'cut_local_x')
-LABELS = {'rows': 'split_rows', 'mask': 'split_mask', 'cut': 'cắt vết chữ', 'cut_ink': 'cắt vết mực', 'cut_loop': 'cắt lặp', 'cut_sparse': 'cắt chỗ thưa', 'cut_native': 'không đổi cỡ (bản 5)', 'cut_split': 'tách lại ô nhiều dòng (bản 6)', 'cut_local': 'cỡ chữ theo mảnh (bản 7)', 'cut_local_x': 'chỉ cắt dọc theo L mảnh (bản 8)'}
+METHODS = ('rows', 'mask', 'cut', 'cut_ink', 'cut_loop', 'cut_sparse', 'cut_native', 'cut_split', 'cut_local', 'cut_local_x', 'cut_turn')
+LABELS = {'rows': 'split_rows', 'mask': 'split_mask', 'cut': 'cắt vết chữ', 'cut_ink': 'cắt vết mực', 'cut_loop': 'cắt lặp', 'cut_sparse': 'cắt chỗ thưa', 'cut_native': 'không đổi cỡ (bản 5)', 'cut_split': 'tách lại ô nhiều dòng (bản 6)', 'cut_local': 'cỡ chữ theo mảnh (bản 7)', 'cut_local_x': 'chỉ cắt dọc theo L mảnh (bản 8)', 'cut_turn': 'nhận trang dọc rồi xoay (bản 9)'}
 SCORES = ('confidence', 'realWords', 'coverage')
 # Cách mới so với từng cách cũ
-PAIRS = (('rows', 'cut_local_x'), ('cut_sparse', 'cut_local_x'))
+PAIRS = (('rows', 'cut_turn'), ('cut_local_x', 'cut_turn'))
 
 
 def compare(pages, better):
