@@ -11,6 +11,7 @@ Thử VietOCR thay Tesseract đọc chữ trong bảng điểm. VietOCR chỉ đ
 1. **Máy đọc** (25/12/2026): Tesseract (app đang dùng) / VietOCR bản nhanh `vgg_seq2seq` / bản nặng `vgg_transformer`, trên cùng ảnh sạch, 17 bảng điểm có đáp án (266 khung tên môn, 106 ô điểm, 87 khung cả dòng, 77 khung bốn dòng). Thêm: có cần tiền xử lí ảnh không.
 2. **Cách tách hàng** (27/12/2026): `split_rows` (dò lại nét chữ trên ảnh) / `split_mask` (dùng mặt nạ vùng chữ, đường kẻ của bộ lọc cạnh), trên cả 546 ảnh [VB2 2026 Đợt 1](../samples/vb2-2026-batch1-transcripts/), không có đáp án nên chấm bằng ba số đo của app, perplexity (chữ có giống tiếng Việt thật không), thời gian. Đọc chữ và chấm perplexity **qua dịch vụ** `ai-vietocr` (CPU), `ai-perplexity` (GPU) của ai-service, đúng lớp RAM: script ở đây không tự nạp model.
 3. **Tách hàng kiểu cắt**: cách thứ ba, cắt ngang / dọc thay vì gom; bản 1 trên vết chữ, bản 2 trên vết mực, bản 3 trên vết mực và cắt lặp, bản 4 lọc vết bằng `find_letters` của `split_rows` (đo cỡ chữ từng ảnh) và cắt cả ở chỗ mực thưa (mục [Tách hàng kiểu cắt](#tách-hàng-kiểu-cắt)), so với `split_rows`, `split_mask` như mục 2.
+4. **Bản 5: bỏ đổi cỡ ảnh**: cách cắt của bản 4 trên ảnh sạch làm từ ảnh giữ nguyên cỡ (không đổi cỡ cho chữ về 32 px), so với bản 4 (mục [Bản 5](#bản-5-bỏ-đổi-cỡ-ảnh)).
 
 ## Tên gọi
 
@@ -74,6 +75,20 @@ dòng chữ 2   ████████████   ← đỉnh
 - Số 25% chọn thử; xem kết quả rồi chỉnh.
 - Khe dọc so với 1,6 L không làm tròn (như `split_rows`: khe < 1,6 L thì nối); bản 1–3 giữ 51 px để chạy lại ra đúng kết quả đã ghi.
 - Dấu bị `is_letter` bỏ (thấp hơn 0,55 L) nên không thành dải riêng; viền trên dưới đủ chứa dấu (như `split_rows`).
+
+### Bản 5: bỏ đổi cỡ ảnh
+
+Bản 4 đã tự đo cỡ chữ trên từng ảnh, VietOCR tự co mỗi ô về cao 32 px; bước xóa kẻ cũng tự đo cỡ chữ. Vậy bước đổi cỡ cả trang cho chữ về 32 px có còn cần không?
+
+```
+bản 4 (cut_sparse):  ảnh gốc → xoay, xám → đổi cỡ (chữ ≈ 32 px) → làm sáng nền → xóa kẻ → khử nhiễu → bản 4 → VietOCR
+bản 5 (cut_native):  ảnh gốc → xoay, xám ─────────────────────────→ làm sáng nền → xóa kẻ → khử nhiễu → bản 4 → VietOCR
+```
+
+- Chỉ bỏ bước đổi cỡ, kể cả giới hạn cạnh dài 4000 px; các bước khác giữ nguyên số (làm mờ nền 40, median 3, Gaussian 0,7).
+- Ảnh sạch mới ở `out/clean-native/` (`clean_pages.mts` với `RESIZE=0`); `read_cut.py` với `VERSION=5` đọc trên thư mục đó, khóa `cut_native`; cách cắt giống hệt bản 4.
+- Ba số đo của `cut_native` tính trên ảnh sạch không đổi cỡ (`measure_pages.mts` nhận thêm tên cách tách, gộp vào tệp số đo đã có).
+- Ô nhiều dòng tính theo 3,4 lần cỡ chữ đo được của trang (ảnh đổi cỡ: 110 px).
 
 ### Bản 3
 
@@ -217,21 +232,40 @@ Lí do (từ kết quả 2): `split_mask` gom các mảng của vết chữ, và
   - Lấy lại phần thông tin sinh viên `TXB2LU260389` (bản 3 mất vì vết mực ở mép chặn khe), chữ "information" trong khung ABILITIES của `TOEIC_MAT_TRUOC_Copy`, "KHOA Y" ở trang bìa `CQB2LU260826`.
   - Còn: nền sần ngoài tờ giấy vẫn ra ô rác (ít ô to thay vì hàng trăm ô nhỏ như `rows`, vd `TXB2LU260399`, `TXB2LU260389(1)`); tiêu đề chữ to giãn rộng bị chặt từng chữ cái (khe giữa chữ cái ≥ 1,6 L của chữ thường, `split_rows` cũng vậy); vài ô rất nhỏ khi cắt chỗ thưa để sót mẩu chân chữ.
 
+**3e. Bản 5: bỏ đổi cỡ ảnh** (27/12/2026, cùng 546 ảnh, `read_cut.py` `VERSION=5`, khóa `cut_native`): **kém bản 4 ở mọi số đo, giữ đổi cỡ**. Ảnh gốc phần lớn nhỏ hơn ảnh đã đổi cỡ (trung vị 0,64 lần, nhỏ nhất 0,16, lớn nhất 2,6).
+
+| | `rows` | bản 4 | bản 5 | bản 5 so `rows`: tốt hơn / kém hơn / ngang | bản 5 so bản 4 |
+|---|---|---|---|---|---|
+| Độ tự tin | 76,4 | **77,2** | 74,8 | 116 / 139 / 291 | 61 / 131 / 354 |
+| Từ đúng cấu tạo | 87,9 | **88,3** | 87,1 | 142 / 145 / 259 | 77 / 130 / 339 |
+| Độ phủ chữ | **91,0** | 89,5 | 87,1 | 51 / 157 / 338 | 61 / 113 / 372 |
+| Perplexity (trung vị) | 70,3 | **64,8** | 70,0 | 223 / 181 / 142 | 89 / 203 / 254 |
+| Số ô / số hàng mỗi trang | 313 / 65 | 286 / 60 | 254 / 55 | | |
+| Ô nhiều dòng (bản 5: cao hơn 110 px × tỉ lệ ảnh gốc / ảnh đổi cỡ) | 0,33% | 0,72% | 1,34% | | |
+
+- Có bảng (481 ảnh): độ tự tin 75,7 / 78,4 (bản 4), độ phủ 88,2 / 90,7. Không bảng (65 ảnh): độ tự tin 68,1 / 68,5, độ phủ 79,2 / 80,3.
+- Thời gian 9,9 giây mỗi trang (bản 4: 9,7).
+- Xem tận mắt 6 trong 20 trang cũ (bản 4 / bản 5):
+  - Ảnh nhỏ thì chữ nhỏ, mất chữ: `TXB2LU260389` mất nhiều ô điểm, số thứ tự (vd "7.0" chỉ còn ô "0").
+  - Tiêu đề chữ to không bị chặt từng chữ cái nữa nhưng bị bỏ gần hết: `TOEIC_MAT_TRUOC_Copy` mất "OFFICIAL SCORE CERTIFICATE", "LISTENING AND READING", "TOTAL SCORE".
+  - Đoạn văn nhiều khung 2–3 dòng hơn (`CQB2LU260809(1)`); nền sần ngoài tờ giấy nhiều ô rác hơn (`CQB2LU260557`).
+  - Trang ảnh vốn to (`CQB2LU260746_…`, `CQB2LU260886(7)`, `CHUNG_CHI_QUOC_PHONG`) gần như giống bản 4.
+
 ## Tệp
 
 | Tệp | Việc |
 |---|---|
-| `clean_pages.mts` | làm sạch ảnh cả trang bằng đúng mã của app, xuất kèm mặt nạ vùng chữ, đường kẻ |
+| `clean_pages.mts` | làm sạch ảnh cả trang bằng đúng mã của app, xuất kèm mặt nạ vùng chữ, đường kẻ; `RESIZE=0`: không đổi cỡ ảnh |
 | `split_rows.py` | tách hàng: dò nét chữ trên ảnh, gom thành hàng, cụm chữ |
 | `split_mask.py` | tách hàng bằng mặt nạ (thay `split_rows.py`) |
 | `read_frames.py` | cắt khung, tách hàng, VietOCR đọc, ghép lại (so máy đọc) |
 | `score.py` | chấm khung tên môn và ô điểm theo đáp án |
 | `read_pages.py` | gửi cả trang cho `ai-vietocr`, mỗi trang hai lần (`split=rows`, `split=mask`) (so cách tách) |
-| `measure_pages.mts` | ba số đo của app cho chữ VietOCR đọc |
+| `measure_pages.mts` | ba số đo của app cho chữ VietOCR đọc; tham số thứ tư: chỉ đo các cách đó trên thư mục ảnh sạch khác, gộp vào tệp số đo đã có |
 | `split_cut.py` | tách hàng kiểu cắt (mục Tách hàng kiểu cắt) |
-| `read_cut.py` | tách kiểu cắt rồi VietOCR đọc, chạy trong container tạm dựng từ image `ai-vietocr:cpu`; ghi thêm khóa `cut_sparse` (bản 4, mặc định), `cut_loop` (`VERSION=3`), `cut_ink` (`VERSION=2`) hoặc `cut` (`VERSION=1`) vào kết quả của `read_pages.py` |
+| `read_cut.py` | tách kiểu cắt rồi VietOCR đọc, chạy trong container tạm dựng từ image `ai-vietocr:cpu`; ghi thêm khóa `cut_sparse` (bản 4, mặc định; `cut_native` (`VERSION=5`, bản 4 trên ảnh không đổi cỡ), `cut_loop` (`VERSION=3`), `cut_ink` (`VERSION=2`) hoặc `cut` (`VERSION=1`) vào kết quả của `read_pages.py` |
 | `perplexity.py` | gửi chữ đọc được cho `ai-perplexity` (Qwen3-0.6B-Base), lấy perplexity mỗi trang |
-| `summarize.py` | gộp ba số đo, perplexity của các cách tách (`rows`, `mask`, `cut`, `cut_ink`, `cut_loop`, `cut_sparse`) |
+| `summarize.py` | gộp ba số đo, perplexity của các cách tách (`rows`, `mask`, `cut`, `cut_ink`, `cut_loop`, `cut_sparse`, `cut_native`) |
 
 ## Chạy lại: so máy đọc (1)
 

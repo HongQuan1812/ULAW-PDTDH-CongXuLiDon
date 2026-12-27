@@ -1,5 +1,6 @@
 /* Làm sạch ảnh cả trang bằng đúng mã của app, để thử máy đọc khác trên cùng ảnh sạch; xuất kèm mặt nạ vùng chữ, mặt nạ đường kẻ.
    Chạy trong container api dev: npx tsx clean_pages.mts <thư mục ảnh gốc> <thư mục ra> [phần thứ mấy] [chia mấy phần]
+   RESIZE=0: không đổi cỡ ảnh cho chữ về cỡ chuẩn (README, mục Bản 5), chỉ xoay theo hướng chụp, đổi sang xám.
    Thư mục ra có ba thư mục con: sach/ (ảnh sạch), letters/ (trắng là vùng chữ), grid/ (trắng là đường kẻ đã xóa).
    Phải truyền Uint8Array thường: bộ xóa kẻ dùng slice() để chép ảnh, mà slice() của Buffer không chép. */
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
@@ -11,6 +12,16 @@ const sharp = createRequire(`${API}/package.json`)('sharp');
 const { normalizeImage } = await import(`${API}/src/ocr/prepare-image.ts`);
 const { eraseRulesWithMasks } = await import(`${API}/src/ocr/erase-rules/erase-rules.ts`);
 
+const keepSize = process.env.RESIZE === '0';
+
+/** Bước 1–4 của app (xoay, xám, đo cỡ chữ, đổi cỡ); RESIZE=0 thì bỏ đổi cỡ.
+ * @param image  ảnh gốc
+ * @returns      ảnh xám PNG */
+async function normalize(image: Buffer): Promise<Buffer> {
+  if (!keepSize) return normalizeImage(image);
+  return sharp(image).rotate().flatten({ background: '#fff' }).toColourspace('b-w').png({ compressionLevel: 1 }).toBuffer();
+}
+
 const [sourceDir, outDir, part = '0', parts = '1'] = process.argv.slice(2) as [string, string, string?, string?];
 for (const sub of ['sach', 'letters', 'grid']) mkdirSync(`${outDir}/${sub}`, { recursive: true });
 const toPng = (pixels: Uint8Array, raw: object) => sharp(pixels, { raw }).png().toBuffer();
@@ -19,7 +30,7 @@ for (const file of files) {
   const name = parse(file).name;
   if (existsSync(`${outDir}/grid/${name}.png`)) continue;
   try {
-    const { data, info } = await sharp(await normalizeImage(readFileSync(`${sourceDir}/${file}`)))
+    const { data, info } = await sharp(await normalize(readFileSync(`${sourceDir}/${file}`)))
       .toColourspace('b-w').raw().toBuffer({ resolveWithObject: true });
     const pixels = new Uint8Array(data);
     const raw = { width: info.width, height: info.height, channels: 1 };
