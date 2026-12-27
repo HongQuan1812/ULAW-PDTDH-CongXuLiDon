@@ -6,7 +6,7 @@ Ra: các hàng từ trên xuống, mỗi hàng là các ô (x0, y0, x1, y1) từ
 import cv2
 import numpy as np
 
-from split_rows import find_letters, ink_mask
+from split_rows import find_letters, ink_mask, split_rows
 
 LETTER = 32
 BIG = int(0.35 * LETTER)          # bản 1: vết chữ cao hoặc rộng từ 11 px là vết lớn
@@ -14,6 +14,7 @@ NEAR = LETTER                     # vết nhỏ giữ lại nếu khe ngang < 32
 CUT_X = int(1.6 * LETTER)         # bản 1–3: khe dọc từ 51 px thì cắt ô; bản 4: từ 1,6 cỡ chữ đo được, không làm tròn (như split_rows)
 # Các ngưỡng còn lại nhân với cỡ chữ (bản 1–3: 32 px, bản 4: cỡ đo được):
 # dải ngang mỏng hơn 0,5 cỡ chữ nhập vào hàng bên cạnh · viền 0,5 / 0,45 cỡ chữ chừa cho dấu
+TALL = 110                        # bản 6: ô (đã chừa viền) cao hơn 110 px là ô nhiều dòng, tách lại bằng split_rows
 SPARSE = 0.25                     # bản 4: dòng có mực ≤ 25% đỉnh thấp hơn hai bên là chỗ thưa
 
 
@@ -233,5 +234,13 @@ def split_cut(page, grid_image, version=4, letters_image=None):
 
     # Bước 4: chừa viền cho dấu, xếp hàng
     pad_x, pad_y = int(0.5 * letter), int(0.45 * letter)
-    return [[(max(0, x0 - pad_x), max(0, y0 - pad_y), min(width, x1 + pad_x), min(height, y1 + pad_y))
-             for x0, y0, x1, y1 in row] for row in group_rows(boxes, letter)]
+    padded = [(max(0, x0 - pad_x), max(0, y0 - pad_y), min(width, x1 + pad_x), min(height, y1 + pad_y)) for x0, y0, x1, y1 in boxes]
+    if version < 6: return group_rows(padded, letter)
+
+    # Bản 6: ô nhiều dòng cắt từ ảnh sạch, split_rows tách lại thành hàng, cụm; xếp hàng lại cả trang
+    resplit = []
+    for x0, y0, x1, y1 in padded:
+        if y1 - y0 <= TALL: resplit.append((x0, y0, x1, y1)); continue
+        for row in split_rows(page[y0:y1, x0:x1]):
+            resplit += [(x0 + cx0, y0 + cy0, x0 + cx1, y0 + cy1) for cx0, cy0, cx1, cy1 in row]
+    return group_rows(resplit, letter)

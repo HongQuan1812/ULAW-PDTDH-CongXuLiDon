@@ -1,6 +1,6 @@
 """Perplexity của chữ đọc được, qua dịch vụ ai-perplexity (Qwen3-0.6B-Base): chữ càng giống tiếng Việt thật thì càng thấp.
 Chạy: python perplexity.py <kết quả read_pages.json> <tệp ra.json> (tệp ra đã có thì chỉ tính phần còn thiếu)
-Script không tự nạp model: gửi chữ cho dịch vụ. Mỗi trang, mỗi cách tách (rows, mask, cut, cut_ink, cut_loop, cut_sparse, cut_native): ghép ô cùng hàng thành một dòng,
+Script không tự nạp model: gửi chữ cho dịch vụ. Mỗi trang, mỗi cách tách (rows, mask, cut, cut_ink, cut_loop, cut_sparse, cut_native, cut_split): ghép ô cùng hàng thành một dòng,
 gửi mọi dòng một lần; dịch vụ trả perplexity cả trang = exp(tổng mất mát / tổng token)."""
 import json
 import os
@@ -33,7 +33,7 @@ if __name__ == '__main__':
     pages, out_file = json.loads(Path(sys.argv[1]).read_text(encoding='utf8')), Path(sys.argv[2])
     # Tệp ra đã có thì giữ số cũ, chỉ tính cách tách còn thiếu
     result = json.loads(out_file.read_text(encoding='utf8')) if out_file.exists() else {}
-    missing = [(name, method) for name, page in pages.items() for method in ('rows', 'mask', 'cut', 'cut_ink', 'cut_loop', 'cut_sparse', 'cut_native')
+    missing = [(name, method) for name, page in pages.items() for method in ('rows', 'mask', 'cut', 'cut_ink', 'cut_loop', 'cut_sparse', 'cut_native', 'cut_split')
                if method in page and method not in result.get(name, {})]
     # Gửi nhiều trang cùng lúc, lớp RAM của dịch vụ tự cho chờ
     with ThreadPoolExecutor(PAGES_AT_ONCE) as pool:

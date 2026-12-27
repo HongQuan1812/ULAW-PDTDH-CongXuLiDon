@@ -1,15 +1,15 @@
-"""Gộp kết quả so ba cách tách hàng (rows, mask, cut, cut_ink, cut_loop, cut_sparse, cut_native): ba số đo của app, perplexity; tách ảnh có bảng / không bảng.
+"""Gộp kết quả so ba cách tách hàng (rows, mask, cut, cut_ink, cut_loop, cut_sparse, cut_native, cut_split): ba số đo của app, perplexity; tách ảnh có bảng / không bảng.
 Chạy: python summarize.py <kết quả read_pages.json> <ba số đo.json> <perplexity.json>"""
 import json
 import statistics
 import sys
 from pathlib import Path
 
-METHODS = ('rows', 'mask', 'cut', 'cut_ink', 'cut_loop', 'cut_sparse', 'cut_native')
-LABELS = {'rows': 'split_rows', 'mask': 'split_mask', 'cut': 'cắt vết chữ', 'cut_ink': 'cắt vết mực', 'cut_loop': 'cắt lặp', 'cut_sparse': 'cắt chỗ thưa', 'cut_native': 'không đổi cỡ (bản 5)'}
+METHODS = ('rows', 'mask', 'cut', 'cut_ink', 'cut_loop', 'cut_sparse', 'cut_native', 'cut_split')
+LABELS = {'rows': 'split_rows', 'mask': 'split_mask', 'cut': 'cắt vết chữ', 'cut_ink': 'cắt vết mực', 'cut_loop': 'cắt lặp', 'cut_sparse': 'cắt chỗ thưa', 'cut_native': 'không đổi cỡ (bản 5)', 'cut_split': 'tách lại ô nhiều dòng (bản 6)'}
 SCORES = ('confidence', 'realWords', 'coverage')
 # Cách mới so với từng cách cũ
-PAIRS = (('rows', 'cut_native'), ('cut_sparse', 'cut_native'))
+PAIRS = (('rows', 'cut_split'), ('cut_sparse', 'cut_split'))
 
 
 def compare(pages, better):

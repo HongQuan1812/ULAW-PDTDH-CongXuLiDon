@@ -248,3 +248,5 @@ Bản 3 cắt lặp (mỗi mảnh cắt ra lại thu về khung vết mực củ
 Bản 4 lọc vết bằng `find_letters` / `is_letter` của `split_rows` (cỡ chữ đo trên từng ảnh) và hết khe trống thì cắt ngang ở chỗ mực thưa: độ tự tin 77,2, từ đúng 88,3, độ phủ 89,5, perplexity 64,8 (`split_rows`: 76,4 / 87,9 / 91,0 / 70,3); ô nhiều dòng 0,7%. Lần đầu hơn `split_rows` ở độ tự tin, perplexity; độ phủ còn kém 1,5. Mục Kết quả 3d.
 
 Bản 5 bỏ bước đổi cỡ ảnh cho chữ về 32 px, cắt như bản 4: kém bản 4 ở mọi số đo (độ tự tin 74,8, từ đúng 87,1, độ phủ 87,1, perplexity 70,0; ô nhiều dòng 1,3%). Ảnh nhỏ thì chữ nhỏ, mất chữ; tiêu đề chữ to bị bỏ. Giữ đổi cỡ. Mục Kết quả 3e.
+
+Bản 6 lấy bản 4, ô cao hơn 110 px tách lại bằng `split_rows`: độ phủ 91,1 (bằng `split_rows`), độ tự tin 76,8 (bản 4: 77,2), perplexity 68,3, ô nhiều dòng 0,19%. Đoạn văn tách được từng dòng, nhưng ô to trên nền sần thành hàng trăm ô rác. Mục Kết quả 3f.

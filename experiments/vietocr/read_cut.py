@@ -2,10 +2,11 @@
 Mặc định bản 4 (vết mực lọc theo cỡ chữ đo được, cắt lặp, thêm chỗ mực thưa), khóa "cut_sparse". VERSION=3: vết mực, cắt lặp, khóa "cut_loop";
 VERSION=2: vết mực, một lượt, khóa "cut_ink"; VERSION=1: vết chữ, một lượt, khóa "cut".
 VERSION=5: cắt như bản 4 trên ảnh sạch không đổi cỡ (truyền thư mục out/clean-native), khóa "cut_native".
+VERSION=6: bản 4, ô cao hơn 110 px tách lại bằng split_rows, khóa "cut_split".
 Chạy trong container tạm dựng từ image ai-vietocr:cpu (dịch vụ chưa nhận cách tách này), có --memory (README, Chạy lại 2):
   python read_cut.py <thư mục ra của clean_pages.mts> <kết quả read_pages.json>
 Mỗi tiến trình nạp một VietOCR bằng đúng mã của dịch vụ (/srv/app/models.py), đọc ô theo batch VIETOCR_BATCH.
-Kết quả mỗi trang thêm: "cut_native" | "cut_sparse" | "cut_loop" | "cut_ink" | "cut": [ { "row", "box", "text", "prob" } ], "time"[khóa]: giây tách + đọc (không phải chờ)."""
+Kết quả mỗi trang thêm: "cut_split" | "cut_native" | "cut_sparse" | "cut_loop" | "cut_ink" | "cut": [ { "row", "box", "text", "prob" } ], "time"[khóa]: giây tách + đọc (không phải chờ)."""
 import json
 import math
 import os
@@ -28,7 +29,7 @@ PROCESSES = int(os.environ.get('PROCESSES', '4'))
 # Bản nào của cách cắt (README, mục Tách hàng kiểu cắt)
 VERSION = int(os.environ.get('VERSION', '4'))
 # Bản 5 cắt như bản 4, chỉ khác bộ ảnh sạch (không đổi cỡ, out/clean-native)
-KEY = {1: 'cut', 2: 'cut_ink', 3: 'cut_loop', 4: 'cut_sparse', 5: 'cut_native'}[VERSION]
+KEY = {1: 'cut', 2: 'cut_ink', 3: 'cut_loop', 4: 'cut_sparse', 5: 'cut_native', 6: 'cut_split'}[VERSION]
 reader = None
 
 

@@ -6,7 +6,7 @@ Các thực nghiệm làm thẳng trên app (pipeline, OSD, xoá đường kẻ�
 
 | Thực nghiệm | So sánh | Kết quả |
 |---|---|---|
-| [vietocr](vietocr/) | VietOCR / Tesseract đọc chữ trong khung; ba cách tách hàng (dò nét chữ / mặt nạ / cắt ngang dọc) | VietOCR hơn hẳn Tesseract ở mọi loại khung; tách hàng trên 546 ảnh: mặt nạ cắt vụn; cắt ngang dọc bản 4 (lọc vết theo cỡ chữ đo được, cắt cả chỗ mực thưa) hơn `split_rows` ở độ tự tin, perplexity, độ phủ kém 1,5; bỏ đổi cỡ ảnh (bản 5) kém bản 4 ở mọi số đo |
+| [vietocr](vietocr/) | VietOCR / Tesseract đọc chữ trong khung; ba cách tách hàng (dò nét chữ / mặt nạ / cắt ngang dọc) | VietOCR hơn hẳn Tesseract ở mọi loại khung; tách hàng trên 546 ảnh: mặt nạ cắt vụn; cắt ngang dọc bản 4 (lọc vết theo cỡ chữ đo được, cắt cả chỗ mực thưa) hơn `split_rows` ở độ tự tin, perplexity, độ phủ kém 1,5; bỏ đổi cỡ ảnh (bản 5) kém bản 4 ở mọi số đo; bản 6 (ô nhiều dòng tách lại bằng `split_rows`) độ phủ bằng `split_rows` nhưng thêm ô rác ở nền sần |
 
 | Bộ mẫu | Có gì |
 |---|---|
