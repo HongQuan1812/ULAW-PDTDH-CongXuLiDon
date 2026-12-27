@@ -432,64 +432,12 @@ Lí do (từ kết quả 2): `split_mask` gom các mảng của vết chữ, và
   - **Trang lộn ngược chưa bắt được hết**: `VLB2LU260131` lật đúng 145 ô, nhưng 106 ô chữ lộn ngược VietOCR vẫn đọc tự tin ≥ 0,5 (vd "uẹs Suộp 199 Suonn Iul" 0,59, mã môn "E07607" 0,79), nên không được lật. Ngưỡng 0,5 không đủ để biết chữ lộn ngược.
   - Trang ngang thường: lật chủ yếu ô rác; TOEIC: dải chấm đọc ra "0".
 
-## Tệp
+## Code
 
-| Tệp | Việc |
-|---|---|
-| `clean_pages.mts` | làm sạch ảnh cả trang bằng đúng mã của app, xuất kèm mặt nạ vùng chữ, đường kẻ; `RESIZE=0`: không đổi cỡ ảnh |
-| `split_rows.py` | tách hàng: dò nét chữ trên ảnh, gom thành hàng, cụm chữ |
-| `split_mask.py` | tách hàng bằng mặt nạ (thay `split_rows.py`) |
-| `read_frames.py` | cắt khung, tách hàng, VietOCR đọc, ghép lại (so máy đọc) |
-| `score.py` | chấm khung tên môn và ô điểm theo đáp án |
-| `read_pages.py` | gửi cả trang cho `ai-vietocr`, mỗi trang hai lần (`split=rows`, `split=mask`) (so cách tách) |
-| `measure_pages.mts` | ba số đo của app cho chữ VietOCR đọc; tham số thứ tư: chỉ đo các cách đó trên thư mục ảnh sạch khác, gộp vào tệp số đo đã có |
-| `split_cut.py` | tách hàng kiểu cắt (mục Tách hàng kiểu cắt) |
-| `read_cut.py` | tách kiểu cắt rồi VietOCR đọc, chạy trong container tạm dựng từ image `ai-vietocr:cpu`; ghi thêm khóa `cut_sparse` (bản 4, mặc định; `cut_turn` (`VERSION=9`, bản 8 + nhận trang dọc rồi xoay), `cut_local_x` (`VERSION=8`, chỉ cắt dọc theo L mảnh), `cut_local` (`VERSION=7`, cỡ chữ theo mảnh, vết quá to cắt riêng), `cut_split` (`VERSION=6`, ô nhiều dòng của bản 4 tách lại bằng `split_rows`), `cut_native` (`VERSION=5`, bản 4 trên ảnh không đổi cỡ), `cut_loop` (`VERSION=3`), `cut_ink` (`VERSION=2`) hoặc `cut` (`VERSION=1`) vào kết quả của `read_pages.py` |
-| `perplexity.py` | gửi chữ đọc được cho `ai-perplexity` (Qwen3-0.6B-Base), lấy perplexity mỗi trang |
-| `summarize.py` | gộp ba số đo, perplexity của các cách tách (`rows`, `mask`, `cut`, `cut_ink`, `cut_loop`, `cut_sparse`, `cut_native`, `cut_split`, `cut_local`) |
+Code thực nghiệm đã xóa khỏi thư mục này: app dùng bản 9, đã đưa vào dịch vụ `ai-vietocr` (`/v1/split`, `/v1/read`) và `api/src/ocr/`. Code còn trong git; cần chạy lại thì lấy về bằng:
 
-## Chạy lại: so máy đọc (1)
+```sh
+git checkout 02ddc0b -- experiments/vietocr/
+```
 
-1. Ảnh bảng điểm và tệp khung có thông tin sinh viên, **không đưa lên git**: ảnh ở [`../samples/vb2-2026-batch1-transcripts/`](../samples/vb2-2026-batch1-transcripts/), ảnh sạch và kết quả chạy để ở `out/` (cả hai đã gitignore).
-2. Làm sạch ảnh: chép `clean_pages.mts` và ảnh vào container `ulaw-cong-xu-li-don-dev-api`, chạy như ghi đầu tệp, chép ảnh sạch ra rồi xóa ảnh trong container.
-3. Dựng máy đọc trong container Python riêng (không cài vào máy, vào app):
-
-   ```bash
-   docker run -it --rm -v "<thư mục ảnh>:/anh" -v "<repo>/experiments/vietocr:/w" -w /w python:3.11-slim bash
-   pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
-   pip install vietocr==0.3.13
-   # gói opencv có giao diện thiếu thư viện hệ thống, thay bằng bản headless
-   pip uninstall -y opencv-python opencv-python-headless && pip install opencv-python-headless
-   ```
-
-4. Viết `frames.json` (dạng ghi ở đầu `read_frames.py`, `score.py`), rồi:
-
-   ```bash
-   python read_frames.py /anh/frames.json /anh/sach /anh/ket-qua.json
-   python score.py /anh/frames.json /anh/ket-qua.json
-   ```
-
-Mỗi tiến trình tốn khoảng 900 MB RAM: chạy song song thì đừng quá 4 tiến trình trên 4 GB.
-
-## Chạy lại: so cách tách hàng (2)
-
-Cần: ai-service bật `ai-vietocr` (cổng 8101), `ai-perplexity` (cổng 8102); container `ulaw-cong-xu-li-don-dev-api`. Ảnh sạch, kết quả để ở `out/` (gitignore).
-
-1. Làm sạch ảnh, xuất mặt nạ: chép `clean_pages.mts` và ảnh vào container api dev, chạy, chép `out/clean/` (`sach/`, `letters/`, `grid/`) ra rồi xóa trong container.
-2. Đọc chữ, chấm perplexity: script Python chạy trong container tạm (không cài vào máy), gọi dịch vụ qua `localhost`:
-
-   ```bash
-   docker run --rm --memory=3g --network host -v "$PWD:/w" -w /w python:3.11-slim sh -c \
-     "pip install -q requests numpy pillow && python read_pages.py out/clean out/read.json [số trang] && python perplexity.py out/read.json out/perplexity.json"
-   ```
-
-   `read_pages.py` gửi 4 trang cùng lúc (đổi bằng biến `PAGES_AT_ONCE`, vd `-e PAGES_AT_ONCE=30`); lớp RAM của dịch vụ tự cho chờ nếu thiếu RAM. Ghi kết quả mỗi 20 trang, chạy lại thì đọc tiếp trang chưa có. Thời gian là `seconds` dịch vụ trả (tách + đọc, khi đang chạy 4 trang cùng lúc): chỉ để so hai cách với nhau, không phải thời gian một nhân CPU.
-   Cách cắt (dịch vụ chưa có, chạy VietOCR trong container tạm từ image của dịch vụ; sau `read_pages.py`, trước `perplexity.py`; `perplexity.py` giữ số đã có, chỉ tính phần thiếu):
-
-   ```bash
-   docker run --rm --memory=6g -e PROCESSES=6 -v "$PWD:/w" -v "<ai-service>/model-weights/vietocr:/models" -w /w \
-     ai-vietocr:cpu python read_cut.py out/clean out/read.json
-   ```
-
-3. Ba số đo của app: chép `measure_pages.mts`, `out/read.json`, `out/clean/sach/` vào container api dev, chạy, chép `out/measured.json` ra.
-4. Gộp: `python summarize.py out/read.json out/measured.json out/perplexity.json` (cùng container tạm ở bước 2).
+Ở commit đó, README có bảng tệp và các bước chạy lại. Ảnh mẫu và `out/` có thông tin sinh viên, không có trong git: phải còn trên máy. Image `vietocr-thu` đã xóa, chạy lại phải dựng lại.
