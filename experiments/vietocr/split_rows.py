@@ -16,15 +16,20 @@ def row_middle(row):
     return float(np.median([middle(blob) for blob in row]))
 
 
+def ink_mask(gray):
+    """Điểm mực: tối hơn ngưỡng tự tìm theo ảnh (Otsu).
+    Đầu vào: ảnh xám. Đầu ra: mặt nạ mực (uint8, 1 là mực)."""
+    level, _ = cv2.threshold(cv2.GaussianBlur(gray, (3, 3), 0), 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+    return (gray < min(200, max(130, level + 10))).astype(np.uint8)
+
+
 def find_letters(gray):
     """Tìm các nét chữ.
     Đầu vào: ảnh xám. Đầu ra: (cỡ chữ px, danh sách vết mực là chữ)."""
     height = gray.shape[0]
 
-    # Mực: tối hơn ngưỡng tự tìm theo ảnh
-    level, _ = cv2.threshold(cv2.GaussianBlur(gray, (3, 3), 0), 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
-    ink = (gray < min(200, max(130, level + 10))).astype(np.uint8)
-    blobs = cv2.connectedComponentsWithStats(ink, 8)[2][1:].tolist()
+    # Vết mực, cỡ chữ là trung vị chiều cao các vết cỡ chữ
+    blobs = cv2.connectedComponentsWithStats(ink_mask(gray), 8)[2][1:].tolist()
     letter_heights = [h for _, _, w, h, _ in blobs if 12 <= h <= 70 and w <= 4 * h]
     letter = float(np.median(letter_heights)) if letter_heights else 24.0
 

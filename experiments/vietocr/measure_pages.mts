@@ -27,8 +27,8 @@ function cellsToWords(cells: ReadCell[]) {
 }
 
 const [resultFile, cleanDir, outFile] = process.argv.slice(2) as [string, string, string];
-// Các cách tách: rows, mask (read_pages.py), cut (read_cut.py); trang chưa có cách nào thì bỏ cách đó
-const METHODS = ['rows', 'mask', 'cut'] as const;
+// Các cách tách: rows, mask (read_pages.py), cut, cut_ink, cut_loop, cut_sparse (read_cut.py); trang chưa có cách nào thì bỏ cách đó
+const METHODS = ['rows', 'mask', 'cut', 'cut_ink', 'cut_loop', 'cut_sparse'] as const;
 const pages = JSON.parse(readFileSync(resultFile, 'utf8')) as Record<string, Partial<Record<(typeof METHODS)[number], ReadCell[]>>>;
 const measured: Record<string, Record<string, unknown>> = {};
 for (const [name, page] of Object.entries(pages)) {

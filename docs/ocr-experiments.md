@@ -240,3 +240,9 @@ Bản nhanh, một nhân CPU: khung một dòng khoảng 0,05–0,2 giây, khung
 So `split_rows` với tách theo mặt nạ + đường kẻ trên 546 bảng điểm VB2 2026 Đợt 1, qua dịch vụ `ai-vietocr`, `ai-perplexity`. Chưa kết luận: ba số đo của app nghiêng về `split_rows`, perplexity nghiêng về mặt nạ. Số, cách chạy: [experiments/vietocr/README.md](../experiments/vietocr/README.md), mục Kết quả 2.
 
 Cùng ngày, cách thứ ba **cắt ngang / dọc** theo khe trống (cỡ chữ cố định 32 px): chưa hơn `split_rows` (độ tự tin 72,4 / 76,4; từ đúng 87,7 / 87,9; độ phủ 68,3 / 91,0). Lỗi chính: hai dòng không có dòng điểm ảnh trống ở giữa (ảnh nghiêng, dấu chạm nhau, nền quanh tờ giấy đầy vết) thành một ô nhiều dòng (7,2% ô), VietOCR đọc kém. README thực nghiệm, mục Kết quả 3.
+
+Bản 2 lấy vết mực trên ảnh sạch (như `split_rows`) thay vết chữ: từ đúng 88,9 (hơn `split_rows` 87,9), độ tự tin 73,9, độ phủ 79,2 (vẫn kém 91,0); ô nhiều dòng còn 4%, do vùng ngoài bảng rộng cả trang, vết mực ở mép ảnh lấp khe giữa hai dòng. Mục Kết quả 3b.
+
+Bản 3 cắt lặp (mỗi mảnh cắt ra lại thu về khung vết mực của nó và cắt tiếp đến khi hết khe): độ tự tin 75,2, từ đúng 88,5, độ phủ 85,1 (`split_rows`: 76,4 / 87,9 / 91,0); ô nhiều dòng còn 2,4%. Mục Kết quả 3c.
+
+Bản 4 lọc vết bằng `find_letters` / `is_letter` của `split_rows` (cỡ chữ đo trên từng ảnh) và hết khe trống thì cắt ngang ở chỗ mực thưa: độ tự tin 77,2, từ đúng 88,3, độ phủ 89,5, perplexity 64,8 (`split_rows`: 76,4 / 87,9 / 91,0 / 70,3); ô nhiều dòng 0,7%. Lần đầu hơn `split_rows` ở độ tự tin, perplexity; độ phủ còn kém 1,5. Mục Kết quả 3d.

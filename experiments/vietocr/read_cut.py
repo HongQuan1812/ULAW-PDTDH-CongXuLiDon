@@ -1,8 +1,10 @@
-"""Tách hàng kiểu cắt (split_cut.py) rồi VietOCR đọc từng ô, ghi vào kết quả của read_pages.py dưới khóa "cut".
+"""Tách hàng kiểu cắt (split_cut.py) rồi VietOCR đọc từng ô, ghi vào kết quả của read_pages.py.
+Mặc định bản 4 (vết mực lọc theo cỡ chữ đo được, cắt lặp, thêm chỗ mực thưa), khóa "cut_sparse". VERSION=3: vết mực, cắt lặp, khóa "cut_loop";
+VERSION=2: vết mực, một lượt, khóa "cut_ink"; VERSION=1: vết chữ, một lượt, khóa "cut".
 Chạy trong container tạm dựng từ image ai-vietocr:cpu (dịch vụ chưa nhận cách tách này), có --memory (README, Chạy lại 2):
   python read_cut.py <thư mục ra của clean_pages.mts> <kết quả read_pages.json>
 Mỗi tiến trình nạp một VietOCR bằng đúng mã của dịch vụ (/srv/app/models.py), đọc ô theo batch VIETOCR_BATCH.
-Kết quả mỗi trang thêm: "cut": [ { "row", "box", "text", "prob" } ], "time"["cut"]: giây tách + đọc (không phải chờ)."""
+Kết quả mỗi trang thêm: "cut_sparse" | "cut_loop" | "cut_ink" | "cut": [ { "row", "box", "text", "prob" } ], "time"[khóa]: giây tách + đọc (không phải chờ)."""
 import json
 import math
 import os
@@ -22,6 +24,9 @@ from split_cut import split_cut  # noqa: E402
 
 # Số tiến trình đọc cùng lúc; mỗi tiến trình khoảng 0,5 GB model + 0,2 GB mỗi lượt đọc
 PROCESSES = int(os.environ.get('PROCESSES', '4'))
+# Bản nào của cách cắt (README, mục Tách hàng kiểu cắt)
+VERSION = int(os.environ.get('VERSION', '4'))
+KEY = {1: 'cut', 2: 'cut_ink', 3: 'cut_loop', 4: 'cut_sparse'}[VERSION]
 reader = None
 
 
@@ -35,7 +40,8 @@ def read_page(clean_dir: str, name: str) -> tuple[str, dict]:
     """Tách, đọc một trang. Đầu vào: thư mục ảnh sạch, tên ảnh. Đầu ra: (tên, {cells, seconds})."""
     started = time.time()
     page, letters, grid = (cv2.imread(f'{clean_dir}/{sub}/{name}.png', cv2.IMREAD_GRAYSCALE) for sub in ('sach', 'letters', 'grid'))
-    cells = [(index, box) for index, row in enumerate(split_cut(letters, grid)) for box in row]
+    rows = split_cut(page, grid, VERSION, letters)
+    cells = [(index, box) for index, row in enumerate(rows) for box in row]
 
     # Đọc như models.run của dịch vụ
     results = []
@@ -57,13 +63,13 @@ def read_one(args):
 if __name__ == '__main__':
     clean_dir, result_file = sys.argv[1], Path(sys.argv[2])
     pages = json.loads(result_file.read_text(encoding='utf8'))
-    names = [name for name in sorted(pages) if 'cut' not in pages[name]]
+    names = [name for name in sorted(pages) if KEY not in pages[name]]
     started = time.time()
     with Pool(PROCESSES, initializer=start) as pool:
         jobs = pool.imap_unordered(read_one, [(clean_dir, name) for name in names])
         for number, (name, read) in enumerate(jobs, 1):
-            pages[name]['cut'] = read['cells']
-            pages[name]['time']['cut'] = read['seconds']
+            pages[name][KEY] = read['cells']
+            pages[name]['time'][KEY] = read['seconds']
             if number % 20 == 0:
                 result_file.write_text(json.dumps(pages, ensure_ascii=False), encoding='utf8')
                 print(number, '/', len(names), round(time.time() - started), 'giây', flush=True)

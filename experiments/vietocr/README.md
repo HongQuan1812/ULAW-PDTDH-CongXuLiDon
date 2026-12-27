@@ -10,7 +10,7 @@ Thử VietOCR thay Tesseract đọc chữ trong bảng điểm. VietOCR chỉ đ
 
 1. **Máy đọc** (25/12/2026): Tesseract (app đang dùng) / VietOCR bản nhanh `vgg_seq2seq` / bản nặng `vgg_transformer`, trên cùng ảnh sạch, 17 bảng điểm có đáp án (266 khung tên môn, 106 ô điểm, 87 khung cả dòng, 77 khung bốn dòng). Thêm: có cần tiền xử lí ảnh không.
 2. **Cách tách hàng** (27/12/2026): `split_rows` (dò lại nét chữ trên ảnh) / `split_mask` (dùng mặt nạ vùng chữ, đường kẻ của bộ lọc cạnh), trên cả 546 ảnh [VB2 2026 Đợt 1](../samples/vb2-2026-batch1-transcripts/), không có đáp án nên chấm bằng ba số đo của app, perplexity (chữ có giống tiếng Việt thật không), thời gian. Đọc chữ và chấm perplexity **qua dịch vụ** `ai-vietocr` (CPU), `ai-perplexity` (GPU) của ai-service, đúng lớp RAM: script ở đây không tự nạp model.
-3. **Tách hàng kiểu cắt**: cách thứ ba, cắt ngang / dọc thay vì gom (mục [Tách hàng kiểu cắt](#tách-hàng-kiểu-cắt)), so với `split_rows`, `split_mask` như mục 2.
+3. **Tách hàng kiểu cắt**: cách thứ ba, cắt ngang / dọc thay vì gom; bản 1 trên vết chữ, bản 2 trên vết mực, bản 3 trên vết mực và cắt lặp, bản 4 lọc vết bằng `find_letters` của `split_rows` (đo cỡ chữ từng ảnh) và cắt cả ở chỗ mực thưa (mục [Tách hàng kiểu cắt](#tách-hàng-kiểu-cắt)), so với `split_rows`, `split_mask` như mục 2.
 
 ## Tên gọi
 
@@ -18,26 +18,95 @@ Thử VietOCR thay Tesseract đọc chữ trong bảng điểm. VietOCR chỉ đ
 |---|---|---|
 | **Vết chữ** | các điểm ảnh vụn mà bước xóa kẻ coi là nét chữ, để không xóa nhầm (`findLetterZones` của app; tệp `letters/` của `clean_pages.mts`) | xóa kẻ (app, giữ nguyên) |
 | **Mặt nạ kẻ** | đường kẻ bảng đã xóa (tệp `grid/`) | xóa kẻ (app, giữ nguyên) |
+| **Vết mực** | các điểm tối liền nhau trên ảnh sạch (sau khi xóa kẻ), thường mỗi chữ cái một vết; cách lấy của `split_rows` | tách hàng |
 | **Mặt nạ chữ** | các **hình chữ nhật** che lên vùng chữ, mỗi hình là một ô đưa VietOCR đọc | tách hàng |
 
 Lúc xóa kẻ **chưa có mặt nạ chữ**. Vết chữ không phải mặt nạ chữ: chỉ là thông tin để biết chỗ nào có chữ.
 
+Vết chữ chỉ dùng ở bước xóa kẻ (lúc đó kẻ còn trên ảnh, chữ chạm kẻ dính với kẻ thành một vết mực lớn, nên phải nhận nét chữ kiểu vụn). Bước tách hàng dùng **vết mực** (bản 2), không dùng vết chữ.
+
 ## Tách hàng kiểu cắt
 
-Thay đổi chỉ ở bước tách hàng; bước xóa kẻ của app giữ nguyên (đang tốt). Cỡ chữ lấy cố định **32 px** (app đã đổi cỡ ảnh cho chữ về cỡ này), không đo lại.
+Thay đổi chỉ ở bước tách hàng; bước xóa kẻ của app giữ nguyên (đang tốt).
+
+### Bản 4
+
+Xem tận mắt 20 trang ngẫu nhiên của bản 3 (27/12/2026) thấy hai lỗi chính:
+
+- **Khung to**: chỉ cắt được ở dòng không có vết nào; dòng nghiêng, hai dòng chạm nhau, con dấu đè chữ kí, đoạn văn dày thì không có dòng như vậy → cả khối thành một ô, VietOCR không đọc ra chữ (vd `CQB2LU260809(1)` cả đoạn văn một ô; ngày tháng + "HIỆU TRƯỞNG" + con dấu một ô ở `TXB2LU260510`, `CQB2LU260629(1)`, `TXB2LU260364(1)`).
+- **Mất chữ giữa từ** ("infor|ation", "Political c|nics"): cỡ chữ cố định 32 px, các chữ thường dính nhau ("rma" cao 14 px, rộng 45 px) không giống chữ (cao < 17,6 px) mà cũng không phải vết nhỏ (rộng ≥ 32 px) → bị bỏ, để lại khe. `split_rows` không mất vì đo cỡ chữ trên từng ảnh.
+
+Bản 4 đổi hai chỗ, còn lại như bản 3:
+
+1. **Lọc vết bằng `find_letters` của `split_rows`** (dùng lại code, không viết luật riêng): đo cỡ chữ trên từng ảnh (trung vị chiều cao vết), giữ vết theo `is_letter`. Mọi ngưỡng tính theo cỡ chữ đo được (gọi là L) thay cho 32 px.
+2. **Cắt ngang ở chỗ mực thưa** khi không còn khe trống: dòng chữ chạm nhau vẫn có chỗ ít mực hơn hẳn hai dòng bên cạnh.
 
 ```
-Vào: vết chữ, mặt nạ kẻ
+Vào: ảnh sạch, mặt nạ kẻ
 
-1. Lọc vết: giữ vết đủ lớn (khung bao cao hoặc rộng ≥ 11 px, 0,35 cỡ chữ),
-   hoặc vết nhỏ nằm gần vết lớn: khe ngang < 32 px VÀ khe dọc < 32 px giữa hai khung bao
-   (dấu, dấu chấm); bỏ phần còn lại (vết bẩn, hạt nhiễu)
+1. Vết mực: tô trắng phần kẻ (kẻ nới 2 px) trên ảnh sạch, chạy find_letters của split_rows
+   → cỡ chữ L và các vết giữ lại (cao 0,55–2,2 L, rộng ≤ 6 L, mực ≥ 8% khung bao,
+     không phải nét dọc mảnh, không phải vết thấp chạm mép trên / dưới)
+2. Vùng ban đầu: như bản 3
+3. Cắt lặp, mỗi vùng là mảnh đầu tiên; với mỗi mảnh:
+   a. thu về khung từ vết đầu tới vết cuối của mảnh
+   b. cắt ngang ở khe trống; dải mỏng hơn 0,5 L nhập vào dải bên cạnh (như bản 3) → mỗi mảnh làm lại từ a
+   c. không được thì cắt dọc ở khe trống rộng ≥ 1,6 L → mỗi mảnh làm lại từ a
+   d. không được thì cắt ngang ở chỗ mực thưa:
+      - đếm số điểm vết trên từng dòng điểm ảnh của mảnh, làm mượt 3 dòng
+      - dòng là chỗ thưa nếu: là đáy (ít nhất trong khoảng ± 0,5 L);
+        số mực ≤ 25% đỉnh thấp hơn trong hai đỉnh (nhiều nhất trong 1 L phía trên, 1 L phía dưới);
+        hai phần cắt ra đều cao ≥ 0,55 L
+      - cắt ở mọi chỗ thưa → mỗi mảnh làm lại từ a
+   e. không cắt được nữa → mảnh là một ô
+4. Mỗi ô chừa viền 0,5 L hai bên, 0,45 L trên dưới (như split_rows) → mặt nạ chữ
+```
+
+```
+số điểm vết theo dòng:
+dòng chữ 1   ████████████   ← đỉnh
+             ██             ← đuôi chữ dòng trên chạm đầu chữ dòng dưới: thưa → cắt
+dòng chữ 2   ████████████   ← đỉnh
+```
+
+- Chỗ thưa chỉ xét **sau** khe trống: mảnh cắt được theo khe thì cắt theo khe như bản 3, không đổi.
+- Chỉ cắt ngang ở chỗ thưa, cắt dọc vẫn cần khe trống: trong một dòng, các chữ chạm nhau thưa ở giữa, cắt dọc chỗ thưa dễ chặt đôi từ.
+- Số 25% chọn thử; xem kết quả rồi chỉnh.
+- Khe dọc so với 1,6 L không làm tròn (như `split_rows`: khe < 1,6 L thì nối); bản 1–3 giữ 51 px để chạy lại ra đúng kết quả đã ghi.
+- Dấu bị `is_letter` bỏ (thấp hơn 0,55 L) nên không thành dải riêng; viền trên dưới đủ chứa dấu (như `split_rows`).
+
+### Bản 3
+
+Cỡ chữ lấy cố định **32 px** (app đã đổi cỡ ảnh cho chữ về cỡ này), không đo lại. Vết mực như bản 2, và **cắt lặp**: mảnh nào cắt ra cũng là mảnh mới, cắt tiếp trong khung của chính nó đến khi không còn khe để cắt. Bản 1, 2 chỉ cắt ngang một lần rồi dọc một lần.
+
+```
+Vào: ảnh sạch, mặt nạ kẻ
+
+1. Vết mực, lọc vết:
+   - mực: điểm tối hơn ngưỡng Otsu (như split_rows); điểm mực liền nhau (8 hướng) là một vết;
+     bỏ phần đè lên kẻ (kẻ nới 2 px)
+   - giữ vết giống chữ (luật is_letter của split_rows, cỡ chữ 32): cao 18–70 px, rộng ≤ 192 px,
+     mực chiếm ≥ 8% khung bao, không phải nét dọc mảnh (cao > 48 px mà rộng < 6 px)
+   - giữ vết nhỏ (cao < 18 px VÀ rộng < 32 px) nằm gần vết chữ: khe ngang < 32 px VÀ khe dọc < 32 px
+     giữa hai khung bao (dấu, dấu chấm, dấu -)
+   - bỏ phần còn lại: vết to (con dấu, chữ kí, nền sần dính thành mảng), gạch dài, hạt nhiễu xa chữ
 2. Vùng ban đầu: đường kẻ chia trang thành các vùng hình chữ nhật (ô bảng, phần ngoài bảng)
-3. Cắt ngang: trong mỗi vùng, dòng điểm ảnh không có vết là khe → cắt ở các khe → các hàng;
-   dải mỏng hơn 16 px (thường là dấu) nhập vào hàng có khe nhỏ hơn, hai khe bằng nhau thì nhập hàng dưới
-4. Cắt dọc: trong mỗi hàng, khe trống rộng ≥ 51 px (1,6 cỡ chữ) → cắt → các ô
-5. Thu mỗi ô về sát các vết bên trong, chừa viền cho dấu → mỗi ô là một hình chữ nhật của mặt nạ chữ
+3. Cắt lặp, mỗi vùng là mảnh đầu tiên; với mỗi mảnh:
+   a. thu về khung từ vết đầu tới vết cuối của mảnh (khe chỉ xét trong khung này, không xét cả vùng)
+   b. cắt ngang: dòng điểm ảnh không có vết là khe → cắt ở các khe;
+      dải mỏng hơn 16 px (thường là dấu) nhập vào dải có khe nhỏ hơn, hai khe bằng nhau thì nhập dải dưới;
+      ra từ 2 mảnh → mỗi mảnh làm lại từ a
+   c. không cắt ngang được thì cắt dọc: khe trống rộng ≥ 51 px (1,6 cỡ chữ) → cắt;
+      ra từ 2 mảnh → mỗi mảnh làm lại từ a
+   d. không cắt được nữa → mảnh là một ô
+4. Mỗi ô chừa viền cho dấu → mỗi ô là một hình chữ nhật của mặt nạ chữ
 ```
+
+Vd vùng ngoài bảng của `TXB2LU260389(1)`: vết mực ở mép ảnh (mặt bàn) chắn mọi đường cắt ngang → cắt dọc tách mép ảnh ra → mảnh chữ không còn vết mép ảnh, cắt ngang tiếp được từng dòng. Không nát tới từng chữ: khe giữa các chữ, các từ (~5–15 px) nhỏ hơn 51 px; dải dấu mỏng hơn 16 px thì nhập lại.
+
+Bản 2 lấy vết mực ở bước 1 như trên, nhưng chỉ cắt một lượt: cắt ngang cả vùng một lần, trong mỗi dải cắt dọc một lần, rồi thu sát. Vết mực ở xa (mép ảnh, con dấu) chắn khe ngang của các dòng chung dải nên dòng sát nó dính nhau (Kết quả 3b).
+
+Bản 1 (Kết quả 3) dùng vết chữ ở bước 1: giữ vết có khung bao cao hoặc rộng ≥ 11 px (0,35 cỡ chữ), hoặc vết nhỏ gần vết lớn (khe ngang < 32 px VÀ khe dọc < 32 px). Đổi sang vết mực vì vết chữ đứt nét, và nền sần quanh tờ giấy đầy vết chữ nên cả vùng thành một ô (Kết quả 3); vết mực là nét chữ liền, vết nền sần không giống chữ thì bị lọc.
 
 Lí do (từ kết quả 2): `split_mask` gom các mảng của vết chữ, và đo cỡ chữ từ chính các mảng đó. Trang có vết chữ đứt nét (vd `VLB2LU260217`: chữ ~34 px, vết chỉ cao ~12 px) thì cỡ chữ đo ra 12 px, mọi ngưỡng co lại gần 3 lần: 201 hàng, 1.961 ô (`split_rows`: 43 hàng, 262 ô), đọc ra toàn chữ vụn. Cắt theo khe thì vết vụn hay liền cũng vậy: chỉ cần biết dòng / cột điểm ảnh nào có vết.
 
@@ -95,6 +164,59 @@ Lí do (từ kết quả 2): `split_mask` gom các mảng của vết chữ, và
 - Độ phủ chữ của `cut` thấp một phần vì ô nhiều dòng đọc ra ít chữ, độ tự tin < 30 thì app coi như chưa đọc.
 - Thời gian: tách 0,1–0,2 giây mỗi trang; tách + đọc 6,2 giây mỗi trang (6 tiến trình chạy cùng lúc, mỗi tiến trình một luồng, không chờ hàng; không so được với số của mục 2).
 
+**3b. Tách hàng kiểu cắt, bản 2: vết mực** (27/12/2026, cùng 546 ảnh, `read_cut.py` mặc định, khóa `cut_ink`): **hơn bản 1 rõ, vẫn chưa hơn `split_rows`** (độ phủ kém).
+
+| | `rows` | `mask` | cắt vết chữ (bản 1) | cắt vết mực (bản 2) | bản 2 so `rows`: tốt hơn / kém hơn / ngang | bản 2 so bản 1 |
+|---|---|---|---|---|---|---|
+| Độ tự tin | **76,4** | 65,9 | 72,4 | 73,9 | 87 / 257 / 202 | 209 / 174 / 163 |
+| Từ đúng cấu tạo | 87,9 | 83,0 | 87,7 | **88,9** | 203 / 108 / 235 | 191 / 123 / 232 |
+| Độ phủ chữ | **91,0** | 90,4 | 68,3 | 79,2 | 21 / 323 / 202 | 379 / 58 / 109 |
+| Perplexity (trung vị) | 70,3 | 61,2 | 63,7 | 61,4 | 292 / 127 / 127 | 243 / 194 / 109 |
+| Số ô / số hàng mỗi trang | 313 / 65 | 454 / 90 | 183 / 38 | 214 / 46 | | |
+| Trang có ≥ 5% ô là chuỗi số dài | 9 | 127 | 30 | 28 | | |
+| Ô cao hơn 110 px (nhiều dòng) | 0,3% | 0,8% | 7,2% | 4,0% | | |
+
+- Có bảng (481 ảnh): từ đúng 89,9 (rows 88,7), độ tự tin 75,6 / 77,4, độ phủ 81,9 / 92,1. Không bảng (65 ảnh): còn kém (độ phủ 59,3 / 82,7).
+- Đỡ được ô to bằng trang (vết nền sần không giống chữ bị lọc), nhưng **ô nhiều dòng vẫn 4%**. Nguyên nhân thấy trên `TXB2LU260389(1)`: phần ngoài bảng là **một vùng rộng cả trang**, cắt ngang xét cả bề ngang vùng; nền sần ở mép ảnh (x 0–167) còn vài vết giống chữ ở mọi dòng điểm ảnh, nên khe thật giữa "Tổng số tín chỉ…" và "Điểm trung bình…" (y 1847–1875, khi bỏ mép trái) biến mất. Trong bảng mỗi ô bảng là một vùng hẹp nên tách đúng.
+- Chữ in nhạt (vd số thứ tự 52, 53, 55, 57 của `389`) không tối hơn ngưỡng Otsu nên không có vết, bị bỏ sót (như `split_rows`).
+- Thời gian tách + đọc 7,3 giây mỗi trang (6 tiến trình cùng lúc).
+
+**3c. Tách hàng kiểu cắt, bản 3: vết mực + cắt lặp** (27/12/2026, cùng 546 ảnh, `read_cut.py` mặc định, khóa `cut_loop`): **hơn bản 2 ở mọi số đo trừ từ đúng; gần `split_rows` nhưng vẫn chưa hơn** (độ phủ, độ tự tin kém).
+
+| | `rows` | cắt vết mực (bản 2) | cắt lặp (bản 3) | bản 3 so `rows`: tốt hơn / kém hơn / ngang | bản 3 so bản 2 |
+|---|---|---|---|---|---|
+| Độ tự tin | **76,4** | 73,9 | 75,2 | 90 / 210 / 246 | 156 / 58 / 332 |
+| Từ đúng cấu tạo | 87,9 | **88,9** | 88,5 | 198 / 107 / 241 | 48 / 80 / 418 |
+| Độ phủ chữ | **91,0** | 79,2 | 85,1 | 35 / 230 / 281 | 221 / 14 / 311 |
+| Perplexity (trung vị) | 70,3 | 61,4 | 62,5 | 303 / 121 / 122 | 130 / 156 / 260 |
+| Số ô / số hàng mỗi trang | 313 / 65 | 214 / 46 | 235 / 52 | | |
+| Trang có ≥ 5% ô là chuỗi số dài | 9 | 28 | 18 | | |
+| Ô cao hơn 110 px (nhiều dòng) | 0,3% | 4,0% | 2,4% | | |
+
+- Có bảng (481 ảnh): độ tự tin 76,6 / 77,4, từ đúng 89,8 / 88,7, độ phủ 87,0 / 92,1. Không bảng (65 ảnh): độ phủ 71,1 / 82,7, từ đúng 78,9 / 82,1.
+- Cắt lặp tách được các dòng mà bản 2 làm dính vì vết mực ở xa chắn khe (`TXB2LU260389(1)`: "Tổng số tín chỉ…" / "Điểm trung bình…"; `VLB2LU260217`: "Họ tên…" / "Ngày sinh…", khối "Thực tập và thi tốt nghiệp").
+- Còn 2,4% ô nhiều dòng: hai dòng chạm nhau thật (vd `217`: "Đã tốt nghiệp…" / "Khóa K2007"), con dấu đè chữ kí, mặt bàn sần ở mép ảnh.
+- Thời gian tách + đọc 8,2 giây mỗi trang (6 tiến trình cùng lúc); riêng phần tách 0,1–0,2 giây.
+
+**3d. Tách hàng kiểu cắt, bản 4: lọc vết theo cỡ chữ đo được + cắt ngang ở chỗ mực thưa** (27/12/2026, cùng 546 ảnh, `read_cut.py` mặc định, khóa `cut_sparse`): **lần đầu hơn `split_rows` ở độ tự tin và perplexity, từ đúng nhỉnh hơn; độ phủ còn kém 1,5 điểm**. Hơn bản 3 rõ ở độ tự tin, độ phủ.
+
+| | `rows` | cắt lặp (bản 3) | cắt chỗ thưa (bản 4) | bản 4 so `rows`: tốt hơn / kém hơn / ngang | bản 4 so bản 3 |
+|---|---|---|---|---|---|
+| Độ tự tin | 76,4 | 75,2 | **77,2** | 114 / 56 / 376 | 225 / 54 / 267 |
+| Từ đúng cấu tạo | 87,9 | **88,5** | 88,3 | 137 / 62 / 347 | 103 / 124 / 319 |
+| Độ phủ chữ | **91,0** | 85,1 | 89,5 | 37 / 82 / 427 | 225 / 32 / 289 |
+| Perplexity (trung vị) | 70,3 | 62,5 | 64,8 | 266 / 85 / 195 | 167 / 210 / 169 |
+| Số ô / số hàng mỗi trang | 313 / 65 | 235 / 52 | 286 / 60 | | |
+| Ô cao hơn 110 px (nhiều dòng) | 0,33% | 2,42% | 0,72% | | |
+
+- Có bảng (481 ảnh): độ tự tin 78,4 / 77,4 (`rows`), từ đúng 89,1 / 88,7, độ phủ 90,7 / 92,1. Không bảng (65 ảnh): độ tự tin 68,5 / 68,9, từ đúng 82,2 / 82,1, độ phủ 80,3 / 82,7 (bản 3: 71,1).
+- Thời gian tách + đọc 9,7 giây mỗi trang (6 tiến trình cùng lúc; bản 3: 8,2), vì nhiều ô hơn.
+- Xem tận mắt 13 trong 20 trang cũ (`rows` / bản 3 / bản 4):
+  - Hết khung to ở đoạn văn: trang `CQB2LU260809(1)` tách từng dòng (bản 3: một khung cả đoạn); còn vài khung 2–3 dòng ở đoạn chữ nghiêng.
+  - Tiêu đề hai dòng tách được (`CQB2LU260746_…`); con dấu, chữ kí tách nhỏ như `rows` thay vì một khung to (`TXB2LU260510`, `CQB2LU260629(1)`, `CHUNG_CHI_QUOC_PHONG`).
+  - Lấy lại phần thông tin sinh viên `TXB2LU260389` (bản 3 mất vì vết mực ở mép chặn khe), chữ "information" trong khung ABILITIES của `TOEIC_MAT_TRUOC_Copy`, "KHOA Y" ở trang bìa `CQB2LU260826`.
+  - Còn: nền sần ngoài tờ giấy vẫn ra ô rác (ít ô to thay vì hàng trăm ô nhỏ như `rows`, vd `TXB2LU260399`, `TXB2LU260389(1)`); tiêu đề chữ to giãn rộng bị chặt từng chữ cái (khe giữa chữ cái ≥ 1,6 L của chữ thường, `split_rows` cũng vậy); vài ô rất nhỏ khi cắt chỗ thưa để sót mẩu chân chữ.
+
 ## Tệp
 
 | Tệp | Việc |
@@ -107,9 +229,9 @@ Lí do (từ kết quả 2): `split_mask` gom các mảng của vết chữ, và
 | `read_pages.py` | gửi cả trang cho `ai-vietocr`, mỗi trang hai lần (`split=rows`, `split=mask`) (so cách tách) |
 | `measure_pages.mts` | ba số đo của app cho chữ VietOCR đọc |
 | `split_cut.py` | tách hàng kiểu cắt (mục Tách hàng kiểu cắt) |
-| `read_cut.py` | tách kiểu cắt rồi VietOCR đọc, chạy trong container tạm dựng từ image `ai-vietocr:cpu`; ghi thêm khóa `cut` vào kết quả của `read_pages.py` |
+| `read_cut.py` | tách kiểu cắt rồi VietOCR đọc, chạy trong container tạm dựng từ image `ai-vietocr:cpu`; ghi thêm khóa `cut_sparse` (bản 4, mặc định), `cut_loop` (`VERSION=3`), `cut_ink` (`VERSION=2`) hoặc `cut` (`VERSION=1`) vào kết quả của `read_pages.py` |
 | `perplexity.py` | gửi chữ đọc được cho `ai-perplexity` (Qwen3-0.6B-Base), lấy perplexity mỗi trang |
-| `summarize.py` | gộp ba số đo, perplexity của ba cách tách (`rows`, `mask`, `cut`) |
+| `summarize.py` | gộp ba số đo, perplexity của các cách tách (`rows`, `mask`, `cut`, `cut_ink`, `cut_loop`, `cut_sparse`) |
 
 ## Chạy lại: so máy đọc (1)
 
