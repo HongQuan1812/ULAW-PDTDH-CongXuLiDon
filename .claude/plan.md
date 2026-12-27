@@ -29,7 +29,7 @@ Câu Tải tệp                         Chọn ảnh / PDF ─▶ đo chất l�
   | Tệp / trang | Cách trích | Đoạn trích lưu | Chữ máy (bản 1) |
   |---|---|---|---|
   | PDF trang chữ, Word .docx | **Bôi đen chữ** | trang (Word: 1), đoạn chữ, lần xuất hiện thứ mấy | chính đoạn bôi đen; máy chủ kiểm đoạn đó có thật ở trang đó (PDF: `pdftotext`) / trong tệp (Word: đọc chữ của .docx), không có thì để trống |
-  | Ảnh, PDF trang scan | **Kéo khung** | trang (ảnh: 1), khung `[x, y, rộng, cao]` theo %, góc xoay | cắt vùng khung → bộ xử lí ảnh → Tesseract |
+  | Ảnh, PDF trang scan | **Kéo khung** | trang (ảnh: 1), khung `[x, y, rộng, cao]` theo %, góc xoay | ảnh sạch → các ô trong khung → VietOCR (mục Đưa VietOCR vào app) |
 
 - **Phóng to, thu nhỏ** (nút − 100% + của trình xem): khung và chỗ tô chữ nằm trong lớp đang phóng, to nhỏ đúng chỗ theo.
 - **Chữ người nộp** (bản 2): điền sẵn bằng bản 1, sửa được.
@@ -125,9 +125,9 @@ Kéo khung: lấy các ô theo luật bên dưới ─▶ ai-vietocr đọc đú
 
 - **Lấy ô theo khung**: dọc: ô nằm trong khung từ nửa chiều cao trở lên thì lấy, ít hơn thì bỏ · ngang: ô lòi ra ngoài khung thì cắt bớt phần lòi ra. Trang dọc (bản 9 đã xoay) thì xét theo hướng chữ.
 - **ai-service** (repo riêng), dịch vụ `ai-vietocr`: thêm cách tách `cut` (bản 9, chép từ `experiments/vietocr/split_cut.py`) · `POST /v1/split`: ảnh sạch + letters + grid → các ô (toạ độ trang gốc) và trang có xoay không · `POST /v1/read`: ảnh + các ô (+ trang xoay) → chữ từng ô; ô tự tin < 0,5 lật 180° đọc lại, giữ bản tự tin cao hơn.
-- **api**: địa chỉ `ai-vietocr` ở biến môi trường `VIETOCR_URL`; bỏ trống, dịch vụ không chạy hoặc lỗi thì đọc khung bằng Tesseract như cũ · danh sách ô đi theo ảnh sạch (cùng hạn 10 phút, cùng lúc xóa); mất thì tách lại.
+- **api**: địa chỉ `ai-vietocr` ở biến môi trường `VIETOCR_URL`; bỏ trống, dịch vụ không chạy hoặc lỗi thì kéo khung báo 503 (lúc gửi đơn: Không đọc được), không đọc bằng Tesseract · danh sách ô đi theo ảnh sạch (cùng hạn 10 phút, cùng lúc xóa); mất thì tách lại.
 - Tesseract vẫn đo chất lượng lúc tải lên (ba số đo, ngưỡng giữ nguyên).
-- Máy chủ psc05 cần chạy thêm `ai-vietocr` (khoảng 900 MB RAM); chưa có thì app vẫn chạy bằng Tesseract.
+- Máy chủ psc05 cần chạy thêm `ai-vietocr` (khoảng 900 MB RAM); chưa có thì kéo khung không đọc được chữ.
 
 ## Giai đoạn 3: Container hóa, triển khai (đang làm)
 

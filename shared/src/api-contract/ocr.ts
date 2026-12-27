@@ -1,4 +1,4 @@
-/* HỢP ĐỒNG nhóm API đọc chữ trong tệp (OCR, Tesseract tiếng Việt chạy trên máy chủ) cho đoạn trích minh chứng.
+/* HỢP ĐỒNG nhóm API đọc chữ trong tệp (OCR trên máy chủ: Tesseract đo chất lượng lúc tải lên, VietOCR đọc chữ trong khung) cho đoạn trích minh chứng.
    Trình duyệt chỉ gửi mã tệp (tệp tạm đã tải lên, hoặc tệp của đơn đang sửa), không gửi lại nội dung tệp. Máy chủ làm sạch mỗi trang một lần rồi giữ tạm ảnh sạch.
    Chỉ dùng cho câu tải tệp có thông tin cần xác minh (needsOcr); câu không có thì như cũ, không đọc.
    - Lúc chọn tệp: đo chất lượng từng trang (ảnh: 1 trang), trang nào dưới ngưỡng (OCR_MIN) thì không nhận tệp, yêu cầu tải lại.
@@ -159,7 +159,7 @@ export const OCR_MESSAGES = {
   401: 'Bạn chưa đăng nhập.',
   /** Nội dung không phải JPG / PNG / PDF, tệp hỏng, vị trí khung sai (422). Tệp tạm hết hạn: UPLOAD_MESSAGES.gone (422) · tệp của đơn không có, không sửa được: FILE_MESSAGES.notFound (404) */
   422: 'Không đọc được tệp. Hãy dùng ảnh JPG, PNG hoặc tệp PDF khác.',
-  /** Máy chủ chưa cài Tesseract / poppler, hoặc đọc quá lâu (503) */
+  /** Máy chủ chưa cài Tesseract / poppler, chưa bật hoặc lỗi ai-vietocr (đọc khung), đọc quá lâu (503) */
   503: 'Chưa đọc được chữ trong tệp. Thử tải lại sau ít phút.',
   /** Tệp dưới ngưỡng, không nhận; PDF ghi số trang, vd "a.pdf, trang 2: chữ chưa đủ rõ…" */
   rejected: (fileName: string, fileIssue: OcrFileIssue) =>

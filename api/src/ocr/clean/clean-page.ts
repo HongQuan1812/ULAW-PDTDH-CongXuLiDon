@@ -4,7 +4,7 @@
    Chữ về một cỡ thì độ nhòe nền, độ dài đường kẻ luôn đúng tỉ lệ với chữ: chữ to không bị xóa nét như đường kẻ, chữ li ti được phóng to.
    Vì vậy làm sáng nền (5) để sau đổi cỡ (4): nhòe 40 px chỉ làm tan chữ cỡ chuẩn, chữ to chưa đổi cỡ bị tính vào nền rồi nhạt đi.
    Đo cỡ chữ (3) cũng làm sáng nền trước, trên bản nháp thu nhỏ, chỉ để thấy vết chữ trên ảnh tối. Lí do đầy đủ: docs/business-rules.md. */
-import type { CiteBox, CiteTurn } from '@ulaw/shared';
+import type { CiteBox } from '@ulaw/shared';
 import sharp, { type Sharp } from 'sharp';
 import { eraseRulesInWorker } from './erase-table-lines/erase-table-lines-in-worker';
 import { blobSides, forEachInkBlob } from './ink-blobs';
@@ -48,8 +48,6 @@ const MEDIAN_SIZE = 3;
 /** Gaussian nhẹ để bớt nhiễu hạt (px); mạnh hơn thì mất nét chữ nhỏ. */
 const NOISE_BLUR = 0.7;
 
-/** Viền trắng thêm quanh vùng cắt (px): Tesseract đọc sót chữ sát mép ảnh. */
-const REGION_PADDING = 20;
 
 /** Ảnh xám thô: điểm ảnh, mỗi điểm một byte, kèm cỡ. */
 interface GrayPixels {
@@ -172,29 +170,4 @@ export function boxToPixels([x, y, boxWidth, boxHeight]: CiteBox, width: number,
   const right = Math.min(width, Math.max(left + 1, Math.ceil(((x + boxWidth) / 100) * width)));
   const bottom = Math.min(height, Math.max(top + 1, Math.ceil(((y + boxHeight) / 100) * height)));
   return { left, top, width: right - left, height: bottom - top };
-}
-
-/**
- * Cắt vùng khung của đoạn trích rồi xoay cho chữ đứng như người nộp đã thấy.
- * @param image  ảnh JPG / PNG (ảnh sạch, ảnh tải lên, hoặc trang PDF đã đổi thành ảnh); xoay theo hướng chụp trước, như trình duyệt hiện
- * @param box    khung theo % của ảnh đã xoay theo hướng chụp
- * @param turn   góc người nộp đã xoay ảnh lúc kéo khung
- * @returns      ảnh PNG của vùng khung
- * @throws       Error ảnh hỏng
- */
-export async function cropRegion(image: Buffer, box: CiteBox, turn: CiteTurn): Promise<Buffer> {
-  const upright = await sharp(image).rotate().png({ compressionLevel: 1 }).toBuffer();
-  const { width, height } = await sharp(upright).metadata();
-  const cropped = await sharp(upright).extract(boxToPixels(box, width, height)).png({ compressionLevel: 1 }).toBuffer();
-  return sharp(cropped).rotate(turn).flatten({ background: '#fff' }).png({ compressionLevel: 1 }).toBuffer();
-}
-
-/**
- * Thêm viền trắng quanh vùng khung: Tesseract đọc sót chữ sát mép ảnh.
- * @param image  ảnh vùng khung (cropRegion)
- * @returns      ảnh PNG có viền
- */
-export function padRegion(image: Buffer): Promise<Buffer> {
-  const padding = { top: REGION_PADDING, bottom: REGION_PADDING, left: REGION_PADDING, right: REGION_PADDING, background: '#fff' };
-  return sharp(image).extend(padding).png({ compressionLevel: 1 }).toBuffer();
 }

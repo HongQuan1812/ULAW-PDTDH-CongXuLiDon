@@ -64,7 +64,7 @@ const AppEnvSchema = z.object({
   SCHOOL_DB_PORT: z.coerce.number().int().min(1).max(65535).default(1433),
   SCHOOL_DB_USER: z.string().trim().default(''),
   SCHOOL_DB_PASSWORD: z.string().default(''),
-  // Dịch vụ ai-vietocr (ai-service): tách ô lúc tải lên, đọc chữ trong khung · bỏ trống: đọc khung bằng Tesseract
+  // Dịch vụ ai-vietocr (ai-service): tách ô lúc tải lên, đọc chữ trong khung · bỏ trống: kéo khung không đọc được (503)
   VIETOCR_URL: z.union([z.literal(''), z.url()]).default(''),
 });
 
@@ -127,7 +127,7 @@ export class AppConfig {
   readonly google: GoogleOAuthConfig | null;
   /** Database trường; null khi chưa điền SCHOOL_DB_HOST. */
   readonly schoolDatabase: SchoolDatabaseConfig | null;
-  /** Địa chỉ dịch vụ ai-vietocr, vd 'http://host.docker.internal:8101'; null khi chưa điền VIETOCR_URL (đọc khung bằng Tesseract). */
+  /** Địa chỉ dịch vụ ai-vietocr, vd 'http://host.docker.internal:8101'; null khi chưa điền VIETOCR_URL (kéo khung báo 503). */
   readonly vietocrUrl: string | null;
 
   /**

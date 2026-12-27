@@ -1,5 +1,5 @@
 /* Test nhóm API đọc chữ theo mã tệp: quyền dùng tệp, ảnh sạch chỉ làm một lần, xóa ảnh sạch theo tệp gốc, hạn tính từ lần dùng cuối.
-   Cần database đã migrate và seed. Tesseract thay bằng bản giả (máy chạy test có thể chưa cài); bước làm sạch ảnh (có test riêng) chỉ đếm số lần. */
+   Cần database đã migrate và seed. Tesseract (chấm điểm) và ai-vietocr (tách ô, đọc khung) thay bằng bản giả; bước làm sạch ảnh (có test riêng) chỉ đếm số lần. */
 import { access, mkdtemp, rm, utimes } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -7,20 +7,29 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import sharp from 'sharp';
-import { FILE_MESSAGES, FormSummarySchema, OCR_ENDPOINTS, TEMP_UPLOAD_TTL_MS, UPLOAD_MESSAGES, uploadPath, type RoleId } from '@ulaw/shared';
+import { FILE_MESSAGES, FormSummarySchema, OCR_ENDPOINTS, OCR_MESSAGES, TEMP_UPLOAD_TTL_MS, UPLOAD_MESSAGES, uploadPath, type RoleId } from '@ulaw/shared';
 import { PrismaService } from '../src/common/prisma.service';
 import { CLEAN_PAGES_FOLDER } from '../src/files/clean-pages.service';
 import { TempUploadsService } from '../src/files/temp-uploads.service';
 import { createTestApp } from './create-test-app';
 import { removeTestTempUploads, uploadTempFiles } from './temp-uploads';
 
-// Thử đường Tesseract: không gọi ai-vietocr dù .env.dev có VIETOCR_URL
-vi.hoisted(() => {
-  process.env.VIETOCR_URL = '';
-});
-
-/** Tesseract giả: một từ phủ đúng mấy ô đen của ảnh mẫu, độ tự tin đặt được. */
-const fakeOcr = vi.hoisted(() => ({ confidence: 95, cleanings: 0 }));
+/** Tesseract giả: một từ phủ đúng mấy ô đen của ảnh mẫu, độ tự tin đặt được. ai-vietocr giả: cả trang một ô, đọc ra 'trường'; bật / tắt, lỗi đặt được. */
+const fakeOcr = vi.hoisted(() => ({ confidence: 95, cleanings: 0, vietocrEnabled: true, vietocrFails: false }));
+vi.mock('../src/ocr/frame/ai-vietocr-client.service', () => ({
+  AiVietocrClientService: class {
+    get enabled() {
+      return fakeOcr.vietocrEnabled;
+    }
+    async split() {
+      return { turned: false, size: [400, 200], cells: [{ row: 0, box: [0, 0, 400, 200] }] };
+    }
+    async read(_clean: Buffer, _turned: boolean, boxes: unknown[]) {
+      if (fakeOcr.vietocrFails) throw new Error('ai-vietocr giả lỗi');
+      return boxes.map((box) => ({ box, text: 'trường', prob: 0.9 }));
+    }
+  },
+}));
 vi.mock('../src/ocr/run-command', () => ({
   runCommand: async () => Buffer.from(`level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext\n5\t1\t1\t1\t1\t1\t55\t55\t150\t40\t${fakeOcr.confidence}\ttrường`),
 }));
@@ -88,6 +97,8 @@ describe('ocr theo mã tệp', () => {
   beforeEach(() => {
     fakeOcr.confidence = 95;
     fakeOcr.cleanings = 0;
+    fakeOcr.vietocrEnabled = true;
+    fakeOcr.vietocrFails = false;
   });
 
   afterAll(async () => {
@@ -115,6 +126,16 @@ describe('ocr theo mã tệp', () => {
     expect(await hasCleanPage(storagePath)).toBe(true);
     for (let i = 0; i < 2; i++) expect((await readRegion(applicantCookie, { uploadId }).expect(200)).body).toEqual({ text: 'trường' });
     expect(fakeOcr.cleanings).toBe(1);
+  });
+
+  it('chưa bật VietOCR, dịch vụ lỗi: kéo khung báo 503, không đọc bằng Tesseract', async () => {
+    const { uploadId } = await uploadPicture();
+    await check(applicantCookie, uploadId).expect(200);
+    fakeOcr.vietocrFails = true;
+    expect((await readRegion(applicantCookie, { uploadId }).expect(503)).body.message).toBe(OCR_MESSAGES[503]);
+    fakeOcr.vietocrFails = false;
+    fakeOcr.vietocrEnabled = false;
+    expect((await readRegion(applicantCookie, { uploadId }).expect(503)).body.message).toBe(OCR_MESSAGES[503]);
   });
 
   it('mất ảnh sạch, hai khung đọc cùng lúc: làm lại từ tệp gốc đúng một lần', async () => {

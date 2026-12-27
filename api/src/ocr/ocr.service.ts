@@ -1,6 +1,6 @@
 /* Đọc chữ trong tệp cho đoạn trích minh chứng.
    Tải lên (processUploadedPage): 1 làm sạch cả trang (clean/) · 2 tách ô cả trang bằng ai-vietocr (khi đặt VIETOCR_URL) · 3 chấm điểm chất lượng bằng Tesseract (quality/).
-   Kéo khung (readRegion): lấy các ô trong khung, ai-vietocr đọc (frame/); dịch vụ tắt hoặc lỗi thì Tesseract đọc khung thay. PDF: poppler (pdf/, cài trong image, xem api/Dockerfile).
+   Kéo khung (readRegion): lấy các ô trong khung, ai-vietocr đọc (frame/); chưa bật hoặc dịch vụ lỗi thì báo 503, không đọc bằng Tesseract. PDF: poppler (pdf/, cài trong image, xem api/Dockerfile).
    Mỗi trang chỉ làm sạch một lần: ảnh sạch giữ tạm theo tệp gốc (CleanPagesService), mất hoặc hết hạn thì làm lại từ tệp gốc. */
 import { Injectable, Logger } from '@nestjs/common';
 import sharp from 'sharp';
@@ -11,8 +11,7 @@ import { FileStorageService } from '../files/file-storage.service';
 import { withoutJunk } from './quality/junk-filter';
 import { measurePage, type PageMeasure } from './quality/page-quality';
 import { pdfPageTexts, renderPdfPage, withPdfFile } from './pdf/pdf-pages';
-import { boxToPixels, cropRegion, normalizeImage, padRegion, prepareImage } from './clean/clean-page';
-import { toReadingOrder } from './frame/tesseract-reading-order';
+import { boxToPixels, normalizeImage, prepareImage } from './clean/clean-page';
 import { cellsInFrame, frameInReading, joinRows, type PageCells } from './frame/cells-in-frame';
 import { runCommand } from './run-command';
 import { parseTesseractTsv, type OcrWord } from './quality/tesseract-output';
@@ -21,9 +20,9 @@ import { AiVietocrClientService } from './frame/ai-vietocr-client.service';
 /** Số ảnh đọc cùng lúc, mỗi ảnh một nhân CPU; ảnh khác xếp hàng để các việc khác của cổng không bị chậm. */
 const PARALLEL_READS = 2;
 
-/** Cách Tesseract tìm chữ (--psm). page: chia khối, đọc theo thứ tự như trang văn bản · scattered: thấy cụm chữ nào đọc cụm đó, không sót ô lẻ
-    trong bảng (cách page bỏ qua) · block: cả ảnh là một khối chữ, hợp với vùng khung nhỏ. */
-const PAGE_MODE = { page: '1', scattered: '12', block: '6' } as const;
+/** Cách Tesseract tìm chữ (--psm) khi chấm điểm. page: chia khối, đọc theo thứ tự như trang văn bản · scattered: thấy cụm chữ nào đọc cụm đó,
+    không sót ô lẻ trong bảng (cách page bỏ qua). */
+const PAGE_MODE = { page: '1', scattered: '12' } as const;
 type PageMode = keyof typeof PAGE_MODE;
 
 /** Độ phân giải đổi trang PDF thành ảnh, để đo và để đọc chữ trong khung: chữ cỡ 12 gần cỡ chuẩn của bộ xử lí ảnh. */
@@ -60,7 +59,7 @@ export class OcrService {
   /**
    * @param storage     đọc tệp gốc
    * @param cleanPages  giữ ảnh sạch, các ô đã tách của từng trang
-   * @param aiVietocr   gọi ai-vietocr: tách ô, đọc ô (khi bật)
+   * @param aiVietocr   gọi ai-vietocr: tách ô, đọc ô
    */
   constructor(
     private readonly storage: FileStorageService,
@@ -101,26 +100,22 @@ export class OcrService {
   }
 
   /**
-   * Đọc chữ trong khung người nộp kéo trên ảnh / trang PDF: cắt từ ảnh sạch đang giữ, không có thì làm sạch trang đó trước.
+   * Đọc chữ trong khung người nộp kéo trên ảnh / trang PDF bằng VietOCR: dùng ảnh sạch đang giữ, không có thì làm sạch trang đó trước.
    * @param storagePath  chỗ lưu tệp (tệp tạm, hoặc tệp của đơn)
-   * @param region       trang, khung, góc xoay
-   * @returns            chữ trong khung, mỗi hàng trên ảnh một dòng; không đọc được chữ nào: ''
-   * @throws             ApiException 422 không phải JPG / PNG / PDF, tệp hỏng, không có trang đó · 503 như check
+   * @param region       trang, khung
+   * @returns            chữ trong khung, mỗi hàng trên ảnh một dòng; không có ô chữ nào: ''
+   * @throws             ApiException 422 không phải JPG / PNG / PDF, tệp hỏng, không có trang đó · 503 chưa bật VietOCR, dịch vụ tắt, lỗi
    */
   async readRegion(storagePath: string, region: OcrRegion): Promise<string> {
+    // Chưa bật VietOCR thì không đọc
+    if (!this.aiVietocr.enabled) throw new ApiException(503, OCR_MESSAGES[503]);
+
+    // Ảnh sạch, rồi các ô trong khung; dịch vụ lỗi thì báo 503
     const clean = await this.ensureCleanPage(storagePath, region.page);
-    if (this.aiVietocr.enabled) {
-      const vietocrText = await this.readRegionCells(storagePath, region, clean).catch((error: unknown) => {
-        this.logger.warn(`VietOCR không đọc được khung, đọc bằng Tesseract: ${String(error)}`);
-        return '';
-      });
-      if (vietocrText) return vietocrText;
-    }
-    return this.inQueue(async () => {
-      // Cắt từ ảnh sạch; không ra chữ nào thì đọc lại từ ảnh chưa làm phẳng nền
-      const cleanText = await this.readRegionImage(clean, region);
-      if (cleanText) return cleanText;
-      return this.readRegionImage(await this.normalizedPage(await this.pageImage(storagePath, region.page)), region);
+    return this.readRegionCells(storagePath, region, clean).catch((error: unknown) => {
+      if (error instanceof ApiException) throw error;
+      this.logger.warn(`VietOCR không đọc được khung: ${String(error)}`);
+      throw new ApiException(503, OCR_MESSAGES[503]);
     });
   }
 
@@ -339,21 +334,7 @@ export class OcrService {
   }
 
   /**
-   * Đọc chữ trong khung: cắt khung từ ảnh cả trang (làm sạch cả trang rồi mới cắt: cắt trước thì khung nhỏ không đủ chữ, đủ kẻ để nhận ra bảng),
-   * thêm viền trắng, đọc cả vùng như một khối chữ, xếp lại theo hàng.
-   * @param pageImage  ảnh cả trang
-   * @param region     khung, góc xoay
-   * @returns          chữ, mỗi hàng trên ảnh một dòng; không đọc được: ''
-   */
-  private async readRegionImage(pageImage: Buffer, { box, turn }: OcrRegion): Promise<string> {
-    const words = await this.readWords(await padRegion(await cropRegion(pageImage, box, turn)), 'block');
-    return toReadingOrder(words)
-      .map((row) => row.map((word) => word.text).join(' '))
-      .join('\n');
-  }
-
-  /**
-   * Chạy Tesseract tiếng Việt với một ảnh, bỏ kí tự rác.
+   * Chạy Tesseract tiếng Việt với một ảnh, bỏ kí tự rác (để chấm điểm).
    * @param image  ảnh cần đọc
    * @param mode   cách tìm chữ
    * @returns      các từ kèm khung

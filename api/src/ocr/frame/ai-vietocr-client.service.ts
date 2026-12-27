@@ -1,5 +1,5 @@
 /* Gọi dịch vụ ai-vietocr của ai-service (docs/05-vietocr.md bên ai-service): tách ô cả trang lúc tải lên (/v1/split), đọc đúng các ô trong khung lúc kéo khung (/v1/read).
-   Chưa điền VIETOCR_URL thì không bật; dịch vụ tắt hoặc lỗi thì nơi gọi đọc bằng Tesseract như cũ. */
+   Chưa điền VIETOCR_URL thì không bật; dịch vụ tắt hoặc lỗi thì kéo khung báo 503. */
 import { Injectable } from '@nestjs/common';
 import { AppConfig } from '../../config/app-config';
 import type { CellBox, PageCells, ReadCell } from './cells-in-frame';

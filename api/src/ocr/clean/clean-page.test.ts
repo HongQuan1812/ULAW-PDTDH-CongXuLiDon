@@ -1,6 +1,6 @@
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
-import { boxToPixels, cropRegion, normalizeImage, padRegion, prepareImage } from './clean-page';
+import { boxToPixels, normalizeImage, prepareImage } from './clean-page';
 
 describe('prepareImage', () => {
   it('nền nửa sáng nửa tối thành sáng đều, giữ cỡ ảnh', async () => {
@@ -61,23 +61,5 @@ describe('boxToPixels', () => {
     expect(boxToPixels([10, 20, 30, 40], 1000, 500)).toEqual({ left: 100, top: 100, width: 300, height: 200 });
     expect(boxToPixels([10.05, 0, 0.01, 100.001], 1000, 500)).toEqual({ left: 100, top: 0, width: 1, height: 500 });
     expect(boxToPixels([100, 100, 0.001, 0.001], 10, 10)).toEqual({ left: 9, top: 9, width: 1, height: 1 });
-  });
-});
-
-describe('cropRegion', () => {
-  it('cắt đúng vùng, xoay theo góc người nộp đã xoay', async () => {
-    const image = await sharp({ create: { width: 1000, height: 500, channels: 3, background: '#888' } }).jpeg().toBuffer();
-    const upright = await sharp(await cropRegion(image, [10, 20, 30, 40], 0)).metadata();
-    const turned = await sharp(await cropRegion(image, [10, 20, 30, 40], 90)).metadata();
-    expect([upright.width, upright.height]).toEqual([300, 200]);
-    expect([turned.width, turned.height]).toEqual([200, 300]);
-  });
-});
-
-describe('padRegion', () => {
-  it('thêm viền trắng 20 px mỗi bên', async () => {
-    const image = await sharp({ create: { width: 300, height: 200, channels: 3, background: '#888' } }).png().toBuffer();
-    const { width, height } = await sharp(await padRegion(image)).metadata();
-    expect([width, height]).toEqual([340, 240]);
   });
 });
