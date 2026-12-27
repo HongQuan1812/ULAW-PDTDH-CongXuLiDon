@@ -234,3 +234,9 @@ Bản nhanh, một nhân CPU: khung một dòng khoảng 0,05–0,2 giây, khung
 - Chưa đạt 90%: tên môn đúng cả dấu. Lỗi thường gặp là sai một dấu, nhiều ở ảnh mờ.
 
 **Giới hạn**: bước tách hàng được chỉnh ngay trên bộ khung này và chỉnh theo ảnh sạch, nên các số có tách hàng có thể đẹp hơn thực tế, và số tách trên ảnh gốc có thể thấp hơn mức làm được nếu có cách tách khác. Chưa đo trên bảng điểm mới. Chưa đưa vào app.
+
+## 27/12/2026 · Tách hàng: dò nét chữ / mặt nạ, trên 546 ảnh
+
+So `split_rows` với tách theo mặt nạ + đường kẻ trên 546 bảng điểm VB2 2026 Đợt 1, qua dịch vụ `ai-vietocr`, `ai-perplexity`. Chưa kết luận: ba số đo của app nghiêng về `split_rows`, perplexity nghiêng về mặt nạ. Số, cách chạy: [experiments/vietocr/README.md](../experiments/vietocr/README.md), mục Kết quả 2.
+
+Cùng ngày, cách thứ ba **cắt ngang / dọc** theo khe trống (cỡ chữ cố định 32 px): chưa hơn `split_rows` (độ tự tin 72,4 / 76,4; từ đúng 87,7 / 87,9; độ phủ 68,3 / 91,0). Lỗi chính: hai dòng không có dòng điểm ảnh trống ở giữa (ảnh nghiêng, dấu chạm nhau, nền quanh tờ giấy đầy vết) thành một ô nhiều dòng (7,2% ô), VietOCR đọc kém. README thực nghiệm, mục Kết quả 3.

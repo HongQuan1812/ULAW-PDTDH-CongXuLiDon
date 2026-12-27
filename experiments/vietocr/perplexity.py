@@ -1,16 +1,17 @@
-"""Perplexity của chữ đọc được, bằng mô hình ngôn ngữ nhỏ Qwen3-0.6B-Base: chữ càng giống tiếng Việt thật thì càng thấp.
-Chạy: python perplexity.py <kết quả read_pages.json> <tệp ra.json>
-Mỗi trang, mỗi cách tách: ghép ô cùng hàng thành một dòng, tính trên mọi dòng: exp(tổng mất mát / tổng token)."""
+"""Perplexity của chữ đọc được, qua dịch vụ ai-perplexity (Qwen3-0.6B-Base): chữ càng giống tiếng Việt thật thì càng thấp.
+Chạy: python perplexity.py <kết quả read_pages.json> <tệp ra.json> (tệp ra đã có thì chỉ tính phần còn thiếu)
+Script không tự nạp model: gửi chữ cho dịch vụ. Mỗi trang, mỗi cách tách (rows, mask, cut): ghép ô cùng hàng thành một dòng,
+gửi mọi dòng một lần; dịch vụ trả perplexity cả trang = exp(tổng mất mát / tổng token)."""
 import json
-import math
+import os
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-import torch
-from transformers import AutoModelForCausalLM, AutoTokenizer
+import requests
 
-MODEL = 'Qwen/Qwen3-0.6B-Base'
-BATCH = 64
+URL = os.environ.get('PERPLEXITY_URL', 'http://localhost:8102') + '/v1/perplexity'
+PAGES_AT_ONCE = int(os.environ.get('PAGES_AT_ONCE', '8'))
 
 
 def page_lines(cells):
@@ -20,33 +21,23 @@ def page_lines(cells):
     return [' '.join(part for part in parts if part) for _, parts in sorted(lines.items()) if any(parts)]
 
 
-@torch.no_grad()
-def line_losses(model, tokenizer, lines):
-    """Tổng mất mát và số token của từng dòng. Đầu vào: mô hình, bộ tách token, các dòng. Đầu ra: [(tổng mất mát, số token)]."""
-    found = []
-    for start in range(0, len(lines), BATCH):
-        # Thêm token đầu câu để token đầu tiên của dòng cũng được chấm
-        batch = [tokenizer.eos_token + line for line in lines[start:start + BATCH]]
-        encoded = tokenizer(batch, return_tensors='pt', padding=True).to(model.device)
-        logits = model(**encoded).logits[:, :-1].float()
-        targets = encoded.input_ids[:, 1:]
-        mask = encoded.attention_mask[:, 1:].float()
-        losses = torch.nn.functional.cross_entropy(logits.transpose(1, 2), targets, reduction='none') * mask
-        found += list(zip(losses.sum(1).tolist(), mask.sum(1).tolist()))
-    return found
+def perplexity(lines):
+    """Perplexity của các dòng. Đầu vào: các dòng chữ. Đầu ra: số, hoặc None nếu không có dòng nào."""
+    if not lines: return None
+    response = requests.post(URL, json={'lines': lines}, timeout=1200)
+    response.raise_for_status()
+    return response.json()['perplexity']
 
 
 if __name__ == '__main__':
-    pages = json.loads(Path(sys.argv[1]).read_text(encoding='utf8'))
-    tokenizer = AutoTokenizer.from_pretrained(MODEL)
-    tokenizer.padding_side = 'right'
-    model = AutoModelForCausalLM.from_pretrained(MODEL, torch_dtype=torch.float16).to('cuda').eval()
-    result = {}
-    for name, page in pages.items():
-        result[name] = {}
-        for method in ('rows', 'mask'):
-            losses = line_losses(model, tokenizer, page_lines(page[method]))
-            loss, tokens = sum(l for l, _ in losses), sum(t for _, t in losses)
-            result[name][method] = math.exp(loss / tokens) if tokens else None
-    Path(sys.argv[2]).write_text(json.dumps(result), encoding='utf8')
+    pages, out_file = json.loads(Path(sys.argv[1]).read_text(encoding='utf8')), Path(sys.argv[2])
+    # Tệp ra đã có thì giữ số cũ, chỉ tính cách tách còn thiếu
+    result = json.loads(out_file.read_text(encoding='utf8')) if out_file.exists() else {}
+    missing = [(name, method) for name, page in pages.items() for method in ('rows', 'mask', 'cut')
+               if method in page and method not in result.get(name, {})]
+    # Gửi nhiều trang cùng lúc, lớp RAM của dịch vụ tự cho chờ
+    with ThreadPoolExecutor(PAGES_AT_ONCE) as pool:
+        scores = pool.map(lambda job: perplexity(page_lines(pages[job[0]][job[1]])), missing)
+        for (name, method), score in zip(missing, scores): result.setdefault(name, {})[method] = score
+    out_file.write_text(json.dumps(result), encoding='utf8')
     print('xong', len(result), 'trang')

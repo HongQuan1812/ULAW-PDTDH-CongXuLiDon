@@ -111,6 +111,7 @@ Bây giờ:  ảnh sạch → cắt khung → Tesseract đọc cả khung → l�
 
 | # | Bước | Gồm | |
 |---|---|---|---|
+| 0 | Tách hàng kiểu cắt | so `split_rows` / `split_mask` trên 546 ảnh: chưa kết luận, `split_mask` cắt vụn khi vết chữ đứt nét, perplexity bị chữ rác lừa (`experiments/vietocr/README.md`, Kết quả 2) · cách thứ ba: **cắt ngang / dọc** theo khe trống, đường kẻ là ranh giới vùng, cỡ chữ cố định 32 px; bước xóa kẻ của app giữ nguyên; mặt nạ chữ (hình chữ nhật) tính ở bước tách hàng (README, mục Tách hàng kiểu cắt) · viết trong thực nghiệm, chạy 546 ảnh so với hai cách cũ · tốt hơn thì mới đưa vào `ai-vietocr` · **kết quả** (Kết quả 3): gọn hơn `split_mask` nhưng độ phủ 68 (rows 91), vì dòng sát nhau không có khe thì dính thành ô nhiều dòng (7,2% ô); chờ cậu quyết hướng sửa | ✓ chạy xong, chưa hơn `split_rows` |
 | 1 | Đo lại trên ảnh mới | khoảng 10 bảng điểm chưa dùng lần nào, vì tách hàng đã chỉnh trên bộ cũ; dưới 90% thì báo trước | |
 | 2 | Đưa vào app | container VietOCR, `api` gọi thay Tesseract khi đọc khung; **chờ duyệt sau bước 1** | |
 

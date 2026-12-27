@@ -1,12 +1,15 @@
-"""Gộp kết quả so hai cách tách hàng: ba số đo của app, perplexity, thời gian; tách ảnh có bảng / không bảng.
+"""Gộp kết quả so ba cách tách hàng (rows, mask, cut): ba số đo của app, perplexity; tách ảnh có bảng / không bảng.
 Chạy: python summarize.py <kết quả read_pages.json> <ba số đo.json> <perplexity.json>"""
 import json
 import statistics
 import sys
 from pathlib import Path
 
-METHODS = ('rows', 'mask')
+METHODS = ('rows', 'mask', 'cut')
+LABELS = {'rows': 'split_rows', 'mask': 'split_mask', 'cut': 'cắt (mới)'}
 SCORES = ('confidence', 'realWords', 'coverage')
+# Cách mới so với từng cách cũ
+PAIRS = (('rows', 'cut'), ('mask', 'cut'))
 
 
 def compare(pages, better):
@@ -24,22 +27,20 @@ def compare(pages, better):
 def report(label, names, read, measured, perplexity):
     """In bảng cho một nhóm trang. Đầu vào: tên nhóm, tên trang, ba bộ kết quả."""
     print(f'\n### {label}: {len(names)} ảnh')
-    print('| | split_rows (cũ) | mặt nạ + grid (mới) | mới tốt hơn / kém hơn / ngang |')
-    print('|---|---|---|---|')
+    pair_heads = ' | '.join(f'{LABELS[new]} so {LABELS[old]}: tốt hơn / kém hơn / ngang' for old, new in PAIRS)
+    print(f'| | {" | ".join(LABELS[method] for method in METHODS)} | {pair_heads} |')
+    print('|---' * (1 + len(METHODS) + len(PAIRS)) + '|')
     for score in SCORES:
-        means = [statistics.mean(measured[name][method][score] for name in names) for method in METHODS]
-        counts = compare(names, lambda name: (measured[name]['rows'][score], measured[name]['mask'][score], True, 1))
-        print(f'| {score} (trung bình) | {means[0]:.1f} | {means[1]:.1f} | {counts[0]} / {counts[1]} / {counts[2]} |')
-    medians = [statistics.median(perplexity[name][method] for name in names if perplexity[name][method]) for method in METHODS]
+        means = [f'{statistics.mean(measured[name][method][score] for name in names):.1f}' for method in METHODS]
+        counts = [compare(names, lambda name: (measured[name][old][score], measured[name][new][score], True, 1)) for old, new in PAIRS]
+        print(f'| {score} (trung bình) | {" | ".join(means)} | {" | ".join(" / ".join(map(str, c)) for c in counts)} |')
+    medians = [f'{statistics.median(perplexity[name][method] for name in names if perplexity[name][method]):.1f}' for method in METHODS]
     # Ngang: chênh dưới 5%
-    counts = compare(names, lambda name: (perplexity[name]['rows'], perplexity[name]['mask'], False, 0.05 * (perplexity[name]['rows'] or 0)))
-    print(f'| perplexity (trung vị) | {medians[0]:.1f} | {medians[1]:.1f} | {counts[0]} / {counts[1]} / {counts[2]} |')
-    cells = [statistics.mean(len(read[name][method]) for name in names) for method in METHODS]
-    rows = [statistics.mean(len({cell['row'] for cell in read[name][method]}) for name in names) for method in METHODS]
-    print(f'| số ô / số hàng mỗi ảnh (trung bình) | {cells[0]:.0f} / {rows[0]:.0f} | {cells[1]:.0f} / {rows[1]:.0f} | |')
-    for step, key in (('tách hàng', 'split'), ('đọc', 'read')):
-        times = [statistics.mean(read[name]['time'][f'{method}_{key}'] for name in names) for method in METHODS]
-        print(f'| thời gian {step} mỗi ảnh (giây, 1 nhân CPU) | {times[0]:.2f} | {times[1]:.2f} | |')
+    counts = [compare(names, lambda name: (perplexity[name][old], perplexity[name][new], False, 0.05 * (perplexity[name][old] or 0))) for old, new in PAIRS]
+    print(f'| perplexity (trung vị) | {" | ".join(medians)} | {" | ".join(" / ".join(map(str, c)) for c in counts)} |')
+    sizes = [f'{statistics.mean(len(read[name][method]) for name in names):.0f} / '
+             f'{statistics.mean(len({cell["row"] for cell in read[name][method]}) for name in names):.0f}' for method in METHODS]
+    print(f'| số ô / số hàng mỗi ảnh (trung bình) | {" | ".join(sizes)} |' + ' |' * len(PAIRS))
 
 
 if __name__ == '__main__':

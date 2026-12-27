@@ -27,14 +27,17 @@ function cellsToWords(cells: ReadCell[]) {
 }
 
 const [resultFile, cleanDir, outFile] = process.argv.slice(2) as [string, string, string];
-const pages = JSON.parse(readFileSync(resultFile, 'utf8')) as Record<string, Record<'rows' | 'mask', ReadCell[]>>;
+// Các cách tách: rows, mask (read_pages.py), cut (read_cut.py); trang chưa có cách nào thì bỏ cách đó
+const METHODS = ['rows', 'mask', 'cut'] as const;
+const pages = JSON.parse(readFileSync(resultFile, 'utf8')) as Record<string, Partial<Record<(typeof METHODS)[number], ReadCell[]>>>;
 const measured: Record<string, Record<string, unknown>> = {};
 for (const [name, page] of Object.entries(pages)) {
   const image = readFileSync(`${cleanDir}/${name}.png`);
-  measured[name] = {
-    rows: await measurePage(cellsToWords(page.rows), image),
-    mask: await measurePage(cellsToWords(page.mask), image),
-  };
+  measured[name] = {};
+  for (const method of METHODS) {
+    const cells = page[method];
+    if (cells) measured[name][method] = await measurePage(cellsToWords(cells), image);
+  }
 }
 writeFileSync(outFile, JSON.stringify(measured));
 console.log('xong', Object.keys(measured).length, 'trang');
