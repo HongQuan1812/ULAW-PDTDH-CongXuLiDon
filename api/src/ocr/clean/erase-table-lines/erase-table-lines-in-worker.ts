@@ -1,10 +1,10 @@
 /* Xóa đường kẻ bảng ở luồng riêng: việc này chiếm CPU vài giây, chạy ở luồng chính thì cả máy chủ đứng theo. */
 import { Worker } from 'node:worker_threads';
-import { eraseRulesWithGrid, type ErasedWithGrid } from './erase-rules';
+import { eraseRulesWithGrid, type ErasedWithGrid } from './erase-table-lines';
 import type { Plane } from './pixel-ops';
 
 /** Tệp của luồng sau khi đóng gói; mã gọi nó nằm ngay trong dist/ (tsdown.config.ts). */
-const WORKER_FILE = new URL('./ocr/erase-rules/erase-rules.worker.mjs', import.meta.url);
+const WORKER_FILE = new URL('./ocr/clean/erase-table-lines/erase-table-lines.worker.mjs', import.meta.url);
 
 /** Đang chạy thẳng mã nguồn (Vitest), chưa đóng gói nên không có tệp của luồng: xóa ngay ở luồng chính. */
 const RUNS_FROM_SOURCE = import.meta.url.endsWith('.ts');

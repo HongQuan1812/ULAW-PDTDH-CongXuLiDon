@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanWord, withoutJunk } from './junk-text';
+import { cleanWord, withoutJunk } from './junk-filter';
 
 describe('cleanWord', () => {
   it.each(['|', '~', '—', '...', '=_', 'l', 'x', 'đ'])('%s là rác', (text) => expect(cleanWord(text)).toBe(''));

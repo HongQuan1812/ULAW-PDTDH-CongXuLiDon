@@ -450,14 +450,14 @@ Lúc vừa chọn ảnh, PDF ở câu có thông tin cần xác minh (`shared/sr
 - **Đọc khung**: cắt khung từ ảnh sạch, xoay theo góc người nộp đã xoay, thêm viền trắng rồi đọc; không ra chữ nào thì đọc lại từ ảnh chưa làm sáng nền. Làm sạch cả trang rồi mới cắt, vì khung nhỏ không đủ chữ, đủ kẻ để nhận ra bảng.
 - **Sau khi đọc** (cả đo chất lượng lẫn đọc khung): bỏ kí tự rác do nét kẻ, vết bẩn (`|`, `~`, `—`, phụ âm thường đứng lẻ). Đọc khung thì còn xếp lại chữ theo hàng trên ảnh, mỗi hàng một dòng.
 
-**Bộ xử lí ảnh** (`api/src/ocr/prepare-image.ts`), 7 bước:
+**Bộ xử lí ảnh** (`api/src/ocr/clean/clean-page.ts`), 7 bước:
 
 1. Xoay theo hướng chụp.
 2. Đổi sang xám.
 3. Đo cỡ chữ (các vết mực cỡ chữ cái, lấy vết ở giữa).
 4. Phóng to / thu nhỏ cả ảnh cho chữ về cỡ chuẩn (vết chữ cái cao 32 px, cạnh dài ảnh tối đa 4000 px).
 5. Làm sáng đều nền (ảnh tối, bóng đổ).
-6. Xóa đường kẻ bảng (`api/src/ocr/erase-rules/`): lọc cạnh để tìm vệt thẳng dài, ghép thành thanh kẻ, chỉ xóa đoạn là cạnh của một ô bảng. Nét chữ thẳng, gạch chân không nằm giữa hai đường kẻ vuông góc nên còn nguyên. Chạy ở luồng riêng để không làm đứng máy chủ.
+6. Xóa đường kẻ bảng (`api/src/ocr/clean/erase-table-lines/`): lọc cạnh để tìm vệt thẳng dài, ghép thành thanh kẻ, chỉ xóa đoạn là cạnh của một ô bảng. Nét chữ thẳng, gạch chân không nằm giữa hai đường kẻ vuông góc nên còn nguyên. Chạy ở luồng riêng để không làm đứng máy chủ.
 7. Khử nhiễu (median 3×3 khử muối tiêu, rồi Gaussian nhẹ).
 
 Không đoán hướng trang (OSD): ảnh chụp ngang, ngược thường không đạt, người nộp xoay rồi tải lại. Bỏ OSD nhanh hơn khoảng 17%, chỉ ít hơn 4 / 546 ảnh đạt (`docs/ocr-experiments.md`).

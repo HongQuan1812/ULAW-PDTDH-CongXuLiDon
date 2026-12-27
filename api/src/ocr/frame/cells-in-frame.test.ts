@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cellsInFrame, frameInReading, joinRows, type CellBox, type PageCells } from './region-cells';
+import { cellsInFrame, frameInReading, joinRows, type CellBox, type PageCells } from './cells-in-frame';
 
 describe('frameInReading', () => {
   it('trang ngang: giữ nguyên khung', () => {

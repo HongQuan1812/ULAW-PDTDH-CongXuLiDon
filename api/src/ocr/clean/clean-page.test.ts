@@ -1,6 +1,6 @@
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
-import { boxToPixels, cropRegion, normalizeImage, padRegion, prepareImage } from './prepare-image';
+import { boxToPixels, cropRegion, normalizeImage, padRegion, prepareImage } from './clean-page';
 
 describe('prepareImage', () => {
   it('nền nửa sáng nửa tối thành sáng đều, giữ cỡ ảnh', async () => {

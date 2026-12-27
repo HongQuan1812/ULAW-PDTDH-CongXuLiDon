@@ -4,8 +4,8 @@ import { Injectable, Logger } from '@nestjs/common';
 import type { FileCite, TextCite } from '@ulaw/shared';
 import { FileStorageService } from '../files/file-storage.service';
 import { OcrService, ocrFileKind } from './ocr.service';
-import { pdfPageTexts, withPdfFile } from './pdf-pages';
-import { containsQuote, docxText } from './quote-text';
+import { pdfPageTexts, withPdfFile } from './pdf/pdf-pages';
+import { containsQuote, docxText } from './pdf/highlight-check';
 
 /** Chữ máy dài nhất được lưu (như FileCiteSchema). */
 const MACHINE_TEXT_MAX = 2000;

@@ -6,7 +6,7 @@ import { mkdir, readFile, readdir, rename, rm, stat, utimes, writeFile } from 'n
 import { join, resolve } from 'node:path';
 import { Injectable, Logger } from '@nestjs/common';
 import { AppConfig } from '../config/app-config';
-import type { PageCells } from '../ocr/region-cells';
+import type { PageCells } from '../ocr/frame/cells-in-frame';
 
 /** Thư mục ảnh sạch trong UPLOAD_DIR; bản sao lưu bỏ qua thư mục này. */
 export const CLEAN_PAGES_FOLDER = 'clean-pages';

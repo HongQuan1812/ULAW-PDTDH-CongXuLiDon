@@ -4,7 +4,7 @@ import { CiteReaderService } from './cite-reader.service';
 import { OcrController } from './ocr.controller';
 import { OcrFilesService } from './ocr-files.service';
 import { OcrService } from './ocr.service';
-import { VietocrClientService } from './vietocr-client.service';
+import { AiVietocrClientService } from './frame/ai-vietocr-client.service';
 
-@Module({ imports: [FilesModule], controllers: [OcrController], providers: [OcrService, OcrFilesService, CiteReaderService, VietocrClientService], exports: [CiteReaderService] })
+@Module({ imports: [FilesModule], controllers: [OcrController], providers: [OcrService, OcrFilesService, CiteReaderService, AiVietocrClientService], exports: [CiteReaderService] })
 export class OcrModule {}

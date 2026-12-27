@@ -1,5 +1,5 @@
 /* Lọc kí tự rác: nét kẻ, vết bẩn mà Tesseract đọc thành |, ~, —, chữ phụ âm đứng lẻ. Lọc trước khi đo chất lượng và trước khi trả chữ trong khung. */
-import type { OcrWord } from './tesseract-tsv';
+import type { OcrWord } from './tesseract-output';
 
 /** Điểm chữ có dấu trừ (vd B-): dấu trừ này không phải rác. */
 const LETTER_GRADE = /^[A-DF]-$/;

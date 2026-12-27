@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseTesseractTsv } from './tesseract-tsv';
+import { parseTesseractTsv } from './tesseract-output';
 
 const HEADER = 'level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext';
 const word = (block: number, line: number, confidence: number, text: string) => `5\t1\t${block}\t1\t${line}\t1\t10\t20\t30\t40\t${confidence}\t${text}`;

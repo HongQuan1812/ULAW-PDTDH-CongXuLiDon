@@ -1,7 +1,7 @@
 /* Xóa đường kẻ bảng khỏi ảnh xám, giữ nét chữ (Tesseract bỏ sót chữ trong ô kẻ). Các bước:
    1 tách mực, đo cỡ chữ (letter-zones) · 2 lọc cạnh, giữ vệt thẳng theo hai chiều (rule-traces) · 3 tìm vùng chữ (letter-zones)
    · 4 ghép vệt thành thanh kẻ (rule-bars) · 5 chọn đoạn là cạnh ô bảng (rule-grid) · 6 tô đoạn đó bằng màu giấy sát bên.
-   Tính nặng, chiếm CPU vài giây: máy chủ gọi qua erase-rules-in-worker.ts, không gọi thẳng. */
+   Tính nặng, chiếm CPU vài giây: máy chủ gọi qua erase-table-lines-in-worker.ts, không gọi thẳng. */
 import { findInkComponents } from './ink-components';
 import { findLetterZones, findPageInk, inkOnTraces } from './letter-zones';
 import { median } from './number-stats';

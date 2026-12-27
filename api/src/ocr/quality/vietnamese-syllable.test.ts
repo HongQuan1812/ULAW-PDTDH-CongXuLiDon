@@ -1,6 +1,6 @@
-import { FORM_TYPES_SAMPLE_TEXT } from './vietnamese-word.fixture';
+import { FORM_TYPES_SAMPLE_TEXT } from './vietnamese-syllable.fixture';
 import { describe, expect, it } from 'vitest';
-import { isRealWord } from './vietnamese-word';
+import { isRealWord } from './vietnamese-syllable';
 
 describe('isRealWord', () => {
   it('nhận âm tiết tiếng Việt, kể cả vần hiếm, viết hoa, kèm dấu câu', () => {

@@ -5,11 +5,11 @@ import { pathToFileURL } from 'node:url';
 import sharp from 'sharp';
 import { build } from 'tsdown';
 import { describe, expect, it } from 'vitest';
-import { eraseRulesWithGrid } from './erase-rules';
+import { eraseRulesWithGrid } from './erase-table-lines';
 
 /** Ảnh đã xóa kẻ (bỏ mặt nạ). */
 const eraseRules = (gray: Plane) => eraseRulesWithGrid(gray).erased;
-import { eraseRulesInWorker } from './erase-rules-in-worker';
+import { eraseRulesInWorker } from './erase-table-lines-in-worker';
 import type { Plane } from './pixel-ops';
 
 const [WIDTH, HEIGHT] = [1200, 800];
@@ -52,10 +52,10 @@ describe('eraseRulesWithGrid', () => {
   });
 
   it('chạy ở luồng riêng (bản đóng gói): cùng kết quả, ảnh đưa vào còn nguyên', async () => {
-    const outDir = await mkdtemp(path.join(tmpdir(), 'erase-rules-'));
+    const outDir = await mkdtemp(path.join(tmpdir(), 'erase-table-lines-'));
     try {
-      await build({ entry: ['src/ocr/erase-rules/erase-rules.worker.ts'], format: 'esm', platform: 'node', outDir, dts: false, config: false, logLevel: 'silent' });
-      const workerFile = pathToFileURL(path.join(outDir, 'erase-rules.worker.mjs'));
+      await build({ entry: ['src/ocr/clean/erase-table-lines/erase-table-lines.worker.ts'], format: 'esm', platform: 'node', outDir, dts: false, config: false, logLevel: 'silent' });
+      const workerFile = pathToFileURL(path.join(outDir, 'erase-table-lines.worker.mjs'));
       const table = await draw(`${WORDS}<g stroke="#333" stroke-width="4">${RULES}</g>`);
       const kept = table.pixels.slice();
       expect(await eraseRulesInWorker(table, workerFile)).toEqual(eraseRulesWithGrid(table));

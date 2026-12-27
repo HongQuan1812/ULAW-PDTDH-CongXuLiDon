@@ -1,8 +1,8 @@
 /* Độ phủ chữ: bao nhiêu phần nét chữ trên ảnh đã được Tesseract đọc ra. Bắt lỗi bỏ sót chữ, là lỗi mà độ tự tin không thấy
    (chữ nào không đọc thì không có điểm nào để tính). Đếm theo vết mực có cỡ như một chữ cái, nên kẻ bảng, con dấu, hình không tính. */
 import sharp from 'sharp';
-import { blobSides, forEachInkBlob } from './ink-blobs';
-import { textSize, type OcrWord } from './tesseract-tsv';
+import { blobSides, forEachInkBlob } from '../clean/ink-blobs';
+import { textSize, type OcrWord } from './tesseract-output';
 
 /** Cạnh dài nhất của ảnh khi đếm (px), để ảnh lớn vẫn nhanh. */
 const MAX_SIDE = 2000;

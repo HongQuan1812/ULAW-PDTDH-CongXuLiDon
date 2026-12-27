@@ -1,12 +1,12 @@
 /* Bộ xử lí ảnh trước khi đọc chữ, làm trên cả trang ra ảnh sạch; đo chất lượng và đọc chữ trong khung trích cùng dùng ảnh sạch này:
    1 xoay theo hướng chụp · 2 đổi sang xám · 3 đo cỡ chữ · 4 đổi cỡ ảnh cho chữ về cỡ chuẩn
-   · 5 làm sáng đều nền · 6 xóa đường kẻ bảng (erase-rules/) · 7 khử nhiễu (median rồi Gaussian nhẹ). Không đoán hướng trang (OSD): ảnh chụp ngang, ngược thì người nộp xoay rồi tải lại.
+   · 5 làm sáng đều nền · 6 xóa đường kẻ bảng (erase-table-lines/) · 7 khử nhiễu (median rồi Gaussian nhẹ). Không đoán hướng trang (OSD): ảnh chụp ngang, ngược thì người nộp xoay rồi tải lại.
    Chữ về một cỡ thì độ nhòe nền, độ dài đường kẻ luôn đúng tỉ lệ với chữ: chữ to không bị xóa nét như đường kẻ, chữ li ti được phóng to.
    Vì vậy làm sáng nền (5) để sau đổi cỡ (4): nhòe 40 px chỉ làm tan chữ cỡ chuẩn, chữ to chưa đổi cỡ bị tính vào nền rồi nhạt đi.
    Đo cỡ chữ (3) cũng làm sáng nền trước, trên bản nháp thu nhỏ, chỉ để thấy vết chữ trên ảnh tối. Lí do đầy đủ: docs/business-rules.md. */
 import type { CiteBox, CiteTurn } from '@ulaw/shared';
 import sharp, { type Sharp } from 'sharp';
-import { eraseRulesInWorker } from './erase-rules/erase-rules-in-worker';
+import { eraseRulesInWorker } from './erase-table-lines/erase-table-lines-in-worker';
 import { blobSides, forEachInkBlob } from './ink-blobs';
 
 /** Cỡ chữ chuẩn (px): cạnh dài của vết mực một chữ cái, lấy vết ở giữa. Tesseract đọc tốt nhất quanh cỡ này. */

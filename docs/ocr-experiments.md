@@ -1,6 +1,6 @@
 # Thực nghiệm đọc chữ trong ảnh (OCR)
 
-Kết quả các lần so bộ xử lí ảnh (`api/src/ocr/prepare-image.ts`). Chỉ ghi số tổng hợp; ảnh thật, script đo và kết quả từng ảnh không lưu (ảnh có thông tin sinh viên).
+Kết quả các lần so bộ xử lí ảnh (`api/src/ocr/clean/clean-page.ts`). Chỉ ghi số tổng hợp; ảnh thật, script đo và kết quả từng ảnh không lưu (ảnh có thông tin sinh viên).
 
 Ba số đo, ngưỡng đạt (`ocrIssue` trong `shared/src/api-contract/ocr.ts`):
 

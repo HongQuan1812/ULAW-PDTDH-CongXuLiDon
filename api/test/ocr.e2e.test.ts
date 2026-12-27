@@ -24,8 +24,8 @@ const fakeOcr = vi.hoisted(() => ({ confidence: 95, cleanings: 0 }));
 vi.mock('../src/ocr/run-command', () => ({
   runCommand: async () => Buffer.from(`level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext\n5\t1\t1\t1\t1\t1\t55\t55\t150\t40\t${fakeOcr.confidence}\ttrường`),
 }));
-vi.mock('../src/ocr/prepare-image', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../src/ocr/prepare-image')>();
+vi.mock('../src/ocr/clean/clean-page', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../src/ocr/clean/clean-page')>();
   return {
     ...actual,
     prepareImage: async (normalized: Buffer) => {

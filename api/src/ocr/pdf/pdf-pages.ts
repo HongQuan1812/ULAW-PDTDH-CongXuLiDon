@@ -3,7 +3,7 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { runCommand } from './run-command';
+import { runCommand } from '../run-command';
 
 /** Dấu ngắt trang pdftotext in ra cuối mỗi trang. */
 const PAGE_BREAK = '\f';

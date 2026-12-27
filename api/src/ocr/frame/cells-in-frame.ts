@@ -1,7 +1,7 @@
 /* Chọn các ô (đã tách sẵn lúc tải lên) nằm trong khung người nộp kéo, rồi ghép chữ đọc được theo hàng.
    Luật (plan.md, mục Đưa VietOCR vào app): dọc: ô nằm trong khung từ nửa chiều cao trở lên thì lấy, ít hơn thì bỏ ·
    ngang: ô lòi ra ngoài khung thì cắt bớt phần lòi ra. Trang dọc (đã xoay lúc tách) thì xét theo hướng chữ. */
-import type { PixelArea } from './prepare-image';
+import type { PixelArea } from '../clean/clean-page';
 
 /** Một ô: [x0, y0, x1, y1] (px, x1, y1 không tính). */
 export type CellBox = [number, number, number, number];

@@ -1,6 +1,6 @@
 import PizZip from 'pizzip';
 import { describe, expect, it } from 'vitest';
-import { containsQuote, docxText } from './quote-text';
+import { containsQuote, docxText } from './highlight-check';
 
 /**
  * Dựng một tệp .docx tối giản.

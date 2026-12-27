@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { toReadingOrder } from './reading-order';
-import type { OcrWord } from './tesseract-tsv';
+import { toReadingOrder } from './tesseract-reading-order';
+import type { OcrWord } from '../quality/tesseract-output';
 
 /** Từ cao 30 px, mỗi chữ rộng 15 px. */
 const word = (text: string, left: number, top: number, line: string): OcrWord => ({ text, confidence: 90, left, top, width: text.length * 15, height: 30, line });

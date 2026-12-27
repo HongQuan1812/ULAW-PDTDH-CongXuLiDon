@@ -1,8 +1,8 @@
 /* Đo chất lượng chữ đọc được, không cần đáp án: độ tự tin, tỉ lệ từ đúng cấu tạo, độ phủ chữ (ý nghĩa từng số: OcrPageScoresSchema). */
 import type { OcrPageScores } from '@ulaw/shared';
-import type { OcrWord } from './tesseract-tsv';
+import type { OcrWord } from './tesseract-output';
 import { textCoverage } from './text-coverage';
-import { isRealWord } from './vietnamese-word';
+import { isRealWord } from './vietnamese-syllable';
 
 /** Số đo một trang, chưa kèm số trang và loại trang. */
 export type PageMeasure = Omit<OcrPageScores, 'page' | 'kind'>;

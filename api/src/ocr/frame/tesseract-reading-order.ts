@@ -1,7 +1,7 @@
 /* Xếp lại chữ trong khung theo vị trí: cùng hàng thì trái sang phải, hàng trên trước hàng dưới. Tesseract có lúc tách bảng thành từng cột,
    đọc hết tên môn rồi mới tới điểm; xếp lại thì điểm đứng ngay sau tên môn của nó. Ảnh vùng khung phải đứng thẳng (cropRegion đã xoay). */
-import { median } from './erase-rules/number-stats';
-import type { OcrWord } from './tesseract-tsv';
+import { median } from '../clean/erase-table-lines/number-stats';
+import type { OcrWord } from '../quality/tesseract-output';
 
 /** Hai từ lệch nhau theo chiều dọc dưới chừng này lần cỡ chữ là cùng hàng. */
 const SAME_ROW = 0.55;

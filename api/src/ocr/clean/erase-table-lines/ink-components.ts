@@ -1,5 +1,5 @@
 /* Cụm mực trên mặt nạ 0 / 1: các điểm chạm nhau (cả chéo góc) là một cụm. Giữ lại từng vệt ngang của cụm để tính tiếp.
-   Khác ink-blobs.ts (đi trên ảnh xám, chỉ cần khung bao): ở đây cần biết cụm gồm những điểm nào, và ảnh có hàng trăm nghìn cụm. */
+   Khác ../ink-blobs.ts (đi trên ảnh xám, chỉ cần khung bao): ở đây cần biết cụm gồm những điểm nào, và ảnh có hàng trăm nghìn cụm. */
 import type { Plane } from './pixel-ops';
 
 /** Các cụm mực; mỗi mảng có một số cho mỗi cụm, hoặc cho mỗi vệt. */
