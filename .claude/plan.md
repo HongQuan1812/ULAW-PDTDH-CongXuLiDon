@@ -124,6 +124,7 @@ Kéo khung: lấy các ô theo luật bên dưới ─▶ ai-vietocr đọc đú
 ```
 
 - **Lấy ô theo khung**: dọc: ô nằm trong khung từ nửa chiều cao trở lên thì lấy, ít hơn thì bỏ · ngang: ô lòi ra ngoài khung thì cắt bớt phần lòi ra. Trang dọc (bản 9 đã xoay) thì xét theo hướng chữ.
+- **Ghép chữ**: mỗi hàng một dòng, các ô trong hàng cách nhau bằng ` ___ `.
 - **ai-service** (repo riêng), dịch vụ `ai-vietocr`: thêm cách tách `cut` (bản 9, chép từ `experiments/vietocr/split_cut.py`) · `POST /v1/split`: ảnh sạch + letters + grid → các ô (toạ độ trang gốc) và trang có xoay không · `POST /v1/read`: ảnh + các ô (+ trang xoay) → chữ từng ô; ô tự tin < 0,5 lật 180° đọc lại, giữ bản tự tin cao hơn.
 - **api**: địa chỉ `ai-vietocr` ở biến môi trường `VIETOCR_URL`; bỏ trống, dịch vụ không chạy hoặc lỗi thì kéo khung báo 503 (lúc gửi đơn: Không đọc được), không đọc bằng Tesseract · danh sách ô đi theo ảnh sạch (cùng hạn 10 phút, cùng lúc xóa); mất thì tách lại.
 - Tesseract vẫn đo chất lượng lúc tải lên (ba số đo, ngưỡng giữ nguyên).

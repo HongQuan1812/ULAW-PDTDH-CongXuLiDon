@@ -62,8 +62,11 @@ export function cellsInFrame(cells: PageCells['cells'], frame: CellBox): PageCel
   return picked;
 }
 
+/** Dấu ngăn các ô trong cùng hàng, để người nộp thấy ô nào ra ô nấy; so khớp bỏ dấu này (không phải chữ, số). */
+export const CELL_SEPARATOR = ' ___ ';
+
 /**
- * Ghép chữ các ô thành đoạn: mỗi hàng một dòng, trong hàng từ trái sang phải, các ô cách nhau một dấu cách.
+ * Ghép chữ các ô thành đoạn: mỗi hàng một dòng, trong hàng từ trái sang phải, các ô cách nhau bằng CELL_SEPARATOR.
  * @param cells  các ô đã chọn (cellsInFrame), kèm chữ đọc được cùng thứ tự
  * @param texts  chữ từng ô
  * @returns      đoạn chữ; không ô nào có chữ: ''
@@ -77,6 +80,6 @@ export function joinRows(cells: PageCells['cells'], texts: readonly string[]): s
   });
   return [...rows.entries()]
     .sort(([rowA], [rowB]) => rowA - rowB)
-    .map(([, parts]) => parts.sort((a, b) => a.left - b.left).map((part) => part.text).join(' '))
+    .map(([, parts]) => parts.sort((a, b) => a.left - b.left).map((part) => part.text).join(CELL_SEPARATOR))
     .join('\n');
 }

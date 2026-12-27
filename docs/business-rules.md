@@ -418,7 +418,7 @@ Người soạn loại đơn nói trước **cần xác minh thông tin nào**; 
   | Trang chữ của PDF, Word `.docx` | bôi đen chữ | chính đoạn bôi đen, nếu đoạn đó có thật ở trang đó (PDF) / trong tệp (Word) |
   | Ảnh JPG, PNG, trang scan của PDF | kéo khung (xoay ảnh trước nếu chữ nằm ngang, ngược) | VietOCR đọc các ô chữ trong khung; chưa bật VietOCR hoặc dịch vụ lỗi thì không đọc được (Tesseract chỉ dùng đo chất lượng lúc tải lên) |
 
-  VietOCR (dịch vụ `ai-vietocr` của ai-service, biến `VIETOCR_URL`) chỉ đọc được từng ô một dòng, nên máy chủ tách sẵn các ô chữ của cả trang lúc tải lên (trang chụp dọc thì tự xoay), giữ cạnh ảnh sạch. Lúc kéo khung chỉ đọc các ô trong khung: dọc: ô nằm trong khung từ nửa chiều cao trở lên thì lấy, ít hơn thì bỏ · ngang: ô lòi ra ngoài khung thì cắt bớt phần lòi ra. Chữ ghép theo hàng, trái sang phải.
+  VietOCR (dịch vụ `ai-vietocr` của ai-service, biến `VIETOCR_URL`) chỉ đọc được từng ô một dòng, nên máy chủ tách sẵn các ô chữ của cả trang lúc tải lên (trang chụp dọc thì tự xoay), giữ cạnh ảnh sạch. Lúc kéo khung chỉ đọc các ô trong khung: dọc: ô nằm trong khung từ nửa chiều cao trở lên thì lấy, ít hơn thì bỏ · ngang: ô lòi ra ngoài khung thì cắt bớt phần lòi ra. Chữ ghép theo hàng (mỗi hàng một dòng), trái sang phải, các ô trong hàng cách nhau bằng ` ___ ` (vd `Phương pháp nghiên cứu khoa học ___ 2 ___ 8.3 ___ B ___ 3.0`); lúc so khớp dấu này bị bỏ như mọi kí tự không phải chữ, số.
 
   Trang PDF có từ 10 chữ, số trong lớp chữ trở lên là trang chữ, ít hơn là trang scan. Tệp khác (vd Word `.doc` cũ) tải lên được nhưng không trích được.
 - **Chữ người nộp ghi** được điền sẵn bằng chữ máy đọc, sửa được. Ô chữ máy đọc màu xám, có khóa, không sửa được.

@@ -49,7 +49,7 @@ describe('joinRows', () => {
       { row: 1, box: [10, 0, 50, 10] },
       { row: 3, box: [10, 0, 50, 10] },
     ];
-    expect(joinRows(cells, ['8.5', 'Văn', 'Toán', 'Môn', '  '])).toBe('Môn Văn\nToán 8.5');
+    expect(joinRows(cells, ['8.5', 'Văn', 'Toán', 'Môn', '  '])).toBe('Môn ___ Văn\nToán ___ 8.5');
   });
 
   it('không ô nào có chữ: chuỗi rỗng', () => {
