@@ -32,15 +32,16 @@ def find_letters(gray):
     blobs = cv2.connectedComponentsWithStats(ink_mask(gray), 8)[2][1:].tolist()
     letter_heights = [h for _, _, w, h, _ in blobs if 12 <= h <= 70 and w <= 4 * h]
     letter = float(np.median(letter_heights)) if letter_heights else 24.0
+    return letter, [blob for blob in blobs if is_letter(blob, letter, height)]
 
-    # Bỏ vết nhỏ, nét kẻ ngang, nét kẻ dọc, chữ bị mép khung cắt cụt
-    def is_letter(blob):
-        _, y, w, h, area = blob
-        if not (0.55 * letter <= h <= 2.2 * letter and w <= 6 * letter and area >= 0.08 * w * h): return False
-        if h > 1.5 * letter and w < 0.2 * letter: return False
-        return not (touches_edge(blob, height) and h < 0.75 * letter)
 
-    return letter, [blob for blob in blobs if is_letter(blob)]
+def is_letter(blob, letter, height):
+    """Vết mực có giống chữ theo cỡ chữ không: bỏ vết nhỏ, nét kẻ ngang, nét kẻ dọc, chữ bị mép khung cắt cụt.
+    Đầu vào: vết (x, y, w, h, diện tích mực), cỡ chữ px, chiều cao ảnh. Đầu ra: True nếu giữ."""
+    _, y, w, h, area = blob
+    if not (0.55 * letter <= h <= 2.2 * letter and w <= 6 * letter and area >= 0.08 * w * h): return False
+    if h > 1.5 * letter and w < 0.2 * letter: return False
+    return not (touches_edge(blob, height) and h < 0.75 * letter)
 
 
 def touches_edge(blob, height):

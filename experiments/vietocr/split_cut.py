@@ -6,7 +6,7 @@ Ra: các hàng từ trên xuống, mỗi hàng là các ô (x0, y0, x1, y1) từ
 import cv2
 import numpy as np
 
-from split_rows import find_letters, ink_mask, split_rows
+from split_rows import find_letters, ink_mask, is_letter, split_rows
 
 LETTER = 32
 BIG = int(0.35 * LETTER)          # bản 1: vết chữ cao hoặc rộng từ 11 px là vết lớn
@@ -15,6 +15,7 @@ CUT_X = int(1.6 * LETTER)         # bản 1–3: khe dọc từ 51 px thì cắt
 # Các ngưỡng còn lại nhân với cỡ chữ (bản 1–3: 32 px, bản 4: cỡ đo được):
 # dải ngang mỏng hơn 0,5 cỡ chữ nhập vào hàng bên cạnh · viền 0,5 / 0,45 cỡ chữ chừa cho dấu
 TALL = 110                        # bản 6: ô (đã chừa viền) cao hơn 110 px là ô nhiều dòng, tách lại bằng split_rows
+MIN_PIECE_MARKS = 5               # bản 7: mảnh dưới 5 vết thì dùng cỡ chữ của lượt, không đo trong mảnh
 SPARSE = 0.25                     # bản 4: dòng có mực ≤ 25% đỉnh thấp hơn hai bên là chỗ thưa
 
 
@@ -83,7 +84,29 @@ def found_marks(page, grid):
     count, labels, stats, _ = cv2.connectedComponentsWithStats(ink_mask(page), 8)
     kept = {tuple(blob) for blob in letters}
     keep = np.array([False] + [tuple(row) in kept for row in stats[1:].tolist()])
-    return keep[labels], letter
+    return keep[labels], letter, labels, stats
+
+
+def big_marks(labels, stats, letter, height):
+    """Bản 7, lượt 2: vết mực quá to (cao hơn 2,2 cỡ chữ của trang) giống chữ theo cỡ của chính chúng.
+    Đầu vào: nhãn, stats vết mực của found_marks; cỡ chữ của trang; chiều cao ảnh.
+    Đầu ra: (mặt nạ các vết to giữ lại (bool), L to px); không có vết to: (None, None)."""
+    blobs = stats[1:].tolist()
+    big = [index + 1 for index, (_, _, w, h, _) in enumerate(blobs) if h > 2.2 * letter and w <= 4 * h]
+    if not big: return None, None
+    big_letter = float(np.median([stats[index, 3] for index in big]))
+    keep = np.zeros(len(stats), bool)
+    keep[[index for index in big if is_letter(blobs[index - 1], big_letter, height)]] = True
+    return (keep[labels], big_letter) if keep.any() else (None, None)
+
+
+def piece_letter(heights, letter):
+    """Bản 7: cỡ chữ của mảnh = trung vị chiều cao các vết trong mảnh; dưới MIN_PIECE_MARKS vết thì cỡ của lượt.
+    Đầu vào: (nhãn vết của mảnh, chiều cao từng nhãn) hoặc None (bản 1–6); cỡ chữ của lượt. Đầu ra: cỡ chữ px."""
+    if heights is None: return letter
+    piece_labels, label_heights = heights
+    ids = np.unique(piece_labels); ids = ids[ids > 0]
+    return float(np.median(label_heights[ids])) if len(ids) >= MIN_PIECE_MARKS else letter
 
 
 def runs(filled):
@@ -138,10 +161,12 @@ def sparse_cuts(piece, letter):
     return cuts
 
 
-def cut_region(marks, loop=True, letter=LETTER, sparse=False, cut_x=CUT_X):
+def cut_region(marks, loop=True, letter=LETTER, sparse=False, cut_x=CUT_X, labels=None, label_heights=None, local_only_x=None):
     """Bước 3 trong một vùng: cắt thành các ô sát vết.
     Đầu vào: mặt nạ vết của vùng (bool, đã cắt theo khung vùng); loop: cắt lặp (bản 3, 4), False: một lượt (bản 1, 2);
-    cỡ chữ; sparse: hết khe thì cắt ngang ở chỗ mực thưa (bản 4); cut_x: khe dọc nhỏ nhất để cắt (px).
+    cỡ chữ; sparse: hết khe thì cắt ngang ở chỗ mực thưa (bản 4); cut_x: khe dọc nhỏ nhất để cắt (px);
+    labels, label_heights (bản 7, 8): nhãn vết của vùng, chiều cao từng nhãn → ngưỡng cắt theo cỡ chữ đo trong mảnh;
+    local_only_x (bản 8): hệ số khe dọc nhân L mảnh, chỉ cắt dọc theo L mảnh, dải mỏng và chỗ mực thưa theo L của lượt.
     Đầu ra: các ô [x0, y0, x1, y1] theo toạ độ của vùng."""
     if not loop:
         # Một lượt: cắt ngang cả vùng, mỗi dải cắt dọc, rồi thu sát
@@ -164,20 +189,27 @@ def cut_region(marks, loop=True, letter=LETTER, sparse=False, cut_x=CUT_X):
         x0, x1, y0, y1 = x0 + int(cols[0]), x0 + int(cols[-1]) + 1, y0 + int(rows[0]), y0 + int(rows[-1]) + 1
         piece = marks[y0:y1, x0:x1]
 
+        # Bản 7: cỡ chữ đo trong mảnh, dùng cho mọi ngưỡng cắt bên dưới; bản 8: chỉ cho khe dọc (1,8 L mảnh)
+        size, gap_x = letter, cut_x
+        if labels is not None:
+            piece_size = piece_letter((labels[y0:y1, x0:x1], label_heights), letter)
+            if local_only_x: gap_x = local_only_x * piece_size
+            else: size, gap_x = piece_size, 1.6 * piece_size
+
         # b. Cắt ngang được thì mỗi dải là mảnh mới
-        bands = merge_thin(runs(piece.any(axis=1)), letter)
+        bands = merge_thin(runs(piece.any(axis=1)), size)
         if len(bands) > 1:
             pieces += [(x0, y0 + top, x1, y0 + bottom) for top, bottom in bands]
             continue
 
         # c. Không thì cắt dọc
-        groups = column_groups(piece, cut_x)
+        groups = column_groups(piece, gap_x)
         if len(groups) > 1:
             pieces += [(x0 + left, y0, x0 + right, y1) for left, right in groups]
             continue
 
         # d. Bản 4: hết khe trống thì cắt ngang ở chỗ mực thưa
-        cuts = sparse_cuts(piece, letter) if sparse else []
+        cuts = sparse_cuts(piece, size) if sparse else []
         if cuts:
             edges = [0] + cuts + [y1 - y0]
             pieces += [(x0, y0 + top, x1, y0 + bottom) for top, bottom in zip(edges, edges[1:])]
@@ -209,19 +241,11 @@ def group_rows(boxes, letter=LETTER):
     return [row['boxes'] for row in sorted(rows, key=lambda row: row['middle'])]
 
 
-def split_cut(page, grid_image, version=4, letters_image=None):
-    """Tách trang thành hàng, hàng thành ô.
-    Đầu vào: ảnh sạch, mặt nạ kẻ (ảnh xám, trắng là có), cùng cỡ; bản (README, mục Tách hàng kiểu cắt);
-    vết chữ (letters_image, chỉ bản 1 cần).
-    Đầu ra: danh sách hàng, mỗi hàng là các ô (x0, y0, x1, y1) đã chừa viền."""
-    height, width = page.shape
-    grid = grid_image > 0
-    letter = LETTER
-    if version == 1: marks = letter_marks(letters_image > 0, grid)
-    elif version in (2, 3): marks = ink_marks(page, grid)
-    else: marks, letter = found_marks(page, grid)
-    loop, sparse = version >= 3, version >= 4
-    cut_x = 1.6 * letter if version >= 4 else CUT_X
+def cut_pass(marks, grid, letter, loop, sparse, cut_x, labels=None, label_heights=None, local_only_x=None):
+    """Bước 2–4 cho một lượt vết: đường kẻ chia vùng, cắt từng vùng, chừa viền.
+    Đầu vào: mặt nạ vết (bool), mặt nạ kẻ (bool), cỡ chữ của lượt, cách cắt (cut_region);
+    labels, label_heights (bản 7, 8): nhãn vết cả trang, chiều cao từng nhãn; local_only_x (bản 8): xem cut_region. Đầu ra: các ô (x0, y0, x1, y1) đã chừa viền."""
+    height, width = marks.shape
 
     # Bước 2: đường kẻ (nới 2 px) chia trang thành các vùng; vùng nào có vết thì cắt trong vùng đó
     free = ~cv2.dilate(grid.astype(np.uint8), np.ones((5, 5), np.uint8)).astype(bool)
@@ -230,11 +254,40 @@ def split_cut(page, grid_image, version=4, letters_image=None):
     for region in np.unique(regions[marks]).tolist():
         x, y, w, h = stats[region, :4].tolist()
         inside = marks[y:y + h, x:x + w] & (regions[y:y + h, x:x + w] == region)
-        boxes += [[x + x0, y + y0, x + x1, y + y1] for x0, y0, x1, y1 in cut_region(inside, loop, letter, sparse, cut_x)]
+        region_labels = None if labels is None else labels[y:y + h, x:x + w] * inside
+        boxes += [[x + x0, y + y0, x + x1, y + y1]
+                  for x0, y0, x1, y1 in cut_region(inside, loop, letter, sparse, cut_x, region_labels, label_heights, local_only_x)]
 
-    # Bước 4: chừa viền cho dấu, xếp hàng
+    # Bước 4: chừa viền cho dấu
     pad_x, pad_y = int(0.5 * letter), int(0.45 * letter)
-    padded = [(max(0, x0 - pad_x), max(0, y0 - pad_y), min(width, x1 + pad_x), min(height, y1 + pad_y)) for x0, y0, x1, y1 in boxes]
+    return [(max(0, x0 - pad_x), max(0, y0 - pad_y), min(width, x1 + pad_x), min(height, y1 + pad_y)) for x0, y0, x1, y1 in boxes]
+
+
+def split_cut(page, grid_image, version=4, letters_image=None):
+    """Tách trang thành hàng, hàng thành ô.
+    Đầu vào: ảnh sạch, mặt nạ kẻ (ảnh xám, trắng là có), cùng cỡ; bản (README, mục Tách hàng kiểu cắt);
+    vết chữ (letters_image, chỉ bản 1 cần).
+    Đầu ra: danh sách hàng, mỗi hàng là các ô (x0, y0, x1, y1) đã chừa viền."""
+    height = page.shape[0]
+    grid = grid_image > 0
+    letter = LETTER
+    if version == 1: marks = letter_marks(letters_image > 0, grid)
+    elif version in (2, 3): marks = ink_marks(page, grid)
+    else: marks, letter, labels, stats = found_marks(page, grid)
+    loop, sparse = version >= 3, version >= 4
+    cut_x = 1.6 * letter if version >= 4 else CUT_X
+
+    # Bản 7: hai lượt (vết thường theo L nhỏ, vết quá to theo L to), mọi ngưỡng cắt theo cỡ chữ đo trong mảnh
+    # Bản 8: như bản 7, nhưng chỉ khe dọc theo L mảnh (1,8 L), dải mỏng và chỗ mực thưa theo L của lượt
+    if version in (7, 8):
+        local_only_x = 1.8 if version == 8 else None
+        label_heights = stats[:, 3].astype(float)
+        boxes = cut_pass(marks, grid, letter, loop, sparse, cut_x, labels, label_heights, local_only_x)
+        big, big_letter = big_marks(labels, stats, letter, height)
+        if big is not None: boxes += cut_pass(big, grid, big_letter, loop, sparse, 1.6 * big_letter, labels, label_heights, local_only_x)
+        return group_rows(boxes, letter)
+
+    padded = cut_pass(marks, grid, letter, loop, sparse, cut_x)
     if version < 6: return group_rows(padded, letter)
 
     # Bản 6: ô nhiều dòng cắt từ ảnh sạch, split_rows tách lại thành hàng, cụm; xếp hàng lại cả trang

@@ -250,3 +250,5 @@ Bản 4 lọc vết bằng `find_letters` / `is_letter` của `split_rows` (cỡ
 Bản 5 bỏ bước đổi cỡ ảnh cho chữ về 32 px, cắt như bản 4: kém bản 4 ở mọi số đo (độ tự tin 74,8, từ đúng 87,1, độ phủ 87,1, perplexity 70,0; ô nhiều dòng 1,3%). Ảnh nhỏ thì chữ nhỏ, mất chữ; tiêu đề chữ to bị bỏ. Giữ đổi cỡ. Mục Kết quả 3e.
 
 Bản 6 lấy bản 4, ô cao hơn 110 px tách lại bằng `split_rows`: độ phủ 91,1 (bằng `split_rows`), độ tự tin 76,8 (bản 4: 77,2), perplexity 68,3, ô nhiều dòng 0,19%. Đoạn văn tách được từng dòng, nhưng ô to trên nền sần thành hàng trăm ô rác. Mục Kết quả 3f.
+
+Bản 7 đo cỡ chữ trong từng mảnh để đặt ngưỡng cắt, vết quá to (> 2,2 L) cắt thêm một lượt riêng theo L to: độ tự tin 76,7, từ đúng 88,4, độ phủ 90,6, perplexity 65,9. Bản 8 như bản 7 nhưng chỉ khe dọc theo L mảnh (1,8 L): độ tự tin 76,5, từ đúng 88,5, độ phủ 90,5, perplexity 65,3, ít ô hơn bản 7. Vài dòng chữ to đọc được ("SCORE CERTIFICATE", "Tốt nghiệp theo quyết định số…"), nhưng lượt 2 thêm ô rác ở hình, khung, con dấu, nền gỗ (86% ô cao mới đọc ra ≤ 3 kí tự), nên vẫn kém bản 4. Mục Kết quả 3g, 3h.

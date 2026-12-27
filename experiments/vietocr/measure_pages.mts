@@ -27,9 +27,9 @@ function cellsToWords(cells: ReadCell[]) {
 }
 
 const [resultFile, cleanDir, outFile, onlyMethods] = process.argv.slice(2) as [string, string, string, string?];
-// Các cách tách: rows, mask (read_pages.py), cut, cut_ink, cut_loop, cut_sparse, cut_native, cut_split (read_cut.py); trang chưa có cách nào thì bỏ cách đó.
+// Các cách tách: rows, mask (read_pages.py), cut, cut_ink, cut_loop, cut_sparse, cut_native, cut_split, cut_local, cut_local_x (read_cut.py); trang chưa có cách nào thì bỏ cách đó.
 // Tham số thứ tư (vd "cut_native"): chỉ đo các cách này trên cleanDir, gộp vào outFile đã có (cách đọc trên bộ ảnh sạch khác)
-const ALL_METHODS = ['rows', 'mask', 'cut', 'cut_ink', 'cut_loop', 'cut_sparse', 'cut_native', 'cut_split'];
+const ALL_METHODS = ['rows', 'mask', 'cut', 'cut_ink', 'cut_loop', 'cut_sparse', 'cut_native', 'cut_split', 'cut_local', 'cut_local_x'];
 const METHODS = onlyMethods ? onlyMethods.split(',') : ALL_METHODS;
 const pages = JSON.parse(readFileSync(resultFile, 'utf8')) as Record<string, Record<string, ReadCell[] | undefined>>;
 const measured: Record<string, Record<string, unknown>> = onlyMethods && existsSync(outFile) ? JSON.parse(readFileSync(outFile, 'utf8')) : {};

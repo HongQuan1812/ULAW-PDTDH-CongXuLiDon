@@ -13,6 +13,7 @@ Thử VietOCR thay Tesseract đọc chữ trong bảng điểm. VietOCR chỉ đ
 3. **Tách hàng kiểu cắt**: cách thứ ba, cắt ngang / dọc thay vì gom; bản 1 trên vết chữ, bản 2 trên vết mực, bản 3 trên vết mực và cắt lặp, bản 4 lọc vết bằng `find_letters` của `split_rows` (đo cỡ chữ từng ảnh) và cắt cả ở chỗ mực thưa (mục [Tách hàng kiểu cắt](#tách-hàng-kiểu-cắt)), so với `split_rows`, `split_mask` như mục 2.
 4. **Bản 5: bỏ đổi cỡ ảnh**: cách cắt của bản 4 trên ảnh sạch làm từ ảnh giữ nguyên cỡ (không đổi cỡ cho chữ về 32 px), so với bản 4 (mục [Bản 5](#bản-5-bỏ-đổi-cỡ-ảnh)).
 5. **Bản 6: ô nhiều dòng tách lại bằng `split_rows`**: bản 4, ô nào cao hơn 110 px thì cắt ô đó từ ảnh sạch, `split_rows` tách thành hàng và cụm, so với bản 4 và `rows` (mục [Bản 6](#bản-6-ô-nhiều-dòng-tách-lại-bằng-split_rows)).
+6. **Bản 7: cỡ chữ theo mảnh, vết quá to cắt riêng**: bản 4, khe dọc theo cỡ chữ của mảnh; vết bị bỏ vì quá to cắt riêng theo cỡ của chúng; so với bản 4 (mục [Bản 7](#bản-7-cỡ-chữ-theo-mảnh-vết-quá-to-cắt-riêng)).
 
 ## Tên gọi
 
@@ -76,6 +77,78 @@ dòng chữ 2   ████████████   ← đỉnh
 - Số 25% chọn thử; xem kết quả rồi chỉnh.
 - Khe dọc so với 1,6 L không làm tròn (như `split_rows`: khe < 1,6 L thì nối); bản 1–3 giữ 51 px để chạy lại ra đúng kết quả đã ghi.
 - Dấu bị `is_letter` bỏ (thấp hơn 0,55 L) nên không thành dải riêng; viền trên dưới đủ chứa dấu (như `split_rows`).
+
+### Bản 8: chỉ cắt dọc theo L mảnh, khe 1,8 L
+
+Bản 7:
+
+```
+find_letters với L nhỏ (L cả trang) → giữ vết mực giống chữ                        → lượt 1
+                                    → vết quá to (> 2,2 L nhỏ): đo L to,
+                                      is_letter theo L to → giữ                     → lượt 2
+mỗi lượt: mỗi vùng là một mảnh, lặp:
+     L của mảnh = trung vị chiều cao các vết trong mảnh
+     cắt ngang được? (dải < 0,5 × L của mảnh thì nhập) → mảnh mới
+     không → cắt dọc được? (khe ≥ 1,6 × L của mảnh) → mảnh mới
+     không → chỗ mực thưa? (theo L của mảnh) → mảnh mới
+     không → mảnh xong
+→ gộp mảnh của hai lượt → đưa VietOCR đọc
+```
+
+Bản 8:
+
+```
+find_letters với L nhỏ (L cả trang) → giữ vết mực giống chữ                        → lượt 1
+                                    → vết quá to (> 2,2 L nhỏ): đo L to,
+                                      is_letter theo L to → giữ                     → lượt 2
+mỗi lượt: mỗi vùng là một mảnh, lặp:
+     L của mảnh = trung vị chiều cao các vết trong mảnh
+     cắt ngang được? (dải < 0,5 × L của lượt thì nhập) → mảnh mới                  ← SỬA
+     không → cắt dọc được? (khe ≥ 1,8 × L của mảnh) → mảnh mới                     ← SỬA
+     không → chỗ mực thưa? (theo L của lượt) → mảnh mới                            ← SỬA
+     không → mảnh xong
+→ gộp mảnh của hai lượt → đưa VietOCR đọc
+```
+
+- `read_cut.py` với `VERSION=8`, trên `out/clean/`, khóa `cut_local_x`.
+
+### Bản 7: cỡ chữ theo mảnh, vết quá to cắt riêng
+
+Bản 4 dùng một L cho cả trang (trung vị, theo chữ nhỏ), nên chữ to hỏng hai kiểu: tiêu đề cao khoảng 2 L bị chặt từng chữ cái (khe giữa chữ cái ≥ 1,6 L, vd "OFFICIAL SCORE CERTIFICATE" ở `TOEIC_MAT_TRUOC_Copy`), chữ cao hơn 2,2 L bị `is_letter` bỏ (vd "BẢNG ĐIỂM" ở `TXB2LU260559`, cao 4,7–7 L).
+
+Bản 4:
+
+```
+find_letters với L cả trang → giữ vết mực giống chữ
+→ mỗi vùng là một mảnh, lặp:
+     cắt ngang được? → mảnh mới
+     không → cắt dọc được? (khe ≥ 1,6 × L cả trang) → mảnh mới
+     không → chỗ mực thưa? → mảnh mới
+     không → mảnh xong
+→ đưa VietOCR đọc
+```
+
+Bản 7:
+
+```
+find_letters với L nhỏ (L cả trang) → giữ vết mực giống chữ                        → lượt 1
+                                    → vết quá to (> 2,2 L nhỏ): đo L to,           ← THÊM 1
+                                      is_letter theo L to → giữ                     → lượt 2
+mỗi lượt: mỗi vùng là một mảnh, lặp:
+     L của mảnh = trung vị chiều cao các vết trong mảnh                            ← THÊM 2
+     cắt ngang được? (dải < 0,5 × L của mảnh thì nhập) → mảnh mới                  ← SỬA 2
+     không → cắt dọc được? (khe ≥ 1,6 × L của mảnh) → mảnh mới                     ← SỬA 2
+     không → chỗ mực thưa? (theo L của mảnh) → mảnh mới                            ← SỬA 2
+     không → mảnh xong
+→ gộp mảnh của hai lượt → đưa VietOCR đọc
+```
+
+- L nhỏ, L to chỉ dùng để tìm chữ lúc đầu (`is_letter`); phân mảnh chỉ cắt, không tìm chữ nữa.
+- L của mảnh: đo lại trong mảnh, từ chiều cao các vết của lượt đó (vết bị cắt qua tính đủ chiều cao); mảnh dưới 5 vết thì dùng L của lượt (L nhỏ hoặc L to).
+- L to: trung vị chiều cao các vết mực cao hơn 2,2 L nhỏ (rộng ≤ 4 lần cao, như cách đo L của `find_letters` nhưng không giới hạn 70 px). Trang không có vết quá to thì không có lượt 2.
+- Viền mỗi ô: 0,5 / 0,45 lần L của lượt.
+- `is_letter` tách ra thành hàm riêng trong `split_rows.py` để dùng với L khác, `find_letters` không đổi.
+- `read_cut.py` với `VERSION=7`, trên `out/clean/`, khóa `cut_local`.
 
 ### Bản 6: ô nhiều dòng tách lại bằng split_rows
 
@@ -286,6 +359,39 @@ Lí do (từ kết quả 2): `split_mask` gom các mảng của vết chữ, và
   - Kém hơn: ô to trên nền gỗ, nền sần thành hàng trăm ô rác (`TXB2LU260559` thêm 1219 ô, `TXB2LU260399` 790, `TXB2LU260389(1)` 582); dải chấm ở `TOEIC_MAT_TRUOC_Copy` thành gần 90 ô nhỏ.
   - Con dấu đè chữ (`TXB2LU260510`, `CHUNG_CHI_QUOC_PHONG`, `CQB2LU260764(1)`) thành nhiều mẩu nhỏ đọc ra chữ rác ("T", "S", "EHA"); chỉ "HÒNG ĐÀO TẠO", "ĐẠI HỌC" là có nghĩa.
 
+**3g. Bản 7: cỡ chữ theo mảnh, vết quá to cắt riêng** (27/12/2026, cùng 546 ảnh, `read_cut.py` `VERSION=7`, khóa `cut_local`): **kém bản 4 về độ tự tin, perplexity, ô nhiều dòng tăng gấp gần 5; độ phủ tăng chủ yếu nhờ ô rác của lượt 2**.
+
+| | `rows` | bản 4 | bản 7 | bản 7 so `rows`: tốt hơn / kém hơn / ngang | bản 7 so bản 4 |
+|---|---|---|---|---|---|
+| Độ tự tin | 76,4 | **77,2** | 76,7 | 92 / 84 / 370 | 11 / 63 / 472 |
+| Từ đúng cấu tạo | 87,9 | 88,3 | **88,4** | 133 / 69 / 344 | 39 / 32 / 475 |
+| Độ phủ chữ | **91,0** | 89,5 | 90,6 | 104 / 73 / 369 | 101 / 8 / 437 |
+| Perplexity (trung vị) | 70,3 | **64,8** | 65,9 | 262 / 110 / 174 | 54 / 100 / 392 |
+| Số ô / số hàng mỗi trang | 313 / 65 | 286 / 60 | 299 / 63 | | |
+| Ô cao hơn 110 px (nhiều dòng) | **0,33%** | 0,72% | 3,38% | | |
+
+- Thời gian 11,9 giây mỗi trang (bản 4: 9,7).
+- Xem tận mắt 20 trang cũ (bản 4 / bản 7):
+  - Tốt hơn: vài dòng chữ to được đọc ("TRƯỜNG ĐẠI HỌC", "Ngành đào tạo:", "Quan hệ công chúng", "Ngôn ngữ đào tạo: Tiếng Việt" ở `TXB2LU260389`); "SCORE CERTIFICATE" của TOEIC thành một ô (nhưng đọc ra "IRTIFICATESS"), "605" có ô.
+  - Kém hơn: lượt 2 lấy vết to là hình, khung, con dấu, nền sần: ô to chồng lên ô của lượt 1 (ảnh chân dung, logo, vòng tròn 355 / 250, khung ngày ở TOEIC; con dấu ở `CQB2LU260764(1)`; nền gỗ ở `TXB2LU260559` thêm 229 ô). Chữ VietOCR đọc ra từ các ô này là rác ("L", "E", "1", "LUSTING").
+  - Trang chữ nhỏ dày (`TXB2LU260365(1)`, 112 ô mới): vết dính nhiều dòng bị coi là vết to, thành khung to chồng lên đoạn văn đã tách.
+  - "BẢNG ĐIỂM" (chữ dọc) có ô nhưng VietOCR không đọc chữ xoay; "OFFICIAL" vẫn bị chặt ở chữ "I".
+
+**3h. Bản 8: chỉ cắt dọc theo L mảnh, khe 1,8 L** (27/12/2026, cùng 546 ảnh, `read_cut.py` `VERSION=8`, khóa `cut_local_x`): **gần như bản 7, vẫn kém bản 4**.
+
+| | `rows` | bản 4 | bản 7 | bản 8 | bản 8 so `rows`: tốt hơn / kém hơn / ngang | bản 8 so bản 4 |
+|---|---|---|---|---|---|---|
+| Độ tự tin | 76,4 | **77,2** | 76,7 | 76,5 | 83 / 92 / 371 | 5 / 72 / 469 |
+| Từ đúng cấu tạo | 87,9 | 88,3 | 88,4 | **88,5** | 148 / 69 / 329 | 45 / 22 / 479 |
+| Độ phủ chữ | **91,0** | 89,5 | 90,6 | 90,5 | 101 / 76 / 369 | 94 / 14 / 438 |
+| Perplexity (trung vị) | 70,3 | **64,8** | 65,9 | 65,3 | 266 / 105 / 175 | 67 / 74 / 405 |
+| Số ô / số hàng mỗi trang | 313 / 65 | 286 / 60 | 299 / 63 | 293 / 63 | | |
+| Ô cao hơn 110 px (nhiều dòng) | **0,33%** | 0,72% | 3,38% | 3,45% | | |
+
+- Thời gian 12,1 giây mỗi trang.
+- Bản 7, 8: ô cao hơn 110 px không còn nghĩa là nhiều dòng (lượt 2 cắt theo L to, một dòng chữ to cũng cao hơn 110 px). Bản 8: 1028 ô cao có sẵn ở bản 4, 4501 ô cao mới; 86% ô cao mới VietOCR đọc ra ≤ 3 kí tự (hình, khung, con dấu, nền gỗ).
+- Xem tận mắt 20 trang (bản 4 / bản 8): ô rác của lượt 2 vẫn như bản 7 (hình, khung, con dấu, nền gỗ: `TXB2LU260559` thêm 193 ô, `TXB2LU260365(1)` 108 ô). Đọc thêm được "Tốt nghiệp theo quyết định số: 1527/QĐ-ĐHVL-ĐT, ngày 12 tháng 9 năm 2024" (`TXB2LU260389`); TOEIC: "SCORE CERTIFICATE" đọc ra "SCORECERTIFICATED", "OFFICIAL" vẫn bị chặt; dải chấm đọc ra câu lặp "cho thu nhông…".
+
 ## Tệp
 
 | Tệp | Việc |
@@ -298,9 +404,9 @@ Lí do (từ kết quả 2): `split_mask` gom các mảng của vết chữ, và
 | `read_pages.py` | gửi cả trang cho `ai-vietocr`, mỗi trang hai lần (`split=rows`, `split=mask`) (so cách tách) |
 | `measure_pages.mts` | ba số đo của app cho chữ VietOCR đọc; tham số thứ tư: chỉ đo các cách đó trên thư mục ảnh sạch khác, gộp vào tệp số đo đã có |
 | `split_cut.py` | tách hàng kiểu cắt (mục Tách hàng kiểu cắt) |
-| `read_cut.py` | tách kiểu cắt rồi VietOCR đọc, chạy trong container tạm dựng từ image `ai-vietocr:cpu`; ghi thêm khóa `cut_sparse` (bản 4, mặc định; `cut_split` (`VERSION=6`, ô nhiều dòng của bản 4 tách lại bằng `split_rows`), `cut_native` (`VERSION=5`, bản 4 trên ảnh không đổi cỡ), `cut_loop` (`VERSION=3`), `cut_ink` (`VERSION=2`) hoặc `cut` (`VERSION=1`) vào kết quả của `read_pages.py` |
+| `read_cut.py` | tách kiểu cắt rồi VietOCR đọc, chạy trong container tạm dựng từ image `ai-vietocr:cpu`; ghi thêm khóa `cut_sparse` (bản 4, mặc định; `cut_local` (`VERSION=7`, cỡ chữ theo mảnh, vết quá to cắt riêng), `cut_split` (`VERSION=6`, ô nhiều dòng của bản 4 tách lại bằng `split_rows`), `cut_native` (`VERSION=5`, bản 4 trên ảnh không đổi cỡ), `cut_loop` (`VERSION=3`), `cut_ink` (`VERSION=2`) hoặc `cut` (`VERSION=1`) vào kết quả của `read_pages.py` |
 | `perplexity.py` | gửi chữ đọc được cho `ai-perplexity` (Qwen3-0.6B-Base), lấy perplexity mỗi trang |
-| `summarize.py` | gộp ba số đo, perplexity của các cách tách (`rows`, `mask`, `cut`, `cut_ink`, `cut_loop`, `cut_sparse`, `cut_native`, `cut_split`) |
+| `summarize.py` | gộp ba số đo, perplexity của các cách tách (`rows`, `mask`, `cut`, `cut_ink`, `cut_loop`, `cut_sparse`, `cut_native`, `cut_split`, `cut_local`) |
 
 ## Chạy lại: so máy đọc (1)
 
