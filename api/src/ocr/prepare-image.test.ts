@@ -9,7 +9,7 @@ describe('prepareImage', () => {
     const pixels = Buffer.from(Array.from({ length: width * height }, (_, index) => (index % width < width / 2 ? 240 : 60)));
     const image = await sharp(pixels, { raw: { width, height, channels: 1 } }).png().toBuffer();
 
-    const { data, info } = await sharp(await prepareImage(image)).toColourspace('b-w').raw().toBuffer({ resolveWithObject: true });
+    const { data, info } = await sharp((await prepareImage(image)).clean).toColourspace('b-w').raw().toBuffer({ resolveWithObject: true });
     expect([info.width, info.height]).toEqual([width, height]);
     const at = (x: number) => data[(100 * width + x) * info.channels]!;
     expect(Math.abs(at(50) - at(750))).toBeLessThan(5);

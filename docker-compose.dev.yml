@@ -48,6 +48,9 @@ services:
       target: dev
     image: ulaw-cong-xu-li-don-api:dev
     container_name: ulaw-cong-xu-li-don-dev-api
+    # host.docker.internal: máy chạy Docker, để gọi ai-vietocr (VIETOCR_URL); Docker Desktop có sẵn, Linux cần dòng này
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
     env_file: .env.dev
     # Ghi đè .env.dev: các giá trị này phụ thuộc cách container nối với nhau, không phụ thuộc máy
     environment:

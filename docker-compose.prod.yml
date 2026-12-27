@@ -55,6 +55,9 @@ services:
       dockerfile: api/Dockerfile
     image: ${API_IMAGE:-ulaw-cong-xu-li-don-api:prod}
     container_name: ulaw-cong-xu-li-don-prod-api
+    # host.docker.internal: máy chạy Docker, để gọi ai-vietocr (VIETOCR_URL); Docker Desktop có sẵn, Linux cần dòng này
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
     restart: unless-stopped
     env_file: .env.prod
     # Ghi đè .env.prod: các giá trị này phụ thuộc cách container nối với nhau, không phụ thuộc máy

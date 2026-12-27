@@ -5,7 +5,10 @@ import { pathToFileURL } from 'node:url';
 import sharp from 'sharp';
 import { build } from 'tsdown';
 import { describe, expect, it } from 'vitest';
-import { eraseRules } from './erase-rules';
+import { eraseRulesWithGrid } from './erase-rules';
+
+/** Ảnh đã xóa kẻ (bỏ mặt nạ). */
+const eraseRules = (gray: Plane) => eraseRulesWithGrid(gray).erased;
 import { eraseRulesInWorker } from './erase-rules-in-worker';
 import type { Plane } from './pixel-ops';
 
@@ -27,7 +30,7 @@ async function draw(content: string): Promise<Plane> {
 /** Số điểm hai ảnh lệch nhau rõ. */
 const countDifferences = (a: Plane, b: Plane) => a.pixels.reduce((count, level, index) => count + (Math.abs(level - b.pixels[index]!) > 40 ? 1 : 0), 0);
 
-describe('eraseRules', () => {
+describe('eraseRulesWithGrid', () => {
   it('xóa hết đường kẻ bảng, chữ trong ô còn nguyên', async () => {
     const table = await draw(`${WORDS}<g stroke="#333" stroke-width="4">${RULES}</g>`);
     const wordsOnly = await draw(WORDS);
@@ -55,7 +58,7 @@ describe('eraseRules', () => {
       const workerFile = pathToFileURL(path.join(outDir, 'erase-rules.worker.mjs'));
       const table = await draw(`${WORDS}<g stroke="#333" stroke-width="4">${RULES}</g>`);
       const kept = table.pixels.slice();
-      expect(await eraseRulesInWorker(table, workerFile)).toEqual(eraseRules(table));
+      expect(await eraseRulesInWorker(table, workerFile)).toEqual(eraseRulesWithGrid(table));
       expect(table.pixels).toEqual(kept);
       await expect(eraseRulesInWorker(table, pathToFileURL(path.join(outDir, 'khong-co.mjs')))).rejects.toThrow();
     } finally {

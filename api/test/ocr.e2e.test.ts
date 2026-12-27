@@ -14,6 +14,11 @@ import { TempUploadsService } from '../src/files/temp-uploads.service';
 import { createTestApp } from './create-test-app';
 import { removeTestTempUploads, uploadTempFiles } from './temp-uploads';
 
+// Thử đường Tesseract: không gọi ai-vietocr dù .env.dev có VIETOCR_URL
+vi.hoisted(() => {
+  process.env.VIETOCR_URL = '';
+});
+
 /** Tesseract giả: một từ phủ đúng mấy ô đen của ảnh mẫu, độ tự tin đặt được. */
 const fakeOcr = vi.hoisted(() => ({ confidence: 95, cleanings: 0 }));
 vi.mock('../src/ocr/run-command', () => ({
@@ -25,7 +30,7 @@ vi.mock('../src/ocr/prepare-image', async (importOriginal) => {
     ...actual,
     prepareImage: async (normalized: Buffer) => {
       fakeOcr.cleanings++;
-      return normalized;
+      return { clean: normalized, grid: normalized };
     },
   };
 });

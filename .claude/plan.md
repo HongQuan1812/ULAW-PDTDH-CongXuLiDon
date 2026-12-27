@@ -112,8 +112,22 @@ Bây giờ:  ảnh sạch → cắt khung → Tesseract đọc cả khung → l�
 | # | Bước | Gồm | |
 |---|---|---|---|
 | 0 | Tách hàng kiểu cắt | so `split_rows` / `split_mask` trên 546 ảnh: chưa kết luận, `split_mask` cắt vụn khi vết chữ đứt nét, perplexity bị chữ rác lừa (`experiments/vietocr/README.md`, Kết quả 2) · cách thứ ba: **cắt ngang / dọc** theo khe trống, đường kẻ là ranh giới vùng, cỡ chữ cố định 32 px; bước xóa kẻ của app giữ nguyên; mặt nạ chữ (hình chữ nhật) tính ở bước tách hàng (README, mục Tách hàng kiểu cắt) · viết trong thực nghiệm, chạy 546 ảnh so với hai cách cũ · tốt hơn thì mới đưa vào `ai-vietocr` · **kết quả** (Kết quả 3): gọn hơn `split_mask` nhưng độ phủ 68 (rows 91), vì dòng sát nhau không có khe thì dính thành ô nhiều dòng (7,2% ô); bản 2 (vết mực của `find_letters` thay vết chữ, Kết quả 3b): từ đúng 88,9 (rows 87,9), độ phủ 79 (rows 91), ô nhiều dòng còn 4%: vùng ngoài bảng rộng cả trang, vết mực ở mép lấp khe giữa hai dòng · bản 3 (cắt lặp từng mảnh đến khi hết khe, Kết quả 3c): độ tự tin 75,2 (rows 76,4), từ đúng 88,5 (87,9), độ phủ 85,1 (91,0), ô nhiều dòng 2,4%; xem tận mắt 20 trang: khung to khi không có khe (dòng nghiêng, chạm nhau, dấu đè chữ kí) và mất chữ giữa từ (cỡ chữ cố định 32 lọc nhầm chữ thường dính nhau) · **bản 4**: lọc vết bằng `find_letters` của `split_rows` (đo cỡ chữ từng ảnh), cắt ngang ở chỗ mực thưa khi hết khe trống (README, mục Bản 4); **kết quả** (Kết quả 3d): độ tự tin 77,2 (rows 76,4), từ đúng 88,3 (87,9), độ phủ 89,5 (91,0), perplexity 64,8 (70,3), ô nhiều dòng 0,7%; xem tận mắt: hết khung to ở đoạn văn, dấu, chữ kí; còn ô rác ở nền sần ngoài tờ giấy, tiêu đề chữ to bị chặt từng chữ cái · **bản 5**: bỏ đổi cỡ ảnh, cắt như bản 4 (Kết quả 3e): kém bản 4 ở mọi số đo (độ tự tin 74,8, độ phủ 87,1, ô nhiều dòng 1,3%), giữ đổi cỡ · **bản 6**: bản 4, ô cao hơn 110 px tách lại bằng `split_rows` (Kết quả 3f): độ phủ 91,1 (bằng rows), độ tự tin 76,8 (bản 4: 77,2), ô nhiều dòng 0,19%; đoạn văn tách từng dòng, nhưng ô to ở nền sần thành hàng trăm ô rác · **bản 7**: ngưỡng cắt theo cỡ chữ đo trong mảnh, vết quá to (> 2,2 L) cắt thêm một lượt riêng (Kết quả 3g): độ tự tin 76,7, perplexity 65,9, ô nhiều dòng 3,4%; lượt 2 thêm ô rác ở hình, khung, con dấu, nền sần; vài dòng chữ to đọc được · **bản 8**: như bản 7, chỉ khe dọc theo L mảnh, ngưỡng 1,8 L (Kết quả 3h): độ tự tin 76,5, từ đúng 88,5, độ phủ 90,5, perplexity 65,3, ít ô hơn bản 7; ô rác của lượt 2 vẫn còn (86% ô cao mới đọc ra ≤ 3 kí tự) · **bản 9**: bản 8, bước A nhận trang dọc (xoay trái hơn gốc ≥ 0,05 phần ô chứa ≥ 3 vết) thì xoay trái 90°; bước B ô tự tin < 0,5 lật 180° đọc lại, giữ bản tự tin cao hơn (Kết quả 3i): độ tự tin 80,6, từ đúng 91,3, độ phủ 95,0, perplexity 63,8, nhưng số lệch lên vì chọn bản cao hơn; trang dọc xoay đúng; trang lộn ngược VietOCR vẫn đọc tự tin ≥ 0,5 nên sót | chọn bản 9 |
-| 1 | Đo lại trên ảnh mới | khoảng 10 bảng điểm chưa dùng lần nào, vì tách hàng đã chỉnh trên bộ cũ; dưới 90% thì báo trước | |
-| 2 | Đưa vào app | container VietOCR, `api` gọi thay Tesseract khi đọc khung; **chờ duyệt sau bước 1** | |
+| 1 | Đo lại trên ảnh mới | khoảng 10 bảng điểm chưa dùng lần nào, vì tách hàng đã chỉnh trên bộ cũ; dưới 90% thì báo trước | bỏ qua, cậu cho đưa vào app luôn |
+| 2 | Đưa vào app | mục **Đưa VietOCR vào app** bên dưới | xong, chờ cậu xem |
+
+#### Đưa VietOCR vào app
+
+```
+Tải lên:   làm sạch (như cũ, giữ thêm mặt nạ letters, grid) ─▶ ai-vietocr tách ô cả trang (bản 9)
+           ─▶ lưu ảnh sạch + mặt nạ kẻ + danh sách ô (<trang>.grid.png, <trang>.cells.json, cạnh <trang>.png)
+Kéo khung: lấy các ô theo luật bên dưới ─▶ ai-vietocr đọc đúng các ô đó ─▶ ghép theo hàng, trái sang phải
+```
+
+- **Lấy ô theo khung**: dọc: ô nằm trong khung từ nửa chiều cao trở lên thì lấy, ít hơn thì bỏ · ngang: ô lòi ra ngoài khung thì cắt bớt phần lòi ra. Trang dọc (bản 9 đã xoay) thì xét theo hướng chữ.
+- **ai-service** (repo riêng), dịch vụ `ai-vietocr`: thêm cách tách `cut` (bản 9, chép từ `experiments/vietocr/split_cut.py`) · `POST /v1/split`: ảnh sạch + letters + grid → các ô (toạ độ trang gốc) và trang có xoay không · `POST /v1/read`: ảnh + các ô (+ trang xoay) → chữ từng ô; ô tự tin < 0,5 lật 180° đọc lại, giữ bản tự tin cao hơn.
+- **api**: địa chỉ `ai-vietocr` ở biến môi trường `VIETOCR_URL`; bỏ trống, dịch vụ không chạy hoặc lỗi thì đọc khung bằng Tesseract như cũ · danh sách ô đi theo ảnh sạch (cùng hạn 10 phút, cùng lúc xóa); mất thì tách lại.
+- Tesseract vẫn đo chất lượng lúc tải lên (ba số đo, ngưỡng giữ nguyên).
+- Máy chủ psc05 cần chạy thêm `ai-vietocr` (khoảng 900 MB RAM); chưa có thì app vẫn chạy bằng Tesseract.
 
 ## Giai đoạn 3: Container hóa, triển khai (đang làm)
 

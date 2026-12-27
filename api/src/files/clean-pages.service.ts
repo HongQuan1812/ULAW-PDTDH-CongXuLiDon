@@ -1,11 +1,12 @@
 /* Ảnh sạch của từng trang (đã đưa chữ về cỡ chuẩn, làm phẳng nền, xóa đường kẻ bảng, khử nhiễu), giữ tạm để mỗi trang chỉ xử lí một lần.
-   Nằm ở UPLOAD_DIR/clean-pages/<tên tệp gốc trên ổ đĩa>/<trang>.png: đi theo tệp gốc, xóa tệp gốc ở đâu thì mất theo ở đó (FileStorageService.remove).
+   Nằm ở UPLOAD_DIR/clean-pages/<tên tệp gốc trên ổ đĩa>/<trang>.png, kèm <trang>.grid.png (mặt nạ đường kẻ) và <trang>.cells.json (các ô ai-vietocr tách sẵn), khi bật VietOCR: đi theo tệp gốc, xóa tệp gốc ở đâu thì mất theo ở đó (FileStorageService.remove).
    Giờ sửa của thư mục là lần dùng cuối. Mất lúc nào cũng được: làm lại từ tệp gốc. */
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, readdir, rename, rm, stat, utimes, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { Injectable, Logger } from '@nestjs/common';
 import { AppConfig } from '../config/app-config';
+import type { PageCells } from '../ocr/region-cells';
 
 /** Thư mục ảnh sạch trong UPLOAD_DIR; bản sao lưu bỏ qua thư mục này. */
 export const CLEAN_PAGES_FOLDER = 'clean-pages';
@@ -55,16 +56,74 @@ export class CleanPagesService {
    * @param cleanPage    ảnh PNG
    */
   async save(storagePath: string, page: number, cleanPage: Buffer): Promise<void> {
+    await this.writeKept(storagePath, `${page}.png`, cleanPage);
+  }
+
+  /**
+   * Lấy mặt nạ đường kẻ của một trang (để tách ô lại khi lần tách lúc tải lên lỗi).
+   * @param storagePath  chỗ lưu tệp gốc
+   * @param page         trang, đếm từ 1
+   * @returns            ảnh PNG; không có: null
+   */
+  async readGrid(storagePath: string, page: number): Promise<Buffer | null> {
+    const folder = this.folderOf(storagePath);
+    return folder ? readFile(join(folder, `${page}.grid.png`)).catch(() => null) : null;
+  }
+
+  /**
+   * Giữ mặt nạ đường kẻ của một trang, cạnh ảnh sạch.
+   * @param storagePath  chỗ lưu tệp gốc
+   * @param page         trang, đếm từ 1
+   * @param grid         ảnh PNG
+   */
+  async saveGrid(storagePath: string, page: number, grid: Buffer): Promise<void> {
+    await this.writeKept(storagePath, `${page}.grid.png`, grid);
+  }
+
+  /**
+   * Lấy các ô đã tách của một trang (cùng hạn với ảnh sạch, không tính lại hạn: đọc khung đã tính qua read).
+   * @param storagePath  chỗ lưu tệp gốc
+   * @param page         trang, đếm từ 1
+   * @returns            các ô; chưa tách, tệp hỏng: null
+   */
+  async readCells(storagePath: string, page: number): Promise<PageCells | null> {
+    const folder = this.folderOf(storagePath);
+    if (!folder) return null;
+    const content = await readFile(join(folder, `${page}.cells.json`), 'utf8').catch(() => null);
+    try {
+      return content ? (JSON.parse(content) as PageCells) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Giữ các ô đã tách của một trang, cạnh ảnh sạch. Không ghi được thì ghi nhật kí rồi thôi: lần sau tách lại.
+   * @param storagePath  chỗ lưu tệp gốc
+   * @param page         trang, đếm từ 1
+   * @param cells        các ô
+   */
+  async saveCells(storagePath: string, page: number, cells: PageCells): Promise<void> {
+    await this.writeKept(storagePath, `${page}.cells.json`, Buffer.from(JSON.stringify(cells)));
+  }
+
+  /**
+   * Ghi một tệp vào thư mục ảnh sạch của tệp gốc. Không ghi được thì ghi nhật kí rồi thôi.
+   * @param storagePath  chỗ lưu tệp gốc
+   * @param fileName     tên tệp trong thư mục, vd '1.png'
+   * @param content      nội dung
+   */
+  private async writeKept(storagePath: string, fileName: string, content: Buffer): Promise<void> {
     const folder = this.folderOf(storagePath);
     if (!folder) return;
     try {
-      // Ghi ra tên khác rồi đổi tên: người đọc không gặp ảnh ghi dở
+      // Ghi ra tên khác rồi đổi tên: người đọc không gặp tệp ghi dở
       await mkdir(folder, { recursive: true });
       const partialPath = join(folder, `${randomUUID()}.partial`);
-      await writeFile(partialPath, cleanPage);
-      await rename(partialPath, join(folder, `${page}.png`));
+      await writeFile(partialPath, content);
+      await rename(partialPath, join(folder, fileName));
     } catch (error) {
-      this.logger.warn(`Không giữ được ảnh sạch: ${String(error)}`);
+      this.logger.warn(`Không giữ được ${fileName} của ảnh sạch: ${String(error)}`);
     }
   }
 

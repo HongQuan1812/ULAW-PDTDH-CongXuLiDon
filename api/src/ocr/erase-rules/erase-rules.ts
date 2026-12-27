@@ -181,11 +181,18 @@ export function eraseRulesWithMasks(gray: Plane): ErasedWithMasks {
   return { erased: transpose(turnedErased), letters, grid: transpose(turnedMask) };
 }
 
+/** Ảnh đã xóa kẻ, kèm mặt nạ đường kẻ đã xóa (1 là kẻ): tách ô (ai-vietocr) dùng kẻ làm ranh giới vùng. */
+export interface ErasedWithGrid {
+  erased: Plane;
+  grid: Plane;
+}
+
 /**
- * Xóa đường kẻ bảng.
+ * Xóa đường kẻ bảng, trả kèm mặt nạ đường kẻ (bỏ mặt nạ vùng chữ cho nhẹ khi gửi giữa hai luồng).
  * @param gray  ảnh xám đã làm phẳng nền, chữ đã về cỡ chuẩn
- * @returns     ảnh mới cùng cỡ; ảnh không có bảng thì giống hệt
+ * @returns     ảnh đã xóa kẻ, mặt nạ đường kẻ
  */
-export function eraseRules(gray: Plane): Plane {
-  return eraseRulesWithMasks(gray).erased;
+export function eraseRulesWithGrid(gray: Plane): ErasedWithGrid {
+  const { erased, grid } = eraseRulesWithMasks(gray);
+  return { erased, grid };
 }

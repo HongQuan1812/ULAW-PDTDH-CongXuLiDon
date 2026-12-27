@@ -128,17 +128,27 @@ export async function normalizeImage(image: Buffer): Promise<Buffer> {
     .toBuffer();
 }
 
+/** Ảnh sạch của một trang, kèm mặt nạ đường kẻ đã xóa. */
+export interface PreparedPage {
+  /** Ảnh sạch: PNG xám */
+  clean: Buffer;
+  /** Đường kẻ bảng đã xóa: PNG xám cùng cỡ, trắng là kẻ (tách ô ở ai-vietocr dùng kẻ làm ranh giới vùng) */
+  grid: Buffer;
+}
+
 /**
  * Bước 5–7: làm sáng đều nền, xóa đường kẻ bảng, khử nhiễu (median rồi Gaussian nhẹ).
  * @param normalized  ảnh cả trang đã qua normalizeImage
- * @returns           ảnh sạch: PNG xám, cùng cỡ
+ * @returns           ảnh sạch cùng cỡ, mặt nạ đường kẻ
  * @throws            Error ảnh hỏng
  */
-export async function prepareImage(normalized: Buffer): Promise<Buffer> {
+export async function prepareImage(normalized: Buffer): Promise<PreparedPage> {
   const { pixels, raw } = await grayPixels(sharp(normalized));
   await flattenBackground({ pixels, raw });
-  const erased = await eraseRulesInWorker({ pixels, width: raw.width, height: raw.height });
-  return sharp(erased.pixels, { raw }).median(MEDIAN_SIZE).blur(NOISE_BLUR).png({ compressionLevel: 1 }).toBuffer();
+  const { erased, grid } = await eraseRulesInWorker({ pixels, width: raw.width, height: raw.height });
+  const clean = await sharp(erased.pixels, { raw }).median(MEDIAN_SIZE).blur(NOISE_BLUR).png({ compressionLevel: 1 }).toBuffer();
+  const gridImage = await sharp(grid.pixels.map((isRule) => isRule * 255), { raw }).png().toBuffer();
+  return { clean, grid: gridImage };
 }
 
 /** Vùng cắt tính bằng px. */

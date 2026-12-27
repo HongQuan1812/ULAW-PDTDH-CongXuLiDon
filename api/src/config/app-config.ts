@@ -64,6 +64,8 @@ const AppEnvSchema = z.object({
   SCHOOL_DB_PORT: z.coerce.number().int().min(1).max(65535).default(1433),
   SCHOOL_DB_USER: z.string().trim().default(''),
   SCHOOL_DB_PASSWORD: z.string().default(''),
+  // Dịch vụ ai-vietocr (ai-service): tách ô lúc tải lên, đọc chữ trong khung · bỏ trống: đọc khung bằng Tesseract
+  VIETOCR_URL: z.union([z.literal(''), z.url()]).default(''),
 });
 
 /** OAuth client của Google. */
@@ -125,6 +127,8 @@ export class AppConfig {
   readonly google: GoogleOAuthConfig | null;
   /** Database trường; null khi chưa điền SCHOOL_DB_HOST. */
   readonly schoolDatabase: SchoolDatabaseConfig | null;
+  /** Địa chỉ dịch vụ ai-vietocr, vd 'http://host.docker.internal:8101'; null khi chưa điền VIETOCR_URL (đọc khung bằng Tesseract). */
+  readonly vietocrUrl: string | null;
 
   /**
    * Đọc và kiểm tra biến môi trường.
@@ -145,6 +149,7 @@ export class AppConfig {
     this.backupDir = parsed.data.BACKUP_DIR;
     this.webBaseUrl = this.isDev ? parsed.data.WEB_BASE_URL_DEV : parsed.data.WEB_BASE_URL_PRODUCTION;
     this.devEmailRedirectTo = parsed.data.DEV_EMAIL_REDIRECT_TO || null;
+    this.vietocrUrl = parsed.data.VIETOCR_URL || null;
     this.google =
       parsed.data.GOOGLE_CLIENT_ID && parsed.data.GOOGLE_CLIENT_SECRET
         ? {
