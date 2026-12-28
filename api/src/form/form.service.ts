@@ -4,7 +4,6 @@ import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import {
   ANSWER_MESSAGES,
-  FINISHED,
   FORM_MESSAGES,
   can,
   canDeleteForm,
@@ -14,6 +13,7 @@ import {
   formatFormCode,
   isEditable,
   isFinished,
+  isUnreceived,
   validateAnswers,
   validateSentFiles,
   type FileRef,
@@ -371,20 +371,22 @@ export class FormService {
   }
 
   /**
-   * Xóa lá đơn đã có kết quả, kèm ghi chú nội bộ, lịch sử và các tệp (cả nội dung trên ổ đĩa).
-   * @param actor  cán bộ đang đăng nhập
+   * Xóa lá đơn chưa được tiếp nhận (người nộp, Admin) hoặc đã có kết quả (cán bộ), kèm ghi chú nội bộ, lịch sử và các tệp (cả nội dung trên ổ đĩa).
+   * @param actor  người đang đăng nhập
    * @param code   mã đơn
-   * @throws       404 không xem được đơn · 409 đơn chưa Duyệt / Từ chối · 403 không có quyền, hoặc đơn người khác phụ trách
+   * @throws       404 không xem được đơn · 409 đơn đã tiếp nhận mà chưa có kết quả · 403 không có quyền xóa (canDeleteForm)
    */
   async remove(actor: User, code: string): Promise<void> {
     const form = await this.loadViewable(code, actor);
-    if (!isFinished(form.status)) throw new ApiException(409, FORM_MESSAGES.notDeletable);
-    if (!canDeleteForm(actor, { status: form.status, handler: form.handler })) throw new ApiException(403, FORM_MESSAGES.deleteForbidden);
+    if (!isUnreceived(form.status) && !isFinished(form.status)) throw new ApiException(409, FORM_MESSAGES.notDeletable);
+    if (!canDeleteForm(actor, { status: form.status, handler: form.handler, applicant: form.owner })) throw new ApiException(403, FORM_MESSAGES.deleteForbidden);
 
-    // Chỉ xóa khi đơn vẫn như lúc kiểm tra (đã có kết quả, cùng người xử lí)
-    const storagePaths = await this.prisma.$transaction((transaction) =>
-      deleteFormRows(transaction, { code, status: { in: [...FINISHED] }, handlerId: form.handlerId }),
-    );
+    // Chỉ xóa khi đơn vẫn như lúc kiểm tra. Ghi lại đúng trạng thái cũ để khóa dòng đơn: cán bộ bấm Tiếp nhận cùng lúc thì phải chờ, không xóa nửa chừng
+    const storagePaths = await this.prisma.$transaction(async (transaction) => {
+      const { count } = await transaction.form.updateMany({ where: { code, status: form.status, handlerId: form.handlerId }, data: { status: form.status } });
+      if (!count) throw new ApiException(409, FORM_MESSAGES.notDeletable);
+      return deleteFormRows(transaction, { code });
+    });
     await this.storage.removeQuietly(storagePaths);
   }
 }

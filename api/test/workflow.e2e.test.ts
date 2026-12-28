@@ -55,6 +55,38 @@ describe('workflow (tiếp nhận, quyết định, chuyển giao)', () => {
   const post = (cookie: string, path: string, body?: object) => request(server()).post(`/api/forms/${path}`).set('Cookie', cookie).send(body ?? {});
   const messageOf = (response: { body: unknown }) => ApiErrorBodySchema.parse(response.body).message;
 
+  it('người nộp xóa được đơn của mình khi chưa tiếp nhận, kèm tệp; tiếp nhận rồi thì không; đơn chưa tiếp nhận của người khác thì Admin xóa được, cán bộ khác thì không', async () => {
+    const [applicant, staff] = [await loginAs('nguoiNopDon'), await loginAs('nguoiXuLiDon')];
+    const remove = (cookie: string, code: string) => request(server()).delete(`/api/forms/${code}`).set('Cookie', cookie);
+
+    const code = await submitNewForm(applicant);
+    expect(messageOf(await remove(staff, code).expect(403))).toBe(FORM_MESSAGES.deleteForbidden);
+    await remove(applicant, code).expect(204);
+    await request(server()).get(`/api/forms/${code}`).set('Cookie', applicant).expect(404);
+    expect(await prisma.fileObject.count({ where: { formCode: code } })).toBe(0);
+    await remove(applicant, code).expect(404);
+
+    const removedByAdmin = await submitNewForm(applicant);
+    await remove(await loginAs('admin'), removedByAdmin).expect(204);
+
+    const received = await submitNewForm(applicant);
+    await post(staff, `${received}/receive`).expect(200);
+    expect(messageOf(await remove(applicant, received).expect(409))).toBe(FORM_MESSAGES.notDeletable);
+  });
+
+  it('xóa và tiếp nhận cùng lúc: chỉ một bên được, đơn đã tiếp nhận thì còn nguyên tệp', async () => {
+    const [applicant, staff] = [await loginAs('nguoiNopDon'), await loginAs('nguoiXuLiDon')];
+    const code = await submitNewForm(applicant);
+    const [removed, received] = await Promise.all([
+      request(server()).delete(`/api/forms/${code}`).set('Cookie', applicant),
+      post(staff, `${code}/receive`),
+    ]);
+    const files = await prisma.fileObject.count({ where: { formCode: code } });
+    if (removed.status === 204) expect([404, 409]).toContain(received.status);
+    else expect([removed.status, received.status]).toEqual([409, 200]);
+    expect(files).toBe(removed.status === 204 ? 0 : 1);
+  });
+
   beforeAll(async () => {
     uploadDir = await mkdtemp(join(tmpdir(), 'ulaw-workflow-'));
     process.env['UPLOAD_DIR'] = uploadDir;
