@@ -440,7 +440,7 @@ Lúc vừa chọn ảnh, PDF ở câu có thông tin cần xác minh (`shared/sr
 
 - Ảnh đo một trang. PDF đo từng trang: trang chữ đạt sẵn, trang scan đổi thành ảnh (300 DPI) rồi đo như ảnh; gặp trang không đạt thì dừng, báo số trang.
 - Mọi trang phải đạt cả ba mới nhận tệp, không thì xóa tệp tạm, yêu cầu tải lại:
-  - **độ tự tin** của Tesseract từ 75%;
+  - **độ tự tin** của Tesseract từ 80%;
   - **từ đúng cấu tạo** (phần từ là âm tiết tiếng Việt hoặc trông như từ tiếng Anh; không xét nghĩa) từ 80%;
   - **độ phủ chữ** (phần nét chữ trên ảnh đã đọc ra) từ 85%.
 - Không số đo nào biết được chữ số đọc sai (ngày, điểm, MSSV). Máy hay sót dấu chấm của điểm (`8.4` → `84`).

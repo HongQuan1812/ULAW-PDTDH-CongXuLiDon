@@ -21,7 +21,7 @@ Câu Tải tệp                         Chọn ảnh / PDF ─▶ đo chất l�
 - **Thông tin cần xác minh** (key) thuộc câu Tải tệp: tên + **kiểu** Chữ / Số / Ngày. Câu có key vẫn nhận mọi đuôi người soạn chọn. Trích được trên **ảnh (JPG, PNG), PDF, Word .docx**; Word .doc cũ (trình xem không mở được) tải lên được, không trích được.
 - **Câu không có key thì như cũ** (như `main`): không đo chất lượng, không trích, tải tệp tự do.
 - **Mỗi key đúng một đoạn trích**, ở tệp nào của câu đó cũng được. Thiếu key thì không gửi được đơn.
-- **Đo chất lượng** lúc chọn tệp (chỉ câu có key), phải đạt cả ba: độ tự tin ≥ **75**, từ đúng cấu tạo ≥ **80**, độ phủ chữ ≥ **85**. Không đạt thì không nhận, yêu cầu tải lại.
+- **Đo chất lượng** lúc chọn tệp (chỉ câu có key), phải đạt cả ba: độ tự tin ≥ **80**, từ đúng cấu tạo ≥ **80**, độ phủ chữ ≥ **85**. Không đạt thì không nhận, yêu cầu tải lại.
   - Ảnh: bộ xử lí ảnh 7 bước, dùng chung cho đo chất lượng và đọc khung: xoay theo hướng chụp · xám · đo cỡ chữ · đổi cỡ ảnh cho chữ về cỡ chuẩn · làm sáng nền · xóa đường kẻ (≥ 3 lần cỡ chữ) · khử nhiễu (median, Gaussian). Bỏ phóng to ×2, ×3, bỏ đoán hướng trang (OSD); đọc lại kiểu rời rạc, rồi ảnh chưa làm sáng nền. Bỏ phần tách trường dữ liệu (`paper-data.ts`) và khối chữ đọc được dưới ô tệp.
   - PDF: máy chủ **phân loại từng trang** (poppler `pdftotext`): trang có lớp chữ là **trang chữ**, đạt sẵn; trang không có chữ là **trang scan**, đổi thành ảnh (`pdftoppm`) rồi đo như ảnh. Trang scan nào không đạt thì không nhận, báo số trang.
 - **Cách trích theo chỗ có chữ hay không** (không theo đuôi tệp):
