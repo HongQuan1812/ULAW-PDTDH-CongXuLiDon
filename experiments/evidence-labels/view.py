@@ -3,7 +3,9 @@ In tóm tắt từng trang ra out/summary.txt."""
 import collections, glob, json, os, zlib
 from PIL import Image, ImageDraw, ImageFont
 here = os.path.dirname(os.path.abspath(__file__)); os.chdir(here + '/out'); os.makedirs('view', exist_ok=True)
-font = ImageFont.truetype('arial.ttf', 22); lines = []
+try: font = ImageFont.truetype('arial.ttf', 22)
+except OSError: font = ImageFont.truetype('DejaVuSans.ttf', 22)  # Linux, WSL không có Arial
+lines = []
 for path in sorted(glob.glob('labels/*.json')):
     name = os.path.basename(path)[:-5]; page = json.load(open(path, encoding='utf-8'))
     image = Image.open(f'pages/{name}.clean.png').convert('RGB')
