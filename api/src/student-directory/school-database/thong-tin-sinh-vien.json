@@ -54,7 +54,7 @@
   },
   "LOP_SV_TABLE": {
     "NAME": "psc_ClassStudents",
-    "MO_TA": "Danh mục lớp sinh hoạt (vd: 178-HC50(A))",
+    "MO_TA": "Danh mục lớp sinh hoạt (vd: 178-HC50(A)). Lớp của Phân hiệu có đuôi PH (28/12/2026: 206-L51PH, 26K2A-VB2TX-PH); tìm bằng LIKE '%PH' vì tìm '%PH%' dính cả THS_PHAP, 06BPHCMK2",
     "COLUMNS": {
       "MA_LOP_SV": "ClassStudentID",
       "TEN_LOP_SV": "ClassStudentName",
