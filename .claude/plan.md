@@ -15,7 +15,7 @@ Câu hỏi bất kì                   Trả lời câu hỏi                   
     ☑ Cần khớp với câu trả lời
 ```
 
-**Mục đích**: duyệt nhanh khi có hàng ngàn hồ sơ. Đơn khớp hết thì cán bộ bỏ qua, chỉ coi đơn Lệch, Cần xem lại, Không đọc được, thiếu minh chứng. Vì vậy so khớp phải chặt: **không chắc thì không được báo Khớp**.
+**Mục đích**: duyệt nhanh khi có hàng ngàn hồ sơ. Chỗ Khớp thì cán bộ bỏ qua, chỉ coi chỗ Lệch, Cần xem lại, Không đọc được, thiếu minh chứng. Vì vậy so khớp phải chặt: **không chắc thì không được báo Khớp**.
 Khớp chỉ nói câu trả lời giống giấy đã nộp, không nói giấy là thật.
 
 ### Luật
@@ -66,7 +66,6 @@ Khớp chỉ nói câu trả lời giống giấy đã nộp, không nói giấy
   Mọi kết quả không chặn gửi đơn.
 - **Định danh trên giấy**: người soạn bật cho từng câu có key: **Họ tên**, **MSSV**, hoặc cả hai. Người nộp trích thêm trên **mỗi tệp**; máy so với hồ sơ của đơn, người nộp không gõ. Ghép nhãn rồi so giá trị như mọi câu; mỗi định danh có list nhãn riêng, app điền sẵn (Họ tên: `Họ tên`, `Họ và tên` · MSSV: `MSSV`, `Mã số sinh viên`, `Mã sinh viên`), người soạn thêm, xóa được. Họ tên phải đúng cả cụm. Đơn không dùng thông tin sinh viên thì không có MSSV để so: Cần xem lại.
   MSSV trên giấy của trường khác không phải MSSV của trường mình: loại đơn đó chỉ bật Họ tên.
-- **Kết quả cả đơn**: **Khớp hết** khi mọi key, mọi định danh đều Khớp; còn lại là **Cần coi**. Đơn chỉ có minh chứng không key: Cần coi. Đơn không có câu nào bật minh chứng: để trống. Hiện thành cột ở Quản lí đơn, Đơn phụ trách, lọc được. App không tự duyệt đơn.
 - **Tệp**: mỗi câu có chỗ tải riêng, tải được nhiều tệp, tệp của câu nào chỉ dùng cho câu đó. Đuôi tệp, dung lượng tối đa do người soạn đặt như câu Tải tệp.
 - **Câu Tải tệp giữ nguyên**, kể cả key tự khai: dành cho giấy tờ nộp kèm, thông tin mà đơn không hỏi. Dùng chung cách so khớp từng ô ở trên.
 
@@ -74,9 +73,13 @@ Khớp chỉ nói câu trả lời giống giấy đã nộp, không nói giấy
 
 Để biết giá trị trong khung là gì (điểm hay số tiết), mỗi box chữ trong khung người nộp kéo được gắn **nhãn minh chứng** lấy từ chính tờ giấy. Phần này chỉ xét tờ giấy; ghép với nhãn câu hỏi ở mục So khớp. App chưa có, đã thử trên 42 ảnh thật: `experiments/evidence-labels/README.md`.
 
-**Chuẩn bị, một lần cho mỗi trang**
+**Lúc tải tệp lên, chạy một lượt từ đầu tới cuối cho mỗi trang**: làm sạch → tách ô → VietOCR đọc cả trang → phân vùng, header, nhãn minh chứng → tính metric từ chính kết quả đó.
 
-1. **Đọc chữ cả trang** một lượt rồi lưu lại (box + chữ). Kéo khung thì chỉ tra ra, không đọc lại từng khung. Mất khoảng 20 giây mỗi trang nên chạy ngầm sau khi tải tệp; người nộp kéo khung trước khi xong thì đọc riêng khung đó như hiện nay.
+- **Bỏ hẳn Tesseract**: ba metric (độ tự tin, từ đúng cấu tạo, độ phủ chữ) tính từ kết quả VietOCR. Ngưỡng 80 / 80 / 85 là của Tesseract nên phải đo lại trên bộ ảnh mẫu.
+- **Xóa ảnh sạch ngay khi chạy xong**, chỉ giữ kết quả (khung ô, chữ, nhãn minh chứng, metric) theo tệp. Kết quả là tạm như tệp tạm: gửi đơn thì thành chính thức, không gửi thì xóa theo quy tắc hiện nay của tệp tạm.
+- **Kéo khung** (lúc nộp, lúc sửa đơn) chỉ tra kết quả đã lưu, không đọc lại. Chạy xong mới cho trích.
+
+1. **Đọc chữ cả trang** một lượt (box + chữ).
 2. **Phân vùng** từ grid mask (hiện mask chỉ đánh dấu đường kẻ, chưa biết đâu là bảng): gom các đường kẻ chạm nhau thành cụm; cụm từ 2 hàng × 2 cột trở lên thì hình chữ nhật bao quanh là một **vùng bảng**, một trang có thể có nhiều. Còn lại là **vùng ngoài bảng** (kể cả khung viền, ô dán ảnh, bảng không kẻ đường).
    Giữ lưới bản 9, không tự nối đường kẻ bị sót.
 3. **Tìm header** của từng vùng bảng:
@@ -128,7 +131,6 @@ Bấm Trích thì trình xem ghi sẵn cần chỉ chỗ nào:
 - Câu hỏi thêm `evidence` (bắt buộc, có key, định danh cần trích kèm list nhãn, đuôi tệp, dung lượng); cột của bảng thêm cờ có key; câu, cột có key thêm list nhãn câu hỏi; bảng thêm các nhóm cột đi đôi. Loại đơn cũ không có thì coi như không bật.
 - Lá đơn thêm `evidence`: id câu hỏi → các tệp kèm đoạn trích, **tách khỏi `answers`**. Câu trả lời giữ nguyên hình dạng, nên xuất Word / Excel, thống kê, giới hạn lựa chọn không phải sửa. Cần một migration thêm cột, đơn cũ mặc định trống.
 - Mỗi mục trích (một ô, hoặc một nhóm ô cùng dòng) lưu một đoạn trích kèm các key của nó.
-- Kết quả cả đơn tính lúc lưu đơn, giữ ở một cột để lọc, sắp xếp ở máy chủ.
 - Mọi chỗ gom tệp của đơn (lưu, xóa, quyền xem) phải tính cả tệp minh chứng.
 
 ### Các bước
@@ -137,23 +139,22 @@ Mỗi bước xong thì báo cậu xem, cậu cho phép mới commit, rồi mớ
 
 | # | Bước | Gồm | |
 |---|---|---|---|
-| 1 | Luật dùng chung | `shared`: schema `evidence` ở câu hỏi, cột, lá đơn · hàm sinh key (kèm nhãn, kiểu, giá trị) · bỏ / đánh số lại đoạn trích khi xóa dòng, bỏ tick · nhóm cột · so khớp ba bước (ghép nhãn, so giá trị, cùng hàng) · định danh · kết quả cả đơn · kiểm đủ minh chứng, đủ key lúc gửi · dữ liệu mẫu: đơn Xét miễn học phần chuyển key từ câu Tải tệp sang bảng môn · test | |
-| 2 | Nhãn minh chứng | `api/src/ocr`: đọc chữ cả trang chạy ngầm sau khi tải tệp, giữ cạnh ảnh sạch · vùng bảng, header, nhãn của từng box: chuyển từ `experiments/evidence-labels/labels.ts` · lấy box kèm nhãn trong khung, khung kéo sớm thì đọc riêng · test | |
-| 3 | Máy chủ | migration cột `evidence`, kết quả cả đơn · nộp, sửa đơn nhận, kiểm, đọc lại chữ máy cho minh chứng · lưu, xóa, tải tệp tính cả minh chứng · test | |
+| 1 | Luật dùng chung | `shared`: schema `evidence` ở câu hỏi, cột, lá đơn · hàm sinh key (kèm nhãn, kiểu, giá trị) · bỏ / đánh số lại đoạn trích khi xóa dòng, bỏ tick · nhóm cột · so khớp ba bước (ghép nhãn, so giá trị, cùng hàng) · định danh · kiểm đủ minh chứng, đủ key lúc gửi · dữ liệu mẫu: đơn Xét miễn học phần chuyển key từ câu Tải tệp sang bảng môn · test | |
+| 2 | Đọc cả trang, nhãn minh chứng | `api/src/ocr`: đo lại ngưỡng theo VietOCR · luồng tải tệp chạy một lượt, lưu kết quả theo tệp, xóa ảnh sạch ngay · xóa Tesseract (code, Dockerfile, tài liệu) · vùng bảng, header, nhãn của từng box: chuyển từ `experiments/evidence-labels/labels.ts` · kéo khung: tra box kèm nhãn trong kết quả đã lưu · test | |
+| 3 | Máy chủ | migration cột `evidence` · nộp, sửa đơn nhận, kiểm, đọc lại chữ máy cho minh chứng · lưu, xóa, tải tệp tính cả minh chứng · test | |
 | 4 | Trình soạn loại đơn | bộ tùy chọn minh chứng dùng chung cho mọi loại câu · list nhãn câu hỏi · bảng: tick cột có key, gom nhóm cột đi đôi · chọn định danh (Họ tên, MSSV) · xem thử đơn | |
 | 5 | Nộp đơn, sửa đơn | khối Minh chứng dưới câu trả lời, tách từ phần tệp + danh sách trích của câu Tải tệp để dùng chung · trình xem: ghi rõ mục đang trích gồm những gì · lỗi thiếu minh chứng · nháp, Hoàn tác, tệp hết hạn · 390 / 360 / desktop | |
 | 6 | Xem, xử lí đơn | nhãn Khớp / Lệch / Cần xem lại / Không đọc được / Không có minh chứng cạnh câu trả lời, trong ô của bảng; bấm thì mở đúng chỗ trích · 390 / 360 / desktop | |
-| 7 | Bảng đơn | cột Khớp hết / Cần coi ở Quản lí đơn, Đơn phụ trách, lọc, sắp xếp như cột khác | |
-| 8 | Đo thử | chạy trên hồ sơ đã duyệt tay (cần cậu đưa bộ hồ sơ): bao nhiêu đơn Khớp nhầm, bao nhiêu đơn còn phải coi · có số này mới bỏ qua đơn Khớp hết khi duyệt thật | |
-| 9 | Tài liệu | `docs/business-rules.md` theo luật mới, sửa câu nói đọc khung có lọc kí tự rác (VietOCR không lọc) · chú thích ở `api/src/ocr/frame/cells-in-frame.ts` đang trỏ tới mục đã xóa của tệp này | |
+| 7 | Đo thử | chạy trên hồ sơ đã duyệt tay (cần cậu đưa bộ hồ sơ): bao nhiêu chỗ Khớp nhầm, bao nhiêu chỗ còn phải coi · có số này mới bỏ qua chỗ Khớp khi duyệt thật | |
+| 8 | Tài liệu | `docs/business-rules.md` theo luật mới, sửa câu nói đọc khung có lọc kí tự rác (VietOCR không lọc) · chú thích ở `api/src/ocr/frame/cells-in-frame.ts` đang trỏ tới mục đã xóa của tệp này | |
 
 ### Để sau
 
 - Nhãn minh chứng cho PDF chữ, Word: người nộp bôi đen, không kéo khung, nên chưa có nhãn. Chưa làm thì các đoạn trích này ra Cần xem lại.
-- Lỗi `ai-vietocr` (repo ai-service): đọc theo lô làm sai độ tự tin của ô ngắn, `6.3` bị lật 180° đọc lại thành `E9`. Nên sửa trước bước Đo thử.
-- Xuất Excel để lọc (chưa bàn). Xuất Word: không làm.
+- Lỗi `ai-vietocr` (repo ai-service): đọc theo lô làm sai độ tự tin của ô ngắn, `6.3` bị lật 180° đọc lại thành `E9`. Nên sửa trước bước Đo thử; sửa xong thì đo lại ngưỡng độ tự tin.
+- Xuất Excel để lọc (chưa bàn): có kết quả của từng câu hỏi. Không tính kết quả chung cho cả đơn. Xuất Word: không làm.
 - Tệp minh chứng dùng chung cho cả đơn (tải một lần, nhiều câu trích).
-- Bản thật ở `psc05`: chạy thêm `ai-vietocr` (khoảng 900 MB RAM), thêm `VIETOCR_URL` vào `.env.prod`; chưa có thì kéo khung không đọc được chữ.
+- Bản thật ở `psc05`: chạy thêm `ai-vietocr` (khoảng 900 MB RAM), thêm `VIETOCR_URL` vào `.env.prod`; bỏ Tesseract rồi thì chưa có nó là không nhận được tệp cần trích.
 
 ## Giai đoạn 3: Container hóa, triển khai (đang làm)
 
