@@ -430,6 +430,9 @@ Người soạn loại đơn nói trước **cần xác minh thông tin nào**; 
 - **Kết quả** chỉ để người xử lí đơn xem, không chặn gửi đơn: **Khớp** · **Lệch** · **Không đọc được** (máy không đọc ra chữ nào; chỉ hiện chữ người nộp ghi).
 - **Lúc xem đơn**: dưới ô tệp, mỗi thông tin có nhãn, chữ người nộp ghi, chữ máy đọc và nút Xem. Bấm Xem thì trình xem mở đúng tệp, cuộn tới chỗ đã trích và tô đậm; chọn thông tin khác ở bảng trong trình xem thì nhảy sang chỗ đó, kể cả ở tệp khác.
   Người nộp lúc còn sửa được đơn thì thấy danh sách để trích thay cho kết quả này.
+- **Nút Đoạn trích** ở thanh trên của trình xem ẩn / hiện cả bảng lẫn khung tô trên tệp; đang ẩn thì không trích được, phần đang trích dở vẫn còn khi hiện lại (đóng trình xem thì mất).
+  - Đang trích (nộp, sửa đơn): mở tệp là luôn hiện, số trên nút là đã trích / tổng (vd `0/3`).
+  - Chỉ xem đơn: theo lựa chọn lần trước trên máy đó (lần đầu: hiện); bấm Xem ở một thông tin thì luôn hiện. Số trên nút là tổng số thông tin.
 
 ### Đo chất lượng tệp
 

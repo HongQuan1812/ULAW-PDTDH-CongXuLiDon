@@ -6,7 +6,8 @@
    còn lại là tệp đã lưu, tải nội dung từ máy chủ. Loại tệp chưa xem trước được (vd .doc cũ) thì chỉ có Tải về. Esc hoặc × để đóng.
    Đoạn trích minh chứng (citing, câu tải tệp có thông tin cần xác minh): bảng Thông tin cần xác minh bên trái tệp (≤ 720px: dưới tệp),
    chọn một thông tin thì kéo khung (ảnh, trang scan) / bôi đen (trang chữ PDF, Word) trên tệp; đang chọn thì vuốt ngang không chuyển tệp.
-   Lúc xem đơn, bảng đó chỉ xem: nhãn Khớp / Lệch / Không đọc được, hai bản chữ; bấm một thông tin thì tới chỗ đã trích. */
+   Lúc xem đơn, bảng đó chỉ xem: nhãn Khớp / Lệch / Không đọc được, hai bản chữ; bấm một thông tin thì tới chỗ đã trích.
+   Nút Đoạn trích ở thanh trên (như Quản lý công việc) ẩn / hiện cả bảng lẫn khung tô. */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { fileExtLabel, formatFileSize, previewKindOf, type FileRef } from '@ulaw/shared';
@@ -145,7 +146,9 @@ function OpenFilePreview({ file, tabs, onClose, citeEditor }: Omit<FilePreviewPr
   // Đoạn trích: tô trên tệp đang mở; có thông tin đang trích thì trình xem nhận kéo khung / bôi đen
   const citeHits = citeEditor.hitsFor(tabIndex);
   const pick = citeEditor.pickFor({ index: tabIndex, name: file.name });
-  useScrollToCite(bodyRef, citeEditor.readOnly ? citeEditor.activeId : null, citeEditor.chooseTurn);
+  useScrollToCite(bodyRef, citeEditor.readOnly && citeEditor.panelOpen ? citeEditor.activeId : null, citeEditor.chooseTurn);
+  // Số trên nút Đoạn trích: đang trích thì đã trích / tổng, chỉ xem thì tổng số thông tin
+  const citeCountText = citeEditor.readOnly ? `${citeEditor.checks.length}` : `${citeEditor.citedCount}/${citeEditor.checks.length}`;
   const swipe = useSwipeFiles(goToFile, fileTabs.files.length > 1 && !pick);
 
   // Dải tab: tiếp vị trí cuộn cũ (cùng bộ tệp), rồi trượt cho tab đang mở vào giữa; mở lần đầu thì đặt thẳng, không trượt
@@ -215,6 +218,22 @@ function OpenFilePreview({ file, tabs, onClose, citeEditor }: Omit<FilePreviewPr
           {file.title ?? file.name}
         </span>
         <span className={styles.barGap} />
+        {citeEditor.enabled && (
+          <button
+            type="button"
+            className={styles.citeToggle}
+            aria-label={`Đoạn trích ${citeCountText}`}
+            aria-pressed={citeEditor.panelOpen}
+            title="Đoạn trích: ẩn / hiện bảng và khung tô trên tệp"
+            onClick={citeEditor.togglePanel}
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M4 6h16M4 12h10M4 18h7" />
+            </svg>
+            <span className={styles.citeToggleText}>Đoạn trích</span>
+            <b className={styles.citeToggleCount}>{citeCountText}</b>
+          </button>
+        )}
         <span className={styles.more}>
           <MoreMenu label="Thêm thao tác với tệp" note={metaText} items={menuItems} />
         </span>
@@ -223,7 +242,7 @@ function OpenFilePreview({ file, tabs, onClose, citeEditor }: Omit<FilePreviewPr
         </button>
       </div>
       <div className={styles.main}>
-        {citeEditor.enabled && <CitePanel editor={citeEditor} currentFile={file.name} />}
+        {citeEditor.enabled && citeEditor.panelOpen && <CitePanel editor={citeEditor} currentFile={file.name} />}
         <div className={styles.stage}>
           {fileTabs.files.length > 1 && (
             <div

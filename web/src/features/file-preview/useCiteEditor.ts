@@ -32,6 +32,33 @@ interface CiteDraft {
   reading: boolean;
 }
 
+/** Khóa localStorage: lúc xem đơn, phần Đoạn trích đang ẩn (nhớ trên máy này). */
+const PANEL_HIDDEN_KEY = 'citePanel.hidden';
+
+/**
+ * Đọc lựa chọn ẩn phần Đoạn trích đã nhớ; trình duyệt chặn localStorage thì coi như chưa ẩn.
+ * @returns  true: lần trước đã ẩn
+ */
+function readPanelHidden(): boolean {
+  try {
+    return localStorage.getItem(PANEL_HIDDEN_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Nhớ lựa chọn ẩn / hiện phần Đoạn trích; trình duyệt chặn localStorage thì bỏ qua.
+ * @param hidden  true: đã ẩn
+ */
+function savePanelHidden(hidden: boolean): void {
+  try {
+    localStorage.setItem(PANEL_HIDDEN_KEY, hidden ? '1' : '0');
+  } catch {
+    // không nhớ được thì chỉ có hiệu lực trong lần mở này
+  }
+}
+
 /** Tệp đang mở trong trình xem. */
 export interface OpenCiteFile {
   index: number;
@@ -90,6 +117,15 @@ export function useCiteEditor(editing: CiteEditing | undefined, onSelectFile: (i
   const [chooseTurn, setChooseTurn] = useState(0);
   // Lần đọc khung mới nhất: kết quả của lần cũ hơn thì bỏ
   const readTokenRef = useRef(0);
+  // Hiện bảng và khung tô: đang trích thì mở tệp luôn hiện (bắt buộc trích); chỉ xem thì theo lần trước, mở từ một thông tin thì luôn hiện
+  const [panelOpen, setPanelOpen] = useState(() => !readOnly || !!editing?.startCheckId || !readPanelHidden());
+  const citedCount = checks.filter((check) => findCite(files, check.id)).length;
+
+  /** Ẩn / hiện bảng và khung tô; phần đang trích dở giữ nguyên. Chỉ xem thì nhớ lựa chọn trên máy này. */
+  const togglePanel = () => {
+    setPanelOpen(!panelOpen);
+    if (readOnly) savePanelHidden(panelOpen);
+  };
 
   /**
    * Chọn thông tin để trích; đã trích thì mở lại đoạn đó (sang đúng tệp). Bấm lại thông tin đang chọn thì thu lại (chỉ xem: tới lại chỗ trích).
@@ -194,10 +230,11 @@ export function useCiteEditor(editing: CiteEditing | undefined, onSelectFile: (i
   /**
    * Khung tô trên tệp đang mở: đoạn đã lưu của các thông tin khác; đoạn đang trích (bôi đen) tô đậm. Chỉ xem: mọi đoạn đã lưu, đoạn đang chọn tô đậm.
    * @param fileIndex  tệp đang mở
-   * @returns          khung tô; không trích: undefined
+   * @returns          khung tô (đang ẩn phần Đoạn trích: không có khung nào); không trích: undefined
    */
   const hitsFor = (fileIndex: number): CiteHits | undefined => {
     if (!editing) return undefined;
+    if (!panelOpen) return { hits: [], currentId: null };
     const hits = checks.flatMap((check, index) => {
       const [fill, line] = hueOf(index);
       if (check.id === activeId && !readOnly) {
@@ -210,16 +247,16 @@ export function useCiteEditor(editing: CiteEditing | undefined, onSelectFile: (i
   };
 
   /**
-   * Chế độ chọn trên tệp đang mở: có thông tin đang trích và tệp trích được.
+   * Chế độ chọn trên tệp đang mở: đang hiện phần Đoạn trích, có thông tin đang trích và tệp trích được.
    * @param file  tệp đang mở
    * @returns     chỗ đang chọn, báo chỗ mới; không chọn được: undefined
    */
   const pickFor = (file: OpenCiteFile): PickProps | undefined => {
-    if (readOnly || !activeId || !canCiteFile(file.name)) return undefined;
+    if (readOnly || !panelOpen || !activeId || !canCiteFile(file.name)) return undefined;
     return { picked: draft && draft.fileIndex === file.index ? draft.place : null, onPick: (picked, pickError) => pick(picked, file, pickError) };
   };
 
-  return { enabled: !!editing, readOnly, chooseTurn, checks, files, activeId, draft, error, choose, setTypedText, save, revert, remove, hitsFor, pickFor };
+  return { enabled: !!editing, readOnly, panelOpen, togglePanel, citedCount, chooseTurn, checks, files, activeId, draft, error, choose, setTypedText, save, revert, remove, hitsFor, pickFor };
 }
 
 export type CiteEditor = ReturnType<typeof useCiteEditor>;

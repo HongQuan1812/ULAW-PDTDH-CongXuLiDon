@@ -48,8 +48,7 @@ function placeText(fileName: string, place: CitePlace): string {
  * @returns            bảng bên cạnh tệp
  */
 export function CitePanel({ editor, currentFile }: { editor: CiteEditor; currentFile: string }) {
-  const { checks, files, activeId, draft, error, readOnly } = editor;
-  const citedCount = checks.filter((check) => files.some((file) => file.cites?.some((cite) => cite.checkId === check.id))).length;
+  const { checks, files, activeId, draft, error, readOnly, citedCount } = editor;
 
   // Chỉ xem: thông tin đang chọn nằm khuất dưới bảng (nhiều thông tin, điện thoại) thì cuộn bảng tới nó
   const listRef = useRef<HTMLUListElement>(null);
