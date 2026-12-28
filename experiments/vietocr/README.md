@@ -432,6 +432,33 @@ Lí do (từ kết quả 2): `split_mask` gom các mảng của vết chữ, và
   - **Trang lộn ngược chưa bắt được hết**: `VLB2LU260131` lật đúng 145 ô, nhưng 106 ô chữ lộn ngược VietOCR vẫn đọc tự tin ≥ 0,5 (vd "uẹs Suộp 199 Suonn Iul" 0,59, mã môn "E07607" 0,79), nên không được lật. Ngưỡng 0,5 không đủ để biết chữ lộn ngược.
   - Trang ngang thường: lật chủ yếu ô rác; TOEIC: dải chấm đọc ra "0".
 
+**3j. Ngưỡng nhận tệp, cách tính độ tự tin mới** (28/12/2026, cùng 546 ảnh, ô tách như bản 9): **chốt ngưỡng 79 / 80 / 85; cách tính mới tăng nhẹ cả ba số đo**.
+
+Lỗi của cách đang chạy: `translate` của VietOCR đọc cả lô tới khi ô dài nhất xong, rồi lấy trung bình cả các kí tự thừa sau dấu hết chữ của ô ngắn. Ô ngắn bị kéo điểm xuống dưới 0,5 thì `/v1/read` lật 180° đọc lại (`63` thành `E9`). Cách mới chỉ tính tới dấu hết chữ. Hai cách chấm trên cùng một lần đọc; phần "đang chạy" ra giống hệt dịch vụ `ai-vietocr` ở cả 9.319 ô của 42 ảnh so thử.
+
+| | Đang chạy | Cách mới |
+|---|---|---|
+| Độ tự tin | 80,6 | **81,0** |
+| Từ đúng cấu tạo | 91,3 | **91,5** |
+| Độ phủ chữ | 95,1 | **95,2** |
+| Ảnh nhận ở 79 / 80 / 85 | 417 | **420** (thêm 4, mất 1) |
+| Ảnh nhận ở 80 / 80 / 85 | 398 | 406 |
+| Ô dưới 0,5 (phải lật đọc lại) | 24.855 | 24.218 |
+
+- Lệch quá 0,05: 3.192 / 130.234 ô (2,5%). Đổi chữ: 964 ô (0,7%), có ô đúng hơn (`WJIG` → `ĐIỂM`, `E9` → `63`), nhiều ô rác đổi thành rác khác.
+- Ảnh rớt theo cách mới (126, một ảnh có thể rớt nhiều số): độ tự tin 117, từ đúng 40, độ phủ 35.
+- Chọn 79: ảnh mẫu giấy ám xanh (muốn loại) được 78, ảnh mẫu rõ mà Tesseract từng chấm rớt được 87. Trong 30 ảnh bốc ngẫu nhiên, 79 nhận 20 ảnh, 80 nhận 18; hai ảnh thêm đều rõ. Vẫn loại oan khoảng 5 ảnh rõ, bốn ảnh trong đó được 77–78, cách tính mới không cứu được ảnh nào trong bốn ảnh này.
+
+Phần sửa (thay cho cách tính ở cuối `translate`; vòng lặp đọc giữ nguyên, nhớ `model.eval()`):
+
+```python
+# sentence, probs: mỗi hàng một ô, mỗi cột một kí tự; eos = 2; mã > 3 là chữ thật
+is_text = (sentence > 3) & (np.cumsum(sentence == eos, axis=1) == 0)
+confidence = (probs * is_text).sum(-1) / is_text.sum(-1)  # ô không có chữ: NaN, dịch vụ đổi thành 0
+```
+
+Thời gian: chưa có số. Đang đo thì dừng; vòng lặp đọc không đổi và ít ô phải lật đọc lại hơn, nên dự đoán không lâu hơn, cần đo lại trước khi sửa ai-service.
+
 ## Code
 
 Code thực nghiệm đã xóa khỏi thư mục này: app dùng bản 9, đã đưa vào dịch vụ `ai-vietocr` (`/v1/split`, `/v1/read`) và `api/src/ocr/`. Code còn trong git; cần chạy lại thì lấy về bằng:

@@ -254,3 +254,7 @@ Bản 6 lấy bản 4, ô cao hơn 110 px tách lại bằng `split_rows`: độ
 Bản 7 đo cỡ chữ trong từng mảnh để đặt ngưỡng cắt, vết quá to (> 2,2 L) cắt thêm một lượt riêng theo L to: độ tự tin 76,7, từ đúng 88,4, độ phủ 90,6, perplexity 65,9. Bản 8 như bản 7 nhưng chỉ khe dọc theo L mảnh (1,8 L): độ tự tin 76,5, từ đúng 88,5, độ phủ 90,5, perplexity 65,3, ít ô hơn bản 7. Vài dòng chữ to đọc được ("SCORE CERTIFICATE", "Tốt nghiệp theo quyết định số…"), nhưng lượt 2 thêm ô rác ở hình, khung, con dấu, nền gỗ (86% ô cao mới đọc ra ≤ 3 kí tự), nên vẫn kém bản 4. Mục Kết quả 3g, 3h.
 
 Bản 9 (chọn dùng) lấy bản 8, thêm bước nhận trang dọc rồi xoay trái 90°; ô tự tin dưới 0,5 lật 180° đọc lại, giữ bản tự tin cao hơn: độ tự tin 80,6, từ đúng 91,3, độ phủ 95,0, perplexity 63,8. Trang chụp dọc, trang lộn ngược đọc ra đúng chữ; số đo có phần lệch lên vì chọn bản cao hơn trong hai lần đọc (cả ô rác cũng nhích lên). Trang lộn ngược còn sót: VietOCR đọc chữ lộn ngược vẫn tự tin ≥ 0,5. Mục Kết quả 3i.
+
+## 28/12/2026 · Ngưỡng nhận tệp theo VietOCR, cách tính độ tự tin mới
+
+Chốt ngưỡng 79 / 80 / 85 cho VietOCR (nhận 417 / 546 ảnh). Độ tự tin chỉ tính tới dấu hết chữ: 81,0 / 91,5 / 95,2 (đang chạy: 80,6 / 91,3 / 95,1), nhận 420 ảnh. README thực nghiệm, mục Kết quả 3j.
