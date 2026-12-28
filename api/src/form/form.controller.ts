@@ -86,8 +86,8 @@ export class FormController {
   }
 
   /**
-   * Xóa đơn đã Duyệt / Từ chối, kèm ghi chú, lịch sử và tệp.
-   * @throws  404 không xem được đơn · 409 đơn chưa có kết quả · 403 không có quyền, hoặc đơn người khác phụ trách
+   * Xóa đơn chưa được tiếp nhận (của mình, hoặc Admin), hoặc đơn đã Duyệt / Từ chối mình phụ trách, kèm ghi chú, lịch sử và tệp.
+   * @throws  404 không xem được đơn · 409 đơn đã tiếp nhận mà chưa có kết quả · 403 không có quyền xóa
    */
   @Delete(FORM_ENDPOINTS.remove)
   @HttpCode(204)

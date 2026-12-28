@@ -47,7 +47,7 @@ export const FORM_ENDPOINTS = {
       người tiếp nhận, trạng thái, lí do không đổi */
   transfer: '/forms/:code/transfer',
   /** DELETE → 204: xóa lá đơn, kèm ghi chú nội bộ, lịch sử và các tệp (cả nội dung trên ổ đĩa). Được làm khi canDeleteForm
-      (quyền deleteForm, đơn Đã duyệt / Từ chối, mình là người xử lí hoặc có quyền deleteAnyForm) */
+      (đơn chưa được tiếp nhận: của mình, hoặc có quyền deleteAnyForm; hoặc quyền deleteForm, đơn Đã duyệt / Từ chối, mình là người xử lí hoặc có quyền deleteAnyForm) */
   remove: '/forms/:code',
 } as const;
 
@@ -281,10 +281,10 @@ export const FORM_MESSAGES = {
   invalidTransferTarget: 'Cán bộ nhận đơn không hợp lệ.',
   /** Chuyển giao xong (toast), vd "Đã chuyển giao đơn XMR-2026-001-01521 cho Trần Quốc Việt." */
   transferred: (code: string, staffName: string) => `Đã chuyển giao đơn ${code} cho ${staffName}.`,
-  /** DELETE /forms/:code khi không có quyền xóa đơn này: thiếu quyền deleteForm, hoặc đơn do người khác phụ trách (403) */
+  /** DELETE /forms/:code khi không có quyền xóa đơn này: đơn chưa tiếp nhận của người khác, thiếu quyền deleteForm, hoặc đơn do người khác phụ trách (403) */
   deleteForbidden: 'Bạn không có quyền xóa đơn này.',
-  /** DELETE /forms/:code khi đơn chưa có kết quả (409) */
-  notDeletable: 'Chỉ xóa được đơn đã duyệt hoặc đã từ chối.',
+  /** DELETE /forms/:code khi đơn đã được tiếp nhận mà chưa có kết quả, hoặc vừa đổi trạng thái (409) */
+  notDeletable: 'Đơn đã được tiếp nhận và chưa có kết quả, không xóa được.',
   /** Xóa đơn xong (toast), vd "Đã xóa đơn XMR-2026-001-01521." */
   deleted: (code: string) => `Đã xóa đơn ${code}.`,
   /** Bấm Lưu thay đổi mà câu trả lời vẫn như đã lưu (toast) */
