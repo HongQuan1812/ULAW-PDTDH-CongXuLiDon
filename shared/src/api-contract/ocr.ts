@@ -23,8 +23,8 @@ export const OCR_ENDPOINTS = {
 
 /* ---------- Schema ---------- */
 
-/** Ngưỡng thấp nhất (0–100) để nhận một trang, phải đạt cả ba. Hạ từ 80 / 85 / 85 cho bớt gắt. */
-export const OCR_MIN = { confidence: 75, realWords: 80, coverage: 80 } as const;
+/** Ngưỡng thấp nhất (0–100) để nhận một trang, phải đạt cả ba. */
+export const OCR_MIN = { confidence: 75, realWords: 80, coverage: 85 } as const;
 
 /** Một số đo: 0–100, làm tròn xuống. */
 const ScoreSchema = z.number().int().min(0).max(100);

@@ -442,7 +442,7 @@ Lúc vừa chọn ảnh, PDF ở câu có thông tin cần xác minh (`shared/sr
 - Mọi trang phải đạt cả ba mới nhận tệp, không thì xóa tệp tạm, yêu cầu tải lại:
   - **độ tự tin** của Tesseract từ 75%;
   - **từ đúng cấu tạo** (phần từ là âm tiết tiếng Việt hoặc trông như từ tiếng Anh; không xét nghĩa) từ 80%;
-  - **độ phủ chữ** (phần nét chữ trên ảnh đã đọc ra) từ 80%.
+  - **độ phủ chữ** (phần nét chữ trên ảnh đã đọc ra) từ 85%.
 - Không số đo nào biết được chữ số đọc sai (ngày, điểm, MSSV). Máy hay sót dấu chấm của điểm (`8.4` → `84`).
 - Chưa đạt thì đọc lại kiểu tìm chữ rời rạc (bảng có ô lẻ), rồi đọc ảnh chưa làm sáng nền (giấy trên bàn có vân). Lần nào đạt thì nhận luôn.
 
