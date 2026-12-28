@@ -23,29 +23,29 @@ export type CiteBox = z.infer<typeof CiteBoxSchema>;
 export const CiteTurnSchema = z.union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)]);
 export type CiteTurn = z.infer<typeof CiteTurnSchema>;
 
-/** Phần chung của mọi đoạn trích. */
+/** Chữ máy lấy được ở chỗ trích; máy chủ lấy lại từ tệp thật lúc gửi / sửa đơn, không tin chữ trình duyệt gửi. */
+const MachineTextSchema = z.string().max(2000);
+
+/** Phần chung của mọi đoạn trích trên câu tải tệp. */
 const citeBase = {
   /** Id thông tin cần xác minh (FileCheck) */
   checkId: z.string().min(1),
-  /** Chữ máy lấy được ở chỗ trích; máy chủ lấy lại từ tệp thật lúc gửi / sửa đơn, không tin chữ trình duyệt gửi */
-  machineText: z.string().max(2000),
+  machineText: MachineTextSchema,
   /** Chữ người nộp ghi (điền sẵn bằng chữ máy lấy được, sửa được) */
   typedText: z.string().max(2000),
 };
 
-/** Đoạn trích kéo khung, trên chỗ không có lớp chữ (ảnh, trang scan của PDF): máy đọc chữ trong khung bằng OCR. */
-export const BoxCiteSchema = z.object({
-  ...citeBase,
+/** Chỗ trích kiểu kéo khung. */
+const boxPlace = {
   kind: z.literal('box'),
   /** Trang của PDF, đếm từ 1; ảnh: 1 */
   page: z.number().int().min(1).max(10_000),
   box: CiteBoxSchema,
   turn: CiteTurnSchema,
-});
+};
 
-/** Đoạn trích bôi đen chữ, trên chỗ có lớp chữ (trang chữ của PDF, Word .docx): chữ máy lấy được chính là đoạn bôi đen. */
-export const TextCiteSchema = z.object({
-  ...citeBase,
+/** Chỗ trích kiểu bôi đen chữ. */
+const textPlace = {
   kind: z.literal('text'),
   /** Trang của PDF, đếm từ 1; Word không chia trang chắc chắn: 1 */
   page: z.number().int().min(1).max(10_000),
@@ -53,7 +53,13 @@ export const TextCiteSchema = z.object({
   quote: z.string().min(1).max(2000),
   /** Đoạn này là lần xuất hiện thứ mấy (từ 0) của quote trong trang (PDF) / cả tệp (Word), để tô đúng chỗ khi chữ lặp lại */
   occurrence: z.number().int().min(0),
-});
+};
+
+/** Đoạn trích kéo khung, trên chỗ không có lớp chữ (ảnh, trang scan của PDF): máy đọc chữ trong khung bằng OCR. */
+export const BoxCiteSchema = z.object({ ...citeBase, ...boxPlace });
+
+/** Đoạn trích bôi đen chữ, trên chỗ có lớp chữ (trang chữ của PDF, Word .docx): chữ máy lấy được chính là đoạn bôi đen. */
+export const TextCiteSchema = z.object({ ...citeBase, ...textPlace });
 
 /** Đoạn trích trên tệp cho một thông tin cần xác minh của câu tải tệp: kéo khung hoặc bôi đen chữ. */
 export const FileCiteSchema = z.discriminatedUnion('kind', [BoxCiteSchema, TextCiteSchema]);
@@ -61,18 +67,64 @@ export type FileCite = z.infer<typeof FileCiteSchema>;
 export type BoxCite = z.infer<typeof BoxCiteSchema>;
 export type TextCite = z.infer<typeof TextCiteSchema>;
 
-/** Một tệp đã tải lên, là câu trả lời của câu hỏi tải tệp. */
-export const FileRefSchema = z.object({
+/** Phần chung của mọi tệp đã tải lên. */
+const fileBase = {
   /** Định danh tệp ở máy chủ */
   id: z.string().min(1),
   /** Tên tệp lúc tải lên, vd 'bang-diem.pdf' */
   name: z.string().min(1),
   /** Dung lượng (byte) */
   sizeBytes: z.number().int().nonnegative(),
+};
+
+/** Một tệp đã tải lên, là câu trả lời của câu hỏi tải tệp. */
+export const FileRefSchema = z.object({
+  ...fileBase,
   /** Đoạn trích trên tệp này (câu có thông tin cần xác minh); không có: bỏ trống */
   cites: z.array(FileCiteSchema).optional(),
 });
 export type FileRef = z.infer<typeof FileRefSchema>;
+
+/* ---------- Minh chứng đi theo câu trả lời ---------- */
+
+/** Một box chữ máy đọc trong khung, kèm nhãn minh chứng (chữ in trên giấy cho biết giá trị này là gì). */
+export const MachineCellSchema = z.object({
+  /** Hàng chữ chứa box, đếm từ trên xuống trong khung */
+  row: z.number().int().nonnegative(),
+  /** Giá trị, vd '8.4' */
+  value: z.string(),
+  /** Nhãn minh chứng, vd ['ĐIỂM', 'LT']; máy không tìm được hoặc không chắc thì [] */
+  labels: z.array(z.string()),
+});
+export type MachineCell = z.infer<typeof MachineCellSchema>;
+
+/** Phần chung của đoạn trích minh chứng. Không có chữ người nộp ghi: câu trả lời chính là chữ đó. */
+const evidenceCiteBase = {
+  /** Các key của mục trích: một ô thì một key, nhóm cột đi đôi thì key của mọi cột trong nhóm (business-rules/forms--evidence-items.ts) */
+  keys: z.array(z.string().min(1)).min(1),
+  machineText: MachineTextSchema,
+  /** Các box trong khung; máy chủ ghi, không tin bản trình duyệt gửi. Bôi đen chữ thì chưa có: bỏ trống */
+  cells: z.array(MachineCellSchema).optional(),
+};
+
+/** Đoạn trích trên tệp minh chứng cho một mục trích: kéo khung hoặc bôi đen chữ. */
+export const EvidenceCiteSchema = z.discriminatedUnion('kind', [
+  z.object({ ...evidenceCiteBase, ...boxPlace }),
+  z.object({ ...evidenceCiteBase, ...textPlace }),
+]);
+export type EvidenceCite = z.infer<typeof EvidenceCiteSchema>;
+
+/** Một tệp minh chứng của một câu hỏi. */
+export const EvidenceFileSchema = z.object({
+  ...fileBase,
+  /** Đoạn trích trên tệp này; không có: bỏ trống */
+  cites: z.array(EvidenceCiteSchema).optional(),
+});
+export type EvidenceFile = z.infer<typeof EvidenceFileSchema>;
+
+/** Minh chứng của lá đơn: id câu hỏi → các tệp. Tách khỏi câu trả lời nên hình dạng câu trả lời không đổi. */
+export const FormEvidenceSchema = z.record(z.string(), z.array(EvidenceFileSchema));
+export type FormEvidence = z.infer<typeof FormEvidenceSchema>;
 
 /**
  * Câu trả lời của một câu hỏi, theo loại câu hỏi:

@@ -37,7 +37,7 @@ export function normalizeCiteText(text: string): string {
  * @param text  chữ máy đọc, vd "Sinh 06/O5/l993"
  * @returns     vd "Sinh 06/05/1993"
  */
-function fixDigitLookalikes(text: string): string {
+export function fixDigitLookalikes(text: string): string {
   return text.replace(/\S+/g, (chunk) => (/\d/.test(chunk) ? chunk.replace(/[ODQIl|iSsBZzo]/g, (letter) => DIGIT_LOOKALIKES[letter] ?? letter) : chunk));
 }
 

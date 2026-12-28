@@ -1,5 +1,6 @@
 /* Kiểm tra dữ liệu mẫu theo đúng luật của hệ thống (trình soạn loại đơn, trang nộp đơn, mã đơn).
    Test và code nạp seed (api/prisma/seed.ts) cùng gọi, nên dữ liệu mẫu sai luật thì không nạp được. */
+import { needsEvidence } from '../business-rules';
 import { FORM_TYPE_PREFIX_PATTERN, validateAnswers, validateFile, validateFormTypeDraft } from '../validators';
 import { seedFormTypes } from './form-types';
 import { seedForms } from './forms';
@@ -31,14 +32,15 @@ export function findSeedProblems(): string[] {
 
   // Đơn: câu trả lời, tệp, mã đơn
   for (const form of seedForms()) {
-    const { questionErrors } = validateAnswers(form.formTypeSnapshot.sections, form.answers);
-    for (const [questionId, message] of Object.entries(questionErrors)) problems.push(`Đơn ${form.code}, câu ${questionId}: ${message}`);
+    const { questionErrors, evidenceErrors } = validateAnswers(form.formTypeSnapshot.sections, form.answers, form.evidence);
+    for (const [questionId, message] of [...Object.entries(questionErrors), ...Object.entries(evidenceErrors)]) problems.push(`Đơn ${form.code}, câu ${questionId}: ${message}`);
 
     for (const question of form.formTypeSnapshot.sections.flatMap((section) => section.questions)) {
-      if (question.type !== 'file') continue;
-      const files = (form.answers[question.id] ?? []) as { name: string; sizeBytes: number }[];
+      const rules = question.type === 'file' ? question : needsEvidence(question) ? question.evidence : null;
+      if (!rules) continue;
+      const files = ((question.type === 'file' ? form.answers : form.evidence)[question.id] ?? []) as { name: string; sizeBytes: number }[];
       for (const file of files) {
-        const message = validateFile(question, file.name, file.sizeBytes);
+        const message = validateFile(rules, file.name, file.sizeBytes);
         if (message) problems.push(`Đơn ${form.code}, tệp ${file.name}: ${message}`);
       }
     }

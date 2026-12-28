@@ -3,7 +3,7 @@ import { QuestionSchema, type AnswerableQuestion } from '../aux-schema/form-type
 import { FormSectionSchema } from '../aux-schema/form-types--sections';
 import { emptyAnswer } from '../aux-schema/forms--answers';
 import { EMPTY_RICH_TEXT_DOC, plainTextToRichText } from '../aux-schema/rich-text';
-import { ANSWER_MESSAGES, formatFileSize, validateAnswer, validateAnswers, validateFile, validateSentFiles } from './forms--answers';
+import { ANSWER_MESSAGES, formatFileSize, validateAnswer, validateAnswers, validateEvidence, validateFile, validateSentFiles } from './forms--answers';
 
 /* Cấu trúc của loại đơn Xét miễn môn. */
 const XMM_SECTIONS = [
@@ -150,7 +150,7 @@ describe('validateAnswers', () => {
       mon: [['Triết học', 3, 'Triết học', 'ĐH KHXH&NV']],
       files: [{ id: 'file-1', name: 'bang-diem.pdf', sizeBytes: 120_000 }],
     });
-    expect(result).toEqual({ questionErrors: {}, sectionErrors: [], invalidSectionTitles: [] });
+    expect(result).toEqual({ questionErrors: {}, evidenceErrors: {}, sectionErrors: [], invalidSectionTitles: [] });
   });
 });
 
@@ -265,5 +265,40 @@ describe('validateAnswer: đoạn trích của câu tải tệp', () => {
     expect(validateAnswer({ ...question, required: false } as AnswerableQuestion, [])).toBe('');
     const plain = QuestionSchema.parse({ id: 'f', type: 'file', label: 'Tệp', required: true, accept: ['pdf'], maxMB: 10 }) as AnswerableQuestion;
     expect(validateAnswer(plain, [{ id: 'f1', name: 'a.pdf', sizeBytes: 1 }])).toBe('');
+  });
+});
+
+describe('validateEvidence', () => {
+  const settings = { required: true, hasKeys: true, labels: ['Điểm'], identities: [{ kind: 'name', labels: ['Họ tên'] }], accept: ['pdf', 'docx', 'doc'], maxMB: 5 };
+  const scoreWith = (evidence: object) => questionOf({ id: 'd', tag: 'diem', type: 'number', label: 'Điểm', evidence: { ...settings, ...evidence } });
+  const score = scoreWith({});
+  /** Đoạn trích mẫu cho một key. */
+  const cite = (key: string) => ({ kind: 'box' as const, keys: [key], page: 1, box: [1, 1, 10, 5] as [number, number, number, number], turn: 0 as const, machineText: 'x' });
+  /** Tệp minh chứng mẫu. */
+  const file = (name: string, ...keys: string[]) => ({ id: name, name, sizeBytes: 1, cites: keys.map(cite) });
+
+  it('bắt buộc mà thiếu tệp: báo lỗi; không bắt buộc, hoặc chưa trả lời: không đòi', () => {
+    expect(validateEvidence(score, 8, [])).toBe(ANSWER_MESSAGES.evidenceRequired);
+    expect(validateEvidence(scoreWith({ required: false }), 8, [])).toBe('');
+    expect(validateEvidence(score, null, [])).toBe('');
+  });
+
+  it('có tệp thì phải trích đủ mọi key, định danh trên từng tệp, kể cả câu không bắt buộc', () => {
+    expect(validateEvidence(score, 8, [file('a.pdf', 'ho_ten', 'diem'), file('b.pdf', 'ho_ten')])).toBe('');
+    expect(validateEvidence(scoreWith({ required: false }), 8, [file('a.pdf', 'ho_ten'), file('b.pdf')])).toBe(ANSWER_MESSAGES.citeMissing(['Họ tên trên giấy b.pdf', 'Điểm']));
+    expect(validateEvidence(scoreWith({ hasKeys: false }), 8, [file('a.pdf')])).toBe('');
+  });
+
+  it('báo trích lặp, trích lạ, tệp không trích được', () => {
+    expect(validateEvidence(score, 8, [file('a.pdf', 'ho_ten', 'diem', 'diem')])).toBe(ANSWER_MESSAGES.citeDuplicate('Điểm'));
+    expect(validateEvidence(score, 8, [file('a.pdf', 'ho_ten', 'diem', 'diem_2')])).toBe(ANSWER_MESSAGES.citeUnknown);
+    expect(validateEvidence(score, 8, [file('a.pdf', 'ho_ten', 'diem'), file('b.doc')])).toBe(ANSWER_MESSAGES.citeFileType('b.doc'));
+    expect(validateEvidence(score, 8, [file('a.docx', 'ho_ten', 'diem')])).toBe(ANSWER_MESSAGES.citeFileType('a.docx'));
+  });
+
+  it('validateAnswers: lỗi minh chứng để riêng, phần có lỗi vẫn được báo; không truyền minh chứng thì không kiểm', () => {
+    const sections = [FormSectionSchema.parse({ id: 's', title: 'Điểm số', questions: [score] })];
+    expect(validateAnswers(sections, { d: 8 }, {})).toEqual({ questionErrors: {}, evidenceErrors: { d: ANSWER_MESSAGES.evidenceRequired }, sectionErrors: ['Kiểm tra lại phần “Điểm số”.'], invalidSectionTitles: ['Điểm số'] });
+    expect(validateAnswers(sections, { d: 8 }).evidenceErrors).toEqual({});
   });
 });

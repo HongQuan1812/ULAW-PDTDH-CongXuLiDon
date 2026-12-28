@@ -1,10 +1,11 @@
 /* Kiểm tra câu trả lời của lá đơn theo cấu trúc loại đơn.
    Trang nộp đơn và backend cùng dùng validateAnswers(), nên câu báo lỗi giống nhau ở mọi nơi. */
-import { CITE_EXTENSIONS, type AnswerableQuestion, type QuestionOf, type TableColumn } from '../aux-schema/form-types--question-types';
+import { CITE_EXTENSIONS, type AnswerableQuestion, type Question, type QuestionOf, type TableColumn } from '../aux-schema/form-types--question-types';
 import type { FormSection } from '../aux-schema/form-types--sections';
 import { RichTextDocSchema, isRichTextEmpty, type RichTextDoc } from '../aux-schema/rich-text';
 import { fileExtension } from './files';
-import { isAnswerable, type AnswerValue, type FileCite, type FileRef, type FormAnswers, type TableCell } from '../aux-schema/forms--answers';
+import { isAnswerable, type AnswerValue, type EvidenceFile, type FileCite, type FileRef, type FormAnswers, type FormEvidence, type TableCell } from '../aux-schema/forms--answers';
+import { evidenceItems, identityItems, isBlankAnswer, isCiteOf, needsEvidence } from '../business-rules/forms--evidence-items';
 
 /** Câu báo lỗi khi kiểm tra câu trả lời (hiện ngay dưới câu hỏi, hoặc dưới nút Gửi đơn). */
 export const ANSWER_MESSAGES = {
@@ -20,6 +21,8 @@ export const ANSWER_MESSAGES = {
   notNumber: 'Nhập một số.',
   invalidDate: 'Ngày không hợp lệ.',
   fileRequired: 'Tải lên ít nhất một tệp.',
+  /** Câu bắt buộc có minh chứng mà chưa tải tệp nào */
+  evidenceRequired: 'Tải lên ít nhất một tệp minh chứng.',
   /** Câu tải tệp còn thông tin cần xác minh chưa trích, vd "Chưa trích đoạn cho: Họ tên, Số CCCD." */
   citeMissing: (checkLabels: readonly string[]) => `Chưa trích đoạn cho: ${checkLabels.join(', ')}.`,
   /** Đoạn trích chưa ghi chữ */
@@ -94,24 +97,27 @@ export function isValidDate(text: string): boolean {
 
 /* ---------- Tệp tải lên ---------- */
 
+/** Luật nhận tệp: của câu tải tệp, hoặc của minh chứng một câu hỏi (EvidenceSettings). */
+export type FileRules = Pick<QuestionOf<'file'>, 'accept' | 'maxMB'>;
+
 /**
  * Các đuôi tệp câu hỏi nhận (nhận jpg thì nhận cả jpeg).
- * @param question  câu hỏi tải tệp
- * @returns         đuôi tệp chữ thường, vd ['pdf', 'jpg', 'png', 'jpeg']
+ * @param rules  luật nhận tệp
+ * @returns      đuôi tệp chữ thường, vd ['pdf', 'jpg', 'png', 'jpeg']
  */
-export function acceptedExtensions(question: QuestionOf<'file'>): string[] {
-  const extensions = question.accept.map((extension) => extension.toLowerCase());
+export function acceptedExtensions(rules: Pick<FileRules, 'accept'>): string[] {
+  const extensions = rules.accept.map((extension) => extension.toLowerCase());
   if (extensions.includes('jpg') && !extensions.includes('jpeg')) extensions.push('jpeg');
   return extensions;
 }
 
 /**
  * Các định dạng nhận, để ghi cho người nộp đơn đọc.
- * @param question  câu hỏi tải tệp
- * @returns         vd 'PDF · JPG · PNG'
+ * @param rules  luật nhận tệp
+ * @returns      vd 'PDF · JPG · PNG'
  */
-export function acceptedExtensionsText(question: QuestionOf<'file'>): string {
-  return question.accept.map((extension) => extension.toUpperCase()).join(' · ');
+export function acceptedExtensionsText(rules: Pick<FileRules, 'accept'>): string {
+  return rules.accept.map((extension) => extension.toUpperCase()).join(' · ');
 }
 
 /**
@@ -126,17 +132,17 @@ export function formatFileSize(sizeBytes: number): string {
 
 /**
  * Kiểm tra một tệp trước khi tải lên: đúng định dạng và không quá dung lượng.
- * @param question   câu hỏi tải tệp
+ * @param rules      luật nhận tệp
  * @param fileName   tên tệp, vd 'bang-diem.pdf'
  * @param sizeBytes  dung lượng (byte)
  * @returns          "" nếu nhận được, ngược lại là câu báo lỗi có tên tệp
  */
-export function validateFile(question: QuestionOf<'file'>, fileName: string, sizeBytes: number): string {
-  if (!acceptedExtensions(question).includes(fileExtension(fileName))) {
-    return ANSWER_MESSAGES.fileType(fileName, acceptedExtensionsText(question));
+export function validateFile(rules: FileRules, fileName: string, sizeBytes: number): string {
+  if (!acceptedExtensions(rules).includes(fileExtension(fileName))) {
+    return ANSWER_MESSAGES.fileType(fileName, acceptedExtensionsText(rules));
   }
-  if (sizeBytes > question.maxMB * 1024 * 1024) {
-    return ANSWER_MESSAGES.fileTooLarge(fileName, formatFileSize(sizeBytes), question.maxMB);
+  if (sizeBytes > rules.maxMB * 1024 * 1024) {
+    return ANSWER_MESSAGES.fileTooLarge(fileName, formatFileSize(sizeBytes), rules.maxMB);
   }
   return '';
 }
@@ -316,10 +322,41 @@ export function validateAnswer(question: AnswerableQuestion, value: AnswerValue 
   }
 }
 
+/**
+ * Kiểm tra minh chứng của một câu hỏi.
+ * @param question  câu hỏi
+ * @param answer    câu trả lời; để trống thì không đòi minh chứng
+ * @param files     các tệp minh chứng của câu này
+ * @returns         "" nếu đủ (hoặc không cần), ngược lại là câu báo lỗi
+ */
+export function validateEvidence(question: Question, answer: AnswerValue | undefined, files: readonly EvidenceFile[]): string {
+  if (!needsEvidence(question) || isBlankAnswer(question, answer)) return '';
+  if (!files.length) return question.evidence.required ? ANSWER_MESSAGES.evidenceRequired : '';
+
+  // Tệp phải trích được theo kiểu đã trích; cần định danh thì tệp nào cũng phải trích được
+  const identities = identityItems(question);
+  const uncitableFile = files.find((file) => (identities.length > 0 && !isCitableFile(file.name)) || file.cites?.some((cite) => !canCiteOn(file.name, cite.kind)));
+  if (uncitableFile) return ANSWER_MESSAGES.citeFileType(uncitableFile.name);
+
+  // Mỗi đoạn trích thuộc một mục, mỗi mục một đoạn: mục của câu trả lời ở tệp nào cũng được, định danh thì trên từng tệp
+  const items = evidenceItems(question, answer);
+  if (files.some((file) => file.cites?.some((cite) => ![...items, ...identities].some((item) => isCiteOf(cite, item))))) return ANSWER_MESSAGES.citeUnknown;
+  const needed = [
+    ...files.flatMap((file) => identities.map((item) => ({ item, label: `${item.label} ${file.name}`, cites: file.cites ?? [] }))),
+    ...items.map((item) => ({ item, label: item.label, cites: files.flatMap((file) => file.cites ?? []) })),
+  ].map(({ item, label, cites }) => ({ label, count: cites.filter((cite) => isCiteOf(cite, item)).length }));
+  const repeated = needed.find(({ count }) => count > 1);
+  if (repeated) return ANSWER_MESSAGES.citeDuplicate(repeated.label);
+  const missingLabels = needed.filter(({ count }) => !count).map(({ label }) => label);
+  return missingLabels.length ? ANSWER_MESSAGES.citeMissing(missingLabels) : '';
+}
+
 /** Kết quả kiểm tra cả lá đơn. */
 export interface AnswersValidation {
   /** Lỗi theo id câu hỏi (chỉ câu có lỗi) */
   questionErrors: Record<string, string>;
+  /** Lỗi minh chứng theo id câu hỏi (chỉ câu có lỗi), hiện ở khối Minh chứng dưới câu trả lời */
+  evidenceErrors: Record<string, string>;
   /** Câu báo chung cho từng phần có lỗi, theo thứ tự phần */
   sectionErrors: string[];
   /** Tiêu đề các phần có lỗi, theo thứ tự phần (ghép thành câu bằng ANSWER_MESSAGES.sectionsToCheck) */
@@ -330,10 +367,12 @@ export interface AnswersValidation {
  * Kiểm tra mọi câu trả lời của lá đơn theo cấu trúc loại đơn.
  * @param sections  các phần của loại đơn
  * @param answers   câu trả lời theo id câu hỏi
+ * @param evidence  minh chứng theo id câu hỏi; bỏ trống = không kiểm minh chứng (nơi gọi chưa nhận minh chứng)
  * @returns         lỗi từng câu, câu báo chung và tiêu đề từng phần có lỗi; không có lỗi thì đều trống
  */
-export function validateAnswers(sections: readonly FormSection[], answers: FormAnswers): AnswersValidation {
+export function validateAnswers(sections: readonly FormSection[], answers: FormAnswers, evidence?: FormEvidence): AnswersValidation {
   const questionErrors: Record<string, string> = {};
+  const evidenceErrors: Record<string, string> = {};
   const sectionErrors: string[] = [];
   const invalidSectionTitles: string[] = [];
 
@@ -341,14 +380,15 @@ export function validateAnswers(sections: readonly FormSection[], answers: FormA
     let sectionHasError = false;
     section.questions.filter(isAnswerable).forEach((question) => {
       const message = validateAnswer(question, answers[question.id]);
-      if (!message) return;
-      questionErrors[question.id] = message;
-      sectionHasError = true;
+      const evidenceMessage = evidence ? validateEvidence(question, answers[question.id], evidence[question.id] ?? []) : '';
+      if (message) questionErrors[question.id] = message;
+      if (evidenceMessage) evidenceErrors[question.id] = evidenceMessage;
+      if (message || evidenceMessage) sectionHasError = true;
     });
     if (!sectionHasError) return;
     sectionErrors.push(ANSWER_MESSAGES.section(section.title));
     invalidSectionTitles.push(section.title);
   });
 
-  return { questionErrors, sectionErrors, invalidSectionTitles };
+  return { questionErrors, evidenceErrors, sectionErrors, invalidSectionTitles };
 }

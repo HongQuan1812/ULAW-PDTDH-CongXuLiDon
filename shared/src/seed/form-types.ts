@@ -1,6 +1,6 @@
 /* Loại đơn mẫu và các phiên bản của chúng. */
 import type { FormType } from '../api-contract';
-import type { FileCheck, FormSection, FormTypeStatus } from '../aux-schema';
+import { DEFAULT_IDENTITY_LABELS, type ColumnEvidence, type EvidenceSettings, type FormSection, type FormTypeStatus } from '../aux-schema';
 import { FormTypeSchema } from '../api-contract';
 import { cloneSeedValue } from './clone';
 import { SCHOOL_FORM_TYPES_SEED } from './school-form-types';
@@ -11,39 +11,51 @@ import { addHours } from './time';
 const DEV_MAX_PROCESSING_DAYS: Readonly<Record<string, number | null>> = { xmr: 10, dn: null };
 const DEV_DEFAULT_MAX_PROCESSING_DAYS = 5;
 
-/** Thông tin cần xác minh có sẵn ở dev, theo loại đơn rồi theo câu Tải tệp, để thử trích đoạn minh chứng (kéo khung, máy đọc chữ) ngay.
-    Bản thật để trống, người soạn loại đơn tự thêm. */
-const DEV_FILE_CHECKS: Readonly<Record<string, Readonly<Record<string, FileCheck[]>>>> = {
-  xmt: {
-    'minh-chung': [
-      { id: 'ho-ten', label: 'Họ tên', kind: 'text' },
-      { id: 'ten-hoc-phan', label: 'Tên học phần', kind: 'text' },
-      { id: 'diem-hoc-phan', label: 'Điểm học phần', kind: 'number' },
-    ],
-  },
+/** Loại đơn có sẵn minh chứng đi theo câu trả lời ở dev, để thử trích và so khớp ngay. Bản thật để trống, người soạn loại đơn tự bật. */
+const DEV_EVIDENCE_FORM_TYPE_ID = 'xmt';
+
+/** Minh chứng của bảng học phần: bảng điểm, trích Họ tên và từng học phần (tên + điểm chung một khung).
+    Không bật MSSV: sinh viên đã tốt nghiệp nên bảng điểm ghi MSSV khóa trước. */
+const DEV_TABLE_EVIDENCE: EvidenceSettings = {
+  required: true,
+  hasKeys: true,
+  identities: [{ kind: 'name', labels: [...DEFAULT_IDENTITY_LABELS.name] }],
+  accept: ['pdf', 'jpg', 'png'],
+  maxMB: 5,
+};
+
+/** Cột có key của bảng học phần, theo tên cột. */
+const DEV_COLUMN_EVIDENCE: Readonly<Record<string, ColumnEvidence>> = {
+  'Môn học, học phần': { labels: ['Môn học, học phần', 'Môn học', 'Học phần', 'Tên học phần', 'Tên môn học'], group: 1 },
+  'Điểm học phần': { labels: ['Điểm học phần', 'Điểm', 'Điểm thi', 'Điểm hệ 10'], group: 1 },
 };
 
 /**
- * Gắn thông tin cần xác minh của dev (DEV_FILE_CHECKS) vào các câu Tải tệp của một loại đơn.
+ * Bật minh chứng ở bảng học phần của loại đơn DEV_EVIDENCE_FORM_TYPE_ID, thay cho câu Tải tệp bảng điểm.
  * @param formTypeId  mã loại đơn
  * @param sections    các phần của loại đơn
- * @returns           các phần, câu Tải tệp có trong DEV_FILE_CHECKS thì thêm checks; loại đơn không có trong bảng: giữ nguyên
+ * @returns           các phần đã đổi, bỏ phần không còn câu hỏi; loại đơn khác: giữ nguyên
  */
-function withDevFileChecks(formTypeId: string, sections: readonly FormSection[]): FormSection[] {
-  const checksOfQuestion = DEV_FILE_CHECKS[formTypeId];
-  if (!checksOfQuestion) return [...sections];
-  return sections.map((section) => ({
-    ...section,
-    questions: section.questions.map((question) =>
-      question.type === 'file' && checksOfQuestion[question.id] ? { ...question, checks: checksOfQuestion[question.id] } : question,
-    ),
-  }));
+function withDevEvidence(formTypeId: string, sections: readonly FormSection[]): FormSection[] {
+  if (formTypeId !== DEV_EVIDENCE_FORM_TYPE_ID) return [...sections];
+  return sections
+    .map((section) => ({
+      ...section,
+      questions: section.questions
+        .filter((question) => question.type !== 'file')
+        .map((question) =>
+          question.type === 'table'
+            ? { ...question, evidence: DEV_TABLE_EVIDENCE, columns: question.columns.map((column) => (DEV_COLUMN_EVIDENCE[column.label] ? { ...column, evidence: DEV_COLUMN_EVIDENCE[column.label] } : column)) }
+            : question,
+        ),
+    }))
+    .filter((section) => section.questions.length);
 }
 
 /* Loại đơn ban đầu: các loại đơn thật theo mẫu Word (SCHOOL_FORM_TYPES_SEED), seed bản thật cũng dùng (trừ vài mã, xem production-form-types.ts).
-   Ở dev mọi loại đơn đều Đang mở (bản thật để Nháp), để nộp thử được ngay, có hạn xử lí (bản thật để trống), vài câu Tải tệp có sẵn thông tin cần xác minh. */
+   Ở dev mọi loại đơn đều Đang mở (bản thật để Nháp), để nộp thử được ngay, có hạn xử lí (bản thật để trống), một loại đơn có sẵn minh chứng đi theo câu trả lời. */
 export const FORM_TYPE_SEED: readonly FormType[] = SCHOOL_FORM_TYPES_SEED.map((formType) =>
-  FormTypeSchema.parse({ ...formType, sections: withDevFileChecks(formType.id, formType.sections), status: 'open', maxProcessingDays: formType.id in DEV_MAX_PROCESSING_DAYS ? DEV_MAX_PROCESSING_DAYS[formType.id] : DEV_DEFAULT_MAX_PROCESSING_DAYS }),
+  FormTypeSchema.parse({ ...formType, sections: withDevEvidence(formType.id, formType.sections), status: 'open', maxProcessingDays: formType.id in DEV_MAX_PROCESSING_DAYS ? DEV_MAX_PROCESSING_DAYS[formType.id] : DEV_DEFAULT_MAX_PROCESSING_DAYS }),
 );
 
 /** Loại đơn chính của dữ liệu mẫu: có nhiều đơn nhất (đủ trang, đủ trạng thái), có sẵn mẫu xuất Word. */

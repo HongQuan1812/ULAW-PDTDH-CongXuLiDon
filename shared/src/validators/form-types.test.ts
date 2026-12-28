@@ -237,3 +237,27 @@ describe('validateFormTypeDraft: thông tin cần xác minh của câu tải t�
     ]);
   });
 });
+
+describe('validateFormTypeDraft: minh chứng đi theo câu trả lời', () => {
+  const settings = { required: true, hasKeys: true, accept: ['pdf'], maxMB: 5 };
+  /** Lỗi của bản soạn có một câu hỏi. */
+  const issuesOf = (question: object) =>
+    validateFormTypeDraft({ ...validDraft(), sections: [{ id: 's1', title: 'P', main: false, questions: [{ id: 'q1', label: 'Câu', required: false, ...question }] } as FormSection] }, []);
+  const column = { label: 'Điểm', type: 'number' };
+
+  it('hợp lệ: có nhãn câu hỏi; không key thì không cần nhãn', () => {
+    expect(issuesOf({ type: 'text', evidence: { ...settings, labels: ['Câu'] } })).toEqual([]);
+    expect(issuesOf({ type: 'text', evidence: { ...settings, hasKeys: false } })).toEqual([]);
+    expect(issuesOf({ type: 'table', rowName: 'dòng', columns: [{ ...column, evidence: { labels: ['Điểm'] } }], evidence: settings })).toEqual([]);
+  });
+
+  it('báo list nhãn trống, nhãn trống, bảng chưa chọn cột, chưa chọn định dạng tệp', () => {
+    expect(issuesOf({ type: 'text', evidence: { ...settings, labels: ['Câu', ' '], identities: [{ kind: 'studentId', labels: [] }] } })).toEqual([
+      { target: FORM_TYPE_ISSUE_TARGET.evidenceLabels('q1'), message: FORM_TYPE_DRAFT_MESSAGES.evidenceLabelsRequired(1, 1, null) },
+      { target: FORM_TYPE_ISSUE_TARGET.evidenceIdentityLabels('q1', 'studentId'), message: FORM_TYPE_DRAFT_MESSAGES.evidenceLabelsRequired(1, 1, 'MSSV') },
+    ]);
+    expect(issuesOf({ type: 'table', rowName: 'dòng', columns: [column], evidence: settings }).map(({ target }) => target)).toEqual([FORM_TYPE_ISSUE_TARGET.evidenceColumns('q1')]);
+    expect(issuesOf({ type: 'table', rowName: 'dòng', columns: [{ ...column, evidence: { labels: [] } }], evidence: settings }).map(({ target }) => target)).toEqual([FORM_TYPE_ISSUE_TARGET.evidenceColumnLabels('q1', 0)]);
+    expect(issuesOf({ type: 'text', evidence: { ...settings, hasKeys: false, accept: [] } }).map(({ target }) => target)).toEqual([FORM_TYPE_ISSUE_TARGET.fileFormats('q1')]);
+  });
+});

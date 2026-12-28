@@ -14,6 +14,8 @@ export * from './form-types--stats';
 export * from './forms--cite-match';
 export * from './forms--codes';
 export * from './forms--deadlines';
+export * from './forms--evidence-items';
+export * from './forms--evidence-match';
 export * from './forms--option-limits';
 export * from './forms--statuses';
 export * from './holidays';

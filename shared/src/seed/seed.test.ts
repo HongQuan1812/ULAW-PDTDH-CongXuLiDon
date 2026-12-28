@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { FormTypeSchema } from '../api-contract';
+import { questionEvidenceResult } from '../business-rules';
 import { SEED_ACCOUNTS } from './accounts';
 import { assertSeedValid, findSeedProblems } from './validate';
 import { seedFormTypes } from './form-types';
@@ -54,6 +55,17 @@ describe('dữ liệu mẫu', () => {
       if (form.handlerId !== form.receiverId) expect(lastEvent(history, (event) => event.action === 'transfer')).toMatchObject({ action: 'transfer', toStaffId: form.handlerId, at: form.handlerSince });
       expect(lastEvent(history, (event) => event.actorId === form.ownerId)!.at).toBe(form.updatedAt);
     }
+  });
+
+  test('đơn mẫu có minh chứng đủ các kết quả Khớp, Lệch, Cần xem lại', () => {
+    const matches = seedForms().flatMap((form) =>
+      form.formTypeSnapshot.sections
+        .flatMap((section) => section.questions)
+        .flatMap((question) => questionEvidenceResult(question, form.answers[question.id], form.evidence[question.id] ?? [], { name: SEED_ACCOUNTS[form.ownerId]!.name, studentId: form.studentId })?.keys ?? [])
+        .map((key) => key.match),
+    );
+
+    expect([...new Set(matches)].sort()).toEqual(['match', 'mismatch', 'review']);
   });
 
   test('mã đơn không trùng nhau', () => {

@@ -45,6 +45,63 @@ const questionBase = {
   tag: TagSchema.optional(),
 };
 
+/* ---------- Minh chứng đi theo câu trả lời ---------- */
+
+/** Danh sách nhãn câu hỏi: chữ in trên giấy trùng một nhãn trong list là đúng thông tin này, vd ['Điểm', 'Điểm thi', 'Mark']. */
+const EvidenceLabelsSchema = z.array(z.string());
+
+/** Định danh cần trích trên mỗi tệp minh chứng, máy so với hồ sơ của đơn. */
+export const EVIDENCE_IDENTITY_KINDS = ['name', 'studentId'] as const;
+export type EvidenceIdentityKind = (typeof EVIDENCE_IDENTITY_KINDS)[number];
+
+/** Tên định danh hiện cho người dùng. */
+export const EVIDENCE_IDENTITY_LABEL: Record<EvidenceIdentityKind, string> = {
+  name: 'Họ tên',
+  studentId: 'MSSV',
+};
+
+/** Nhãn câu hỏi điền sẵn của từng định danh; người soạn thêm, xóa được. */
+export const DEFAULT_IDENTITY_LABELS: Record<EvidenceIdentityKind, readonly string[]> = {
+  name: ['Họ tên', 'Họ và tên'],
+  studentId: ['MSSV', 'Mã số sinh viên', 'Mã sinh viên'],
+};
+
+/** Một định danh người soạn bật cho câu hỏi. */
+export const EvidenceIdentitySchema = z.object({
+  kind: z.enum(EVIDENCE_IDENTITY_KINDS),
+  labels: EvidenceLabelsSchema,
+});
+export type EvidenceIdentity = z.infer<typeof EvidenceIdentitySchema>;
+
+/** Tùy chọn minh chứng của một câu hỏi, mọi loại câu dùng chung. Câu không có trường này: không cần minh chứng. */
+export const EvidenceSettingsSchema = z.object({
+  /** Bắt buộc nộp minh chứng khi đã trả lời câu hỏi */
+  required: z.boolean(),
+  /** Cần khớp với câu trả lời: người nộp trích từng mục, máy so. false: chỉ tải tệp, cán bộ tự xem */
+  hasKeys: z.boolean(),
+  /** Nhãn câu hỏi (câu có key); câu Bảng thì mỗi cột có list riêng (TableColumn.evidence) */
+  labels: EvidenceLabelsSchema.optional(),
+  /** Định danh cần trích trên mỗi tệp (câu có key); bỏ trống = không cần */
+  identities: z.array(EvidenceIdentitySchema).optional(),
+  /** Đuôi tệp được nhận, chữ thường, như câu Tải tệp */
+  accept: z.array(z.string().regex(/^[a-z0-9]+$/)).min(1),
+  /** Dung lượng tối đa mỗi tệp (MB) */
+  maxMB: z.number().positive(),
+});
+export type EvidenceSettings = z.infer<typeof EvidenceSettingsSchema>;
+
+/** Phần thêm của các loại câu bật được minh chứng (mọi loại trừ Tải tệp, Khối thông báo). */
+const evidenceBase = { evidence: EvidenceSettingsSchema.optional() };
+
+/** Cột có key của câu Bảng có minh chứng. */
+export const ColumnEvidenceSchema = z.object({
+  /** Nhãn câu hỏi của cột */
+  labels: EvidenceLabelsSchema,
+  /** Nhóm cột đi đôi: các cột cùng số thì trong một dòng phải trích chung một khung; bỏ trống = trích riêng */
+  group: z.number().int().positive().optional(),
+});
+export type ColumnEvidence = z.infer<typeof ColumnEvidenceSchema>;
+
 /* ---------- Từng loại câu hỏi ---------- */
 
 /** Loại câu hỏi có chữ gợi ý trong ô (giống cột Chữ, cột Số của bảng). */
@@ -53,6 +110,7 @@ export const PLACEHOLDER_QUESTION_TYPES = ['text', 'para', 'number'] as const;
 /** Trả lời ngắn, đoạn văn, số, ngày: phần chung, thêm chữ gợi ý trong ô (trừ câu Ngày, ô ngày đã ghi sẵn dd/mm/yyyy). */
 const SimpleQuestionSchema = z.object({
   ...questionBase,
+  ...evidenceBase,
   type: z.enum(['text', 'para', 'number', 'date']),
   /** Chữ mờ gợi ý trong ô, vd "VD: 2026 - 2027"; chỉ câu Trả lời ngắn, Đoạn văn, Số */
   placeholder: z.string().optional(),
@@ -61,6 +119,7 @@ const SimpleQuestionSchema = z.object({
 /** Chọn một (radio), chọn nhiều (check), danh sách thả xuống (select). */
 const ChoiceQuestionSchema = z.object({
   ...questionBase,
+  ...evidenceBase,
   type: z.enum(['radio', 'check', 'select']),
   /** Các lựa chọn, theo thứ tự hiện */
   options: z.array(z.string().min(1)).min(1, 'Cần ít nhất một lựa chọn.'),
@@ -139,12 +198,15 @@ export const TableColumnSchema = z.object({
   sumLabel: z.string().optional(),
   /** Mã của cột trong file Word; bỏ trống thì lấy theo mã bảng + tên cột (columnTag) */
   tag: TagSchema.optional(),
+  /** Cột có key khi bảng bật minh chứng có key; bỏ trống = không cần trích cột này */
+  evidence: ColumnEvidenceSchema.optional(),
 });
 export type TableColumn = z.infer<typeof TableColumnSchema>;
 
 /** Bảng nhiều dòng: mỗi dòng một bộ giá trị theo các cột. */
 const TableQuestionSchema = z.object({
   ...questionBase,
+  ...evidenceBase,
   type: z.literal('table'),
   columns: z.array(TableColumnSchema).min(1, 'Bảng cần ít nhất một cột.'),
   /** Tên một dòng, vd "môn" → "+ Thêm môn", "3 môn" */
@@ -189,3 +251,6 @@ export type QuestionOf<Type extends QuestionType> = Question & { type: Type };
 
 /** Câu hỏi cần trả lời (mọi loại trừ khối thông báo). */
 export type AnswerableQuestion = Exclude<Question, { type: 'info' }>;
+
+/** Câu hỏi bật được minh chứng (mọi loại trừ Tải tệp, Khối thông báo). */
+export type EvidenceQuestion = Exclude<AnswerableQuestion, { type: 'file' }>;

@@ -1,9 +1,10 @@
 /* Lá đơn mẫu (mọi loại đơn, nhiều nhất là loại đơn chính MAIN_SEED_FORM_TYPE_ID) và người tiếp nhận, xử lí. */
 import { DECISION_EVENT_ACTION, type FormDecision, type FormSummary, type FormType } from '../api-contract';
-import type { FormAnswers, FormEventAction, FormStatus } from '../aux-schema';
+import type { FormAnswers, FormEventAction, FormEvidence, FormStatus } from '../aux-schema';
 import { formatFormCode } from '../business-rules';
 import { MAIN_SEED_FORM_TYPE_ID, seedFormTypes } from './form-types';
-import { SAMPLE_SUBJECTS, sampleAnswersFor } from './sample-answers';
+import { SEED_ACCOUNTS } from './accounts';
+import { SAMPLE_SUBJECTS, sampleAnswersFor, sampleEvidenceFor } from './sample-answers';
 import { cloneSeedValue } from './clone';
 import { STUDENT_DIRECTORY } from './students';
 import { addHours, dateText, twoDigits } from './time';
@@ -33,13 +34,15 @@ export interface SeedForm extends FormSummary {
   handlerId: string | null;
   handlerSince: string | null;
   answers: FormAnswers;
+  /** Minh chứng đi theo câu trả lời; loại đơn không bật thì {} */
+  evidence: FormEvidence;
   formTypeSnapshot: FormType;
   /** Lịch sử, cũ nhất trước */
   history: SeedFormEvent[];
 }
 
 /** Lá đơn mẫu chưa gán cán bộ, chưa có lịch sử. */
-type UnassignedForm = Omit<SeedForm, 'studentId' | 'receiverId' | 'handlerId' | 'handlerSince' | 'decidedAt' | 'history'>;
+type UnassignedForm = Omit<SeedForm, 'studentId' | 'evidence' | 'receiverId' | 'handlerId' | 'handlerSince' | 'decidedAt' | 'history'>;
 
 /* 3 cán bộ tiếp nhận / xử lí các đơn mẫu. */
 export const SEED_STAFF_IDS = ['cb-1', 'cb-2', 'cb-3'] as const;
@@ -225,7 +228,7 @@ function seedEveryTypeForms(): UnassignedForm[] {
  * @param forms  các đơn chưa gán
  * @returns      các đơn đã gán cán bộ, kèm lúc ra quyết định và lịch sử
  */
-function assignStaff(forms: UnassignedForm[]): Omit<SeedForm, 'studentId'>[] {
+function assignStaff(forms: UnassignedForm[]): Omit<SeedForm, 'studentId' | 'evidence'>[] {
   return forms.map((form, i) => {
     // Nộp, sửa đơn (đơn Đã bổ sung thì lần lưu gần nhất là lần bổ sung, dựng ở dưới)
     const history: SeedFormEvent[] = [{ action: 'submit', at: form.submittedAt, actorId: form.ownerId, status: 'nop', note: '', toStaffId: null }];
@@ -260,18 +263,21 @@ function assignStaff(forms: UnassignedForm[]): Omit<SeedForm, 'studentId'>[] {
 }
 
 /**
- * Gắn MSSV cho các đơn mẫu: người có 2 MSSV thì cứ 3 đơn có 1 đơn nộp bằng MSSV thứ hai, còn lại MSSV đầu; không có MSSV thì null.
+ * Gắn MSSV và minh chứng (định danh trên giấy theo hồ sơ của đơn) cho các đơn mẫu: người có 2 MSSV thì cứ 3 đơn có 1 đơn nộp bằng MSSV thứ hai, còn lại MSSV đầu; không có MSSV thì null.
  * @param forms  các đơn chưa gắn MSSV
  * @returns      các đơn đã gắn MSSV
  */
-function assignStudentIds(forms: Omit<SeedForm, 'studentId'>[]): SeedForm[] {
+function assignStudentIds(forms: Omit<SeedForm, 'studentId' | 'evidence'>[]): SeedForm[] {
   const formCountByOwner = new Map<string, number>();
-  return forms.map((form) => {
+  return forms.map((form, formIndex) => {
     const index = formCountByOwner.get(form.ownerId) ?? 0;
     formCountByOwner.set(form.ownerId, index + 1);
     const students = STUDENT_DIRECTORY[form.ownerId] ?? [];
     const student = students.length > 1 && index % 3 === 2 ? students[1] : students[0];
-    return { ...form, studentId: student?.studentId ?? null };
+    const studentId = student?.studentId ?? null;
+    const applicant = { name: SEED_ACCOUNTS[form.ownerId]!.name, studentId };
+    const evidence = sampleEvidenceFor(form.formTypeSnapshot.sections, form.answers, applicant, formIndex, form.code, SEED_FILE_ID_PREFIX);
+    return { ...form, studentId, evidence };
   });
 }
 

@@ -1,7 +1,8 @@
 /* Câu trả lời mẫu cho đơn mẫu của mọi loại đơn: dựng theo cấu trúc loại đơn (từng câu hỏi, từng cột bảng),
    nội dung lấy theo mã câu hỏi / tên cột cho hợp nghĩa, thay đổi theo số thứ tự để các đơn không giống hệt nhau. */
-import type { BoxCite, FileCheck, FileRef, FormAnswers, FormSection, Question, TableCell, TableColumn } from '../aux-schema';
+import type { EvidenceCite, FormAnswers, FormEvidence, FormSection, Question, TableCell, TableColumn } from '../aux-schema';
 import { plainTextToRichText } from '../aux-schema/rich-text';
+import { evidenceItems, identityItems, needsEvidence, type EvidenceApplicant, type EvidenceItem } from '../business-rules/forms--evidence-items';
 
 /* Học phần mẫu: [tên học phần, số tín chỉ, học phần tương đương ở cơ sở khác, cơ sở đào tạo]. */
 export const SAMPLE_SUBJECTS: [string, number, string, string][] = [
@@ -20,24 +21,6 @@ export const SAMPLE_SUBJECTS: [string, number, string, string][] = [
 ];
 
 /* Lí do mẫu cho câu Đoạn văn, theo mã câu hỏi. */
-/** Chữ máy đọc mẫu của đoạn trích, theo kiểu thông tin cần xác minh. */
-const SAMPLE_CITE_TEXT: Record<FileCheck['kind'], string> = { text: 'Theo bảng điểm', number: '8.5', date: '15/06/2026' };
-
-/**
- * Đoạn trích mẫu cho các thông tin cần xác minh của câu tải tệp: kéo khung trên trang 1, mỗi thông tin một khung xếp dọc.
- * Đơn thứ 3, 6, 9… người nộp ghi khác chữ máy, để thấy nhãn Lệch.
- * @param checks  thông tin cần xác minh của câu hỏi
- * @param index   số thứ tự đơn mẫu
- * @returns       mỗi thông tin một đoạn trích
- */
-function sampleCites(checks: readonly FileCheck[], index: number): BoxCite[] {
-  return checks.map((check, checkIndex) => {
-    const machineText = SAMPLE_CITE_TEXT[check.kind];
-    const typedText = index % 3 === 2 && check.kind === 'number' ? '8.0' : machineText;
-    return { kind: 'box', checkId: check.id, page: 1, box: [10, 20 + checkIndex * 10, 60, 6], turn: 0, machineText, typedText };
-  });
-}
-
 const PARAGRAPHS: Record<string, string[][]> = {
   'li-do': [
     ['Em đi làm thêm buổi tối nên trùng lịch học, thi của học phần.', 'Em kính mong Phòng Đào tạo Đại học xem xét, giải quyết.'],
@@ -194,9 +177,7 @@ function sampleAnswer(question: Question, index: number, code: string, baseDate:
       });
     case 'file': {
       const extension = question.accept.includes('pdf') ? 'pdf' : question.accept[0]!;
-      const file: FileRef = { id: `${code}-${question.id}`, name: `${question.id}-${index + 1}.${extension}`, sizeBytes: 120_000 + ((index * 7_919) % 800_000) };
-      if (question.checks?.length) file.cites = sampleCites(question.checks, index);
-      return [file];
+      return [{ id: `${code}-${question.id}`, name: `${question.id}-${index + 1}.${extension}`, sizeBytes: 120_000 + ((index * 7_919) % 800_000) }];
     }
   }
 }
@@ -217,4 +198,44 @@ export function sampleAnswersFor(sections: FormSection[], index: number, code: s
     if (answer !== undefined) answers[question.id] = answer;
   }
   return answers;
+}
+
+/**
+ * Đoạn trích mẫu của một mục: khung trên trang 1, giấy ghi đúng câu trả lời, mỗi giá trị một box cùng hàng.
+ * @param item      mục trích
+ * @param position  thứ tự mục, để xếp các khung từ trên xuống
+ * @param variant   0: khớp · 1: máy không tìm được nhãn minh chứng (Cần xem lại) · 2: số trên giấy khác câu trả lời (Lệch)
+ * @returns         đoạn trích
+ */
+function sampleEvidenceCite(item: EvidenceItem, position: number, variant: number): EvidenceCite {
+  const cells = item.parts.map((part) => ({
+    row: 0,
+    value: variant === 2 && part.kind === 'number' ? '5.0' : part.value,
+    labels: variant === 1 ? [] : part.labels.slice(0, 1),
+  }));
+  return { kind: 'box', keys: item.parts.map((part) => part.key), page: 1, box: [10, 20 + position * 10, 60, 6], turn: 0, machineText: cells.map((cell) => cell.value).join(' ___ '), cells };
+}
+
+/**
+ * Minh chứng mẫu của cả lá đơn: mỗi câu bật minh chứng một tệp, trích đủ mọi mục.
+ * Các đơn lần lượt có mọi mục Khớp, có mục Cần xem lại, có mục Lệch.
+ * @param sections      các phần của loại đơn
+ * @param answers       câu trả lời mẫu của đơn
+ * @param applicant     hồ sơ của đơn
+ * @param index         số thứ tự đơn mẫu
+ * @param code          mã đơn
+ * @param fileIdPrefix  tiền tố id tệp mẫu
+ * @returns             minh chứng theo id câu hỏi
+ */
+export function sampleEvidenceFor(sections: FormSection[], answers: FormAnswers, applicant: EvidenceApplicant, index: number, code: string, fileIdPrefix: string): FormEvidence {
+  const evidence: FormEvidence = {};
+  for (const question of sections.flatMap((section) => section.questions)) {
+    if (!needsEvidence(question) || answers[question.id] === undefined) continue;
+    const cites = [
+      ...identityItems(question, applicant).map((item, position) => sampleEvidenceCite(item, position, 0)),
+      ...evidenceItems(question, answers[question.id]).map((item, position) => sampleEvidenceCite(item, position + 2, index % 3)),
+    ];
+    evidence[question.id] = [{ id: `${fileIdPrefix}${code}-${question.id}`, name: `minh-chung-${index + 1}.pdf`, sizeBytes: 120_000 + ((index * 7_919) % 800_000), ...(cites.length && { cites }) }];
+  }
+  return evidence;
 }

@@ -1,0 +1,130 @@
+import { describe, expect, it } from 'vitest';
+import { QuestionSchema, type CheckKind } from '../aux-schema/form-types--question-types';
+import type { EvidenceCite, EvidenceFile, MachineCell } from '../aux-schema/forms--answers';
+import type { EvidencePart } from './forms--evidence-items';
+import { isLabelMatched, matchEvidenceItem, matchFileCheck, questionEvidenceResult } from './forms--evidence-match';
+
+/** Box chữ mẫu. */
+const cell = (row: number, value: string, ...labels: string[]): MachineCell => ({ row, value, labels });
+/** Đoạn trích đã đọc. */
+const read = (...cells: MachineCell[]) => ({ machineText: cells.map(({ value }) => value).join(' ___ '), cells });
+/** Một giá trị cần có trong khung. */
+const part = (kind: CheckKind, value: string, ...labels: string[]): EvidencePart => ({ key: labels[0]!, label: labels[0]!, kind, value, labels });
+/** So một giá trị với một box đã ghép được nhãn. */
+const compare = (kind: CheckKind, paper: string, answer: string) => matchEvidenceItem([part(kind, answer, 'Nhãn')], read(cell(0, paper, 'Nhãn')))[0];
+
+describe('bước 1: ghép nhãn', () => {
+  it('trùng một nhãn trong list, bỏ qua hoa thường, dấu, dấu câu, khoảng trắng', () => {
+    expect(isLabelMatched(cell(0, '8', 'ĐIỂM  THI:'), ['Điểm', 'Điểm thi'])).toBe(true);
+    expect(isLabelMatched(cell(0, '8', 'ĐIỂM', 'LT'), ['Điểm'])).toBe(true);
+  });
+
+  it('không tính chứa một phần, không đoán gần giống; nhãn trống không trùng nhãn trống', () => {
+    expect(isLabelMatched(cell(0, '8', 'Điểm rèn luyện'), ['Điểm'])).toBe(false);
+    expect(isLabelMatched(cell(0, '8', 'Diem thl'), ['Điểm thi'])).toBe(false);
+    expect(isLabelMatched(cell(0, '8', ' - '), [''])).toBe(false);
+  });
+});
+
+describe('bước 2: so giá trị', () => {
+  it('Chữ: đúng cụm từ, không cắt giữa từ', () => {
+    expect(compare('text', 'TRIẾT HỌC Mác - Lênin', 'Triết học Mác – Lênin')).toBe('match');
+    expect(compare('text', 'Triết học', 'Triết')).toBe('match');
+    expect(compare('text', 'Triết học', 'Triết họ')).toBe('mismatch');
+    expect(compare('text', 'Triết học', '–')).toBe('review');
+  });
+
+  it.each([
+    ['8.4', '8.4', 'match'],
+    ['8,40', '8.4', 'match'],
+    ['3 TC', '3', 'match'],
+    ['2.500.000 đồng', '2500000', 'match'],
+    ['1.234,5', '1234.5', 'match'],
+    ['O7,5', '7.5', 'match'],
+    ['1.0', '10', 'mismatch'],
+    ['9.5', '8.4', 'mismatch'],
+    ['-5', '5', 'mismatch'],
+    ['không', '5', 'mismatch'],
+    ['84', '8.4', 'review'],
+    ['80', '8', 'review'],
+    ['2.500', '2500', 'review'],
+    ['3.2/4', '4', 'review'],
+  ])('Số: giấy "%s", trả lời %s → %s', (paper, answer, expected) => {
+    expect(compare('number', paper, answer)).toBe(expected);
+  });
+
+  it.each([
+    ['06/05/1993', 'match'],
+    ['Cấp ngày 6-5-93 tại TP.HCM', 'match'],
+    ['TP.HCM, ngày 6 tháng 05 năm 1993', 'match'],
+    ['05/06/1993', 'mismatch'],
+    ['1993', 'mismatch'],
+  ])('Ngày: giấy "%s" → %s', (paper, expected) => {
+    expect(compare('date', paper, '1993-05-06')).toBe(expected);
+  });
+
+  it('không box nào ghép được nhãn: Cần xem lại; máy không đọc ra chữ: Không đọc được', () => {
+    const score = [part('number', '3', 'Điểm')];
+    expect(matchEvidenceItem(score, read(cell(0, 'Triết học', 'Môn học'), cell(0, '3', 'Tín chỉ')))).toEqual(['review']);
+    expect(matchEvidenceItem(score, { machineText: '3' })).toEqual(['review']);
+    expect(matchEvidenceItem(score, { machineText: ' ', cells: [] })).toEqual(['unread']);
+  });
+});
+
+describe('bước 3: cùng hàng (nhóm cột đi đôi)', () => {
+  /** Khung trùm hai dòng của bảng điểm. */
+  const twoRows = read(
+    cell(0, 'Triết học', 'Môn học'), cell(0, '3', 'Tín chỉ'), cell(0, '8.4', 'Điểm'),
+    cell(1, 'Tin học', 'Môn học'), cell(1, '2', 'Tín chỉ'), cell(1, '7.0', 'Điểm'),
+  );
+  const rowOf = (subject: string, score: string) => [part('text', subject, 'Môn học'), part('number', score, 'Điểm')];
+
+  it('đúng dòng: Khớp · sai điểm: Lệch ở Điểm · điểm của dòng khác: Cần xem lại', () => {
+    expect(matchEvidenceItem(rowOf('Tin học', '7'), twoRows)).toEqual(['match', 'match']);
+    expect(matchEvidenceItem(rowOf('Tin học', '9.5'), twoRows)).toEqual(['match', 'mismatch']);
+    expect(matchEvidenceItem(rowOf('Tin học', '8.4'), twoRows)).toEqual(['review', 'review']);
+  });
+});
+
+/* ---------- Cả câu hỏi ---------- */
+
+const settings = { required: false, hasKeys: true, accept: ['pdf'], maxMB: 5 };
+const score = QuestionSchema.parse({
+  id: 'diem',
+  tag: 'diem',
+  type: 'number',
+  label: 'Điểm',
+  evidence: { ...settings, labels: ['Điểm'], identities: [{ kind: 'name', labels: ['Họ tên'] }, { kind: 'studentId', labels: ['MSSV'] }] },
+});
+const applicant = { name: 'Võ Minh Khang', studentId: '2453801012345' };
+
+const cite = (key: string, value: string, label: string): EvidenceCite => ({ kind: 'box', keys: [key], page: 1, box: [1, 1, 10, 5], turn: 0, ...read(cell(0, value, label)) });
+const identityCites = [cite('ho_ten', 'VÕ MINH KHANG', 'Họ tên'), cite('mssv', '2453801012345', 'MSSV')];
+const file = (id: string, ...cites: EvidenceCite[]): EvidenceFile => ({ id, name: `${id}.pdf`, sizeBytes: 1, cites });
+
+describe('questionEvidenceResult', () => {
+  it('định danh xét trên từng tệp, câu trả lời ở tệp nào cũng được', () => {
+    const files = [file('a', ...identityCites), file('b', identityCites[0]!, cite('diem', '8.4', 'Điểm'))];
+    const result = questionEvidenceResult(score, 8.4, files, applicant)!;
+    expect(result.keys.map(({ key, fileIndex, match }) => [key, fileIndex, match])).toEqual([
+      ['ho_ten', 0, 'match'],
+      ['mssv', 0, 'match'],
+      ['ho_ten', 1, 'match'],
+      ['mssv', null, 'missing'],
+      ['diem', 1, 'match'],
+    ]);
+  });
+
+  it('chưa nộp tệp: Không có minh chứng; để trống câu trả lời: không xét; đơn không có MSSV: Cần xem lại', () => {
+    expect(questionEvidenceResult(score, 8.4, [], applicant)).toMatchObject({ hasFiles: false, keys: [{ key: 'diem', match: 'missing' }] });
+    expect(questionEvidenceResult(score, null, [], applicant)).toBeNull();
+    const result = questionEvidenceResult(score, 8.4, [file('a', ...identityCites)], { ...applicant, studentId: null })!;
+    expect(result.keys.find(({ key }) => key === 'mssv')!.match).toBe('review');
+  });
+});
+
+it('câu Tải tệp so chữ người nộp ghi cùng luật, nhãn câu hỏi là tên thông tin', () => {
+  const idNumber = { id: 'so', label: 'Số CCCD', kind: 'number' as const };
+  expect(matchFileCheck(idNumber, { ...read(cell(0, '079203001234', 'SỐ CCCD')), typedText: '079203001234' })).toBe('match');
+  expect(matchFileCheck(idNumber, { ...read(cell(0, '079203001234', 'Số')), typedText: '079203001234' })).toBe('review');
+});
