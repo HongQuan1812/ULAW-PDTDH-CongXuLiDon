@@ -26,7 +26,7 @@ Khớp chỉ nói câu trả lời giống giấy đã nộp, không nói giấy
   |---|---|---|
   | Không bật | chỉ trả lời | |
   | Cần minh chứng, không key | tải tệp | không đo, không so; cán bộ tự xem tệp |
-  | Cần minh chứng, có key | tải tệp và trích | đo chất lượng (80 / 80 / 85), so với câu trả lời |
+  | Cần minh chứng, có key | tải tệp và trích | đo chất lượng (79 / 80 / 85), so với câu trả lời |
 
 - **Bắt buộc** (công tắc riêng): tắt thì không nộp vẫn gửi được đơn, cán bộ thấy nhãn "Không có minh chứng". Câu không bắt buộc mà người nộp bỏ trống thì không đòi minh chứng.
 - **Đã nộp tệp ở câu có key thì phải trích đủ mọi key**, như luật hiện nay của câu Tải tệp.
@@ -75,7 +75,7 @@ Khớp chỉ nói câu trả lời giống giấy đã nộp, không nói giấy
 
 **Lúc tải tệp lên, chạy một lượt từ đầu tới cuối cho mỗi trang**: làm sạch → tách ô → VietOCR đọc cả trang → phân vùng, header, nhãn minh chứng → tính metric từ chính kết quả đó.
 
-- **Bỏ hẳn Tesseract**: ba metric (độ tự tin, từ đúng cấu tạo, độ phủ chữ) tính từ kết quả VietOCR. Ngưỡng 80 / 80 / 85 là của Tesseract nên phải đo lại trên bộ ảnh mẫu.
+- **Bỏ hẳn Tesseract**: ba metric (độ tự tin, từ đúng cấu tạo, độ phủ chữ) tính từ kết quả VietOCR. Ngưỡng **79 / 80 / 85** (đã chốt, đo bằng VietOCR trên 546 ảnh: nhận 417; `experiments/vietocr/README.md`, Kết quả 3j); `OCR_MIN` còn 80 / 80 / 85 của Tesseract, đổi cùng lúc bỏ Tesseract.
 - **Xóa ảnh sạch ngay khi chạy xong**, chỉ giữ kết quả (khung ô, chữ, nhãn minh chứng, metric) theo tệp. Kết quả là tạm như tệp tạm: gửi đơn thì thành chính thức, không gửi thì xóa theo quy tắc hiện nay của tệp tạm.
 - **Kéo khung** (lúc nộp, lúc sửa đơn) chỉ tra kết quả đã lưu, không đọc lại. Chạy xong mới cho trích.
 
@@ -140,7 +140,7 @@ Mỗi bước xong thì báo cậu xem, cậu cho phép mới commit, rồi mớ
 | # | Bước | Gồm | |
 |---|---|---|---|
 | 1 | Luật dùng chung | `shared`: schema `evidence` ở câu hỏi, cột, lá đơn · hàm sinh key (kèm nhãn, kiểu, giá trị) · bỏ / đánh số lại đoạn trích khi xóa dòng, bỏ tick · nhóm cột · so khớp ba bước (ghép nhãn, so giá trị, cùng hàng) · định danh · kiểm đủ minh chứng, đủ key lúc gửi · dữ liệu mẫu: đơn Xét miễn học phần chuyển key từ câu Tải tệp sang bảng môn · test | |
-| 2 | Đọc cả trang, nhãn minh chứng | `api/src/ocr`: đo lại ngưỡng theo VietOCR · luồng tải tệp chạy một lượt, lưu kết quả theo tệp, xóa ảnh sạch ngay · xóa Tesseract (code, Dockerfile, tài liệu) · vùng bảng, header, nhãn của từng box: chuyển từ `experiments/evidence-labels/labels.ts` · kéo khung: tra box kèm nhãn trong kết quả đã lưu · test | |
+| 2 | Đọc cả trang, nhãn minh chứng | `api/src/ocr`: đổi ngưỡng thành 79 / 80 / 85 (đã đo xong) · luồng tải tệp chạy một lượt, lưu kết quả theo tệp, xóa ảnh sạch ngay · xóa Tesseract (code, Dockerfile, tài liệu) · vùng bảng, header, nhãn của từng box: chuyển từ `experiments/evidence-labels/labels.ts` · kéo khung: tra box kèm nhãn trong kết quả đã lưu · test | |
 | 3 | Máy chủ | migration cột `evidence` · nộp, sửa đơn nhận, kiểm, đọc lại chữ máy cho minh chứng · lưu, xóa, tải tệp tính cả minh chứng · test | |
 | 4 | Trình soạn loại đơn | bộ tùy chọn minh chứng dùng chung cho mọi loại câu · list nhãn câu hỏi · bảng: tick cột có key, gom nhóm cột đi đôi · chọn định danh (Họ tên, MSSV) · xem thử đơn | |
 | 5 | Nộp đơn, sửa đơn | khối Minh chứng dưới câu trả lời, tách từ phần tệp + danh sách trích của câu Tải tệp để dùng chung · trình xem: ghi rõ mục đang trích gồm những gì · lỗi thiếu minh chứng · nháp, Hoàn tác, tệp hết hạn · 390 / 360 / desktop | |
@@ -151,7 +151,7 @@ Mỗi bước xong thì báo cậu xem, cậu cho phép mới commit, rồi mớ
 ### Để sau
 
 - Nhãn minh chứng cho PDF chữ, Word: người nộp bôi đen, không kéo khung, nên chưa có nhãn. Chưa làm thì các đoạn trích này ra Cần xem lại.
-- Lỗi `ai-vietocr` (repo ai-service): đọc theo lô làm sai độ tự tin của ô ngắn, `6.3` bị lật 180° đọc lại thành `E9`. Nên sửa trước bước Đo thử; sửa xong thì đo lại ngưỡng độ tự tin.
+- Lỗi `ai-vietocr` (repo ai-service): đọc theo lô làm sai độ tự tin của ô ngắn, `6.3` bị lật 180° đọc lại thành `E9`. Đã thử cách tính mới (chỉ tính tới dấu hết chữ) trên 546 ảnh: ba số đo tăng nhẹ (81,0 / 91,5 / 95,2), nhận 420 ảnh thay vì 417, ngưỡng giữ nguyên. Người dùng muốn lấy cách mới nếu không đọc lâu hơn; **chưa sửa** ai-service. Mã thử và số đo: `experiments/vietocr/README.md`, Kết quả 3j.
 - Xuất Excel để lọc (chưa bàn): có kết quả của từng câu hỏi. Không tính kết quả chung cho cả đơn. Xuất Word: không làm.
 - Tệp minh chứng dùng chung cho cả đơn (tải một lần, nhiều câu trích).
 - Bản thật ở `psc05`: chạy thêm `ai-vietocr` (khoảng 900 MB RAM), thêm `VIETOCR_URL` vào `.env.prod`; bỏ Tesseract rồi thì chưa có nó là không nhận được tệp cần trích.
