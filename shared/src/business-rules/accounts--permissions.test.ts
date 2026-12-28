@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ROLE_IDS, SETTINGS_PAGES } from '../aux-schema/accounts--roles';
-import { ROLES, can, canChangeAccountRole, canSeePage, canEditForm, canEditFormNote, canReceiveForm, canTransferForm } from './accounts--permissions';
+import { ROLES, can, canChangeAccountRole, canDeleteForm, canSeePage, canEditForm, canEditFormNote, canReceiveForm, canTransferForm } from './accounts--permissions';
 
 describe('trang Cấu hình', () => {
   it('vai trò thấy một trang trong Cấu hình thì thấy cả trang Cấu hình', () => {
@@ -50,6 +50,35 @@ describe('canTransferForm', () => {
   it('người nộp đơn hoặc chưa đăng nhập thì không chuyển giao được', () => {
     expect(canTransferForm('nguoiNopDon', { status: 'xet', handler })).toBe(false);
     expect(canTransferForm(null, { status: 'xet', handler })).toBe(false);
+  });
+});
+
+describe('canDeleteForm', () => {
+  const student = { id: 'sv-1', email: 'sv1@hcmulaw.edu.vn', role: 'nguoiNopDon' as const };
+  const staff = { id: 'cb-1', email: 'cb1@hcmulaw.edu.vn', role: 'nguoiXuLiDon' as const };
+  const admin = { id: 'ad-1', email: 'ad1@hcmulaw.edu.vn', role: 'admin' as const };
+  const applicant = { id: 'sv-1' };
+
+  it('người nộp chỉ xóa được đơn của mình khi chưa được tiếp nhận', () => {
+    expect(canDeleteForm(student, { status: 'nop', handler: null, applicant })).toBe(true);
+    expect(canDeleteForm(student, { status: 'nop', handler: null, applicant: { id: 'sv-2' } })).toBe(false);
+    expect(canDeleteForm(student, { status: 'nop' })).toBe(false);
+    (['xet', 'bs', 'bsg', 'duyet', 'tc'] as const).forEach((status) => expect(canDeleteForm(student, { status, handler: staff, applicant })).toBe(false));
+  });
+
+  it('đơn chưa tiếp nhận của người khác: Admin xóa được, cán bộ khác thì không', () => {
+    expect(canDeleteForm(staff, { status: 'nop', handler: null, applicant })).toBe(false);
+    expect(canDeleteForm(admin, { status: 'nop', handler: null, applicant })).toBe(true);
+    (['xet', 'bs', 'bsg'] as const).forEach((status) => expect(canDeleteForm(admin, { status, handler: staff, applicant })).toBe(false));
+  });
+
+  it('đơn đã có kết quả: người xử lí hoặc Admin xóa được', () => {
+    (['duyet', 'tc'] as const).forEach((status) => {
+      expect(canDeleteForm(staff, { status, handler: staff, applicant })).toBe(true);
+      expect(canDeleteForm(staff, { status, handler: admin, applicant })).toBe(false);
+      expect(canDeleteForm(admin, { status, handler: staff, applicant })).toBe(true);
+    });
+    expect(canDeleteForm(null, { status: 'duyet', handler: staff, applicant })).toBe(false);
   });
 });
 

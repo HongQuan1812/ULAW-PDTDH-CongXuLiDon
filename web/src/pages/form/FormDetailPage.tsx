@@ -3,7 +3,7 @@
    (trạng thái, ngày nộp, hạn xử lí nếu loại đơn có hạn, người nộp đơn, người tiếp nhận, người xử lí, lịch sử).
    Nội dung đơn sửa được khi canEditForm (đơn của mình hoặc Admin, đơn Đã nộp / Cần bổ sung / Đã bổ sung), còn lại chỉ xem.
    Cán bộ có quyền receive thấy nút "Tiếp nhận" ở đầu trang khi đơn Đã nộp / Đã bổ sung.
-   Đơn Đã duyệt / Từ chối mà mình được xóa (canDeleteForm) thì có nút "Xóa đơn" ở đầu trang.
+   Đơn mình được xóa (canDeleteForm: đơn chưa tiếp nhận, hoặc đơn Đã duyệt / Từ chối) thì có nút "Xóa đơn" ở đầu trang.
    Đơn Đang xét mà mình được ra quyết định (canDecideOn) thì có hàng nút Yêu cầu bổ sung / Từ chối / Duyệt ở đáy trang.
    Loại đơn có mẫu xuất đơn thì có nút "Xuất đơn" ở đầu trang (điền đơn vào mẫu Word, xem trước rồi tải về).
    Cán bộ có quyền internalNotes thấy nút tròn Ghi chú nội bộ ở góc phải dưới (người nộp đơn không thấy).
@@ -50,7 +50,7 @@ const LOAD_FAILED_TEXT = 'Không tải được đơn.';
    Giống nhau với mọi vai trò, không đổi theo người xem. */
 const STATUS_NOTICE: Record<FormStatus, (form: FormDetail) => ReactNode> = {
   nop: () =>
-    'Đơn đã được gửi, đang chờ phòng Đào tạo tiếp nhận. Người nộp đơn được quyền chỉnh sửa đến khi đơn được tiếp nhận.',
+    'Đơn đã được gửi, đang chờ phòng Đào tạo tiếp nhận. Người nộp đơn được quyền chỉnh sửa hoặc xóa đơn đến khi đơn được tiếp nhận.',
   xet: () => 'Phòng Đào tạo đang xét đơn.',
   bs: (form) => (
     <>
@@ -172,7 +172,7 @@ function FormDetailView({ form }: { form: FormDetail }) {
           <FormInfoPanelToggle panel={infoPanel} />
           <FormExportButton form={form} />
           {canReceiveForm(role, form.status) && <ReceiveFormButton code={form.code} className={styles.headButton} />}
-          {canDeleteForm({ email: user.email, role }, form) && <DeleteFormButton code={form.code} className={styles.headButton} />}
+          {canDeleteForm({ id: user.id, email: user.email, role }, form) && <DeleteFormButton code={form.code} className={styles.headButton} />}
         </div>
       </StickyHead>
 

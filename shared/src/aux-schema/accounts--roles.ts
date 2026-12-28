@@ -4,6 +4,7 @@
 export const PERMISSIONS = [
   'submit', //             nộp đơn mới
   'editOwn', //            sửa đơn của mình khi còn sửa được
+  'deleteOwn', //          xóa đơn của mình khi chưa được tiếp nhận
   'viewAll', //            xem tất cả đơn ở trang Quản lí đơn
   'receive', //            bấm "Tiếp nhận" đơn
   'viewApplicant', //      xem trang thông tin của người nộp đơn
@@ -14,7 +15,7 @@ export const PERMISSIONS = [
   'transfer', //           chuyển giao đơn cho người xử lí khác
   'editAnyForm', //        sửa nội dung đơn của người khác (cùng điều kiện EDITABLE)
   'deleteForm', //         xóa đơn đã có kết quả (Đã duyệt / Từ chối) mà mình là người xử lí
-  'deleteAnyForm', //      xóa đơn đã có kết quả của người khác phụ trách
+  'deleteAnyForm', //      xóa đơn chưa tiếp nhận của người khác, đơn đã có kết quả của người khác phụ trách
   'internalNotes', //      xem, viết ghi chú nội bộ trên lá đơn (người nộp đơn không thấy); sửa, xóa ghi chú của mình
   'manageAccounts', //     trang Quản lí tài khoản
   'manageFormTypes', //    trang Quản lí loại đơn

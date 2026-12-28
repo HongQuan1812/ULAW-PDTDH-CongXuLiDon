@@ -25,6 +25,7 @@ export function MySubmittedFormsPage() {
     <ProfileSubpageLayout profilePath={PAGE_PATH.profile} profileLabel={PAGE_LABEL.profile}>
       <SubmittedFormsSection
         source={MY_FORMS_SOURCE}
+        isMine
         tableId="profile.submittedForms"
         newFormButton={canSubmit && <NewFormButton previousPageLabel={PROFILE_SUBPAGE_LABEL.submitted} />}
         emptyText={canSubmit ? 'Chưa có đơn nào. Bấm “Nộp đơn mới” để tạo đơn.' : 'Chưa có đơn nào.'}

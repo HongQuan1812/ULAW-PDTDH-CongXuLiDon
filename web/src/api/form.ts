@@ -111,7 +111,7 @@ export function useTransferForm(code: string) {
 }
 
 /**
- * Xóa một lá đơn đã Duyệt / Từ chối. Xong thì bỏ nội dung đơn đã lưu tạm; các bảng đơn, thống kê, loại đơn (số đơn) tải lại.
+ * Xóa một lá đơn (đơn chưa tiếp nhận, hoặc đơn đã Duyệt / Từ chối). Xong thì bỏ nội dung đơn đã lưu tạm; các bảng đơn, thống kê, loại đơn (số đơn) tải lại.
  * @param code  mã đơn
  * @returns     kết quả useMutation; gọi mutateAsync()
  */

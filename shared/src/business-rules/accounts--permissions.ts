@@ -3,7 +3,7 @@
    Quy ước tên: form = lá đơn sinh viên nộp · form type = loại đơn (mẫu do cán bộ soạn). */
 import type { Page, Permission, RoleId } from '../aux-schema/accounts--roles';
 import type { FormStatus } from '../aux-schema/forms--statuses';
-import { isDecidable, isEditable, isFinished, isReceivable, isTransferable } from './forms--statuses';
+import { isDecidable, isEditable, isFinished, isReceivable, isTransferable, isUnreceived } from './forms--statuses';
 
 export interface Role {
   name: string;
@@ -19,7 +19,7 @@ const NGUOI_XU_LI_DON: Role = {
   name: 'Người xử lí đơn',
   pages: ['profile', 'schoolSchedule', 'forms', 'formTypes', 'settings', 'appearance', 'emailSettings'],
   home: 'forms',
-  permissions: ['submit', 'editOwn', 'viewAll', 'receive', 'viewApplicant', 'decide', 'transfer', 'deleteForm', 'internalNotes', 'manageFormTypes', 'manageEmail'],
+  permissions: ['submit', 'editOwn', 'deleteOwn', 'viewAll', 'receive', 'viewApplicant', 'decide', 'transfer', 'deleteForm', 'internalNotes', 'manageFormTypes', 'manageEmail'],
 };
 
 export const ROLES: Record<RoleId, Role> = {
@@ -27,7 +27,7 @@ export const ROLES: Record<RoleId, Role> = {
     name: 'Người nộp đơn',
     pages: ['profile', 'schoolSchedule', 'settings', 'appearance'],
     home: 'profile',
-    permissions: ['submit', 'editOwn'],
+    permissions: ['submit', 'editOwn', 'deleteOwn'],
   },
   nguoiXuLiDon: NGUOI_XU_LI_DON,
   // Người quản lí (vd trưởng phòng đào tạo): mọi quyền của Người xử lí đơn, thêm xem Thống kê
@@ -42,7 +42,7 @@ export const ROLES: Record<RoleId, Role> = {
     pages: ['profile', 'schoolSchedule', 'stats', 'forms', 'formTypes', 'accounts', 'settings', 'appearance', 'emailSettings', 'dataSources', 'backups', 'holidays'],
     home: 'forms',
     permissions: [
-      'manageFormTypes', 'submit', 'editOwn', 'viewAll', 'receive', 'viewApplicant', 'editApplicant',
+      'manageFormTypes', 'submit', 'editOwn', 'deleteOwn', 'viewAll', 'receive', 'viewApplicant', 'editApplicant',
       'submitForApplicant', 'decide', 'decideAny', 'transfer', 'editAnyForm', 'deleteForm', 'deleteAnyForm', 'internalNotes', 'manageAccounts', 'manageEmail',
       'manageDataSources', 'manageBackups', 'manageHolidays', 'viewStats',
     ],
@@ -143,16 +143,18 @@ export function canTransferForm(
 
 /**
  * Kiểm tra người dùng có được xóa một lá đơn hay không.
- * @param user  người dùng đang đăng nhập (cần email, role)
- * @param form  lá đơn (cần status, handler)
- * @returns     true khi: có quyền deleteForm, đơn đã có kết quả (Đã duyệt / Từ chối),
- *              và mình là người xử lí (hoặc có quyền deleteAnyForm)
+ * @param user  người dùng đang đăng nhập (cần id, email, role)
+ * @param form  lá đơn (cần status, handler, applicant: người nộp; không biết người nộp thì bỏ trống, coi như không phải đơn của mình)
+ * @returns     true khi: đơn chưa được tiếp nhận và là đơn của mình (quyền deleteOwn); hoặc đơn đã có kết quả (Đã duyệt / Từ chối),
+ *              mình có quyền deleteForm và là người xử lí. Có quyền deleteAnyForm thì không cần là đơn của mình, không cần là người xử lí
  */
 export function canDeleteForm(
-  user: { email: string; role: RoleId } | null | undefined,
-  form: { status: FormStatus; handler?: { email: string } | null },
+  user: { id: string; email: string; role: RoleId } | null | undefined,
+  form: { status: FormStatus; handler?: { email: string } | null; applicant?: { id: string } },
 ): boolean {
-  if (!user || !can(user.role, 'deleteForm') || !isFinished(form.status)) return false;
+  if (!user) return false;
+  if (isUnreceived(form.status)) return (form.applicant?.id === user.id && can(user.role, 'deleteOwn')) || can(user.role, 'deleteAnyForm');
+  if (!isFinished(form.status) || !can(user.role, 'deleteForm')) return false;
   return isHandlerOf(user, form) || can(user.role, 'deleteAnyForm');
 }
 

@@ -3,6 +3,8 @@ import type { FormStatus } from '../aux-schema/forms--statuses';
 
 /** Người nộp sửa được đơn. */
 export const EDITABLE: readonly FormStatus[] = ['nop', 'bs', 'bsg'];
+/** Nộp xong, chưa ai tiếp nhận lần nào: người nộp xóa được đơn. */
+export const UNRECEIVED: readonly FormStatus[] = ['nop'];
 /** Phòng Đào tạo bấm được "Tiếp nhận". */
 export const RECEIVABLE: readonly FormStatus[] = ['nop', 'bsg'];
 /** Chuyển giao được: đã tiếp nhận, chưa có kết quả. */
@@ -19,6 +21,15 @@ export const FINISHED: readonly FormStatus[] = ['duyet', 'tc'];
  */
 export function isEditable(status: FormStatus): boolean {
   return EDITABLE.includes(status);
+}
+
+/**
+ * Đơn ở trạng thái này có phải chưa được tiếp nhận lần nào không (Đã bổ sung thì đã qua một lần tiếp nhận).
+ * @param status  trạng thái lá đơn
+ * @returns       true nếu status thuộc UNRECEIVED
+ */
+export function isUnreceived(status: FormStatus): boolean {
+  return UNRECEIVED.includes(status);
 }
 
 /**

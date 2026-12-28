@@ -197,6 +197,7 @@ Giao diện ẩn / hiện nút theo quyền; **máy chủ kiểm tra lại mọi
 | Xem Thống kê | `viewStats` | ✗ | ✗ | ✓ | ✓ |
 | Nộp đơn cho chính mình | `submit` | ✓ | ✓ | ✓ | ✓ |
 | Sửa đơn của mình (khi còn sửa được) | `editOwn` | ✓ | ✓ | ✓ | ✓ |
+| Xóa đơn của mình (khi chưa được tiếp nhận) | `deleteOwn` | ✓ | ✓ | ✓ | ✓ |
 | Xem tất cả đơn (Quản lí đơn, chi tiết đơn người khác) | `viewAll` | ✗ | ✓ | ✓ | ✓ |
 | Tiếp nhận đơn | `receive` | ✗ | ✓ | ✓ | ✓ |
 | Yêu cầu bổ sung / Duyệt / Từ chối đơn **mình phụ trách** | `decide` | ✗ | ✓ | ✓ | ✓ |
@@ -208,6 +209,7 @@ Giao diện ẩn / hiện nút theo quyền; **máy chủ kiểm tra lại mọi
 | Nộp đơn thay người nộp đơn khác | `submitForApplicant` | ✗ | ✗ | ✗ | ✓ |
 | Sửa nội dung đơn của người khác (khi còn sửa được) | `editAnyForm` | ✗ | ✗ | ✗ | ✓ |
 | Xóa đơn đã Duyệt / Từ chối **mình phụ trách** | `deleteForm` | ✗ | ✓ | ✓ | ✓ |
+| Xóa đơn **người khác** nộp (khi chưa được tiếp nhận) | `deleteAnyForm` | ✗ | ✗ | ✗ | ✓ |
 | Xóa đơn đã Duyệt / Từ chối **người khác phụ trách** | `deleteAnyForm` | ✗ | ✗ | ✗ | ✓ |
 | Quản lí tài khoản: tạo, sửa thông tin và vai trò | `manageAccounts` | ✗ | ✗ | ✗ | ✓ |
 | Quản lí loại đơn: tạo, sửa, mở / đóng, xóa | `manageFormTypes` | ✗ | ✓ | ✓ | ✓ |
@@ -245,11 +247,12 @@ nop Đã nộp ──Tiếp nhận──▶ xet Đang xét ──▶ duyet Đã 
 | Tiếp nhận | `nop`, `bsg` | `RECEIVABLE`, `canReceiveForm` |
 | Chuyển giao | `xet`, `bs`, `bsg` | `TRANSFERABLE`, `canTransferForm` |
 | Yêu cầu bổ sung / Duyệt / Từ chối | `xet` | `DECIDABLE`, `canDecideOn` |
-| Xóa đơn | `duyet`, `tc` | `FINISHED`, `canDeleteForm` |
+| Người nộp, Admin xóa đơn | `nop` | `UNRECEIVED`, `canDeleteForm` |
+| Cán bộ xóa đơn | `duyet`, `tc` | `FINISHED`, `canDeleteForm` |
 
 - Người tiếp nhận trở thành người xử lí của đơn. Chuyển giao đổi người xử lí.
 - **Lí do** khi Yêu cầu bổ sung hoặc Từ chối là không bắt buộc. Lí do bị xóa khi đơn được tiếp nhận lại và khi Duyệt.
-- **Xóa đơn**: đơn Đã duyệt / Từ chối coi như xong, xóa được bằng nút "Xóa đơn" ở đầu trang chi tiết đơn, hoặc icon xóa ở hàng của bảng Quản lí đơn, Đơn phụ trách. Xóa thì mất luôn tệp (cả trên ổ đĩa), ghi chú nội bộ, lịch sử.
+- **Xóa đơn**: người nộp xóa được đơn của mình, Admin xóa được mọi đơn, khi chưa ai tiếp nhận (`nop`; đơn Đã bổ sung thì không, vì đã qua một lần tiếp nhận). Cán bộ xóa được đơn Đã duyệt / Từ chối, coi như xong. Nút "Xóa đơn" ở đầu trang chi tiết đơn, hoặc icon xóa ở hàng của bảng Đơn đã nộp, Quản lí đơn, Đơn phụ trách. Xóa thì mất luôn tệp (cả trên ổ đĩa), ghi chú nội bộ, lịch sử.
 - **Hoàn tác trong 10 giây** (để tránh bấm nhầm, thay cho hộp hỏi lại; giống Quản lí công việc): mọi thao tác đổi dữ liệu không gửi lên máy chủ ngay mà chờ **10 giây**:
   Nộp đơn mới, Lưu thay đổi đơn, Tiếp nhận, Chuyển giao, Yêu cầu bổ sung, Duyệt, Từ chối, Xóa đơn, xóa ghi chú nội bộ, Lưu / xóa phiên bản loại đơn, Xóa loại đơn,
   thêm / sửa / xóa ngày nghỉ, tạo / sửa tài khoản (kể cả sửa thông tin của chính mình), Lưu cấu hình email.
