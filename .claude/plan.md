@@ -151,7 +151,7 @@ Mỗi bước xong thì báo cậu xem, cậu cho phép mới commit, rồi mớ
 ### Để sau
 
 - Nhãn minh chứng cho PDF chữ, Word: người nộp bôi đen, không kéo khung, nên chưa có nhãn. Chưa làm thì các đoạn trích này ra Cần xem lại.
-- Lỗi `ai-vietocr` (repo ai-service): đọc theo lô làm sai độ tự tin của ô ngắn, `6.3` bị lật 180° đọc lại thành `E9`. Đã thử cách tính mới (chỉ tính tới dấu hết chữ) trên 546 ảnh: ba số đo tăng nhẹ (81,0 / 91,5 / 95,2), nhận 420 ảnh thay vì 417, ngưỡng giữ nguyên. Người dùng muốn lấy cách mới nếu không đọc lâu hơn; **chưa sửa** ai-service. Mã thử và số đo: `experiments/vietocr/README.md`, Kết quả 3j.
+- Lỗi `ai-vietocr` (repo ai-service): đọc theo lô làm sai độ tự tin của ô ngắn, `6.3` bị lật 180° đọc lại thành `E9`. Đã thử cách tính mới (chỉ tính tới dấu hết chữ) trên 546 ảnh: ba số đo tăng nhẹ (81,0 / 91,5 / 95,2), nhận 420 ảnh thay vì 417, ngưỡng giữ nguyên. **Đã chốt lấy cách mới**, còn phải sửa trong ai-service (`services/vietocr/app/models.py`) rồi deploy. Thời gian đọc: tính theo số ô thì gần như bằng cách cũ (ít hơn khoảng 0,4% lượt đọc), chưa đo bằng đồng hồ, đo lại lúc sửa. Mã thử và số đo: `experiments/vietocr/README.md`, Kết quả 3j.
 - Xuất Excel để lọc (chưa bàn): có kết quả của từng câu hỏi. Không tính kết quả chung cho cả đơn. Xuất Word: không làm.
 - Tệp minh chứng dùng chung cho cả đơn (tải một lần, nhiều câu trích).
 - Bản thật ở `psc05`: chạy thêm `ai-vietocr` (khoảng 900 MB RAM), thêm `VIETOCR_URL` vào `.env.prod`; bỏ Tesseract rồi thì chưa có nó là không nhận được tệp cần trích.
