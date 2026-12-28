@@ -2,82 +2,134 @@
 
 Các giai đoạn, việc đã xong (✓) đã bỏ khỏi đây; chi tiết xem git log và code.
 
-## Đoạn trích minh chứng (đã làm đủ 10 bước, nhánh `doan-trich-minh-chung`)
+## Minh chứng đi theo câu trả lời (chờ cậu duyệt, chưa code)
 
-Thay cho cách cũ "AI đọc hết ảnh rồi ép về bảng" (nhánh `doc-chu-trong-anh`: giấy tờ không có cấu trúc, tách trường chỉ đúng 43%).
-Cách mới: người soạn loại đơn nói trước **cần xác minh thông tin nào**; người nộp tự chỉ chỗ thông tin đó trên tệp (đoạn trích, như QLCV); máy đọc lại đúng chỗ đó để so.
+Hiện nay key chỉ khai được ở câu Tải tệp, tách khỏi câu trả lời. Danh sách do người nộp tự thêm dòng (vd các môn xin miễn) thì người soạn không thể khai key trước.
+Cách mới: câu hỏi nào cũng bật được minh chứng, key tự sinh theo câu trả lời. Phần trích dẫn đang có (đo chất lượng, trình xem, VietOCR) dùng lại; luật hiện hành ở `docs/business-rules.md`, mục Đoạn trích minh chứng.
 
 ```
-Soạn loại đơn                       Nộp đơn
-Câu Tải tệp                         Chọn ảnh / PDF ─▶ đo chất lượng (đủ ngưỡng mới nhận)
-  Thông tin cần xác minh:             ─▶ mỗi thông tin kéo một khung trên tệp
-   • Họ tên     (Chữ)                 ─▶ máy đọc chữ trong khung (bản 1), người nộp sửa nếu cần (bản 2)
-   • Số CCCD    (Số)                  ─▶ đủ mọi thông tin mới gửi được
-   • Ngày sinh  (Ngày)              Xử lí đơn: thấy khung trên tệp, hai bản chữ, nhãn Khớp / Lệch
+Soạn loại đơn                    Nộp đơn                                    Xử lí đơn
+Câu hỏi bất kì                   Trả lời câu hỏi                            Cạnh từng câu, từng ô:
+ ☑ Cần minh chứng                 ─▶ tải tệp ngay dưới câu đó                Khớp / Lệch / Cần xem lại…
+    ☑ Bắt buộc                    ─▶ (có key) kéo khung cho từng mục trích   bấm vào thì mở đúng chỗ trích
+    ☑ Cần khớp với câu trả lời
 ```
+
+**Mục đích**: duyệt nhanh khi có hàng ngàn hồ sơ. Đơn khớp hết thì cán bộ bỏ qua, chỉ coi đơn Lệch, Cần xem lại, Không đọc được, thiếu minh chứng. Vì vậy so khớp phải chặt: **không chắc thì không được báo Khớp**.
+Khớp chỉ nói câu trả lời giống giấy đã nộp, không nói giấy là thật.
 
 ### Luật
 
-- **Thông tin cần xác minh** (key) thuộc câu Tải tệp: tên + **kiểu** Chữ / Số / Ngày. Câu có key vẫn nhận mọi đuôi người soạn chọn. Trích được trên **ảnh (JPG, PNG), PDF, Word .docx**; Word .doc cũ (trình xem không mở được) tải lên được, không trích được.
-- **Câu không có key thì như cũ** (như `main`): không đo chất lượng, không trích, tải tệp tự do.
-- **Mỗi key đúng một đoạn trích**, ở tệp nào của câu đó cũng được. Thiếu key thì không gửi được đơn.
-- **Đo chất lượng** lúc chọn tệp (chỉ câu có key), phải đạt cả ba: độ tự tin ≥ **80**, từ đúng cấu tạo ≥ **80**, độ phủ chữ ≥ **85**. Không đạt thì không nhận, yêu cầu tải lại.
-  - Ảnh: bộ xử lí ảnh 7 bước, dùng chung cho đo chất lượng và đọc khung: xoay theo hướng chụp · xám · đo cỡ chữ · đổi cỡ ảnh cho chữ về cỡ chuẩn · làm sáng nền · xóa đường kẻ (≥ 3 lần cỡ chữ) · khử nhiễu (median, Gaussian). Bỏ phóng to ×2, ×3, bỏ đoán hướng trang (OSD); đọc lại kiểu rời rạc, rồi ảnh chưa làm sáng nền. Bỏ phần tách trường dữ liệu (`paper-data.ts`) và khối chữ đọc được dưới ô tệp.
-  - PDF: máy chủ **phân loại từng trang** (poppler `pdftotext`): trang có lớp chữ là **trang chữ**, đạt sẵn; trang không có chữ là **trang scan**, đổi thành ảnh (`pdftoppm`) rồi đo như ảnh. Trang scan nào không đạt thì không nhận, báo số trang.
-- **Cách trích theo chỗ có chữ hay không** (không theo đuôi tệp):
+- **Mọi loại câu hỏi dùng chung một bộ tùy chọn**, người soạn tự quyết, không loại nào có luật riêng (trừ câu Tải tệp, Khối thông báo: không có câu trả lời để kèm minh chứng):
 
-  | Tệp / trang | Cách trích | Đoạn trích lưu | Chữ máy (bản 1) |
-  |---|---|---|---|
-  | PDF trang chữ, Word .docx | **Bôi đen chữ** | trang (Word: 1), đoạn chữ, lần xuất hiện thứ mấy | chính đoạn bôi đen; máy chủ kiểm đoạn đó có thật ở trang đó (PDF: `pdftotext`) / trong tệp (Word: đọc chữ của .docx), không có thì để trống |
-  | Ảnh, PDF trang scan | **Kéo khung** | trang (ảnh: 1), khung `[x, y, rộng, cao]` theo %, góc xoay | ảnh sạch → các ô trong khung → VietOCR (mục Đưa VietOCR vào app) |
+  | Tùy chọn | Người nộp | Máy |
+  |---|---|---|
+  | Không bật | chỉ trả lời | |
+  | Cần minh chứng, không key | tải tệp | không đo, không so; cán bộ tự xem tệp |
+  | Cần minh chứng, có key | tải tệp và trích | đo chất lượng (80 / 80 / 85), so với câu trả lời |
 
-- **Phóng to, thu nhỏ** (nút − 100% + của trình xem): khung và chỗ tô chữ nằm trong lớp đang phóng, to nhỏ đúng chỗ theo.
-- **Chữ người nộp** (bản 2): điền sẵn bằng bản 1, sửa được.
-- **Máy chủ đọc lại bản 1 lúc gửi / sửa đơn**, không tin chữ máy đọc trình duyệt gửi lên: khung đọc từ ảnh sạch do chính máy chủ tạo (hết hạn thì tạo lại từ bản gốc), bôi đen kiểm trong bản gốc.
-- **So khớp** (`shared`, theo kiểu key), chuẩn hoá cả hai bản rồi so bằng nhau:
-  - Chữ: bỏ dấu (cả `đ` → `d`), chữ thường, bỏ kí tự không phải chữ / số, gộp khoảng trắng, bỏ khoảng trắng hai đầu.
-  - Số: chỉ giữ chữ số; bản máy đọc đổi chữ hay nhầm trước (O, o → 0; I, l, | → 1).
-  - Ngày: đọc ngày / tháng / năm với mọi dấu ngăn (`/ - .` khoảng trắng, "ngày … tháng … năm …"), so theo `YYYY-MM-DD`; không đọc được ngày thì so như Số.
-  - Kết quả: **Khớp** · **Lệch** · **Không đọc được** (máy không đọc ra chữ nào).
-- **Lệch chỉ gắn cờ** cho người xử lí đơn, không chặn gửi.
-- Ảnh hiện cho người nộp, người xử lí là **ảnh gốc** (xoay được như trình xem hiện có); khung lưu theo ảnh gốc, máy chủ xoay vùng cắt theo hướng người nộp đã xoay rồi mới đọc. Ảnh sạch chỉ giữ tạm (mục Luồng tệp), không lưu theo đơn.
+- **Bắt buộc** (công tắc riêng): tắt thì không nộp vẫn gửi được đơn, cán bộ thấy nhãn "Không có minh chứng". Câu không bắt buộc mà người nộp bỏ trống thì không đòi minh chứng.
+- **Đã nộp tệp ở câu có key thì phải trích đủ mọi key**, như luật hiện nay của câu Tải tệp.
+- **Key** do máy sinh, không lấy giá trị người dùng nhập làm key:
 
-### Luồng tệp (máy chủ: bước 7, giao diện: bước 8)
+  | Loại câu | Key | Giá trị để so |
+  |---|---|---|
+  | Câu có một câu trả lời | `<câu>` | câu trả lời |
+  | Chọn nhiều | `<câu>_1`, `<câu>_2`… | lựa chọn đã tick |
+  | Bảng nhiều dòng | `<câu>_<cột>_1`, `<câu>_<cột>_2`… | chữ trong ô; chỉ cột được người soạn tick |
 
-Áp dụng cho **mọi tệp đi kèm form**: ảnh, PDF, Word của đơn (nộp, sửa đơn, câu có key hay không), mẫu Word / Excel ở trình soạn loại đơn. Một cơ chế tải tệp chung, không có luồng riêng cho ảnh.
+- **Kiểu so** theo câu hỏi, cột: Số, Ngày so kiểu Số, Ngày; còn lại so kiểu Chữ.
+- **Xóa dòng của bảng, bỏ tick lựa chọn là xóa luôn đoạn trích của nó**; các dòng còn lại giữ đúng đoạn trích của mình, key đánh số lại theo dòng.
+- **Sửa câu trả lời** thì đoạn trích giữ nguyên, chỉ so lại.
+- **Nhóm cột đi đôi** (người soạn gom, vd `Môn học + Điểm`): các ô của nhóm trong một dòng là **một mục trích, một khung phải chứa đủ**, để không trích tên môn này với điểm môn khác. Cột có key mà không gom thì mỗi ô một mục trích, ở tệp khác cũng được. Một cột chỉ thuộc một nhóm. Người nộp không phải chọn khung dùng cho ô nào.
+  Không dùng khoảng cách giữa hai khung: trong bảng điểm, hai dòng sát nhau hơn hai cột nên không bắt được ghép nhầm dòng.
+- **Không còn ô "chữ người nộp ghi"** ở các câu này: câu trả lời chính là chữ đó.
+- **So khớp**, ba bước. Hai loại nhãn, không gọi "nhãn" trống:
+  - **Nhãn minh chứng**: chữ in trên giấy, máy tự tìm (mục Nhãn minh chứng bên dưới). Vd `ĐIỂM THI`.
+  - **Nhãn câu hỏi**: mỗi câu, mỗi cột có key có **một list**, app điền sẵn tên câu hỏi / tên cột, người soạn thêm, xóa tùy ý. Vd cột Điểm: `Điểm`, `Điểm thi`, `Mark`.
+
+  1. **Ghép nhãn**: nhãn minh chứng trùng **một** nhãn trong list là ghép được. Trùng là giống nhau cả nhãn sau khi chuẩn hóa hai bên: chữ thường, bỏ dấu tiếng Việt, bỏ dấu câu, bỏ khoảng trắng thừa. Không tính chứa một phần (`Điểm rèn luyện` không trùng `Điểm`), không đoán gần giống. Box có nhiều nhãn minh chứng (`ĐIỂM › LT`, hoặc bên trái và bên trên) thì một nhãn trùng là được.
+  2. **So giá trị** với các box trong khung:
+
+     | Trong khung | Kết quả |
+     |---|---|
+     | Có box ghép được nhãn, đúng giá trị | Khớp |
+     | Có box ghép được nhãn, không box nào đúng giá trị | Lệch |
+     | Không box nào ghép được nhãn | Cần xem lại |
+
+     - Chữ: có đúng cụm từ đó, không cắt giữa từ (bỏ dấu, chữ hoa thường như hiện nay). Ngày: có ngày đó.
+     - Số: so theo giá trị, không bỏ dấu thập phân như hiện nay. Giấy `1.0`, gõ `10` → Lệch. Máy đọc `84` (không thấy dấu), gõ `8.4` → Cần xem lại. Số có đúng 3 chữ số sau dấu (`2.500`, có thể là dấu ngàn) mà chỉ khớp khi bỏ dấu → Cần xem lại.
+  3. **Cùng hàng**, chỉ với nhóm cột đi đôi: các giá trị phải nằm **cùng một hàng** chữ máy đọc; khác hàng thì Cần xem lại (có thể ghép nhầm dòng, cũng có thể do tên dài bị xuống dòng).
+
+  Ghép nhãn chặn lấy nhầm cột (số tín chỉ thành điểm), cùng hàng chặn lấy nhầm dòng (điểm môn khác).
+  Vd khung trùm hai dòng `Triết học ___ 3 ___ 8.4` và `Tin học ___ 2 ___ 7.0`: gõ Tin học, 7.0 → Khớp · gõ Tin học, 9.5 → Lệch ở Điểm · gõ Tin học, 8.4 → Cần xem lại. Khoanh Môn học và Tín chỉ `3`, gõ điểm `3` → Cần xem lại.
+  Mọi kết quả không chặn gửi đơn.
+- **Định danh trên giấy**: người soạn bật cho từng câu có key: **Họ tên**, **MSSV**, hoặc cả hai. Người nộp trích thêm trên **mỗi tệp**; máy so với hồ sơ của đơn, người nộp không gõ. Ghép nhãn rồi so giá trị như mọi câu; mỗi định danh có list nhãn riêng, app điền sẵn (Họ tên: `Họ tên`, `Họ và tên` · MSSV: `MSSV`, `Mã số sinh viên`, `Mã sinh viên`), người soạn thêm, xóa được. Họ tên phải đúng cả cụm. Đơn không dùng thông tin sinh viên thì không có MSSV để so: Cần xem lại.
+  MSSV trên giấy của trường khác không phải MSSV của trường mình: loại đơn đó chỉ bật Họ tên.
+- **Kết quả cả đơn**: **Khớp hết** khi mọi key, mọi định danh đều Khớp; còn lại là **Cần coi**. Đơn chỉ có minh chứng không key: Cần coi. Đơn không có câu nào bật minh chứng: để trống. Hiện thành cột ở Quản lí đơn, Đơn phụ trách, lọc được. App không tự duyệt đơn.
+- **Tệp**: mỗi câu có chỗ tải riêng, tải được nhiều tệp, tệp của câu nào chỉ dùng cho câu đó. Đuôi tệp, dung lượng tối đa do người soạn đặt như câu Tải tệp.
+- **Câu Tải tệp giữ nguyên**, kể cả key tự khai: dành cho giấy tờ nộp kèm, thông tin mà đơn không hỏi. Dùng chung cách so khớp từng ô ở trên.
+
+### Nhãn minh chứng
+
+Để biết giá trị trong khung là gì (điểm hay số tiết), mỗi box chữ trong khung người nộp kéo được gắn **nhãn minh chứng** lấy từ chính tờ giấy. Phần này chỉ xét tờ giấy; ghép với nhãn câu hỏi ở mục So khớp. App chưa có, đã thử trên 42 ảnh thật: `experiments/evidence-labels/README.md`.
+
+**Chuẩn bị, một lần cho mỗi trang**
+
+1. **Đọc chữ cả trang** một lượt rồi lưu lại (box + chữ). Kéo khung thì chỉ tra ra, không đọc lại từng khung. Mất khoảng 20 giây mỗi trang nên chạy ngầm sau khi tải tệp; người nộp kéo khung trước khi xong thì đọc riêng khung đó như hiện nay.
+2. **Phân vùng** từ grid mask (hiện mask chỉ đánh dấu đường kẻ, chưa biết đâu là bảng): gom các đường kẻ chạm nhau thành cụm; cụm từ 2 hàng × 2 cột trở lên thì hình chữ nhật bao quanh là một **vùng bảng**, một trang có thể có nhiều. Còn lại là **vùng ngoài bảng** (kể cả khung viền, ô dán ảnh, bảng không kẻ đường).
+   Giữ lưới bản 9, không tự nối đường kẻ bị sót.
+3. **Tìm header** của từng vùng bảng:
+   - Lấy các ô chạm mép trên bảng, header kéo xuống tới đáy ô cao nhất trong đó (ô gộp dọc, vd `STT`, `MÔN HỌC`).
+   - Ô ở đáy header mà ngay dưới có từ 2 ô trở lên là ô gộp ngang (vd `ĐIỂM` trên `LT`, `TH`): lấy thêm hàng dưới, lặp tới khi hết.
+   - Không đoán bảng có header hay không: hàng trên cùng luôn được coi là header.
+
+**Khi người nộp kéo khung**: lấy các box nằm trong khung (hơn nửa box nằm trong thì tính), mỗi box một nhãn riêng.
+
+| Box ở đâu | Nhãn |
+|---|---|
+| Trong bảng, dưới header | Từ box dóng thẳng lên theo bề ngang cột của nó, lấy chữ nằm trong header. Header nhiều tầng thì gom đủ từ trên xuống: `ĐIỂM › LT`. Bỏ ô tên bảng gộp hết các cột |
+| Trong bảng, ngay trong header | Chính chữ của nó |
+| Ngoài bảng, box có `:` và **hai bên đều có chữ** | Cắt ở dấu `:` đầu tiên: trước là nhãn, sau là giá trị (`Họ tên: Nguyễn Văn A`) |
+| Ngoài bảng, còn lại (không có `:`, hoặc `:` thiếu chữ một bên như `Họ tên:`, `: 6.68`) | Cả box là giá trị. Nhãn lấy **cả hai** hướng: box gần nhất bên trái cùng dòng, và box gần nhất bên trên thẳng cột. Không có box nào ở gần thì để trống |
+
+- **Box nào trong khung cũng là một giá trị**, kể cả box là header hay nhãn: máy không lọc, không đoán box nào là nhãn. Nhãn tìm như nhau dù nằm trong hay ngoài khung.
+- Chỉ xét dấu `:`, không xét dấu khác, không có ngoại lệ (giờ `08:30` bị cắt thì chấp nhận). Dấu `:` thừa ở đầu, cuối box thì bỏ qua lúc so.
+- Người nộp vẫn thấy đủ chữ trong khung như hiện nay (các box cách nhau bằng `___`); tách nhãn, giá trị chỉ chạy ngầm.
+- Dóng lên theo **vị trí chữ**, không đòi ô header phải kín: ô `Môn học` hở cạnh trên vẫn lấy được. Không ra khỏi vùng bảng.
+- Bảng không có header (vd trang 2 của bảng điểm): kéo từ hàng 2 thì nhãn là chữ ở hàng 1, không đúng nghĩa nhưng không trùng tên nào cần tìm, nên coi như không có nhãn.
+- Ngoài bảng lấy cả hai hướng vì bảng không kẻ đường cũng nằm ở vùng này: `Listening  Reading` ở trên, `6.5  7.0` ở dưới thì bên trái `7.0` là `6.5`, nhãn đúng `Reading` ở bên trên. Bên trên cách không quá khoảng 2 dòng chữ (ước lượng, chỉnh khi thử). Bảng không kẻ nhiều dòng thì không dóng tới header được: chấp nhận ở bản đầu.
+- **Không chắc thì không đoán**, báo Cần xem lại: cột mất đường kẻ dọc nên không biết rộng tới đâu, box đè lên hai cột, header mất hết đường kẻ, bảng vỡ thành hai cụm.
+
+Không cần xử lí thêm: một nhãn minh chứng dính vào nhiều box (vd `Xếp loại` là nhãn của box bên phải và của box ngay dưới), chỉ cần một box mang nhãn đó đúng · ảnh chụp ngược, đã xoay ở bước trước khi đọc.
+
+### Giao diện lúc nộp
 
 ```
-Chọn tệp      ─▶ bản gốc lên vùng tạm ─▶ (câu có key) xử lí, đo; không đạt: xóa, báo tải lại
-Kéo khung     ─▶ gửi mã tệp + vị trí khung ─▶ cắt từ ảnh sạch, đọc chữ
-Nộp / Lưu     ─▶ chờ 10 giây, không gửi lại tệp (tệp chưa tải xong thì đợi)
-  Hoàn tác    ─▶ giữ nguyên tệp tạm, ảnh sạch, đoạn trích
-  hết 10 giây ─▶ lưu đơn: bản gốc chuyển sang vùng thật, xóa ảnh sạch
+Các học phần xin miễn *
+ STT  Môn học      TC   Điểm
+  1   Triết học     3    8.4
+  2   Tin học       2    7.0
+ [+ Thêm học phần]
+ ┌ Minh chứng * ───────────────────────────────────┐
+ │ [ Kéo thả hoặc bấm để chọn tệp ]                │
+ │ PDF bang-diem.pdf                            ✕  │
+ │ ✔ Họ tên trên giấy         bang-diem.pdf  [Sửa] │
+ │ ✔ Dòng 1 · Môn học + Điểm  bang-diem.pdf  [Sửa] │
+ │ ✗ Dòng 2 · Môn học + Điểm  Chưa trích   [Trích] │
+ └─────────────────────────────────────────────────┘
+
+Bấm Trích thì trình xem ghi sẵn cần chỉ chỗ nào:
+ Dòng 2 · Môn học: Tin học, Điểm: 7.0. Kéo một khung chứa đủ các thông tin này.   [Lưu]
 ```
 
-| Khi nào | Bản gốc ở vùng tạm | Ảnh sạch |
-|---|---|---|
-| Hoàn tác | giữ | giữ |
-| Lưu xong | chuyển sang vùng thật | xóa |
-| Không đạt chất lượng | xóa | xóa |
-| Gỡ tệp; sửa đơn: Bỏ thay đổi, rời trang | xóa | xóa |
-| 10 phút không dùng tới | xóa | xóa |
+### Dữ liệu
 
-- **Vẫn chưa lưu gì** khi mới chọn tệp: vùng tạm không phải là đã lưu, chỉ Nộp / Lưu mới lưu.
-- **Ảnh sạch luôn đi theo bản gốc**, chỉ có ở câu có key: ảnh → một ảnh sạch; PDF trang scan → mỗi trang một ảnh sạch; PDF trang chữ, Word → không có (trích bằng bôi đen). Xử lí một lần, không xử lí lại mỗi khung.
-- **Hạn 10 phút** (thay cho 1 giờ), máy chủ tính từ lần cuối có yêu cầu dùng tới tệp (tải lên, kéo khung, nộp); máy chủ không biết người nộp còn đang soạn hay không. Bộ dọn chạy mỗi phút (thay cho 10 phút).
-- **Tệp hết hạn mà form còn mở**: lần dùng kế tiếp máy chủ báo hết hạn, trình duyệt tự gửi lại bản gốc nó đang giữ rồi làm tiếp, người nộp không phải chọn lại. Tải lại trang, đóng tab thì mất phần đang soạn, như hiện nay.
-- **Sửa đơn đã nộp**: bản gốc đã ở vùng thật; kéo lại khung thì máy chủ tạo ảnh sạch từ bản gốc đó một lần, lưu xong hoặc hết 10 phút thì xóa ảnh sạch, không động tới bản gốc.
-- **Quyền**: chỉ người tải dùng được mã tệp tạm; tệp của đơn thì phải sửa được đơn đó.
-
-### Xử lí ảnh, đọc chữ
-
-Theo pipeline 5 của thực nghiệm (`docs/ocr-experiment-plan.md`, kết quả ở `docs/ocr-experiments.md`):
-
-- **Lọc cạnh** thay bước xóa đường kẻ (≥ 3 lần cỡ chữ) của bộ xử lí ảnh; các bước khác giữ nguyên.
-- **Lọc kí tự rác** sau khi Tesseract đọc, trước khi đo và trước khi trả chữ.
-- **Xếp lại chữ** trong khung theo vị trí từ: cùng hàng thì trái sang phải (Tesseract thường đọc đúng hàng sẵn; bước này giữ chắc cho khung nhiều dòng, kéo lệch).
-- Đã biết còn yếu: điểm số hay sót hoặc sai (`8.4` → `84`); ảnh không có bảng đạt ít hơn một ảnh so với cách cũ. Trên khung: ô điểm đúng 75,5% (cách cũ 30,2%).
-- Ảnh sạch giữ ở `UPLOAD_DIR/clean-pages/<tên tệp gốc>/<trang>.png`, giờ sửa của thư mục là lần dùng cuối; xóa tệp gốc thì mất theo, bản sao lưu bỏ qua. Kéo khung trên ảnh đã đo: khoảng 0,25 giây (trước bước 7: 4,5 giây); hết hạn, sửa đơn thì lần đầu khoảng 4 giây.
+- Câu hỏi thêm `evidence` (bắt buộc, có key, định danh cần trích kèm list nhãn, đuôi tệp, dung lượng); cột của bảng thêm cờ có key; câu, cột có key thêm list nhãn câu hỏi; bảng thêm các nhóm cột đi đôi. Loại đơn cũ không có thì coi như không bật.
+- Lá đơn thêm `evidence`: id câu hỏi → các tệp kèm đoạn trích, **tách khỏi `answers`**. Câu trả lời giữ nguyên hình dạng, nên xuất Word / Excel, thống kê, giới hạn lựa chọn không phải sửa. Cần một migration thêm cột, đơn cũ mặc định trống.
+- Mỗi mục trích (một ô, hoặc một nhóm ô cùng dòng) lưu một đoạn trích kèm các key của nó.
+- Kết quả cả đơn tính lúc lưu đơn, giữ ở một cột để lọc, sắp xếp ở máy chủ.
+- Mọi chỗ gom tệp của đơn (lưu, xóa, quyền xem) phải tính cả tệp minh chứng.
 
 ### Các bước
 
@@ -85,50 +137,23 @@ Mỗi bước xong thì báo cậu xem, cậu cho phép mới commit, rồi mớ
 
 | # | Bước | Gồm | |
 |---|---|---|---|
-| 1 | Luật dùng chung | `shared`: câu Tải tệp thêm `checks` (key, kiểu) · `FileRef` thêm `cites` (key, trang, khung, xoay, chữ máy đọc, chữ người nộp) · so khớp theo kiểu (`business-rules/forms--cite-match.ts`) · kiểm đủ key lúc gửi · hợp đồng OCR: ngưỡng 75 / 80 / 80, bỏ tách trường, thêm đọc vùng khung, đo PDF · test | ✓ |
-| 2 | Máy chủ | bỏ `paper-data.ts` · đo PDF theo trang (phân loại chữ / scan) · `POST /ocr/region` đọc chữ trong khung (ảnh, trang scan) · gửi / sửa đơn: lấy lại bản 1 từ tệp thật (khung: OCR; bôi đen: kiểm đoạn chữ có trong trang PDF / tệp Word) · `api/Dockerfile` thêm `poppler-utils` · bộ xử lí ảnh 7 bước · test | ✓ |
-| 3 | Trình soạn loại đơn | câu Tải tệp: khối **Thông tin cần xác minh** (thêm, sửa tên, chọn kiểu, xoá, đổi thứ tự) | ✓ |
-| 4 | Nộp đơn, sửa đơn | ô tệp: đo ảnh và PDF lúc chọn (câu có key) · trình xem tệp: chế độ trích (ảnh, trang scan: kéo khung; trang chữ PDF, Word: bôi đen; chọn key, chữ máy điền sẵn, sửa; to nhỏ theo nút − 100% +) · danh sách key dưới ô tệp (✔ đã trích / ✗ chưa trích, bấm mở đúng chỗ) · thiếu key thì báo lỗi lúc gửi · 390 / 360 / desktop | ✓ chưa duyệt |
-| 5 | Lọc cạnh | viết lại bản thử Python bằng TypeScript, chạy ở luồng riêng để không làm đứng máy chủ, **chưa nối vào app** · so với bản Python trên 62 ảnh đã thử (3 số đo, số ảnh đạt), đo thời gian, RAM · báo số rồi mới làm tiếp | ✓ |
-| 6 | Đọc khung | lọc kí tự rác, xếp lại chữ, cắt khung từ ảnh sạch · so với cách đọc khung hiện tại trên ảnh có sẵn; kém hơn thì báo trước, không tự đổi hướng · nối bước 5, 6 vào bộ xử lí ảnh · test | ✓ |
-| 7 | Vùng tạm ở máy chủ | hạn 10 phút tính từ lần dùng cuối, dọn mỗi phút · ảnh sạch đi theo bản gốc (kể cả khi xóa tài khoản) · đo chất lượng, đọc khung theo mã tệp thay vì gửi tệp · lưu đơn đọc từ ảnh sạch rồi xóa · sửa đơn: tạo ảnh sạch từ tệp của đơn · hợp đồng API ở `shared` · test · giao diện mới đổi chỗ gọi hai API này (gửi mã tệp, hết hạn thì tự gửi lại) | ✓ |
-| 8 | Tải tệp ở giao diện | tải lên ngay lúc chọn (nộp, sửa đơn, mẫu ở trình soạn) · Hoàn tác không xóa tệp tạm · hết hạn thì tự gửi lại · gỡ tệp lúc đang tải thì hủy · test, thử trên app thật: ảnh, PDF chữ, PDF scan, Word · 390 / 360 / desktop | ✓ |
-| 9 | Xem, xử lí đơn | dưới ô tệp: mỗi key một dòng gồm chữ người nộp, chữ máy đọc, nhãn Khớp / Lệch / Không đọc được · trình xem tô khung trên tệp · 390 / 360 / desktop | ✓ |
-| 10 | Tài liệu | `docs/business-rules.md`: mục Đoạn trích minh chứng (thay mục đọc chữ trong ảnh), mục Gửi tệp và Tệp đính kèm (chọn tệp là lên vùng tạm, Hoàn tác giữ tệp, hạn 10 phút) · `plan.md` | ✓ |
+| 1 | Luật dùng chung | `shared`: schema `evidence` ở câu hỏi, cột, lá đơn · hàm sinh key (kèm nhãn, kiểu, giá trị) · bỏ / đánh số lại đoạn trích khi xóa dòng, bỏ tick · nhóm cột · so khớp ba bước (ghép nhãn, so giá trị, cùng hàng) · định danh · kết quả cả đơn · kiểm đủ minh chứng, đủ key lúc gửi · dữ liệu mẫu: đơn Xét miễn học phần chuyển key từ câu Tải tệp sang bảng môn · test | |
+| 2 | Nhãn minh chứng | `api/src/ocr`: đọc chữ cả trang chạy ngầm sau khi tải tệp, giữ cạnh ảnh sạch · vùng bảng, header, nhãn của từng box: chuyển từ `experiments/evidence-labels/labels.ts` · lấy box kèm nhãn trong khung, khung kéo sớm thì đọc riêng · test | |
+| 3 | Máy chủ | migration cột `evidence`, kết quả cả đơn · nộp, sửa đơn nhận, kiểm, đọc lại chữ máy cho minh chứng · lưu, xóa, tải tệp tính cả minh chứng · test | |
+| 4 | Trình soạn loại đơn | bộ tùy chọn minh chứng dùng chung cho mọi loại câu · list nhãn câu hỏi · bảng: tick cột có key, gom nhóm cột đi đôi · chọn định danh (Họ tên, MSSV) · xem thử đơn | |
+| 5 | Nộp đơn, sửa đơn | khối Minh chứng dưới câu trả lời, tách từ phần tệp + danh sách trích của câu Tải tệp để dùng chung · trình xem: ghi rõ mục đang trích gồm những gì · lỗi thiếu minh chứng · nháp, Hoàn tác, tệp hết hạn · 390 / 360 / desktop | |
+| 6 | Xem, xử lí đơn | nhãn Khớp / Lệch / Cần xem lại / Không đọc được / Không có minh chứng cạnh câu trả lời, trong ô của bảng; bấm thì mở đúng chỗ trích · 390 / 360 / desktop | |
+| 7 | Bảng đơn | cột Khớp hết / Cần coi ở Quản lí đơn, Đơn phụ trách, lọc, sắp xếp như cột khác | |
+| 8 | Đo thử | chạy trên hồ sơ đã duyệt tay (cần cậu đưa bộ hồ sơ): bao nhiêu đơn Khớp nhầm, bao nhiêu đơn còn phải coi · có số này mới bỏ qua đơn Khớp hết khi duyệt thật | |
+| 9 | Tài liệu | `docs/business-rules.md` theo luật mới, sửa câu nói đọc khung có lọc kí tự rác (VietOCR không lọc) · chú thích ở `api/src/ocr/frame/cells-in-frame.ts` đang trỏ tới mục đã xóa của tệp này | |
 
-### Việc tiếp theo: VietOCR đọc chữ trong khung (chưa đưa vào app)
+### Để sau
 
-Tesseract đọc khung sai nhiều (tên môn đúng 77%, ô điểm 75%); mốc cần đạt là **90%**. Thử VietOCR trên cùng ảnh sạch thì tên môn 93%, ô điểm 100%, cả dòng 95%, bốn dòng 92% (`docs/ocr-experiments.md`). Code thử, cách chạy lại: `experiments/vietocr/`.
-
-```
-Bây giờ:  ảnh sạch → cắt khung → Tesseract đọc cả khung → lọc kí tự rác → xếp lại chữ theo hàng
-Đề xuất:  ảnh sạch → cắt khung → tách hàng, cụm chữ → VietOCR đọc từng cụm → ghép theo hàng
-```
-
-- Giữ tiền xử lí: VietOCR đọc ảnh gốc vẫn tốt, nhưng tách hàng cần ảnh sạch.
-- Tesseract vẫn đo chất lượng ảnh lúc tải lên (ba số đo, ngưỡng dựa vào nó).
-- Dùng bản nhanh `vgg_seq2seq`. Cần thêm một container Python: khoảng 900 MB RAM, 1 GB ổ đĩa.
-
-| # | Bước | Gồm | |
-|---|---|---|---|
-| 0 | Tách hàng kiểu cắt | so `split_rows` / `split_mask` trên 546 ảnh: chưa kết luận, `split_mask` cắt vụn khi vết chữ đứt nét, perplexity bị chữ rác lừa (`experiments/vietocr/README.md`, Kết quả 2) · cách thứ ba: **cắt ngang / dọc** theo khe trống, đường kẻ là ranh giới vùng, cỡ chữ cố định 32 px; bước xóa kẻ của app giữ nguyên; mặt nạ chữ (hình chữ nhật) tính ở bước tách hàng (README, mục Tách hàng kiểu cắt) · viết trong thực nghiệm, chạy 546 ảnh so với hai cách cũ · tốt hơn thì mới đưa vào `ai-vietocr` · **kết quả** (Kết quả 3): gọn hơn `split_mask` nhưng độ phủ 68 (rows 91), vì dòng sát nhau không có khe thì dính thành ô nhiều dòng (7,2% ô); bản 2 (vết mực của `find_letters` thay vết chữ, Kết quả 3b): từ đúng 88,9 (rows 87,9), độ phủ 79 (rows 91), ô nhiều dòng còn 4%: vùng ngoài bảng rộng cả trang, vết mực ở mép lấp khe giữa hai dòng · bản 3 (cắt lặp từng mảnh đến khi hết khe, Kết quả 3c): độ tự tin 75,2 (rows 76,4), từ đúng 88,5 (87,9), độ phủ 85,1 (91,0), ô nhiều dòng 2,4%; xem tận mắt 20 trang: khung to khi không có khe (dòng nghiêng, chạm nhau, dấu đè chữ kí) và mất chữ giữa từ (cỡ chữ cố định 32 lọc nhầm chữ thường dính nhau) · **bản 4**: lọc vết bằng `find_letters` của `split_rows` (đo cỡ chữ từng ảnh), cắt ngang ở chỗ mực thưa khi hết khe trống (README, mục Bản 4); **kết quả** (Kết quả 3d): độ tự tin 77,2 (rows 76,4), từ đúng 88,3 (87,9), độ phủ 89,5 (91,0), perplexity 64,8 (70,3), ô nhiều dòng 0,7%; xem tận mắt: hết khung to ở đoạn văn, dấu, chữ kí; còn ô rác ở nền sần ngoài tờ giấy, tiêu đề chữ to bị chặt từng chữ cái · **bản 5**: bỏ đổi cỡ ảnh, cắt như bản 4 (Kết quả 3e): kém bản 4 ở mọi số đo (độ tự tin 74,8, độ phủ 87,1, ô nhiều dòng 1,3%), giữ đổi cỡ · **bản 6**: bản 4, ô cao hơn 110 px tách lại bằng `split_rows` (Kết quả 3f): độ phủ 91,1 (bằng rows), độ tự tin 76,8 (bản 4: 77,2), ô nhiều dòng 0,19%; đoạn văn tách từng dòng, nhưng ô to ở nền sần thành hàng trăm ô rác · **bản 7**: ngưỡng cắt theo cỡ chữ đo trong mảnh, vết quá to (> 2,2 L) cắt thêm một lượt riêng (Kết quả 3g): độ tự tin 76,7, perplexity 65,9, ô nhiều dòng 3,4%; lượt 2 thêm ô rác ở hình, khung, con dấu, nền sần; vài dòng chữ to đọc được · **bản 8**: như bản 7, chỉ khe dọc theo L mảnh, ngưỡng 1,8 L (Kết quả 3h): độ tự tin 76,5, từ đúng 88,5, độ phủ 90,5, perplexity 65,3, ít ô hơn bản 7; ô rác của lượt 2 vẫn còn (86% ô cao mới đọc ra ≤ 3 kí tự) · **bản 9**: bản 8, bước A nhận trang dọc (xoay trái hơn gốc ≥ 0,05 phần ô chứa ≥ 3 vết) thì xoay trái 90°; bước B ô tự tin < 0,5 lật 180° đọc lại, giữ bản tự tin cao hơn (Kết quả 3i): độ tự tin 80,6, từ đúng 91,3, độ phủ 95,0, perplexity 63,8, nhưng số lệch lên vì chọn bản cao hơn; trang dọc xoay đúng; trang lộn ngược VietOCR vẫn đọc tự tin ≥ 0,5 nên sót | chọn bản 9 |
-| 1 | Đo lại trên ảnh mới | khoảng 10 bảng điểm chưa dùng lần nào, vì tách hàng đã chỉnh trên bộ cũ; dưới 90% thì báo trước | bỏ qua, cậu cho đưa vào app luôn |
-| 2 | Đưa vào app | mục **Đưa VietOCR vào app** bên dưới | xong, chờ cậu xem |
-
-#### Đưa VietOCR vào app
-
-```
-Tải lên:   làm sạch (như cũ, giữ thêm mặt nạ letters, grid) ─▶ ai-vietocr tách ô cả trang (bản 9)
-           ─▶ lưu ảnh sạch + mặt nạ kẻ + danh sách ô (<trang>.grid.png, <trang>.cells.json, cạnh <trang>.png)
-Kéo khung: lấy các ô theo luật bên dưới ─▶ ai-vietocr đọc đúng các ô đó ─▶ ghép theo hàng, trái sang phải
-```
-
-- **Lấy ô theo khung**: dọc: ô nằm trong khung từ nửa chiều cao trở lên thì lấy, ít hơn thì bỏ · ngang: ô lòi ra ngoài khung thì cắt bớt phần lòi ra. Trang dọc (bản 9 đã xoay) thì xét theo hướng chữ.
-- **Ghép chữ**: mỗi hàng một dòng, các ô trong hàng cách nhau bằng ` ___ `.
-- **ai-service** (repo riêng), dịch vụ `ai-vietocr`: thêm cách tách `cut` (bản 9, chép từ `experiments/vietocr/split_cut.py`) · `POST /v1/split`: ảnh sạch + letters + grid → các ô (toạ độ trang gốc) và trang có xoay không · `POST /v1/read`: ảnh + các ô (+ trang xoay) → chữ từng ô; ô tự tin < 0,5 lật 180° đọc lại, giữ bản tự tin cao hơn.
-- **api**: địa chỉ `ai-vietocr` ở biến môi trường `VIETOCR_URL`; bỏ trống, dịch vụ không chạy hoặc lỗi thì kéo khung báo 503 (lúc gửi đơn: Không đọc được), không đọc bằng Tesseract · danh sách ô đi theo ảnh sạch (cùng hạn 10 phút, cùng lúc xóa); mất thì tách lại.
-- Tesseract vẫn đo chất lượng lúc tải lên (ba số đo, ngưỡng giữ nguyên).
-- Máy chủ psc05 cần chạy thêm `ai-vietocr` (khoảng 900 MB RAM); chưa có thì kéo khung không đọc được chữ.
+- Nhãn minh chứng cho PDF chữ, Word: người nộp bôi đen, không kéo khung, nên chưa có nhãn. Chưa làm thì các đoạn trích này ra Cần xem lại.
+- Lỗi `ai-vietocr` (repo ai-service): đọc theo lô làm sai độ tự tin của ô ngắn, `6.3` bị lật 180° đọc lại thành `E9`. Nên sửa trước bước Đo thử.
+- Xuất Excel để lọc (chưa bàn). Xuất Word: không làm.
+- Tệp minh chứng dùng chung cho cả đơn (tải một lần, nhiều câu trích).
+- Bản thật ở `psc05`: chạy thêm `ai-vietocr` (khoảng 900 MB RAM), thêm `VIETOCR_URL` vào `.env.prod`; chưa có thì kéo khung không đọc được chữ.
 
 ## Giai đoạn 3: Container hóa, triển khai (đang làm)
 
@@ -151,17 +176,11 @@ Trình duyệt ──HTTPS──▶ nginx (80/443) ──/api──▶ api (Nest
                          └─ / : file web đã build (dist/)               └─ volume giữ dữ liệu
 ```
 
-Bước 0 đến 6 tự làm được ngay, thử trên máy mình, không cần chờ ai. Bước 7 chờ thông tin từ bên ngoài, đến lúc có thì chỉ việc đưa lên.
+Bước 0 đến 5 đã xong. Bước 7 chờ thông tin từ bên ngoài, đến lúc có thì chỉ việc đưa lên.
 Bước 6 (CI/CD) thử trọn vẹn trên máy cá nhân trước. Khi lên máy chủ trường chỉ đổi nơi chạy runner và `.env.prod`, quy trình giữ nguyên.
 
 | # | Bước | Nhánh | Gồm | |
 |---|---|---|---|---|
-| 0 | Đóng gói | `trien-khai-dong-goi` | `api/Dockerfile` · build web thành `dist/` (đặt `VITE_USE_MOCK_BACKEND=false`, bỏ trống `VITE_APP_ENV` rồi mới build) · `nginx.conf` (`/api/` → `proxy_pass http://api:3000`, `/` → `dist/` với `try_files ... /index.html`, header `X-Forwarded-Proto`) · `docker-compose.prod.yml` (3 service, `restart: unless-stopped`, volume cho Postgres và `UPLOAD_DIR`, mount chứng chỉ) | ✓ |
-| 1 | Tách biến môi trường dev / bản thật | `trien-khai-container` | `.env.dev.example`, `.env.prod.example` thay cho ba tệp mẫu hiện có (`.env.example` gốc, `api/.env.example`, `web/.env.example`): mỗi môi trường **một tệp** gồm biến Postgres, backend, giao diện; compose chia biến cho từng container · `.gitignore` bỏ qua `.env.dev`, `.env.prod`, giữ hai tệp mẫu · `.env.prod.example` ghi sẵn giá trị bản thật: `APP_ENV=` trống, `ENABLE_DEMO_APIS=false`, `WEB_BASE_URL_PRODUCTION`, `SMTP_*`, `GOOGLE_*`, email Admin đầu tiên, mật khẩu Postgres đặt mới · `VITE_*` của bản thật vẫn cố định trong `web/Dockerfile` (không bao giờ bật MSW ở bản thật) · app vẫn chỉ cấu hình bằng biến môi trường, container chỉ ghi sẵn giá trị: không có container vẫn chạy được (`loadApiEnvFile` đọc `.env.dev` ở thư mục gốc thay cho `api/.env`; biến compose truyền vào thì ưu tiên hơn, kiểm lại cách `process.loadEnvFile` xử lí biến đã có) · muốn thử API thật khi dev (vd đăng nhập Google) thì sửa `.env.dev` rồi `up -d api`, không cần bản prod · sửa README, `.claude/CLAUDE.md` (mục Hạ tầng) theo cách mới | ✓ |
-| 2 | Container hóa dev | `trien-khai-container` | `docker-compose.dev.yml` (đã đổi tên từ `docker-compose.yml`): postgres (mở cổng 5432 để xem bằng công cụ DB) · api: target `dev` của `api/Dockerfile`, gắn mã nguồn vào container, lệnh khởi động `migrate deploy` → `prisma db seed` → `pnpm dev` (seed chỉ chạy lúc bật / restart container, sửa code thì `pnpm dev` tự chạy lại, không seed) · web: target `dev` của `web/Dockerfile`, Vite `https://localhost:5173`, `API_PROXY_TARGET=http://api:3000` · `node_modules` của container để trong volume riêng, không lẫn với máy · test chạy trong container (`docker compose -f docker-compose.dev.yml exec api pnpm test`) hoặc trên máy như cũ · trên máy vẫn `pnpm install` để VS Code gợi ý code, báo lỗi kiểu · chạy web một mình với API giả (MSW) vẫn làm được (`VITE_USE_MOCK_BACKEND=true` trong `.env.dev`) | ✓ |
-| 3 | Cấu hình bản thật | `trien-khai-container` | `docker-compose.prod.yml` đọc `.env.prod` · lệnh khởi động api: `migrate deploy` → `seed:production` → `node dist/main.mjs`, mỗi lần bật / restart (đã có: `api/prisma/seed-production.ts` tạo Admin + cấu hình email, không xóa gì, chạy lại an toàn) · user dự án không có quyền `CREATEDB` ở bản thật (đã có: `APP_DB_CREATEDB: 'false'`; dev vẫn có vì `prisma migrate dev` cần tạo shadow database) · mật khẩu Postgres, SMTP, Google đặt mới, không dùng lại mật khẩu dev · email Admin đầu tiên lấy từ `FIRST_ADMIN_EMAIL` | ✓ |
-| 4 | Chạy thử bản thật trên máy mình | `trien-khai-container` | `docker compose -f docker-compose.prod.yml up -d` với `localhost` và chứng chỉ tự kí · đăng nhập Google bằng Admin đầu tiên · nộp đơn, tải tệp, xử lí đơn, xuất Word, gửi thư · F5 ở trang con (vd `/forms/123`) không bị 404 · restart container: dữ liệu và tệp tải lên vẫn còn · đã thử: đăng nhập Google, lấy được thông tin sinh viên từ database trường, F5 trang con, http → https, restart giữ dữ liệu; nộp / xử lí / xuất Word / gửi thư đã thử ở bản dev (cùng code) | ✓ |
-| 5 | Sao lưu | `trien-khai-sao-luu` | trang Sao lưu cho Admin: nơi lưu, sao lưu ngay, lịch định kì, lịch sử (mục **Sao lưu** bên dưới) · xem log đã có (`pnpm prod:logs`), `migrate deploy` đã tự chạy lúc bật container (bước 3) · khôi phục: tự chạy lệnh (`pg_restore`, giải nén `uploads/`), không làm trên giao diện | ✓ |
 | 6 | CI/CD | `trien-khai-ci-cd` | GitHub Actions, chạy khi merge vào `main`: ① **CI**: chạy `pnpm --filter shared test`, `api test`, `web test` trên máy sạch (api cần Postgres tạm làm service container, chạy luôn migration); bỏ E2E Playwright cho nhẹ · đỏ thì dừng, không deploy ② **Build**: dựng image `api` và `nginx + web` rồi đẩy lên registry (GHCR); `VITE_USE_MOCK_BACKEND=false` và `VITE_APP_ENV=` đã đặt sẵn trong `web/Dockerfile`, CI không cần `.env.dev` ③ **Deploy**: máy đích kéo image mới → sao lưu Postgres → `migrate deploy` → `up -d` · thử deploy lên **máy cá nhân** bằng **self-hosted runner** (GitHub không tự với tới máy nằm sau mạng nhà / LAN) · secret để trong GitHub Secrets hoặc `.env` trên máy đích · tuỳ chọn: bấm Approve tay (GitHub Environments) trước khi deploy · đã viết: `.github/workflows/deploy.yml` (PR chỉ kiểm thử; push `main` thì kiểm thử → build đẩy GHCR tag theo commit → tự deploy lên `dev-machine` (máy cá nhân); Run workflow chọn `dev-machine` / `prod-machine` (máy chủ trường) thì deploy image đã build của commit mới nhất; mỗi máy một runner gắn nhãn và một Environment cùng tên), `docker/deploy.sh` (sao lưu bằng chức năng Sao lưu của cổng: lệnh `backup-before-update` trong container api đang chạy, vào mọi nơi lưu kiểu thư mục máy chủ, lịch sử ghi "Trước cập nhật" → `pull` → `up -d --no-build --wait`), compose dùng `API_IMAGE` / `WEB_IMAGE` có sẵn, README mục CI/CD · đã cài runner dev-machine-2 (nhãn `dev-machine,dev-machine-2`, chạy dạng dịch vụ) · đã cài runner `prod-machine` trên máy chủ `psc05` (mục **Máy chủ psc05** bên dưới), Run workflow chọn `prod-machine` deploy thành công 03/12/2026 · `DEPLOY_DIR` chỉ cần `.env.prod` và chứng chỉ: `docker/postgres/init` lấy từ mã nguồn runner tải về (`SOURCE_DIR` trong `deploy.sh`) · còn: máy trên trường (mục **Việc còn lại: máy trên trường** bên dưới) | |
 | 7 | Lên máy chủ thật | (không có nhánh) | **đang chạy thử** trên máy chủ `psc05` ở `https://congpdtdh.medomedone.com` qua Cloudflare Tunnel (mục **Máy chủ psc05** bên dưới) · **chờ bên ngoài**: máy chủ Linux có Docker ✓ · domain / subdomain (vd `donthi.hcmulaw.edu.vn`) · chứng chỉ HTTPS thật · mở cổng 80/443 · thêm redirect `https://<domain>/api/auth/google/callback` vào OAuth client Google của trường (đã có) · máy chủ tới được database trường (192.168.3.25:1433) · xác nhận tên miền email thật để điền `SCHOOL_EMAIL_DOMAINS` · khi đủ thì: tạo `.env.prod` thật, mount chứng chỉ, `up -d`, đăng nhập Google bằng email trường, chạy lại các luồng chính | |
 
