@@ -1,4 +1,4 @@
-/* Chạy một chương trình đọc chữ cài trong image (tesseract, pdftotext, pdftoppm; xem api/Dockerfile), đưa dữ liệu qua stdin, lấy kết quả ở stdout. */
+/* Chạy một chương trình đọc PDF cài trong image (pdftotext, pdftoppm; xem api/Dockerfile), đưa dữ liệu qua stdin, lấy kết quả ở stdout. */
 import { spawn } from 'node:child_process';
 import { Logger } from '@nestjs/common';
 import { OCR_MESSAGES } from '@ulaw/shared';
@@ -10,7 +10,7 @@ const COMMAND_TIMEOUT_MS = 30_000;
 const logger = new Logger('OcrCommand');
 
 /**
- * Chạy một chương trình, mỗi lần một nhân CPU (OMP_THREAD_LIMIT) để các việc khác của cổng không bị chậm.
+ * Chạy một chương trình.
  * @param program  tên chương trình
  * @param args     tham số
  * @param input    dữ liệu đưa qua stdin; không có: bỏ trống
@@ -19,7 +19,7 @@ const logger = new Logger('OcrCommand');
  */
 export function runCommand(program: string, args: readonly string[], input?: Buffer): Promise<Buffer> {
   return new Promise((resolve, reject) => {
-    const child = spawn(program, args, { env: { ...process.env, OMP_THREAD_LIMIT: '1' }, timeout: COMMAND_TIMEOUT_MS });
+    const child = spawn(program, args, { timeout: COMMAND_TIMEOUT_MS });
     const output: Buffer[] = [];
     let errorText = '';
     child.stdout.on('data', (chunk: Buffer) => output.push(chunk));

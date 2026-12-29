@@ -1,5 +1,5 @@
 /* Test nhóm API đọc chữ theo mã tệp: quyền dùng tệp, đọc cả trang một lần lúc tải lên, kéo khung chỉ tra kết quả đã lưu, kết quả đi theo tệp gốc, hạn tính từ lần dùng cuối.
-   Cần database đã migrate và seed. Tesseract (chấm điểm) và ai-vietocr (tách ô, đọc chữ) thay bằng bản giả, đếm số lần đọc; bước làm sạch ảnh có test riêng nên bỏ qua. */
+   Cần database đã migrate và seed. ai-vietocr (tách ô, đọc chữ) thay bằng bản giả, đếm số lần đọc; bước làm sạch ảnh có test riêng nên bỏ qua. */
 import { access, mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -14,13 +14,10 @@ import { TempUploadsService } from '../src/files/temp-uploads.service';
 import { createTestApp } from './create-test-app';
 import { removeTestTempUploads, uploadTempFiles } from './temp-uploads';
 
-/** Tesseract giả: một từ phủ đúng mấy ô đen của ảnh mẫu, độ tự tin đặt được. ai-vietocr giả: trang có hai ô 'trường', 'luật'; bật / tắt, lỗi, việc chen vào lúc đang đọc đặt được. */
-const fakeOcr = vi.hoisted(() => ({ confidence: 95, reads: 0, vietocrEnabled: true, vietocrFails: false, duringRead: async () => {} }));
+/** ai-vietocr giả: trang có hai ô 'trường' (phủ đúng mấy ô đen của ảnh mẫu), 'luật'; độ tự tin, lỗi, việc chen vào lúc đang đọc đặt được. */
+const fakeOcr = vi.hoisted(() => ({ confidence: 95, reads: 0, vietocrFails: false, duringRead: async () => {} }));
 vi.mock('../src/ocr/frame/ai-vietocr-client.service', () => ({
   AiVietocrClientService: class {
-    get enabled() {
-      return fakeOcr.vietocrEnabled;
-    }
     async split() {
       return { turned: false, size: [400, 200], cells: [{ row: 0, box: [40, 40, 220, 100] }, { row: 1, box: [40, 150, 220, 190] }] };
     }
@@ -28,12 +25,9 @@ vi.mock('../src/ocr/frame/ai-vietocr-client.service', () => ({
       if (fakeOcr.vietocrFails) throw new Error('ai-vietocr giả lỗi');
       fakeOcr.reads++;
       await fakeOcr.duringRead();
-      return boxes.map((_box, index) => ({ text: ['trường', 'luật'][index], prob: 0.9 }));
+      return boxes.map((_box, index) => ({ text: ['trường', 'luật'][index], prob: fakeOcr.confidence / 100 }));
     }
   },
-}));
-vi.mock('../src/ocr/run-command', () => ({
-  runCommand: async () => Buffer.from(`level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext\n5\t1\t1\t1\t1\t1\t55\t55\t150\t40\t${fakeOcr.confidence}\ttrường`),
 }));
 vi.mock('../src/ocr/clean/clean-page', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../src/ocr/clean/clean-page')>();
@@ -97,7 +91,6 @@ describe('ocr theo mã tệp', () => {
     fakeOcr.confidence = 95;
     fakeOcr.reads = 0;
     fakeOcr.duringRead = async () => {};
-    fakeOcr.vietocrEnabled = true;
     fakeOcr.vietocrFails = false;
   });
 
@@ -140,13 +133,6 @@ describe('ocr theo mã tệp', () => {
     expect(await hasPageRead(storagePath)).toBe(false);
   });
 
-  it('chưa bật VietOCR: vẫn đo chất lượng, kéo khung báo 503', async () => {
-    fakeOcr.vietocrEnabled = false;
-    const { uploadId } = await uploadPicture();
-    await check(applicantCookie, uploadId).expect(200);
-    expect((await readRegion(applicantCookie, { uploadId }).expect(503)).body.message).toBe(OCR_MESSAGES[503]);
-  });
-
   it('chưa có kết quả đọc, hai khung cùng lúc: đọc từ tệp gốc đúng một lần', async () => {
     const { uploadId } = await uploadPicture();
     const responses = await Promise.all([readRegion(applicantCookie, { uploadId }), readRegion(applicantCookie, { uploadId })]);
@@ -154,12 +140,12 @@ describe('ocr theo mã tệp', () => {
     expect(fakeOcr.reads).toBe(1);
   });
 
-  it('không đạt chất lượng: không đọc, xóa luôn tệp tạm', async () => {
+  it('không đạt chất lượng: không lưu kết quả đọc, xóa luôn tệp tạm', async () => {
     fakeOcr.confidence = 10;
     const { uploadId, storagePath } = await uploadPicture();
     await check(applicantCookie, uploadId).expect(200);
     expect(await prisma.tempUpload.findUnique({ where: { id: uploadId } })).toBeNull();
-    expect([await exists(storagePath), await hasPageRead(storagePath), fakeOcr.reads]).toEqual([false, false, 0]);
+    expect([await exists(storagePath), await hasPageRead(storagePath)]).toEqual([false, false]);
   });
 
   it('gỡ tệp: kết quả đọc mất theo tệp gốc, kể cả gỡ trong lúc đang đọc', async () => {

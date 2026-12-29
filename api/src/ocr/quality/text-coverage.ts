@@ -1,8 +1,8 @@
-/* Độ phủ chữ: bao nhiêu phần nét chữ trên ảnh đã được Tesseract đọc ra. Bắt lỗi bỏ sót chữ, là lỗi mà độ tự tin không thấy
+/* Độ phủ chữ: bao nhiêu phần nét chữ trên ảnh đã được đọc ra. Bắt lỗi bỏ sót chữ, là lỗi mà độ tự tin không thấy
    (chữ nào không đọc thì không có điểm nào để tính). Đếm theo vết mực có cỡ như một chữ cái, nên kẻ bảng, con dấu, hình không tính. */
 import sharp from 'sharp';
 import { blobSides, forEachInkBlob } from '../clean/ink-blobs';
-import { textSize, type OcrWord } from './tesseract-output';
+import type { OcrWord } from './words-in-cells';
 
 /** Cạnh dài nhất của ảnh khi đếm (px), để ảnh lớn vẫn nhanh. */
 const MAX_SIDE = 2000;
@@ -14,8 +14,18 @@ const DARKEST_LEVEL = 110;
 const MIN_WORD_CONFIDENCE = 30;
 
 /**
+ * Cỡ chữ của trang: cạnh ngắn của khung từ, lấy từ ở giữa.
+ * @param words  các từ, ít nhất một từ
+ * @returns      cỡ chữ (px)
+ */
+function textSize(words: readonly OcrWord[]): number {
+  const sizes = words.map((word) => Math.min(word.width, word.height)).sort((a, b) => a - b);
+  return sizes[Math.floor(sizes.length / 2)]!;
+}
+
+/**
  * Tính độ phủ chữ.
- * @param preparedImage  ảnh đã tiền xử lí (prepareImage), cùng cỡ với ảnh Tesseract đọc
+ * @param preparedImage  ảnh đã tiền xử lí (prepareImage), cùng cỡ, cùng hướng với khung các từ
  * @param words          các từ đọc được, kèm khung
  * @returns              0–100, làm tròn xuống; không đọc được từ nào: 0
  */

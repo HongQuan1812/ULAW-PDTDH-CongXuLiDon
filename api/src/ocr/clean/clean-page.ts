@@ -9,7 +9,7 @@ import sharp, { type Sharp } from 'sharp';
 import { eraseRulesInWorker } from './erase-table-lines/erase-table-lines-in-worker';
 import { blobSides, forEachInkBlob } from './ink-blobs';
 
-/** Cỡ chữ chuẩn (px): cạnh dài của vết mực một chữ cái, lấy vết ở giữa. Tesseract đọc tốt nhất quanh cỡ này. */
+/** Cỡ chữ chuẩn (px): cạnh dài của vết mực một chữ cái, lấy vết ở giữa. Ngưỡng của các bước sau chỉnh theo cỡ này. */
 const LETTER_SIZE = 32;
 
 /** Cỡ chữ đo được lệch cỡ chuẩn không quá chừng này (tỉ lệ) thì giữ nguyên cỡ ảnh. */

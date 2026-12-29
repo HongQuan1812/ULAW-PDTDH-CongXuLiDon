@@ -1,5 +1,5 @@
 /* Đọc chữ trong tệp cho đoạn trích minh chứng.
-   Tải lên (processUploadedPage), mỗi trang một lượt: 1 làm sạch (clean/) · 2 chấm điểm chất lượng bằng Tesseract (quality/) · 3 đạt thì ai-vietocr tách ô, đọc cả trang, lưu kết quả theo tệp (PageReadsService).
+   Tải lên (processUploadedPage), mỗi trang một lượt: 1 làm sạch (clean/) · 2 ai-vietocr tách ô, đọc cả trang · 3 đo chất lượng từ chính chữ vừa đọc (quality/) · đạt thì lưu kết quả theo tệp (PageReadsService).
    Ảnh sạch chỉ nằm trong bộ nhớ lúc chạy, không lưu. Kéo khung (readRegion): tra kết quả đã lưu, không đọc lại; tệp chưa có kết quả thì đọc cả trang từ tệp gốc một lần rồi lưu.
    PDF: poppler (pdf/, cài trong image, xem api/Dockerfile). */
 import { Injectable, Logger } from '@nestjs/common';
@@ -7,22 +7,14 @@ import { OCR_MESSAGES, isPdfTextPage, ocrIssue, type OcrCheckResult, type OcrPag
 import { ApiException } from '../common/api-exception';
 import { FileStorageService } from '../files/file-storage.service';
 import { PageReadsService } from '../files/page-reads.service';
-import { withoutJunk } from './quality/junk-filter';
 import { measurePage, type PageMeasure } from './quality/page-quality';
 import { pdfPageTexts, renderPdfPage, withPdfFile } from './pdf/pdf-pages';
 import { normalizeImage, prepareImage, type PreparedPage } from './clean/clean-page';
 import { cellsInFrame, frameInReading, joinRows, type PageRead } from './frame/cells-in-frame';
-import { runCommand } from './run-command';
-import { parseTesseractTsv, type OcrWord } from './quality/tesseract-output';
 import { AiVietocrClientService } from './frame/ai-vietocr-client.service';
 
 /** Số ảnh đọc cùng lúc, mỗi ảnh một nhân CPU; ảnh khác xếp hàng để các việc khác của cổng không bị chậm. */
 const PARALLEL_READS = 2;
-
-/** Cách Tesseract tìm chữ (--psm) khi chấm điểm. page: chia khối, đọc theo thứ tự như trang văn bản · scattered: thấy cụm chữ nào đọc cụm đó,
-    không sót ô lẻ trong bảng (cách page bỏ qua). */
-const PAGE_MODE = { page: '1', scattered: '12' } as const;
-type PageMode = keyof typeof PAGE_MODE;
 
 /** Độ phân giải đổi trang PDF thành ảnh, để đo và để đọc: chữ cỡ 12 gần cỡ chuẩn của bộ xử lí ảnh. */
 const PAGE_DPI = 300;
@@ -67,12 +59,12 @@ export class OcrService {
   ) {}
 
   /**
-   * Đo chất lượng rồi đọc một tệp tạm lúc người nộp chọn: ảnh đo một trang; PDF đo từng trang, trang chữ đạt sẵn, trang scan đổi thành ảnh rồi đo.
+   * Đọc và đo chất lượng một tệp tạm lúc người nộp chọn: ảnh đo một trang; PDF đo từng trang, trang chữ đạt sẵn, trang scan đổi thành ảnh rồi đo.
    * Gặp trang không đạt thì dừng, không đo các trang sau (tệp đã không nhận).
    * @param storagePath     chỗ lưu tệp
    * @param onPageMeasured  gọi sau mỗi trang phải đo (tệp nhiều trang đo lâu: tính lại hạn của tệp tạm)
    * @returns               số đo các trang đã đo
-   * @throws        ApiException 422 không phải JPG / PNG / PDF, tệp hỏng · 503 chưa cài Tesseract / poppler, ai-vietocr tắt hoặc lỗi, đọc quá lâu
+   * @throws        ApiException 422 không phải JPG / PNG / PDF, tệp hỏng · 503 ai-vietocr chưa bật, tắt hoặc lỗi, chưa cài poppler, đọc quá lâu
    */
   async check(storagePath: string, onPageMeasured: () => Promise<unknown>): Promise<OcrCheckResult> {
     const { kind, content } = await this.readOriginal(storagePath);
@@ -127,10 +119,11 @@ export class OcrService {
     const rereading = (async () => {
       const kept = await this.pageReads.read(storagePath, page);
       if (kept) return kept;
-      if (!this.aiVietocr.enabled) throw new ApiException(503, OCR_MESSAGES[503]);
       return this.inQueue(async () => {
         const normalized = await this.normalizedPage(await this.pageImage(storagePath, page));
-        return this.readWholePage(storagePath, page, await prepareImage(normalized));
+        const pageRead = await this.readWholePage(await prepareImage(normalized));
+        await this.savePageRead(storagePath, page, pageRead);
+        return pageRead;
       });
     })();
     this.rereading.set(pageKey, rereading);
@@ -207,7 +200,7 @@ export class OcrService {
   }
 
   /**
-   * Xử lí một trang lúc tải lên: làm sạch · chấm điểm chất lượng bằng Tesseract · đạt thì đọc cả trang bằng VietOCR, lưu kết quả (khi bật VietOCR).
+   * Xử lí một trang lúc tải lên: làm sạch · đọc cả trang · đo chất lượng từ chữ vừa đọc · đạt thì lưu kết quả đọc.
    * @param storagePath  chỗ lưu tệp gốc
    * @param page         trang, đếm từ 1; ảnh: 1
    * @param pageImage    ảnh JPG / PNG của trang
@@ -215,93 +208,38 @@ export class OcrService {
    * @throws             như check
    */
   private async processUploadedPage(storagePath: string, page: number, pageImage: Buffer): Promise<PageMeasure> {
-    // 1. Làm sạch
-    const normalized = await this.normalizedPage(pageImage);
-    const prepared = await prepareImage(normalized);
-
-    // 2. Chấm điểm; không đạt thì tệp không nhận, khỏi đọc
-    const measure = await this.scorePage(normalized, prepared.clean);
-    if (ocrIssue({ page, kind: 'image', ...measure })) return measure;
-
-    // 3. Đọc cả trang, lưu kết quả
-    if (this.aiVietocr.enabled) await this.readWholePage(storagePath, page, prepared);
+    const prepared = await prepareImage(await this.normalizedPage(pageImage));
+    const pageRead = await this.readWholePage(prepared);
+    const measure = await measurePage(pageRead, prepared.clean);
+    if (!ocrIssue({ page, kind: 'image', ...measure })) await this.savePageRead(storagePath, page, pageRead);
     return measure;
   }
 
   /**
-   * Tách ô rồi đọc cả trang bằng ai-vietocr, lưu kết quả theo tệp.
+   * Lưu kết quả đọc một trang theo tệp gốc; tệp gốc bị gỡ trong lúc đọc thì bỏ luôn kết quả vừa lưu.
    * @param storagePath  chỗ lưu tệp gốc
    * @param page         trang, đếm từ 1; ảnh: 1
-   * @param prepared     ảnh sạch, mặt nạ đường kẻ
-   * @returns            kết quả đọc
-   * @throws             ApiException 503 dịch vụ tắt, lỗi, quá lâu
+   * @param pageRead     kết quả đọc
    */
-  private async readWholePage(storagePath: string, page: number, { clean, grid }: PreparedPage): Promise<PageRead> {
-    const pageRead = await this.splitAndRead(clean, grid).catch((error: unknown) => {
+  private async savePageRead(storagePath: string, page: number, pageRead: PageRead): Promise<void> {
+    await this.pageReads.save(storagePath, page, pageRead);
+    if (!(await this.storage.exists(storagePath))) await this.pageReads.remove(storagePath);
+  }
+
+  /**
+   * Tách ô rồi đọc cả trang bằng ai-vietocr.
+   * @param prepared  ảnh sạch, mặt nạ đường kẻ
+   * @returns         kết quả đọc
+   * @throws          ApiException 503 chưa bật VietOCR, dịch vụ tắt, lỗi, quá lâu
+   */
+  private async readWholePage({ clean, grid }: PreparedPage): Promise<PageRead> {
+    try {
+      const { turned, size, cells } = await this.aiVietocr.split(clean, grid);
+      const texts = await this.aiVietocr.read(clean, turned, cells.map((cell) => cell.box));
+      return { turned, size, cells: cells.map((cell, index) => ({ ...cell, ...texts[index]! })) };
+    } catch (error) {
       this.logger.warn(`VietOCR không đọc được trang: ${String(error)}`);
       throw new ApiException(503, OCR_MESSAGES[503]);
-    });
-    await this.pageReads.save(storagePath, page, pageRead);
-    // Tệp gốc bị gỡ trong lúc đọc: bỏ luôn kết quả vừa lưu
-    if (!(await this.storage.exists(storagePath))) await this.pageReads.remove(storagePath);
-    return pageRead;
-  }
-
-  /**
-   * Gọi ai-vietocr tách ô, đọc mọi ô.
-   * @param clean  ảnh sạch
-   * @param grid   mặt nạ đường kẻ, cùng cỡ
-   * @returns      các ô kèm chữ, độ tự tin
-   * @throws       Error dịch vụ tắt, lỗi, quá lâu
-   */
-  private async splitAndRead(clean: Buffer, grid: Buffer): Promise<PageRead> {
-    const { turned, size, cells } = await this.aiVietocr.split(clean, grid);
-    const texts = await this.aiVietocr.read(clean, turned, cells.map((cell) => cell.box));
-    return { turned, size, cells: cells.map((cell, index) => ({ ...cell, ...texts[index]! })) };
-  }
-
-  /**
-   * Chấm điểm chất lượng một trang bằng Tesseract: đọc ảnh sạch; chưa đạt thì đọc lại kiểu tìm chữ rời rạc (bảng có ô lẻ),
-   * rồi đọc ảnh chưa làm phẳng nền (giấy chụp trên mặt bàn có vân thì làm phẳng nền lại làm nổi vân).
-   * @param normalized  ảnh mới đổi cỡ chữ, chưa làm sạch
-   * @param clean       ảnh sạch, cùng cỡ
-   * @returns           số đo của lần đạt; không lần nào đạt: số đo lần đầu
-   * @throws            như check
-   */
-  private async scorePage(normalized: Buffer, clean: Buffer): Promise<PageMeasure> {
-    // Lần 1: ảnh sạch
-    const firstMeasure = await this.scoreRead(clean, clean, 'page');
-    if (!ocrIssue({ page: 1, kind: 'image', ...firstMeasure })) return firstMeasure;
-
-    // Lần 2: cùng ảnh, tìm chữ rời rạc
-    const scatteredMeasure = await this.scoreRead(clean, clean, 'scattered');
-    if (!ocrIssue({ page: 1, kind: 'image', ...scatteredMeasure })) return scatteredMeasure;
-
-    // Lần 3: ảnh chưa làm phẳng nền (cùng cỡ); vẫn chưa đạt thì trả số đo lần 1
-    const plainMeasure = await this.scoreRead(normalized, clean, 'page');
-    return ocrIssue({ page: 1, kind: 'image', ...plainMeasure }) ? firstMeasure : plainMeasure;
-  }
-
-  /**
-   * Tesseract đọc một ảnh rồi chấm điểm chữ đọc được.
-   * @param image  ảnh đưa vào Tesseract
-   * @param clean  ảnh sạch (cùng cỡ), để đo độ phủ chữ
-   * @param mode   cách tìm chữ
-   * @returns      số đo
-   */
-  private async scoreRead(image: Buffer, clean: Buffer, mode: PageMode): Promise<PageMeasure> {
-    return measurePage(await this.readWords(image, mode), clean);
-  }
-
-  /**
-   * Chạy Tesseract tiếng Việt với một ảnh, bỏ kí tự rác (để chấm điểm).
-   * @param image  ảnh cần đọc
-   * @param mode   cách tìm chữ
-   * @returns      các từ kèm khung
-   * @throws       như check
-   */
-  private async readWords(image: Buffer, mode: PageMode): Promise<OcrWord[]> {
-    const tsv = await runCommand('tesseract', ['stdin', 'stdout', '-l', 'vie', '--psm', PAGE_MODE[mode], 'tsv'], image);
-    return withoutJunk(parseTesseractTsv(tsv.toString('utf8')));
+    }
   }
 }

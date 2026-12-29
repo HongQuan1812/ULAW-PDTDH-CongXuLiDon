@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { OCR_MESSAGES, OcrRegionRequestSchema, isPdfTextPage, needsOcr, ocrFileIssue, ocrIssue, type OcrPageScores } from './ocr';
 
 /** Số đo một trang đạt cả ba ngưỡng. */
-const goodPage = (page = 1): OcrPageScores => ({ page, kind: 'scan', hasText: true, confidence: 80, realWords: 80, coverage: 85 });
+const goodPage = (page = 1): OcrPageScores => ({ page, kind: 'scan', hasText: true, confidence: 79, realWords: 80, coverage: 85 });
 
 describe('needsOcr', () => {
   const checks = [{ id: 'ten', label: 'Họ tên', kind: 'text' as const }];
@@ -20,9 +20,9 @@ describe('needsOcr', () => {
 });
 
 describe('ocrIssue, ocrFileIssue', () => {
-  it('ngưỡng 80 / 80 / 85, đúng ngưỡng là đạt', () => {
+  it('ngưỡng 79 / 80 / 85, đúng ngưỡng là đạt', () => {
     expect(ocrIssue(goodPage())).toBeNull();
-    expect(ocrIssue({ ...goodPage(), confidence: 79 })).toBe('unclear');
+    expect(ocrIssue({ ...goodPage(), confidence: 78 })).toBe('unclear');
     expect(ocrIssue({ ...goodPage(), realWords: 79 })).toBe('unclear');
     expect(ocrIssue({ ...goodPage(), coverage: 84 })).toBe('missingText');
     expect(ocrIssue({ ...goodPage(), hasText: false })).toBe('noText');

@@ -29,7 +29,7 @@ export class OcrController {
   /**
    * Đo chất lượng một tệp tạm (ảnh / PDF); dưới ngưỡng thì máy chủ xóa luôn tệp tạm.
    * @returns  số đo từng trang
-   * @throws   422 tệp tạm hết hạn, không phải JPG / PNG / PDF, tệp hỏng · 503 chưa cài Tesseract / poppler, ai-vietocr tắt hoặc lỗi, đọc quá lâu
+   * @throws   422 tệp tạm hết hạn, không phải JPG / PNG / PDF, tệp hỏng · 503 ai-vietocr chưa bật, tắt hoặc lỗi, chưa cài poppler, đọc quá lâu
    */
   @Post(OCR_ENDPOINTS.check)
   @HttpCode(200)

@@ -1,4 +1,4 @@
-/* Một từ Tesseract đọc ra có phải từ thật không, không cần từ điển: âm tiết tiếng Việt chỉ ghép được từ một số ít âm đầu, vần và thanh.
+/* Một từ máy đọc ra có phải từ thật không, không cần từ điển: âm tiết tiếng Việt chỉ ghép được từ một số ít âm đầu, vần và thanh.
    Dùng để biết chữ đọc ra có nát không (vd "GLÂY", "siÊ" không phải âm tiết nào). Từ có thật mà sai chỗ thì không biết được. */
 
 /** Âm đầu, dài trước để khớp đúng ("ngh" trước "ng"); '' = không có âm đầu. */
@@ -45,7 +45,7 @@ export function isVietnameseSyllable(word: string): boolean {
 }
 
 /**
- * Từ không dấu trông như từ nước ngoài (vd chữ trên chứng chỉ tiếng Anh): đủ dài, có nguyên âm, và Tesseract đọc chắc.
+ * Từ không dấu trông như từ nước ngoài (vd chữ trên chứng chỉ tiếng Anh): đủ dài, có nguyên âm, và máy đọc chắc.
  * @param word        từ viết thường
  * @param confidence  độ tự tin của từ (0–100)
  * @returns           true nếu coi như từ thật
@@ -54,7 +54,7 @@ const looksForeign = (word: string, confidence: number) =>
   SHORT_ENGLISH_WORDS.has(word) || (/^[a-z]{4,}$/.test(word) && /[aeiouy]/.test(word) && confidence >= 80);
 
 /**
- * Xét một từ Tesseract đọc ra.
+ * Xét một từ máy đọc ra.
  * @param text        từ, có thể kèm dấu câu
  * @param confidence  độ tự tin của từ (0–100)
  * @returns           true: từ thật · false: chữ nát · null: không xét (số, mã, chữ viết tắt, dấu câu)

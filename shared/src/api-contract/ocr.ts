@@ -1,7 +1,7 @@
-/* HỢP ĐỒNG nhóm API đọc chữ trong tệp (OCR trên máy chủ: Tesseract đo chất lượng, VietOCR đọc chữ, cả hai lúc tải lên) cho đoạn trích minh chứng.
+/* HỢP ĐỒNG nhóm API đọc chữ trong tệp (OCR trên máy chủ: VietOCR đọc lúc tải lên, đo chất lượng từ chính chữ đó) cho đoạn trích minh chứng.
    Trình duyệt chỉ gửi mã tệp (tệp tạm đã tải lên, hoặc tệp của đơn đang sửa), không gửi lại nội dung tệp. Máy chủ đọc cả trang một lần lúc tải lên rồi lưu kết quả theo tệp.
    Chỉ dùng cho câu tải tệp có thông tin cần xác minh (needsOcr); câu không có thì như cũ, không đọc.
-   - Lúc chọn tệp: đo chất lượng từng trang (ảnh: 1 trang), trang nào dưới ngưỡng (OCR_MIN) thì không nhận tệp, yêu cầu tải lại; đạt thì đọc chữ cả trang, đọc xong mới nhận tệp.
+   - Lúc chọn tệp: đọc chữ cả trang rồi đo chất lượng từng trang (ảnh: 1 trang), trang nào dưới ngưỡng (OCR_MIN) thì không nhận tệp, yêu cầu tải lại.
    - Lúc kéo khung: tra chữ trong khung từ kết quả đã lưu, điền sẵn cho người nộp.
    Frontend và backend cùng theo file này. */
 import { z } from 'zod';
@@ -24,7 +24,7 @@ export const OCR_ENDPOINTS = {
 /* ---------- Schema ---------- */
 
 /** Ngưỡng thấp nhất (0–100) để nhận một trang, phải đạt cả ba. */
-export const OCR_MIN = { confidence: 80, realWords: 80, coverage: 85 } as const;
+export const OCR_MIN = { confidence: 79, realWords: 80, coverage: 85 } as const;
 
 /** Một số đo: 0–100, làm tròn xuống. */
 const ScoreSchema = z.number().int().min(0).max(100);
@@ -40,7 +40,7 @@ export const OcrPageScoresSchema = z.object({
   kind: z.enum(OCR_PAGE_KINDS),
   /** Có chữ không; trang chữ: true */
   hasText: z.boolean(),
-  /** Độ tự tin của Tesseract, trung bình các từ, từ dài nặng hơn; trang chữ: 100 */
+  /** Độ tự tin của VietOCR, trung bình các từ, từ dài nặng hơn; trang chữ: 100 */
   confidence: ScoreSchema,
   /** Phần từ đọc ra là từ có thật (âm tiết tiếng Việt, từ tiếng Anh); không tính số, mã, viết tắt. Thấp: chữ nát; trang chữ: 100 */
   realWords: ScoreSchema,
@@ -159,7 +159,7 @@ export const OCR_MESSAGES = {
   401: 'Bạn chưa đăng nhập.',
   /** Nội dung không phải JPG / PNG / PDF, tệp hỏng, vị trí khung sai (422). Tệp tạm hết hạn: UPLOAD_MESSAGES.gone (422) · tệp của đơn không có, không sửa được: FILE_MESSAGES.notFound (404) */
   422: 'Không đọc được tệp. Hãy dùng ảnh JPG, PNG hoặc tệp PDF khác.',
-  /** Máy chủ chưa cài Tesseract / poppler, ai-vietocr tắt hoặc lỗi, chưa bật mà kéo khung, đọc quá lâu (503) */
+  /** ai-vietocr chưa bật, tắt hoặc lỗi, máy chủ chưa cài poppler, đọc quá lâu (503) */
   503: 'Chưa đọc được chữ trong tệp. Thử tải lại sau ít phút.',
   /** Tệp dưới ngưỡng, không nhận; PDF ghi số trang, vd "a.pdf, trang 2: chữ chưa đủ rõ…" */
   rejected: (fileName: string, fileIssue: OcrFileIssue) =>

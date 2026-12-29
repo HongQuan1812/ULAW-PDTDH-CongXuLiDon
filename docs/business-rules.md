@@ -419,9 +419,9 @@ Người soạn loại đơn nói trước **cần xác minh thông tin nào**; 
   | Chỗ trích | Cách trích | Chữ máy đọc |
   |---|---|---|
   | Trang chữ của PDF, Word `.docx` | bôi đen chữ | chính đoạn bôi đen, nếu đoạn đó có thật ở trang đó (PDF) / trong tệp (Word) |
-  | Ảnh JPG, PNG, trang scan của PDF | kéo khung (xoay ảnh trước nếu chữ nằm ngang, ngược) | chữ của các ô nằm trong khung, VietOCR đã đọc sẵn lúc tải lên (Tesseract chỉ dùng đo chất lượng) |
+  | Ảnh JPG, PNG, trang scan của PDF | kéo khung (xoay ảnh trước nếu chữ nằm ngang, ngược) | chữ của các ô nằm trong khung, VietOCR đã đọc sẵn lúc tải lên |
 
-  VietOCR (dịch vụ `ai-vietocr` của ai-service, biến `VIETOCR_URL`) chỉ đọc được từng ô một dòng, nên lúc tải lên máy chủ tách cả trang thành ô chữ (trang chụp dọc thì tự xoay) rồi đọc hết một lượt, lưu kết quả theo tệp; đọc xong mới trích được. Dịch vụ lỗi thì không nhận tệp; chưa bật VietOCR thì nhận tệp nhưng kéo khung không đọc được. Lúc kéo khung chỉ tra kết quả đã lưu: ô có hơn nửa nằm trong khung thì lấy trọn chữ của ô, không thì bỏ. Chữ ghép theo hàng (mỗi hàng một dòng), trái sang phải, các ô trong hàng cách nhau bằng ` ___ ` (vd `Phương pháp nghiên cứu khoa học ___ 2 ___ 8.3 ___ B ___ 3.0`); lúc so khớp dấu này bị bỏ như mọi kí tự không phải chữ, số.
+  VietOCR (dịch vụ `ai-vietocr` của ai-service, biến `VIETOCR_URL`) chỉ đọc được từng ô một dòng, nên lúc tải lên máy chủ tách cả trang thành ô chữ (trang chụp dọc thì tự xoay) rồi đọc hết một lượt, lưu kết quả theo tệp; đọc xong mới trích được. Chưa bật VietOCR hoặc dịch vụ lỗi thì không nhận tệp. Lúc kéo khung chỉ tra kết quả đã lưu: ô có hơn nửa nằm trong khung thì lấy trọn chữ của ô, không thì bỏ. Chữ ghép theo hàng (mỗi hàng một dòng), trái sang phải, các ô trong hàng cách nhau bằng ` ___ ` (vd `Phương pháp nghiên cứu khoa học ___ 2 ___ 8.3 ___ B ___ 3.0`); lúc so khớp dấu này bị bỏ như mọi kí tự không phải chữ, số.
 
   Trang PDF có từ 10 chữ, số trong lớp chữ trở lên là trang chữ, ít hơn là trang scan. Tệp khác (vd Word `.doc` cũ) tải lên được nhưng không trích được.
 - **Chữ người nộp ghi** được điền sẵn bằng chữ máy đọc, sửa được. Ô chữ máy đọc màu xám, có khóa, không sửa được.
@@ -439,22 +439,22 @@ Người soạn loại đơn nói trước **cần xác minh thông tin nào**; 
 
 ### Đo chất lượng tệp
 
-Lúc vừa chọn ảnh, PDF ở câu có thông tin cần xác minh (`shared/src/api-contract/ocr.ts`; Tesseract, poppler trên máy chủ). Word có sẵn chữ nên không đo.
+Lúc vừa chọn ảnh, PDF ở câu có thông tin cần xác minh (`shared/src/api-contract/ocr.ts`), đo từ chính chữ VietOCR vừa đọc cả trang. Word có sẵn chữ nên không đo.
 
 - Ảnh đo một trang. PDF đo từng trang: trang chữ đạt sẵn, trang scan đổi thành ảnh (300 DPI) rồi đo như ảnh; gặp trang không đạt thì dừng, báo số trang.
 - Mọi trang phải đạt cả ba mới nhận tệp, không thì xóa tệp tạm, yêu cầu tải lại:
-  - **độ tự tin** của Tesseract từ 80%;
+  - **độ tự tin** của VietOCR từ 79%;
   - **từ đúng cấu tạo** (phần từ là âm tiết tiếng Việt hoặc trông như từ tiếng Anh; không xét nghĩa) từ 80%;
   - **độ phủ chữ** (phần nét chữ trên ảnh đã đọc ra) từ 85%.
 - Không số đo nào biết được chữ số đọc sai (ngày, điểm, MSSV). Máy hay sót dấu chấm của điểm (`8.4` → `84`).
-- Chưa đạt thì đọc lại kiểu tìm chữ rời rạc (bảng có ô lẻ), rồi đọc ảnh chưa làm sáng nền (giấy trên bàn có vân). Lần nào đạt thì nhận luôn.
+- Ngưỡng chọn bằng cách đo 546 bảng điểm thật (`experiments/vietocr/README.md`, Kết quả 3j).
 
 ### Ảnh sạch, kết quả đọc
 
 - **Ảnh sạch** là ảnh cả trang đã qua bộ xử lí ảnh, chỉ để máy đọc; tệp gửi kèm đơn, ảnh người dùng thấy vẫn là ảnh gốc.
   Mỗi trang làm một lần lúc tải lên, đo chất lượng và đọc chữ cùng dùng; chỉ nằm trong bộ nhớ, chạy xong là bỏ, không ghi ra ổ đĩa.
 - **Kết quả đọc** (vị trí ô, chữ, độ tự tin) lưu theo tệp gốc ở `UPLOAD_DIR/page-reads`: gửi đơn thì giữ cùng tệp của đơn, tệp gốc bị xóa (gỡ tệp, tệp tạm quá 10 phút không dùng tới, xóa đơn) thì mất theo. Tệp chưa có kết quả (nộp từ trước khi có bước này) thì lần kéo khung đầu tiên đọc cả trang từ tệp gốc rồi lưu.
-- **Kí tự rác** do nét kẻ, vết bẩn (`|`, `~`, `—`, phụ âm thường đứng lẻ) chỉ bỏ lúc đo chất lượng bằng Tesseract; chữ VietOCR đọc thì giữ nguyên.
+- **Kí tự rác** do nét kẻ, vết bẩn (`|`, `~`, `—`, phụ âm thường đứng lẻ) không lọc: chữ VietOCR đọc sao giữ vậy.
 
 **Bộ xử lí ảnh** (`api/src/ocr/clean/clean-page.ts`), 7 bước:
 

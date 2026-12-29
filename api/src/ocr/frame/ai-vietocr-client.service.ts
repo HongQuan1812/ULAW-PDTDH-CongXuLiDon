@@ -1,5 +1,5 @@
 /* Gọi dịch vụ ai-vietocr của ai-service (docs/05-vietocr.md bên ai-service): lúc tải lên, tách ô cả trang (/v1/split) rồi đọc mọi ô (/v1/read).
-   Chưa điền VIETOCR_URL thì không bật. */
+   Chưa điền VIETOCR_URL thì coi như dịch vụ tắt: gọi là báo lỗi. */
 import { Injectable } from '@nestjs/common';
 import { AppConfig } from '../../config/app-config';
 import type { CellBox, CellText, PageCells } from './cells-in-frame';
@@ -25,11 +25,6 @@ interface ReadResponse {
 export class AiVietocrClientService {
   /** @param config  cho biết địa chỉ dịch vụ (VIETOCR_URL) */
   constructor(private readonly config: AppConfig) {}
-
-  /** @returns  true khi đã điền VIETOCR_URL */
-  get enabled(): boolean {
-    return this.config.vietocrUrl !== null;
-  }
 
   /**
    * Tách cả trang thành ô (kiểu cắt, bản 9), không đọc; trang dọc thì dịch vụ xoay trái 90° rồi mới tách.
