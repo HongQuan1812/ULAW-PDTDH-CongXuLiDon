@@ -142,6 +142,17 @@ Chạy: `sh bfs.sh spare.mts`.
 
 Phần còn lại là Cần xem lại.
 
+**So với code cũ** (trước khi sửa, commit `24d5e1e`), chạy cùng script, cùng trang, cùng khung một dòng:
+
+| | 118 trang cũ: cũ → mới | 27 trang mới: cũ → mới |
+|---|---|---|
+| Điểm: gõ đúng → Khớp | 69,3 → 80,9% | 86,2 → 86,2% |
+| Tên môn: gõ đúng → Khớp | 73,4 → 79,5% | 78,4 → 81,1% |
+| Điểm: gõ số cột bên phải → Khớp nhầm | 20,1 → 11,4% | 40,2 → 0% |
+| Điểm: gõ sai → Lệch | 69,3 → 57,2% | 86,2 → 59,3% |
+
+Cách mới bớt Khớp nhầm, đổi lại nhiều trường hợp gõ sai chỉ ra Cần xem lại chứ không ra Lệch. Đây là kết quả script, chưa chấm mắt.
+
 **Khoanh dính header**: lần đo trước chỉ khoanh đúng một dòng nên không thấy lỗi này. Ô header mang nhãn là chính chữ của nó (`Điểm`), thừa 0 mảnh, nên được chọn thay cho ô điểm (`Điểm` + `Đ.10`, thừa 1): gõ đúng điểm mà ra Lệch 29,4%, tên môn 15,6%. Cho ô header không có nhãn thì khoanh dính header ra đúng như khoanh một dòng.
 
 Chạy: `sh app.sh` (118 trang cũ) · `SET=unseen sh rounds.sh`, rồi `sh app.sh unseen` (cột điểm chỉ tay: `out/unseen/truth.txt`). Mỗi lệnh dưới 30 giây.
