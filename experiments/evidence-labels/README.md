@@ -36,6 +36,96 @@ Thêm so với luật đã bàn, vì thấy cần khi chạy ảnh thật:
 - **Hỏng thì thường ra nhãn vô nghĩa** (`Nói 2`, `7.8`) hoặc không chắc, không trùng tên cột nào. Có một trang nguy hiểm hơn: bảng xếp loại nằm dính dưới bảng điểm nên nhận nhầm nhãn `TÊN MÔN HỌC`, `MSMH`.
 - Nền gỗ, vải quanh tờ giấy sinh nhiều box rác, không ảnh hưởng nhãn trong giấy.
 
+## Kết quả 2: 5 lượt × 30 ảnh lạ (29/12/2026)
+
+Đo lại trên ảnh chưa từng dùng để chỉnh luật, **giữ nguyên code app** (`api/src/ocr/labels/`). Bốc ngẫu nhiên không trùng (seed 20261229) trong 400 ảnh app nhận (79 / 80 / 85), đã bỏ 30 ảnh của Kết quả 1. Ảnh sạch và chữ lấy lại từ lần đọc 546 ảnh. Chấm bằng mắt như Kết quả 1; "đúng" là từ khoảng 90% số dòng có đúng nhãn ở cả cột tên môn và cột điểm.
+
+| Lượt | Trang có bảng điểm | Đúng | Một phần | Hỏng |
+|---|---|---|---|---|
+| 1 | 26 | 17 | 4 | 5 |
+| 2 | 25 | 22 | 1 | 2 |
+| 3 | 27 | 20 | 5 | 2 |
+| 4 | 25 | 17 | 7 | 1 |
+| 5 | 27 | 18 | 4 | 5 |
+| **Cộng** | **130** | **94 (72%)** | **21 (16%)** | **15 (12%)** |
+
+20 ảnh còn lại không tính: 16 trang không có bảng điểm, 4 ảnh giống hệt ảnh khác (khác tên tệp).
+
+- **Một phần** (21): tên cột dính chữ ô bên cạnh, dòng đầu hoặc rác, vd `Mã MH Tên môn học` (11) · một phần số dòng không ra nhãn (7) · bảng sau không có header (2) · header lệch (1).
+- **Hỏng** (15): bảng không kẻ hoặc kẻ nét đứt (4) · trang sau, bảng theo học kỳ không có header (4) · trang cong, lưới vỡ (5) · bảng chỉ một dòng nên không nhận là bảng (2).
+- **Nhãn sai nghĩa** (giá trị mang nhãn của cột khác, có thể sinh Khớp nhầm): thấy ở 1 trang, trang cong nên mã học phần nhận nhãn `Điểm thi LI`.
+- **Tên cột in trên giấy rất đa dạng**: so với list nhãn câu hỏi 6 tên môn và 17 tên điểm thường gặp (ghép giống cả nhãn), chỉ 70 trong 94 trang đúng ghép được cả hai cột, tức 54% của 130 trang. 24 trang còn lại in kiểu khác: song ngữ (`Tên môn học/ Course Title`), tiếng Anh, `Điểm hệ số 10`, `Điểm TH`… hoặc máy đọc sai một chữ (`Điểm LI`).
+- Chưa đo: chữ máy đọc đúng hay sai, và kết quả Khớp / Lệch cuối cùng.
+
+Chạy: `sh rounds.sh` (khoảng 90 giây), rồi `python rounds_view.py`. Điểm chấm từng trang: `out/rounds/grades.json`.
+
+## Kết quả 3: để mảnh rời, ghép lúc so khớp (29/12/2026)
+
+Code app đang nối mọi chữ trong cùng một ô header thành một nhãn, nên dính chữ rác, dòng môn đầu, tên cột bên cạnh. Thử cách khác: mỗi mảnh là một nhãn rời; lúc so với nhãn câu hỏi thì thử từng mảnh, không trùng mới thử ghép các mảnh theo thứ tự đọc. Cùng 130 trang, cùng list 6 tên môn và 17 tên điểm.
+
+| | Nối lúc gắn nhãn | Ghép lúc so khớp |
+|---|---|---|
+| Trang ghép được cả cột môn và cột điểm | 71 (55%) | 89 (68%) |
+
+- Không ô nào đang ghép được mà bị mất. (71 gồm 70 trang ở Kết quả 2 và 1 trang chấm một phần nhưng vẫn ghép được nhờ tầng trên `ĐIỂM`.)
+- **Mặt trái**: mảnh `Điểm` của `Điểm 4`, `Điểm số hệ 4` cũng trùng nhãn câu hỏi `Điểm`. Thêm 7 trang có cột khác mang nhãn điểm; ở 2 trang trong đó cột thang 10 lại không ghép được, nên sẽ báo Lệch oan.
+- 13 trang nhãn đúng mà vẫn không ghép được cả hai cột: tên cột không có trong list (tiếng Anh, `Course Title`, `Điểm TH`, `Lần1`…).
+
+Chạy: `pieces.mts` (trong container như `rounds.sh`), rồi `python pieces_match.py`.
+
+## Kết quả 4: hai luật so khớp, đo tới Khớp / Lệch (29/12/2026)
+
+**Phạm vi: chỉ cột điểm trong bảng.** Các ô khác xem Kết quả 5.
+
+- **Luật 1**: BFS trên các ô trong khung, ghép đủ mảnh trước rồi bớt dần, trùng ở tầng nào thì dừng ở tầng đó.
+- **Luật 2**: trùng ở tầng dưới (thiếu mảnh) mà giá trị khác thì Cần xem lại, không báo Lệch.
+
+Giả lập người nộp khoanh cả dòng một môn rồi gõ điểm hệ 10. Đáp án là cột điểm hệ 10 chỉ tay từng trang, không dựa vào nhãn máy gắn. 118 trang, 2877 dòng; 12 trang còn lại của 130 không tính vì không có hoặc không tách được cột điểm hệ 10. So giá trị dùng nguyên code app, list 17 tên điểm như Kết quả 3.
+
+| | Gõ đúng → Khớp | Gõ đúng → Lệch oan | Gõ sai → Lệch | Gõ số cột bên phải → Khớp nhầm |
+|---|---|---|---|---|
+| App đang có | 68,5% | 1 dòng | 68,5% | 245 / 1322 (18,5%) |
+| Mảnh rời, chưa có luật | 81,4% | 36 dòng | 82,6% | 324 (24,5%) |
+| Mảnh rời + luật 1 + 2 | 79,9% | 4 dòng | 47,7% | 305 (23,1%) |
+| **BFS, đếm mảnh thừa + luật 2** | **80,0%** | **4 dòng** | **56,2%** | **132 (10,0%)** |
+
+Phần còn lại của mỗi cột là Cần xem lại. Cột bên phải thường là điểm hệ 4, có trang là điểm lần 2, điểm thực hành.
+
+- **Luật 2 làm đúng việc**: Lệch oan từ 78 dòng (chỉ có luật 1) còn 4. Đổi lại, gõ sai ra Cần xem lại nhiều hơn.
+- **Luật 1 gần như không giảm Khớp nhầm**: header `Điểm` + `Đ.10` cạnh `Điểm` + `Đ.4`, ghép đủ thì không cột nào có trong list, bớt một mảnh thì cả hai cột cùng còn `Điểm`, trùng cùng một tầng.
+- **Đếm mảnh thừa**: vẫn BFS, nhưng nhiều ô cùng trùng thì lấy ô có ít mảnh không trùng tên nào trong list nhất. `Điểm` + `Đ.10`: 0 mảnh thừa. `Điểm` + `Đ.4`: thừa `Đ.4`. Nên cột hệ 10 thắng.
+- Khớp nhầm còn lại: hai cột cùng tên trên giấy hoặc nhãn y hệt nhau (một trang chiếm 39 dòng), hoặc tên cột hệ 10 không có trong list (`Điểm hệ số 10`).
+- App đang có cũng bị Khớp nhầm, do tầng trên `Điểm` là một nhãn riêng chung cho cả hai cột.
+- Chưa đo: máy đọc sai số (coi số máy đọc là đúng), cột tên môn, khoanh lệch.
+
+Chạy: `sh bfs.sh` (vài giây, cần `out/rounds/pieces`).
+
+## Kết quả 5: BFS, đếm mảnh thừa cho mọi loại ô (29/12/2026)
+
+Một cách so chung cho mọi ô, trong bảng và ngoài bảng. Điểm, tên môn: khoanh cả dòng (118 trang, 2806 dòng). Họ tên, mã số, ngày sinh: 94, 79, 88 trang, mỗi trang một ô, khoanh cả dòng (khoanh đúng một ô thì gần như y hệt). Đáp án chỉ tay theo ô, riêng tên môn lấy ô nhiều chữ nhất bên trái ô điểm. Gõ sai là gõ giá trị của người khác, môn khác.
+
+| | Gõ đúng → Khớp: app đang có | Gõ đúng → Khớp: BFS | Gõ sai → Lệch: app đang có | Gõ sai → Lệch: BFS |
+|---|---|---|---|---|
+| Điểm | 70% | 81% | 70% | 58% |
+| Tên môn | 74% | 80% | 76% | 75% |
+| Họ tên | 94% | 94% | 94% | 55% |
+| Mã số | 92% | 92% | 92% | 61% |
+| Ngày sinh | 95% | 95% | 95% | 48% |
+
+- Gõ sai mà báo Khớp: **0**; phần không ra Lệch đều ra Cần xem lại.
+- Ngoài bảng Lệch giảm nhiều vì ô có cả chữ bên trái (`Họ tên`) và chữ bên trên (`BẢNG ĐIỂM`), chữ bên trên thành mảnh thừa.
+- Gõ đúng mà báo Lệch: điểm 2 dòng (khung dính bảng quy đổi bên cạnh), tên môn 57 dòng, đều ở 3 trang song ngữ khi gõ tên tiếng Anh vì list không có `Course Name`, `Course Title`; app đang có cũng vậy.
+- Số của họ tên, mã số, ngày sinh có phần lạc quan: ô được tìm nhờ chữ in cạnh nó đọc được, trang đọc hỏng chữ đó thì không có trong mẫu.
+- Chưa đo gõ nhầm số cột bên cạnh ở lần này, xem Kết quả 4.
+
+**Chốt: trong bảng dùng BFS, ngoài bảng so từng nhãn riêng như app đang có.**
+
+- Trong bảng, tên cột xuống hàng, header gộp nhiều tầng nên một tên bị cắt thành nhiều mảnh, phải ghép: Khớp tăng ở cả điểm và tên môn.
+- Ngoài bảng, nhãn ngắn, gọn một dòng; bên trái và bên trên là hai chữ không liên quan, ghép không ra tên nào: BFS không thêm được Khớp nào mà làm Lệch tụt.
+- Chưa gặp nhãn dài xuống hàng ở ngoài bảng; nếu có thì ra Cần xem lại.
+
+Chạy: `sh bfs.sh spare.mts`.
+
 ## Chạy lại
 
 Chép ảnh vào `out/in/`, rồi `sh pages.sh`, `sh label.sh` (Git Bash; container dev api và `ai-vietocr` đang bật). Đọc chữ lâu nhất, khoảng 20 giây mỗi trang; lần đầu 5 trang lỗi `fetch failed`, chạy lại là đọc nốt. Xem `out/view/`, `out/summary.txt`.
