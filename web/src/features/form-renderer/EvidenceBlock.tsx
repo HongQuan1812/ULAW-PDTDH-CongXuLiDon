@@ -1,21 +1,33 @@
-/* Khối Minh chứng ngay dưới câu trả lời của câu có bật minh chứng (nộp đơn, sửa đơn): chỗ tải tệp;
-   minh chứng cần khớp với câu trả lời thì thêm các mục phải trích, mỗi mục kèm nhãn kết quả so như cán bộ thấy. */
+/* Khối Minh chứng ngay dưới câu trả lời của câu có bật minh chứng: chỗ tải tệp;
+   minh chứng cần khớp với câu trả lời thì thêm các mục phải trích, mỗi mục kèm nhãn kết quả so. Chỉ xem: các tệp, kết quả từng mục và nút Xem. */
 import { useId } from 'react';
-import type { AnswerValue, EvidenceApplicant, EvidenceFile, EvidenceQuestion, EvidenceSettings, FormEvidence } from '@ulaw/shared';
+import type { AnswerValue, EvidenceApplicant, EvidenceFile, EvidenceQuestion, EvidenceSettings, FormDetail, FormEvidence } from '@ulaw/shared';
 import { evidenceCiting } from '../file-preview/citeTargets';
 import { FileUploads } from './FileUploads';
 import styles from './FormRenderer.module.css';
 
-/** Minh chứng đi theo câu trả lời, lúc nộp hoặc sửa đơn. */
-export interface EvidenceEditing {
+/** Minh chứng đi theo câu trả lời. Chỉ xem thì không có onEvidenceChange, evidenceErrors. */
+export interface EvidenceView {
   /** Minh chứng theo id câu hỏi */
   evidence: FormEvidence;
-  onEvidenceChange: (questionId: string, files: EvidenceFile[]) => void;
+  onEvidenceChange?: (questionId: string, files: EvidenceFile[]) => void;
   /** Lỗi minh chứng theo id câu hỏi (lấy từ useFormAnswers) */
-  evidenceErrors: Record<string, string>;
+  evidenceErrors?: Record<string, string>;
   /** Hồ sơ của đơn, để so định danh trên giấy */
   applicant: EvidenceApplicant;
 }
+
+/**
+ * Minh chứng đã lưu của một lá đơn, để chỉ xem.
+ * @param form  lá đơn đủ nội dung
+ * @returns     minh chứng và hồ sơ của đơn
+ */
+export function savedEvidenceOf(form: FormDetail): EvidenceView {
+  return { evidence: form.evidence, applicant: { name: form.applicant.name, studentId: form.studentId } };
+}
+
+/** Không làm gì: dùng khi chỉ xem. */
+const ignoreFilesChange = () => {};
 
 interface EvidenceBlockProps {
   question: EvidenceQuestion & { evidence: EvidenceSettings };
@@ -23,7 +35,8 @@ interface EvidenceBlockProps {
   answerValue: AnswerValue | undefined;
   /** Các tệp minh chứng của câu này */
   files: readonly EvidenceFile[];
-  onFilesChange: (files: EvidenceFile[]) => void;
+  /** Ghi lại các tệp; chỉ xem: undefined */
+  onFilesChange: ((files: EvidenceFile[]) => void) | undefined;
   /** Hồ sơ của đơn, để so định danh */
   applicant: EvidenceApplicant;
   /** Câu báo lỗi; trống = không lỗi */
@@ -50,9 +63,9 @@ export function EvidenceBlock({ question, answerValue, files, onFilesChange, app
         rules={evidence}
         needsCites={evidence.hasKeys}
         files={files}
-        onFilesChange={onFilesChange}
+        onFilesChange={onFilesChange ?? ignoreFilesChange}
         citing={evidence.hasKeys ? evidenceCiting(question, answerValue, files, applicant, onFilesChange) : undefined}
-        readOnly={false}
+        readOnly={!onFilesChange}
         invalid={Boolean(error)}
         labelId={labelId}
         describedBy={error ? errorId : undefined}

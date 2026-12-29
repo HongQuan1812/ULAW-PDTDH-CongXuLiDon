@@ -5,7 +5,7 @@
      - tab "Xem trước" của trình soạn loại đơn
    Thêm loại câu hỏi mới: khai báo ở shared/src/aux-schema/form-types--question-types.ts, rồi thêm ô trả lời trong QuestionBlock. */
 import type { AnswersValidation, AnswerValue, FormAnswers, FormSection, OptionUsage } from '@ulaw/shared';
-import type { EvidenceEditing } from './EvidenceBlock';
+import type { EvidenceView } from './EvidenceBlock';
 import { OptionUsageProvider } from './optionLimits';
 import { QuestionBlock } from './QuestionBlock';
 import styles from './FormRenderer.module.css';
@@ -17,8 +17,8 @@ interface FormSectionsProps {
   answers: FormAnswers;
   /** Đổi câu trả lời của một câu hỏi (bảng vừa xóa dòng thì kèm vị trí dòng); không truyền khi chỉ xem */
   onAnswerChange?: (questionId: string, answerValue: AnswerValue, removedRowIndex?: number) => void;
-  /** Minh chứng của các câu; không truyền khi chỉ xem */
-  evidenceEditing?: EvidenceEditing;
+  /** Minh chứng của các câu; chỉ xem thì không có hàm sửa */
+  evidenceView?: EvidenceView;
   /** Lỗi theo id câu hỏi (lấy từ useFormAnswers); chỉ xem thì không hiện */
   questionErrors?: Record<string, string>;
   /** true: chỉ xem, không sửa */
@@ -40,7 +40,7 @@ export function FormSections({
   sections,
   answers,
   onAnswerChange = ignoreAnswerChange,
-  evidenceEditing,
+  evidenceView,
   questionErrors = {},
   readOnly = false,
   onlyMain = false,
@@ -68,7 +68,7 @@ export function FormSections({
                 question={question}
                 answerValue={answers[question.id]}
                 onAnswerChange={onAnswerChange}
-                evidenceEditing={readOnly ? undefined : evidenceEditing}
+                evidenceView={evidenceView}
                 readOnly={readOnly}
                 error={readOnly ? undefined : questionErrors[question.id]}
               />

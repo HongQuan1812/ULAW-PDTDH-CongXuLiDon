@@ -76,12 +76,12 @@ const checkKindOf = (type: string): CheckKind => (type === 'number' || type === 
 
 /**
  * Câu trả lời còn trống không (trống thì không đòi minh chứng, không so).
- * @param question  câu hỏi bật được minh chứng
+ * @param question  câu hỏi bật được minh chứng, hoặc câu Tải tệp
  * @param answer    câu trả lời; undefined = chưa có
  * @returns         true: chưa trả lời
  */
-export function isBlankAnswer(question: EvidenceQuestion, answer: AnswerValue | undefined): boolean {
-  if (question.type === 'check' || question.type === 'table') return !Array.isArray(answer) || !answer.length;
+export function isBlankAnswer(question: KeyedQuestion, answer: AnswerValue | undefined): boolean {
+  if (question.type === 'check' || question.type === 'table' || question.type === 'file') return !Array.isArray(answer) || !answer.length;
   if (question.type === 'para' && Array.isArray(answer)) return !richTextToPlainText(answer as RichTextDoc).trim();
   return !plainAnswer(answer);
 }
@@ -168,6 +168,16 @@ export function evidenceKeyFrames(slots: readonly EvidenceKeySlot[]): EvidenceKe
     else frames.push([slot]);
   });
   return frames;
+}
+
+/**
+ * Các khung phải trích của câu Tải tệp.
+ * @param question  câu Tải tệp
+ * @returns         mỗi khung là các key đang dùng gom chung; câu không có key: []
+ */
+export function fileCheckFrames(question: QuestionOf<'file'>): FileCheck[][] {
+  const checkById = new Map(usedChecks(question).map((check) => [check.id, check]));
+  return evidenceKeyFrames(evidenceKeySlots(question)).map((frame) => frame.map(({ id }) => checkById.get(id)!));
 }
 
 /* ---------- Các mục phải trích ---------- */

@@ -2,14 +2,12 @@
    Trình xem tệp và danh sách dưới ô tệp chỉ biết CiteTarget; chỗ lưu đoạn trích của từng nơi nằm ở đây. */
 import {
   evidenceItems,
-  evidenceKeyFrames,
-  evidenceKeySlots,
+  fileCheckFrames,
   findCites,
   isCiteOf,
   matchEvidenceItem,
   matchFileCheck,
   suggestCheckTexts,
-  usedChecks,
   type AnswerValue,
   type EvidenceApplicant,
   type EvidenceCite,
@@ -105,8 +103,7 @@ const machineOf = ({ machineText, cells }: CiteRead) => ({ machineText, ...(cell
  * @returns              phần trích; câu không có key: không có mục nào
  */
 export function fileCheckCiting(question: QuestionOf<'file'>, files: readonly FileRef[], onFilesChange?: (files: FileRef[]) => void): CiteEditing {
-  const checkById = new Map(usedChecks(question).map((check) => [check.id, check]));
-  const frames = evidenceKeyFrames(evidenceKeySlots(question)).map((frame) => frame.map(({ id }) => checkById.get(id)!));
+  const frames = fileCheckFrames(question);
   const idOf = (checks: readonly FileCheck[]) => checks.map(({ id }) => id).join('+');
 
   return {
@@ -158,7 +155,7 @@ export function evidenceCiting(
   const idOf = (item: EvidenceItem) => item.parts.map((part) => part.key).join('+');
 
   return {
-    title: 'Minh chứng cần trích',
+    title: onFilesChange ? 'Minh chứng cần trích' : 'Minh chứng đã trích',
     files,
     targets: items.map((item) => {
       const found = files.flatMap((file, fileIndex) => (file.cites ?? []).filter((cite) => isCiteOf(cite, item)).map((cite) => ({ fileIndex, cite })))[0];

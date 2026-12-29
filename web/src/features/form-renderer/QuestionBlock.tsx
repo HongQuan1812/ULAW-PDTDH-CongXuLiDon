@@ -1,9 +1,9 @@
 /* Một câu hỏi: nhãn (dấu * nếu bắt buộc), mô tả, ô trả lời theo loại câu hỏi, câu báo lỗi, khối Minh chứng (câu có bật minh chứng). */
 import { useId } from 'react';
-import { needsEvidence, type AnswerValue, type Question, type QuestionOf } from '@ulaw/shared';
+import { isBlankAnswer, needsEvidence, type AnswerValue, type Question, type QuestionOf } from '@ulaw/shared';
 import { RichTextView } from '../../components/rich-text/RichTextView';
 import { ChoiceAnswer } from './ChoiceAnswer';
-import { EvidenceBlock, type EvidenceEditing } from './EvidenceBlock';
+import { EvidenceBlock, type EvidenceView } from './EvidenceBlock';
 import { FileAnswer } from './FileAnswer';
 import { SimpleAnswer } from './SimpleAnswer';
 import { TableAnswer } from './TableAnswer';
@@ -15,8 +15,8 @@ interface QuestionBlockProps {
   answerValue: AnswerValue | undefined;
   /** Đổi câu trả lời của câu hỏi này */
   onAnswerChange: (questionId: string, answerValue: AnswerValue, removedRowIndex?: number) => void;
-  /** Minh chứng của các câu; chỉ xem: undefined */
-  evidenceEditing: EvidenceEditing | undefined;
+  /** Minh chứng của các câu; nơi không cần hiện minh chứng: undefined */
+  evidenceView: EvidenceView | undefined;
   /** true: chỉ xem */
   readOnly: boolean;
   /** Câu báo lỗi; trống = không lỗi */
@@ -27,7 +27,7 @@ interface QuestionBlockProps {
  * Vẽ một câu hỏi. Khối thông báo chỉ có nội dung (văn bản có định dạng), không có ô trả lời.
  * @returns  khối câu hỏi; mang data-question-id để tìm câu bị lỗi đầu tiên (focusFirstError)
  */
-export function QuestionBlock({ question, answerValue, onAnswerChange, evidenceEditing, readOnly, error }: QuestionBlockProps) {
+export function QuestionBlock({ question, answerValue, onAnswerChange, evidenceView, readOnly, error }: QuestionBlockProps) {
   const baseId = useId();
   const labelId = `${baseId}-label`;
   const helpId = `${baseId}-help`;
@@ -91,14 +91,15 @@ export function QuestionBlock({ question, answerValue, onAnswerChange, evidenceE
         </p>
       )}
 
-      {evidenceEditing && needsEvidence(question) && (
+      {/* Chỉ xem mà câu để trống thì không có minh chứng để hiện */}
+      {evidenceView && needsEvidence(question) && !(readOnly && isBlankAnswer(question, answerValue)) && (
         <EvidenceBlock
           question={question}
           answerValue={answerValue}
-          files={evidenceEditing.evidence[question.id] ?? []}
-          onFilesChange={(files) => evidenceEditing.onEvidenceChange(question.id, files)}
-          applicant={evidenceEditing.applicant}
-          error={evidenceEditing.evidenceErrors[question.id]}
+          files={evidenceView.evidence[question.id] ?? []}
+          onFilesChange={readOnly ? undefined : (files) => evidenceView.onEvidenceChange?.(question.id, files)}
+          applicant={evidenceView.applicant}
+          error={evidenceView.evidenceErrors?.[question.id]}
         />
       )}
     </div>

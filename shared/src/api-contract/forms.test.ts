@@ -9,6 +9,7 @@ describe('danh sách mọi đơn (Quản lí đơn)', () => {
     formTypeName: 'Xét miễn môn',
     submittedAt: '2026-11-01T08:30',
     status: 'nop',
+    match: null,
     deadlineState: 'onTrack',
     receivedAt: null,
     noteCount: 0,
@@ -49,6 +50,16 @@ describe('danh sách mọi đơn (Quản lí đơn)', () => {
     expect(listQuery([{ id: 'deadlineState', desc: false }], [])).toEqual(['overdue', 'dueSoon', 'onTrack', 'none', 'doneLate', 'doneOnTime']);
     expect(listQuery([{ id: 'deadlineState', desc: true }], [])).toEqual(['doneOnTime', 'doneLate', 'none', 'onTrack', 'dueSoon', 'overdue']);
     expect(listQuery([], [{ fieldKey: 'deadlineState', operator: 'equals', value: 'overdue', from: '', to: '' }])).toEqual(['overdue']);
+  });
+
+  test('cột Kết quả khớp: sắp xếp Lệch trước, đơn không cần so luôn ở cuối; lọc theo kết quả', () => {
+    const forms = (['match', null, 'mismatch', 'review'] as const).map((match, index) => ({ ...managedForm, code: `XMM-2026-001-0000${index + 1}`, match }) as ManagedFormSummary);
+    const listQuery = (desc: boolean, children: { fieldKey: string; operator: 'equals'; value: string; from: string; to: string }[]) =>
+      applyListQuery(forms, MANAGED_FORM_LIST_FIELDS, { page: 1, pageSize: 10, search: '', sort: [{ id: 'match', desc }], filters: { join: 'and', children } }, FORM_LIST_DEFAULT_SORTING).rows.map((form) => form.match);
+
+    expect(listQuery(false, [])).toEqual(['mismatch', 'review', 'match', null]);
+    expect(listQuery(true, [])).toEqual(['match', 'review', 'mismatch', null]);
+    expect(listQuery(false, [{ fieldKey: 'match', operator: 'equals', value: 'review', from: '', to: '' }])).toEqual(['review']);
   });
 
   test('tình trạng hạn chỉ nhận giá trị đã định', () => {

@@ -61,15 +61,20 @@ export function DeadlinePill({ state, query = '' }: { state: DeadlineState; quer
   );
 }
 
-/* Màu nhãn kết quả so minh chứng cũng mượn màu trạng thái lá đơn: Khớp xanh lá, Lệch đỏ, Cần xem lại vàng;
-   Không đọc được, Không có minh chứng xám có viền. */
-const EVIDENCE_MATCH_COLOR: Record<EvidenceMatch, FormStatus | 'unread'> = { match: 'duyet', mismatch: 'tc', review: 'bs', unread: 'unread', missing: 'unread' };
+/* Màu nhãn kết quả so minh chứng cũng mượn màu trạng thái lá đơn: Khớp xanh lá, Lệch đỏ, Cần xem lại vàng, Không đọc được tím;
+   riêng Không có minh chứng xám có viền. */
+const EVIDENCE_MATCH_COLOR: Record<EvidenceMatch, FormStatus | 'missing'> = { match: 'duyet', mismatch: 'tc', review: 'bs', unread: 'bsg', missing: 'missing' };
 
 /**
- * Nhãn kết quả so một giá trị với minh chứng.
+ * Nhãn kết quả so một giá trị với minh chứng, hoặc kết quả cả đơn.
  * @param match  kết quả so
+ * @param query  chữ trong ô tìm kiếm của bảng, để tô sáng phần khớp (không bắt buộc)
  * @returns      thẻ <span>, vd "Khớp" màu xanh lá
  */
-export function EvidenceMatchPill({ match }: { match: EvidenceMatch }) {
-  return <span className={`${styles.pill} ${styles[EVIDENCE_MATCH_COLOR[match]]}`}>{EVIDENCE_MATCH_LABEL[match]}</span>;
+export function EvidenceMatchPill({ match, query = '' }: { match: EvidenceMatch; query?: string }) {
+  return (
+    <span className={`${styles.pill} ${styles[EVIDENCE_MATCH_COLOR[match]]}`}>
+      <Highlight text={EVIDENCE_MATCH_LABEL[match]} query={query} />
+    </span>
+  );
 }

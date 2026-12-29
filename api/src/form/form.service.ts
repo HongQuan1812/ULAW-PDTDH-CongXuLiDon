@@ -11,6 +11,7 @@ import {
   editEventAction,
   evidenceInUse,
   formDeadline,
+  formMatchOf,
   formatFormCode,
   isEditable,
   isFinished,
@@ -123,6 +124,7 @@ export class FormService {
       formTypeName: snapshot.name,
       submittedAt: toVietnamTime(form.submittedAt),
       status: form.status,
+      match: formMatchOf(snapshot.sections, contentOf(form), { name: form.owner.name, studentId: form.studentId }),
       updatedAt: toVietnamTime(form.updatedAt),
       note: form.note,
       applicant: { id: form.owner.id, name: form.owner.name, email: form.owner.email },
@@ -323,7 +325,7 @@ export class FormService {
           events: { create: { action: 'submit', status: 'nop', actorId: submitter.id, at: submittedAt } },
         },
       });
-      return { code, formTypeId: form.formTypeId, formTypeName: formType.name, submittedAt: toVietnamTime(submittedAt), status: form.status };
+      return { code, formTypeId: form.formTypeId, formTypeName: formType.name, submittedAt: toVietnamTime(submittedAt), status: form.status, match: formMatchOf(formType.sections, content, { name: owner.name, studentId }) };
     });
 
     // Đơn đã lưu: báo cho người nộp đơn

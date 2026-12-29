@@ -3,9 +3,10 @@
    Nhãn minh chứng: chữ in trên giấy, máy tìm (MachineCell.labels). Nhãn câu hỏi: list người soạn đặt (EvidencePart.labels).
    Không chắc thì không báo Khớp, vì chỗ Khớp thì cán bộ không xem lại. Kết quả không chặn gửi đơn. */
 import type { CheckKind, FileCheck, Question } from '../aux-schema/form-types--question-types';
-import type { AnswerValue, EvidenceCite, EvidenceFile, MachineCell } from '../aux-schema/forms--answers';
-import { CITE_MATCH_LABEL, fixDigitLookalikes, normalizeCiteText, parseCiteDate, type CiteMatch } from './forms--cite-match';
-import { evidenceItems, fileCheckLabels, isBlankAnswer, isCiteOf, needsEvidence, type EvidenceApplicant, type EvidenceItem, type EvidencePart } from './forms--evidence-items';
+import type { FormSection } from '../aux-schema/form-types--sections';
+import type { AnswerValue, EvidenceCite, EvidenceFile, FileRef, FormAnswers, FormEvidence, MachineCell } from '../aux-schema/forms--answers';
+import { CITE_MATCH_LABEL, findCites, fixDigitLookalikes, normalizeCiteText, parseCiteDate, type CiteMatch } from './forms--cite-match';
+import { evidenceItems, fileCheckFrames, fileCheckLabels, isBlankAnswer, isCiteOf, needsEvidence, type EvidenceApplicant, type EvidenceItem, type EvidencePart } from './forms--evidence-items';
 
 /** Kết quả của một key: thêm Cần xem lại (máy không chắc) và Không có minh chứng (chưa nộp tệp, chưa trích). */
 export type EvidenceMatch = CiteMatch | 'review' | 'missing';
@@ -262,4 +263,34 @@ function typedKindOf(text: string): CheckKind {
  */
 export function matchFileCheck(check: FileCheck, cite: ReadCite & { typedText: string }): EvidenceMatch {
   return matchEvidenceItem([{ key: check.id, label: check.label, kind: typedKindOf(cite.typedText), value: cite.typedText, labels: fileCheckLabels(check) }], cite)[0]!;
+}
+
+/* ---------- Cả lá đơn ---------- */
+
+/** Kết quả khớp của cả lá đơn, xấu nhất trước: để cán bộ biết nên xem đơn nào trước, không dùng để tự duyệt. */
+export const FORM_MATCHES = ['mismatch', 'review', 'match'] as const satisfies readonly EvidenceMatch[];
+export type FormMatch = (typeof FORM_MATCHES)[number];
+
+/** Kết quả từng key của một câu hỏi, câu Tải tệp hay câu có minh chứng; câu để trống, không có key: []. */
+function questionMatches(question: Question, answer: AnswerValue | undefined, evidence: readonly EvidenceFile[], applicant: EvidenceApplicant): EvidenceMatch[] {
+  if (question.type !== 'file') return questionEvidenceResult(question, answer, evidence, applicant)?.keys.map(({ match }) => match) ?? [];
+  if (isBlankAnswer(question, answer)) return [];
+  return fileCheckFrames(question).flatMap((checks): EvidenceMatch[] => {
+    const cites = findCites(answer as FileRef[], checks.map(({ id }) => id))?.cites;
+    return checks.map((check, index) => (cites ? matchFileCheck(check, cites[index]!) : 'missing'));
+  });
+}
+
+/**
+ * Kết quả khớp của cả lá đơn: lấy chỗ xấu nhất. Không đọc được, Không có minh chứng tính là Cần xem lại.
+ * @param sections   các phần của loại đơn lúc nộp
+ * @param content    câu trả lời, minh chứng
+ * @param applicant  hồ sơ của đơn, để so định danh
+ * @returns          Lệch · Cần xem lại · Khớp; không có chỗ nào cần so: null
+ */
+export function formMatchOf(sections: readonly FormSection[], { answers, evidence }: { answers: FormAnswers; evidence: FormEvidence }, applicant: EvidenceApplicant): FormMatch | null {
+  const matches = sections.flatMap((section) => section.questions).flatMap((question) => questionMatches(question, answers[question.id], evidence[question.id] ?? [], applicant));
+  if (!matches.length) return null;
+  if (matches.includes('mismatch')) return 'mismatch';
+  return matches.every((match) => match === 'match') ? 'match' : 'review';
 }

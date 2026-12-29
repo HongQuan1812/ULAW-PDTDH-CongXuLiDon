@@ -11,8 +11,11 @@ import {
   applyListQuery,
   countDeadlineStates,
   formDeadline,
+  formMatchOf,
   maskCccd,
   type DeadlineState,
+  type FormAnswers,
+  type FormEvidence,
   type FormStats,
   type FormSummary,
   type FormType,
@@ -46,8 +49,8 @@ const DEADLINE_EVENTS = {
 /** Lịch sử Prisma đọc kèm đơn. */
 type WithDeadlineEvents = { events: Pick<FormEvent, 'action' | 'at' | 'status'>[] };
 
-/** Đơn kèm hai cán bộ liên quan, số ghi chú và lịch sử, đủ để dựng dòng "Đơn phụ trách". */
-type FormWithStaff = Form & WithNoteCount & WithDeadlineEvents & { receiver: User | null; handler: User | null };
+/** Đơn kèm người nộp, hai cán bộ liên quan, số ghi chú và lịch sử, đủ để dựng dòng "Đơn phụ trách". */
+type FormWithStaff = Form & WithNoteCount & WithDeadlineEvents & { owner: User; receiver: User | null; handler: User | null };
 
 @Injectable()
 export class FormsService {
@@ -77,23 +80,26 @@ export class FormsService {
 
   /**
    * Dựng một dòng tóm tắt của đơn.
-   * @param form  đơn trong database
-   * @returns     dòng theo FormSummarySchema (tên loại đơn lấy theo bản chụp lúc nộp)
+   * @param form   đơn trong database
+   * @param owner  người nộp, để so họ tên trên giấy
+   * @returns      dòng theo FormSummarySchema (tên loại đơn, câu hỏi lấy theo bản chụp lúc nộp)
    */
-  private toSummary(form: Form): FormSummary {
-    const snapshot = form.formTypeSnapshot as { name: string };
+  private toSummary(form: Form, owner: User): FormSummary {
+    const snapshot = form.formTypeSnapshot as unknown as FormType;
+    const content = { answers: form.answers as unknown as FormAnswers, evidence: form.evidence as unknown as FormEvidence };
     return {
       code: form.code,
       formTypeId: form.formTypeId,
       formTypeName: snapshot.name,
       submittedAt: toVietnamTime(form.submittedAt),
       status: form.status,
+      match: formMatchOf(snapshot.sections, content, { name: owner.name, studentId: form.studentId }),
     };
   }
 
   /**
    * Dựng dòng "Đơn phụ trách": tóm tắt kèm tình trạng hạn, người tiếp nhận, người xử lí, số ghi chú.
-   * @param form          đơn kèm hai cán bộ, số ghi chú và lịch sử
+   * @param form          đơn kèm người nộp, hai cán bộ, số ghi chú và lịch sử
    * @param holidayDates  các ngày nghỉ, để tính tình trạng hạn
    * @param now           bây giờ, giờ Việt Nam 'YYYY-MM-DDTHH:mm'
    * @returns             dòng theo HandledFormSummarySchema
@@ -101,7 +107,7 @@ export class FormsService {
   private toHandledSummary(form: FormWithStaff, holidayDates: HolidayDates, now: string): HandledFormSummary {
     const toStaff = (staff: User | null) => (staff ? { id: staff.id, name: staff.name, email: staff.email } : null);
     return {
-      ...this.toSummary(form),
+      ...this.toSummary(form, form.owner),
       deadlineState: this.deadlineStateOf(form, holidayDates, now),
       receiver: toStaff(form.receiver),
       handler: toStaff(form.handler),
@@ -123,7 +129,7 @@ export class FormsService {
   ): ManagedFormSummary {
     const { owner, handler } = form;
     return {
-      ...this.toSummary(form),
+      ...this.toSummary(form, owner),
       deadlineState: this.deadlineStateOf(form, holidayDates, now),
       receivedAt: form.receivedAt ? toVietnamTime(form.receivedAt) : null,
       noteCount: form._count.notes,
@@ -165,7 +171,7 @@ export class FormsService {
     const profileFilter = !ownedIds.length ? {} : mainStudentId ? { studentId: mainStudentId } : { OR: [{ studentId: null }, wrongStudent] };
     const forms = await this.prisma.form.findMany({ where: { ownerId: owner.id, ...profileFilter } });
     const { rows, ...pageMeta } = applyListQuery(
-      forms.map((form) => this.toSummary(form)),
+      forms.map((form) => this.toSummary(form, owner)),
       FORM_LIST_FIELDS,
       listQuery,
       FORM_LIST_DEFAULT_SORTING,
@@ -183,7 +189,7 @@ export class FormsService {
     const [forms, holidayDates] = await Promise.all([
       this.prisma.form.findMany({
         where: { OR: [{ receiverId: staffId }, { handlerId: staffId }] },
-        include: { receiver: true, handler: true, ...NOTE_COUNT, ...DEADLINE_EVENTS },
+        include: { owner: true, receiver: true, handler: true, ...NOTE_COUNT, ...DEADLINE_EVENTS },
       }),
       this.holidays.holidayDates(),
     ]);

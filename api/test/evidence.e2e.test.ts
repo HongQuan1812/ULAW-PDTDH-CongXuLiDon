@@ -148,6 +148,19 @@ describe('minh chứng đi theo câu trả lời', () => {
     expect(matchesOf(form)).toEqual(['match', 'match', 'match']);
   });
 
+  it('kết quả cả đơn: có ở chi tiết và danh sách của người nộp, cán bộ; sửa đơn thì tính lại', async () => {
+    const form = await submitOk();
+    const matchIn = async (path: string, viewer: string) => {
+      const { body } = await request(server()).get(`/api${path}?search=${form.code}`).set('Cookie', viewer).expect(200);
+      return (body.forms as { code: string; match: string | null }[]).find(({ code }) => code === form.code)!.match;
+    };
+    expect(form.match).toBe('match');
+    expect(await matchIn('/forms/mine', cookie)).toBe('match');
+    await send([['Triết học', 3, 9]], form.evidence['hoc-phan']!, { code: form.code });
+    expect((await detailOf(form.code)).match).toBe('mismatch');
+    expect(await matchIn('/forms', await loginAs('nguoiXuLiDon'))).toBe('mismatch');
+  });
+
   it('thiếu tệp, thiếu đoạn trích, sai đuôi, tệp thừa: 422, không lưu gì', async () => {
     const before = [await prisma.form.count(), await prisma.fileObject.count()];
     const rows = [['Triết học', 3, 8]];

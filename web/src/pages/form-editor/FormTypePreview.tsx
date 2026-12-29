@@ -52,7 +52,7 @@ export function FormTypePreview({ draft }: { draft: FormTypeDraft }) {
         answers={content.answers}
         onAnswerChange={setAnswer}
         questionErrors={questionErrors}
-        evidenceEditing={{ evidence: content.evidence, onEvidenceChange: setEvidence, evidenceErrors, applicant: { name: user.name, studentId: null } }}
+        evidenceView={{ evidence: content.evidence, onEvidenceChange: setEvidence, evidenceErrors, applicant: { name: user.name, studentId: null } }}
       />
 
       {/* Nút thử kiểm tra, bên phải */}

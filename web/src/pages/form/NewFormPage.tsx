@@ -204,7 +204,7 @@ function NewForm({
             answers={content.answers}
             onAnswerChange={setAnswer}
             questionErrors={questionErrors}
-            evidenceEditing={{ evidence: content.evidence, onEvidenceChange: setEvidence, evidenceErrors, applicant }}
+            evidenceView={{ evidence: content.evidence, onEvidenceChange: setEvidence, evidenceErrors, applicant }}
             readOnly={previewReadOnly}
             optionUsage={formType.optionUsage}
           />

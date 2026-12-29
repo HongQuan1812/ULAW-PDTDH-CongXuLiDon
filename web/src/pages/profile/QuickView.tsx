@@ -2,6 +2,7 @@
    chỉ các phần được bật "Nội dung chính" trong trình soạn, dùng đúng khung của trang chi tiết đơn ở chế độ chỉ xem,
    kèm dòng "Cập nhật lúc …" và "Phòng Đào tạo: <lí do>" (nếu có). Chỉ tải nội dung đơn khi dòng được mở. */
 import { useFormDetail } from '../../api/form';
+import { savedEvidenceOf } from '../../features/form-renderer/EvidenceBlock';
 import { FormSections } from '../../features/form-renderer/FormSections';
 import { LoadError, loadErrorMessage } from '../../components/LoadError';
 import { RefreshButton } from '../../components/RefreshButton';
@@ -30,7 +31,7 @@ export function QuickView({ code }: { code: string }) {
 
   return (
     <div className={styles.quick}>
-      <FormSections sections={form.sections} answers={form.answers} readOnly onlyMain />
+      <FormSections sections={form.sections} answers={form.answers} evidenceView={savedEvidenceOf(form)} readOnly onlyMain />
       <p className={styles.updated}>Cập nhật lúc {formatDateTime(form.updatedAt)}</p>
       {form.note && (
         <p className={styles.note}>

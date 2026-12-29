@@ -20,8 +20,8 @@ export interface SeedFormEvent {
   toStaffId: string | null;
 }
 
-/** Lá đơn mẫu: dòng tóm tắt, kèm id người nộp, cán bộ, các mốc thời gian, nội dung và bản chụp loại đơn lúc nộp. */
-export interface SeedForm extends FormSummary {
+/** Lá đơn mẫu: dòng tóm tắt (trừ kết quả khớp, máy chủ tự tính), kèm id người nộp, cán bộ, các mốc thời gian, nội dung và bản chụp loại đơn lúc nộp. */
+export interface SeedForm extends Omit<FormSummary, 'match'> {
   ownerId: string;
   /** MSSV người nộp dùng lúc nộp; null = người nộp không có MSSV (đơn chung) */
   studentId: string | null;

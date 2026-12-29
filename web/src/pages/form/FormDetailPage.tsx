@@ -17,11 +17,12 @@ import { Button } from '../../components/Button';
 import { LoadError, loadErrorMessage } from '../../components/LoadError';
 import { RefreshButton } from '../../components/RefreshButton';
 import { StickyHead } from '../../components/StickyHead';
-import { DeadlinePill, StatusPill } from '../../components/StatusPill';
+import { DeadlinePill, EvidenceMatchPill, StatusPill } from '../../components/StatusPill';
 import { useToast } from '../../components/Toast';
 import { useAuth } from '../../features/auth/useAuth';
 import { FormExportButton } from '../../features/export/FormExportButton';
 import { FormNotes } from '../../features/form-notes/FormNotes';
+import { savedEvidenceOf } from '../../features/form-renderer/EvidenceBlock';
 import { FormSections } from '../../features/form-renderer/FormSections';
 import { contentChanged } from '../../features/form-renderer/formAnswers';
 import { localFilesIn } from '../../features/form-renderer/localFiles';
@@ -184,7 +185,7 @@ function FormDetailView({ form }: { form: FormDetail }) {
           <FormEditor key={editorKey} form={form} onReset={() => setEditorKey((count) => count + 1)} />
         ) : (
           <div className={styles.main}>
-            <FormSections sections={form.sections} answers={form.answers} readOnly />
+            <FormSections sections={form.sections} answers={form.answers} evidenceView={savedEvidenceOf(form)} readOnly />
             {canDecideOn({ email: user.email, role }, form) && <DecideBar form={form} />}
           </div>
         )}
@@ -194,6 +195,7 @@ function FormDetailView({ form }: { form: FormDetail }) {
             storageKey={INFO_SECTION_STORAGE_KEY.general}
             rows={[
               ['Trạng thái', <StatusPill status={form.status} />],
+              ...(form.match ? [['Kết quả khớp', <EvidenceMatchPill match={form.match} />] as [string, ReactNode]] : []),
               ['Loại đơn', form.formTypeName],
               ['Nộp lúc', formatDateTime(form.submittedAt)],
               ['Cập nhật lúc', formatDateTime(form.updatedAt)],
@@ -306,7 +308,7 @@ function FormEditor({ form, onReset }: { form: FormDetail; onReset: () => void }
         answers={content.answers}
         onAnswerChange={setAnswer}
         questionErrors={questionErrors}
-        evidenceEditing={{ evidence: content.evidence, onEvidenceChange: setEvidence, evidenceErrors, applicant: { name: form.applicant.name, studentId: form.studentId } }}
+        evidenceView={{ ...savedEvidenceOf(form), evidence: content.evidence, onEvidenceChange: setEvidence, evidenceErrors }}
         optionUsage={form.optionUsage}
       />
 

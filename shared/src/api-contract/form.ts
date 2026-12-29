@@ -9,6 +9,7 @@ import { FormDeadlineSchema } from '../aux-schema/forms--deadlines';
 import { FORM_EVENT_ACTIONS, type FormEventAction } from '../aux-schema/forms--events';
 import { OptionUsageSchema } from '../aux-schema/forms--option-usage';
 import { FORM_STATUSES, type FormStatus } from '../aux-schema/forms--statuses';
+import { FORM_MATCHES } from '../business-rules/forms--evidence-match';
 import { STUDENT_ID_PATTERN, VALIDATION_MESSAGES } from '../validators';
 import { UploadIdsSchema } from './uploads';
 
@@ -109,6 +110,8 @@ export const FormSummarySchema = z.object({
   /** Lúc nộp, giờ Việt Nam, dạng 'YYYY-MM-DDTHH:mm' */
   submittedAt: z.string(),
   status: z.enum(FORM_STATUSES),
+  /** Kết quả khớp của cả đơn (chỗ xấu nhất), máy chủ tính lúc trả đơn (formMatchOf); null = đơn không có chỗ nào cần so */
+  match: z.enum(FORM_MATCHES).nullable(),
 });
 export type FormSummary = z.infer<typeof FormSummarySchema>;
 

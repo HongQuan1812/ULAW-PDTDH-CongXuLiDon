@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { QuestionSchema, type CheckKind } from '../aux-schema/form-types--question-types';
-import type { EvidenceCite, EvidenceFile, MachineCell } from '../aux-schema/forms--answers';
+import { FormSectionSchema } from '../aux-schema/form-types--sections';
+import type { AnswerValue, EvidenceCite, EvidenceFile, MachineCell } from '../aux-schema/forms--answers';
 import type { EvidencePart } from './forms--evidence-items';
-import { countSparePieces, matchEvidenceItem, matchFileCheck, questionEvidenceResult, suggestCheckTexts } from './forms--evidence-match';
+import { countSparePieces, formMatchOf, matchEvidenceItem, matchFileCheck, questionEvidenceResult, suggestCheckTexts } from './forms--evidence-match';
 
 /** Box chữ mẫu, trong bảng. */
 const cell = (row: number, value: string, ...labels: string[]): MachineCell => ({ row, value, labels, inTable: true });
@@ -168,6 +169,32 @@ describe('questionEvidenceResult', () => {
     expect(questionEvidenceResult(score, null, [], applicant)).toBeNull();
     const result = questionEvidenceResult(score, 8.4, [file('a', ...identityCites)], { ...applicant, studentId: null })!;
     expect(result.keys.find(({ key }) => key === 'mssv')!.match).toBe('review');
+  });
+});
+
+describe('formMatchOf: kết quả cả đơn lấy chỗ xấu nhất', () => {
+  const papers = QuestionSchema.parse({ id: 'giay', type: 'file', label: 'Giấy tờ', required: false, accept: ['pdf'], maxMB: 5, checks: [{ id: 'so', label: 'Số' }] });
+  const sections = [FormSectionSchema.parse({ id: 's', title: 'Phần', questions: [score, papers] })];
+  const typedPaper = (typedText: string) => [{ id: 'g', name: 'g.pdf', sizeBytes: 1, cites: [{ checkId: 'so', kind: 'box', page: 1, box: [1, 1, 10, 5], turn: 0, typedText, ...read(cell(0, '15', 'Số')) }] }] as AnswerValue;
+  /** Kết quả cả đơn với điểm trên giấy (8.4 là đúng) và câu Tải tệp. */
+  const resultOf = (paperScore: string, paperLabel: string, giay?: AnswerValue) =>
+    formMatchOf(sections, { answers: { diem: 8.4, ...(giay && { giay }) }, evidence: { diem: [file('a', ...identityCites, cite('diem', paperScore, paperLabel))] } }, applicant);
+
+  it('mọi chỗ Khớp: Khớp; có chỗ không chắc: Cần xem lại; có chỗ Lệch: Lệch', () => {
+    expect(resultOf('8.4', 'Điểm')).toBe('match');
+    expect(resultOf('8.4', 'Số tiết')).toBe('review');
+    expect(resultOf('9.0', 'Điểm')).toBe('mismatch');
+  });
+
+  it('tính cả câu Tải tệp có key; chưa trích là Cần xem lại, Lệch thắng Cần xem lại', () => {
+    expect(resultOf('8.4', 'Điểm', typedPaper('15'))).toBe('match');
+    expect(resultOf('8.4', 'Số tiết', typedPaper('16'))).toBe('mismatch');
+    expect(resultOf('8.4', 'Điểm', [{ id: 'g', name: 'g.pdf', sizeBytes: 1 }])).toBe('review');
+  });
+
+  it('chưa có minh chứng: Cần xem lại; không có chỗ nào cần so: không có kết quả', () => {
+    expect(formMatchOf(sections, { answers: { diem: 8.4 }, evidence: {} }, applicant)).toBe('review');
+    expect(formMatchOf(sections, { answers: {}, evidence: {} }, applicant)).toBeNull();
   });
 });
 

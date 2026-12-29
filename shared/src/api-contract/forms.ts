@@ -3,6 +3,7 @@
    Frontend và backend cùng theo file này. */
 import { z } from 'zod';
 import { DEADLINE_STATES, DEADLINE_STATE_LABEL, FORM_STATUSES, FORM_STATUS_LABEL, FORM_TYPE_STATUSES, type DeadlineState, type ListSortRule } from '../aux-schema';
+import { EVIDENCE_MATCH_LABEL, FORM_MATCHES } from '../business-rules/forms--evidence-match';
 import type { TableField } from '../business-rules/lists--query';
 import { ListPageMetaSchema } from './common';
 import { FormSummarySchema, StaffRefSchema, type FormSummary } from './form';
@@ -109,7 +110,10 @@ export type FormStats = z.infer<typeof FormStatsSchema>;
 
 /* ---------- Các cột của bảng đơn (tên cột để sắp xếp, lọc; cách hiện, cách tìm) ---------- */
 
-/** Các cột thông tin đơn của mọi bảng đơn: Mã đơn, Loại đơn, Ngày nộp, Trạng thái. */
+/** Cột Kết quả khớp của mọi bảng đơn. */
+export const FORM_MATCH_FIELD_KEY = 'match';
+
+/** Các cột thông tin đơn của mọi bảng đơn: Mã đơn, Loại đơn, Ngày nộp, Trạng thái, Kết quả khớp. */
 export const FORM_LIST_FIELDS: TableField<FormSummary>[] = [
   { key: 'code', label: 'Mã đơn', type: 'text', getValue: (form) => form.code },
   {
@@ -127,6 +131,16 @@ export const FORM_LIST_FIELDS: TableField<FormSummary>[] = [
     getValue: (form) => form.status,
     getLabel: (form) => FORM_STATUS_LABEL[form.status],
     options: FORM_STATUSES.map((status) => ({ value: status, label: FORM_STATUS_LABEL[status] })),
+  },
+  {
+    key: FORM_MATCH_FIELD_KEY,
+    label: 'Kết quả khớp',
+    type: 'select',
+    getValue: (form) => form.match,
+    getLabel: (form) => (form.match ? EVIDENCE_MATCH_LABEL[form.match] : ''),
+    options: FORM_MATCHES.map((match) => ({ value: match, label: EVIDENCE_MATCH_LABEL[match] })),
+    // Sắp xếp tăng dần: chỗ cần xem nhất trước (Lệch → Cần xem lại → Khớp)
+    getOrder: (form) => (form.match ? FORM_MATCHES.indexOf(form.match) : FORM_MATCHES.length),
   },
 ];
 
