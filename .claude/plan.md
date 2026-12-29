@@ -98,11 +98,18 @@ Khớp chỉ nói câu trả lời giống giấy đã nộp, không nói giấy
 
 - **Key thêm**, câu nào cần khớp cũng thêm được, nằm chung một danh sách với key của câu trả lời: **Họ tên**, **MSSV**, **key tự đặt** (vd `Loại giấy tờ`). Trích **một lần, ở tệp nào cũng được** (bảng điểm chụp thành nhiều ảnh thì trang sau không in tên); trang của người khác kẹp vào mà không có tên thì máy không biết, cán bộ tự nhìn.
   Họ tên, MSSV: máy so với hồ sơ của đơn, người nộp không gõ. Ghép nhãn rồi so giá trị như mọi câu; mỗi định danh có list nhãn riêng, app điền sẵn (Họ tên: `Họ tên`, `Họ và tên` · MSSV: `MSSV`, `Mã số sinh viên`, `Mã sinh viên`), người soạn thêm, xóa được. Họ tên phải đúng cả cụm. Đơn không dùng thông tin sinh viên thì không có MSSV để so: Cần xem lại.
-  Key tự đặt: người soạn ghi sẵn các chữ phải có trên giấy (vd `Bảng điểm`, `Phiếu điểm`); trong khung có một trong các chữ đó là Khớp, không có thì Cần xem lại; không cần nhãn.
+  Key tự đặt: người soạn đặt tên và list nhãn (vd `Bảng điểm`, `Phiếu điểm`); không có giá trị để so nên trong khung có một trong các nhãn là Khớp, không có thì Cần xem lại.
   Câu nào cũng tick, bỏ tick được từng key, cần ít nhất một key.
   MSSV trên giấy của trường khác không phải MSSV của trường mình: loại đơn đó chỉ bật Họ tên.
 - **Tệp**: mỗi câu có chỗ tải riêng, tải được nhiều tệp, tệp của câu nào chỉ dùng cho câu đó. Đuôi tệp, dung lượng tối đa do người soạn đặt như câu Tải tệp.
-- **Câu Tải tệp giữ nguyên**, kể cả key tự khai: dành cho giấy tờ nộp kèm, thông tin mà đơn không hỏi. Dùng chung cách so khớp từng ô ở trên.
+- **Câu Tải tệp** không phải minh chứng, chỉ để trích thông tin trên giấy tờ nộp kèm mà đơn không hỏi. Danh sách key, + Thêm key, + Gom key, list nhãn câu hỏi, cách so khớp đều như các câu khác. Chỉ khác:
+
+  | | Câu khác có minh chứng | Câu Tải tệp |
+  |---|---|---|
+  | Key có sẵn | key của câu trả lời, Họ tên, MSSV | không gợi ý gì, danh sách trống |
+  | Lúc trích | người nộp chỉ kéo khung | máy điền sẵn giá trị, người nộp sửa nếu sai (không chọn kiểu, máy tự nhận số / ngày / chữ) |
+
+  Key tự đặt là **một loại duy nhất** cho mọi câu, chung code và chữ hiện (`addedKeySlot`, `EvidenceKeysEditor`). Gợi ý nhãn câu hỏi (mục Để sau) gắn vào ô nhãn dùng chung `EvidenceLabelsInput`, có ở mọi câu cùng lúc.
 
 ### Nhãn minh chứng
 
@@ -183,8 +190,9 @@ Mỗi bước xong thì báo cậu xem, cậu cho phép mới commit, rồi mớ
 | 7 | Trình soạn loại đơn | bộ tùy chọn minh chứng dùng chung cho mọi loại câu · list nhãn câu hỏi · bảng: tick cột có key, gom nhóm cột đi đôi · chọn định danh (Họ tên, MSSV) | ✓ |
 | 7b | So khớp bằng BFS | `label-cells.ts`: giữ từng mảnh tên cột, thôi nối chữ cùng ô header; ghi thêm box nằm trong hay ngoài bảng · `forms--evidence-match.ts`: trong bảng BFS, ngoài bảng so từng nhãn, đếm mảnh thừa; thừa từ 1 mảnh mà khác giá trị thì Cần xem lại · kết quả đọc đã lưu theo cách cũ (tệp thử trên máy dev) phải đọc lại · test · đo lại trên 30 ảnh chưa dùng. Số đo thử: `experiments/evidence-labels/README.md`, Kết quả 4 tới 6 | ✓ |
 | 7c | Một danh sách key | trình soạn: gộp cột cần khớp và định danh thành một danh sách key cho mọi loại câu, thêm key tự đặt, Gom key thay Gom cột · key thêm chỉ trích một lần cho mỗi câu · test | ✓ |
+| 7d | Câu Tải tệp dùng chung danh sách key | trình soạn: bỏ khối Thông tin cần xác minh riêng, dùng danh sách key chung (thêm key, gom key, nhiều nhãn); key nào cũng có ô tick và ô tên, tên có sẵn thì ô xám khóa, tên tự gõ thì ô trắng; bỏ tick key tự thêm thì giữ lại tên, nhãn · key gom chung một khung thì trích một lần, mỗi key một ô chữ máy điền sẵn · loại đơn cũ chưa có list nhãn thì lấy tên key làm nhãn · test · 390 / 360 / desktop | ✓ |
 | 8 | Nộp đơn, sửa đơn | khối Minh chứng dưới câu trả lời, tách từ phần tệp + danh sách trích của câu Tải tệp để dùng chung · trình xem: ghi rõ mục đang trích gồm những gì · nhãn kết quả ngay lúc nộp, sửa đơn (cả câu Tải tệp) · lỗi thiếu minh chứng · nháp, Hoàn tác, tệp hết hạn · tab Xem trước của trình soạn · 390 / 360 / desktop | ✓ |
-| 9 | Xem, xử lí đơn | nhãn Khớp / Lệch / Cần xem lại / Không đọc được / Không có minh chứng cạnh câu trả lời, trong ô của bảng; bấm thì mở đúng chỗ trích · nhãn kết quả cả đơn, ở danh sách đơn và chi tiết đơn · 390 / 360 / desktop | |
+| 9 | Xem, xử lí đơn | câu có minh chứng: danh sách kết quả từng mục dưới câu trả lời, nút Xem mở đúng chỗ trích, y như câu Tải tệp đang có · nhãn kết quả cả đơn, ở danh sách đơn và chi tiết đơn · 390 / 360 / desktop | |
 | 10 | Đo thử | chạy trên hồ sơ đã duyệt tay (cần cậu đưa bộ hồ sơ): bao nhiêu chỗ Khớp nhầm, bao nhiêu chỗ còn phải coi · có số này mới bỏ qua chỗ Khớp khi duyệt thật | |
 | 11 | Tài liệu | `docs/business-rules.md` theo luật mới, sửa câu nói kết quả chỉ để người xử lí đơn xem, sửa câu nói đọc khung có lọc kí tự rác (VietOCR không lọc) · chú thích ở `api/src/ocr/frame/cells-in-frame.ts` đang trỏ tới mục đã xóa của tệp này | |
 
