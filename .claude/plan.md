@@ -11,8 +11,7 @@ Cách mới: câu hỏi nào cũng bật được minh chứng, key tự sinh th
 Soạn loại đơn                    Nộp đơn                                    Xử lí đơn
 Câu hỏi bất kì                   Trả lời câu hỏi                            Cạnh từng câu, từng ô:
  ☑ Cần minh chứng                 ─▶ tải tệp ngay dưới câu đó                Khớp / Lệch / Cần xem lại…
-    ☑ Bắt buộc                    ─▶ (có key) kéo khung cho từng mục trích   bấm vào thì mở đúng chỗ trích
-    ☑ Cần khớp với câu trả lời
+    ☑ Cần khớp với câu trả lời    ─▶ (có key) kéo khung cho từng mục trích   bấm vào thì mở đúng chỗ trích
 ```
 
 **Mục đích**: duyệt nhanh khi có hàng ngàn hồ sơ. Chỗ Khớp thì cán bộ bỏ qua, chỉ coi chỗ Lệch, Cần xem lại, Không đọc được, thiếu minh chứng. Vì vậy so khớp phải chặt: **không chắc thì không được báo Khớp**.
@@ -28,7 +27,7 @@ Khớp chỉ nói câu trả lời giống giấy đã nộp, không nói giấy
   | Cần minh chứng, không key | tải tệp | không đo, không so; cán bộ tự xem tệp |
   | Cần minh chứng, có key | tải tệp và trích | đo chất lượng (79 / 80 / 85), so với câu trả lời |
 
-- **Bắt buộc** (công tắc riêng): tắt thì không nộp vẫn gửi được đơn, cán bộ thấy nhãn "Không có minh chứng". Câu không bắt buộc mà người nộp bỏ trống thì không đòi minh chứng.
+- **Đã tick Cần minh chứng là bắt buộc nộp**, không có công tắc riêng: đã trả lời mà chưa có tệp thì không gửi được đơn. Câu không bắt buộc trả lời mà người nộp bỏ trống thì không đòi minh chứng.
 - **Đã nộp tệp ở câu có key thì phải trích đủ mọi key**, như luật hiện nay của câu Tải tệp.
 - **Key** do máy sinh, không lấy giá trị người dùng nhập làm key:
 
@@ -170,7 +169,7 @@ Bấm Trích thì trình xem ghi sẵn cần chỉ chỗ nào:
 
 ### Dữ liệu
 
-- Câu hỏi thêm `evidence` (bắt buộc, có key, key của câu trả lời, key thêm, đuôi tệp, dung lượng); cột của bảng thêm key của cột. Mọi key cùng một khuôn: list nhãn, số nhóm (cùng số là chung một khung). Loại đơn cũ không có thì coi như không bật.
+- Câu hỏi thêm `evidence` (có key, key của câu trả lời, key thêm, đuôi tệp, dung lượng); cột của bảng thêm key của cột. Mọi key cùng một khuôn: list nhãn, số nhóm (cùng số là chung một khung). Loại đơn cũ không có thì coi như không bật.
 - Lá đơn thêm `evidence`: id câu hỏi → các tệp kèm đoạn trích, **tách khỏi `answers`**. Câu trả lời giữ nguyên hình dạng, nên xuất Word / Excel, thống kê, giới hạn lựa chọn không phải sửa. Cần một migration thêm cột, đơn cũ mặc định trống.
 - Mỗi mục trích (một ô, hoặc một nhóm ô cùng dòng) lưu một đoạn trích kèm các key của nó.
 - Mọi chỗ gom tệp của đơn (lưu, xóa, quyền xem) phải tính cả tệp minh chứng.
