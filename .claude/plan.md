@@ -75,7 +75,7 @@ Khớp chỉ nói câu trả lời giống giấy đã nộp, không nói giấy
 
 **Lúc tải tệp lên, chạy một lượt từ đầu tới cuối cho mỗi trang**: làm sạch → tách ô → VietOCR đọc cả trang → phân vùng, header, nhãn minh chứng → tính metric từ chính kết quả đó.
 
-- **Bỏ hẳn Tesseract**: ba metric (độ tự tin, từ đúng cấu tạo, độ phủ chữ) tính từ kết quả VietOCR. Ngưỡng **79 / 80 / 85** (đã chốt, đo bằng VietOCR trên 546 ảnh: nhận 417; `experiments/vietocr/README.md`, Kết quả 3j); `OCR_MIN` còn 80 / 80 / 85 của Tesseract, đổi cùng lúc bỏ Tesseract.
+- **Bỏ hẳn Tesseract**: ba metric (độ tự tin, từ đúng cấu tạo, độ phủ chữ) tính từ kết quả VietOCR. Ngưỡng **79 / 80 / 85** (đã chốt, đo bằng VietOCR trên 546 ảnh: nhận 417; `experiments/vietocr/README.md`, Kết quả 3j).
 - **Xóa ảnh sạch ngay khi chạy xong**, chỉ giữ kết quả (khung ô, chữ, nhãn minh chứng, metric) theo tệp. Kết quả là tạm như tệp tạm: gửi đơn thì thành chính thức, không gửi thì xóa theo quy tắc hiện nay của tệp tạm.
 - **Kéo khung** (lúc nộp, lúc sửa đơn) chỉ tra kết quả đã lưu, không đọc lại. Chạy xong mới cho trích.
 
@@ -142,7 +142,7 @@ Mỗi bước xong thì báo cậu xem, cậu cho phép mới commit, rồi mớ
 | 1 | Luật dùng chung | `shared`: schema `evidence` ở câu hỏi, cột, lá đơn · hàm sinh key (kèm nhãn, kiểu, giá trị) · bỏ / đánh số lại đoạn trích khi xóa dòng, bỏ tick · nhóm cột · so khớp ba bước (ghép nhãn, so giá trị, cùng hàng) · định danh · kiểm đủ minh chứng, đủ key lúc gửi · dữ liệu mẫu: đơn Xét miễn học phần chuyển key từ câu Tải tệp sang bảng môn · test | ✓ |
 | 2 | Sửa độ tự tin trong ai-service | repo `ai-service`, Cổng xử lí đơn không phải sửa gì; gồm những gì xem **Chi tiết bước 2** ngay dưới bảng | ✓ |
 | 3 | Đọc cả trang lúc tải lên | `api/src/ocr`: tải tệp thì VietOCR đọc cả trang một lượt, lưu kết quả theo tệp, xóa ảnh sạch ngay · kéo khung chỉ tra kết quả đã lưu · test | ✓ |
-| 4 | Bỏ Tesseract | ba số đo tính từ kết quả VietOCR, ngưỡng thành 79 / 80 / 85 · xóa Tesseract (code, Dockerfile, tài liệu) · test | |
+| 4 | Bỏ Tesseract | ba số đo tính từ kết quả VietOCR, ngưỡng thành 79 / 80 / 85 · xóa Tesseract (code, Dockerfile, tài liệu) · test | ✓ |
 | 5 | Nhãn minh chứng | vùng bảng, header, nhãn của từng box: chuyển từ `experiments/evidence-labels/labels.ts`, chạy cùng lượt đọc lúc tải lên, lưu chung kết quả · kéo khung: ra chữ kèm nhãn · test | |
 | 6 | Máy chủ | migration cột `evidence` · nộp, sửa đơn nhận, kiểm, đọc lại chữ máy cho minh chứng · lưu, xóa, tải tệp tính cả minh chứng · test | |
 | 7 | Trình soạn loại đơn | bộ tùy chọn minh chứng dùng chung cho mọi loại câu · list nhãn câu hỏi · bảng: tick cột có key, gom nhóm cột đi đôi · chọn định danh (Họ tên, MSSV) · xem thử đơn | |
