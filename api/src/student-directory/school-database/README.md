@@ -43,6 +43,7 @@ Một bảng có thể có ở nhiều file (mỗi mảng mô tả theo cách m�
 | `psc_ExaminationSchedules` | `thong-tin-danh-sach-thi` |
 | `psc_ExamRoles` | `coi-thi` |
 | `psc_GraduateLevels` | `thong-tin-sinh-vien` |
+| `psc_Grd_ThangXepLoaiChiTiet` | `thong-ke` |
 | `psc_Ologies` | `thong-tin-sinh-vien` |
 | `psc_Pro_Professors` | `lich-toan-truong` |
 | `psc_Sch_ClassStudentScheduleStudyUnits` | `dang-ky-hoc-phan`, `lich-toan-truong` |

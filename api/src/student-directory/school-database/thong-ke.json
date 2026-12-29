@@ -120,5 +120,15 @@
     "DIEM_ROT": "F",
     "DIEM_CO_KET_QUA": ["A", "B+", "B", "C+", "C", "D+", "D", "F", "P"]
   },
+  "THANG_XEP_LOAI_TABLE": {
+    "NAME": "psc_Grd_ThangXepLoaiChiTiet",
+    "MO_TA": "Thang xếp loại tốt nghiệp (tên thang ở psc_Grd_ThangXepLoai). Thang 259 'Xét tốt nghiệp quy chế 43', hệ 4: XUATSAC 3.6-4, GIOI 3.2-3.6, KHA 2.5-3.2, TB 2-2.5 (mốc dưới tính vào bậc trên). Không ghi khóa nào dùng thang nào (psc_Grd_DieuKienXet trống). Xếp loại chính thức của SV không có trong CoreUis (psc_StudentInfo.XepLoaiTNDH trống với 1.650 SV tốt nghiệp 2025): chỉ tính được từ GPA_TONG_TABLE, chưa kể hạ bậc do học lại quá 5% tín chỉ hoặc kỷ luật (29/12/2026)",
+    "COLUMNS": {
+      "MA_THANG": "MaThangXepLoai",
+      "MA_XEP_LOAI": "DefaultRankID",
+      "TU_DIEM": "LowerScore",
+      "DEN_DIEM": "UpperScore"
+    }
+  },
   "BANG_TRONG": "Các bảng tốt nghiệp trống (0 dòng): psc_GraduationResults, psc_GraduationDecisionRecognizes, psc_Graduate_QuyetDinhCongNhan, psc_Graduate_QuyetDinhHoanThanh, psc_GRD_DanhSachCapBangChungChi, psc_GRD_ListStudentGraduations, psc_Grd_DotXetTotNghiepThang. psc_Students.YearStudyTN không có giá trị"
 }

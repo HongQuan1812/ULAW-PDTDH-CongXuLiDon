@@ -3,14 +3,15 @@
   "MO_TA": "Tra thông tin SV theo MSSV hoặc email trường. Chuỗi nối: SV -> lớp SV (MSSV) -> lớp (MA_LOP_SV) -> khóa (MA_KHOA) -> hình thức đào tạo (MA_HINH_THUC) và bậc (MA_BAC). Mỗi MSSV có tối đa 1 lớp nên chỉ có 1 hình thức đào tạo; 1 người học nhiều chương trình (vd Đại học + Cao học) thì mỗi chương trình 1 MSSV riêng. Ngành, khóa: SV -> NGANH_SV_TABLE (MSSV) -> danh mục ngành (MA_NGANH) và khóa (MA_KHOA). Nên lấy khóa (và hình thức đào tạo, bậc) qua NGANH_SV_TABLE thay vì qua lớp: phủ cả SV không có lớp và đúng hơn với SV chuyển khóa",
   "SINH_VIEN_TABLE": {
     "NAME": "psc_Students",
-    "MO_TA": "Sinh viên; không có cột email. Tên đệm có SV ghi ở MiddleName, có SV ghi chung vào LastName với MiddleName trống. Ngày sinh lưu dạng chuỗi, không thống nhất định dạng (vd: '21/10/2007', '24/12/65', '10-09-80'); khoảng 1.700 SV trống ngày sinh, 4.700 SV trống nơi sinh. Nơi sinh là chữ tự do (vd: 'TP.Hcm', 'Tp. HCM', 'Tỉnh Lâm Đồng')",
+    "MO_TA": "Sinh viên; không có cột email. Tên đệm có SV ghi ở MiddleName, có SV ghi chung vào LastName với MiddleName trống. Ngày sinh lưu dạng chuỗi, không thống nhất định dạng (vd: '21/10/2007', '24/12/65', '10-09-80'); khoảng 1.700 SV trống ngày sinh, 4.700 SV trống nơi sinh. Nơi sinh là chữ tự do (vd: 'TP.Hcm', 'Tp. HCM', 'Tỉnh Lâm Đồng'). Giới tính: 0 nữ, 1 nam, trống ở khoảng 11.600 SV (1.650 SV tốt nghiệp 2025 có đủ, 29/12/2026)",
     "COLUMNS": {
       "MSSV": "StudentID",
       "HO": "LastName",
       "TEN_DEM": "MiddleName",
       "TEN": "FirstName",
       "NGAY_SINH": "BirthDay",
-      "NOI_SINH": "BirthPlace"
+      "NOI_SINH": "BirthPlace",
+      "GIOI_TINH": "Gender"
     }
   },
   "THONG_TIN_SV_TABLE": {
