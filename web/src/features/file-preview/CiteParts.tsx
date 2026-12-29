@@ -1,36 +1,58 @@
-/* Các giá trị phải có trong khung của một mục trích, mỗi giá trị kèm nhãn kết quả so. Dùng ở danh sách dưới ô tệp và bảng trong trình xem. */
-import type { EvidenceMatch } from '@ulaw/shared';
+/* Nội dung một mục trích: từng giá trị phải có (nhập tay), máy đọc được gì, nhãn kết quả so; còn giá trị máy chưa tìm ra thì chữ dư trong khung gom một dòng cuối.
+   Dùng chung cho danh sách dưới ô tệp (nộp đơn, xem đơn) và bảng trong trình xem. */
+import type { ReactNode } from 'react';
+import type { EvidenceReading } from '@ulaw/shared';
 import { EvidenceMatchPill } from '../../components/StatusPill';
-import type { CiteTarget } from './citeTargets';
-import styles from './CiteTexts.module.css';
+import type { CitePart, CiteTarget } from './citeTargets';
+import styles from './CiteParts.module.css';
+
+/** Một dòng: nhãn dòng bên trái, chữ (và nhãn kết quả) bên phải. */
+function Line({ name, text = '', children }: { name: string; text?: string; children?: ReactNode }) {
+  return (
+    <span className={styles.line}>
+      <span className={styles.lineName}>{name}</span>
+      <span className={styles.lineText}>
+        {text && <span className={styles.text}>{text}</span>}
+        {children}
+      </span>
+    </span>
+  );
+}
 
 /**
  * Dùng thẻ <span> vì có chỗ nằm trong nút bấm.
- * @param target   mục trích
- * @param matches  kết quả so; chưa trích: null
- * @param typedTexts  chữ người nộp đang ghi; không truyền: chữ của đoạn đã lưu
- * @returns        mỗi giá trị một dòng, vd "Điểm: 8.4  Khớp" (mục một giá trị thì không ghi lại tên); câu Tải tệp: khung nhiều key thì chữ người nộp ghi cho từng key, một key thì chỉ nhãn kết quả
+ * @param target    mục trích
+ * @param reading   kết quả so, chữ máy đọc; chưa trích, đang đọc: null
+ * @param parts     các giá trị để hiện; bỏ trống: theo đoạn đã lưu
+ * @param inputOf   ô điền của dòng Nhập tay, lúc người nộp đang mở mục này trong trình xem; bỏ trống: chỉ hiện chữ
+ * @returns         mỗi giá trị một nhóm dòng (tên trùng dòng đầu của mục thì không ghi lại), rồi dòng Chưa xác định; key nào cũng nhập lúc trích mà chưa trích: không có gì
  */
-export function CiteParts({ target, matches, typedTexts = target.found?.typedTexts }: { target: CiteTarget; matches: readonly EvidenceMatch[] | null; typedTexts?: readonly string[] }) {
-  const { label, typing } = target;
-  const parts = typing ? target.parts.map(({ name }, index) => ({ name, text: typedTexts?.[index] ?? '' })) : target.parts;
-  // Khung nhiều key chưa trích: tên các key đã nằm ở tên mục
-  if (typing && parts.length && !matches) return null;
-  if (!parts.length) return matches ? <EvidenceMatchPill match={matches[0]!} /> : null;
+export function CiteParts({ target, reading, parts = target.parts, inputOf }: { target: CiteTarget; reading: EvidenceReading | null; parts?: CitePart[]; inputOf?: (part: CitePart) => ReactNode }) {
+  if (!reading && !inputOf && parts.every(({ isTyped }) => isTyped)) return null;
   return (
     <span className={styles.parts}>
-      {parts.map(({ name, text }, index) => {
-        // Câu Chọn nhiều: giá trị chính là tên mục, không ghi lại
-        const shownText = parts.length > 1 ? `${name}: ${text || '(chưa điền)'}` : text === label ? '' : text;
+      {parts.map((part, index) => {
+        const { name, source, text, isTyped, input } = part;
+        const read = reading?.parts[index];
         return (
-          (shownText || matches) && (
-            <span key={index} className={styles.part}>
-              {shownText && <span className={styles.text}>{shownText}</span>}
-              {matches && <EvidenceMatchPill match={matches[index]!} />}
-            </span>
-          )
+          <span key={index} className={styles.part}>
+            {name !== target.heading && <span className={styles.name}>{name}</span>}
+            {inputOf && input ? (
+              <Line name={source}>
+                <span className={styles.input}>{inputOf(part)}</span>
+              </Line>
+            ) : (
+              !(isTyped && !reading) && <Line name={source} text={text || '(chưa điền)'} />
+            )}
+            {read && (
+              <Line name="Máy đọc" text={read.machineText}>
+                <EvidenceMatchPill match={read.match} />
+              </Line>
+            )}
+          </span>
         );
       })}
+      {reading && reading.unassigned.length > 0 && <Line name="Chưa xác định" text={reading.unassigned.join(' · ')} />}
     </span>
   );
 }

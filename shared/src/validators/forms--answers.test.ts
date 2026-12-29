@@ -299,6 +299,15 @@ describe('validateEvidence', () => {
     expect(validateEvidence(scoreWith({ hasKeys: false }), 8, [file('a.pdf')])).toBe('');
   });
 
+  it('key người soạn thêm: chưa nhập chữ thì báo lỗi', () => {
+    const typed = scoreWith({ extraKeys: [{ kind: 'custom', id: 'qd', label: 'Số quyết định', labels: ['Số'] }] });
+    const paper = file('a.pdf', 'diem', 'them-qd');
+    const withText = (text: string) => [{ ...paper, cites: paper.cites.map((item) => ({ ...item, ...(item.keys[0] === 'them-qd' && { typedTexts: { 'them-qd': text } }) })) }];
+    expect(validateEvidence(typed, 8, [paper])).toBe(ANSWER_MESSAGES.citeTextEmpty('Số quyết định'));
+    expect(validateEvidence(typed, 8, withText(' '))).toBe(ANSWER_MESSAGES.citeTextEmpty('Số quyết định'));
+    expect(validateEvidence(typed, 8, withText('12/QĐ'))).toBe('');
+  });
+
   it('báo trích lặp, trích lạ, tệp không trích được', () => {
     expect(validateEvidence(score, 8, [file('a.pdf', 'ho_ten', 'diem', 'diem')])).toBe(ANSWER_MESSAGES.citeDuplicate('Điểm'));
     expect(validateEvidence(score, 8, [file('a.pdf', 'ho_ten', 'diem', 'diem_2')])).toBe(ANSWER_MESSAGES.citeUnknown);

@@ -35,7 +35,7 @@ function recheck(errors: QuestionErrors, questionId: string, check: () => string
  * Lỗi chỉ hiện sau khi bấm Gửi đơn (validate); sau đó sửa câu nào thì lỗi của câu đó cập nhật ngay, hết lỗi thì ẩn.
  * @param sections  các phần của loại đơn
  * @param saved     nội dung có sẵn (sửa đơn, hoặc nháp đơn mới đang soạn); bỏ trống = đơn trống
- * @returns         content (câu trả lời, minh chứng) · setAnswer(id, giá trị, dòng vừa xóa) · setEvidence(id, các tệp)
+ * @returns         content (câu trả lời, minh chứng) · setAnswer(id, giá trị, dòng vừa xóa) · setEvidence(id, các tệp, câu trả lời vừa sửa)
  *                  · questionErrors, evidenceErrors (lỗi theo id câu hỏi) · validate()
  */
 export function useFormAnswers(sections: readonly FormSection[], saved?: FormContent) {
@@ -87,11 +87,16 @@ export function useFormAnswers(sections: readonly FormSection[], saved?: FormCon
 
   /**
    * Đổi các tệp minh chứng (kèm đoạn trích) của một câu hỏi.
-   * @param questionId  id câu hỏi
-   * @param files       các tệp mới
+   * @param questionId   id câu hỏi
+   * @param files        các tệp mới, đoạn trích đã đúng với câu trả lời mới
+   * @param answerValue  câu trả lời vừa sửa trong trình xem; không sửa: undefined
    */
   const setEvidence = useCallback(
-    (questionId: string, files: EvidenceFile[]) => changeContent(questionId, ({ answers, evidence }) => ({ answers, evidence: { ...evidence, [questionId]: files } })),
+    (questionId: string, files: EvidenceFile[], answerValue?: AnswerValue) =>
+      changeContent(questionId, ({ answers, evidence }) => ({
+        answers: answerValue === undefined ? answers : { ...answers, [questionId]: answerValue },
+        evidence: { ...evidence, [questionId]: files },
+      })),
     [changeContent],
   );
 

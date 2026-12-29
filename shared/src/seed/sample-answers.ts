@@ -210,7 +210,7 @@ export function sampleAnswersFor(sections: FormSection[], index: number, code: s
 function sampleEvidenceCite(item: EvidenceItem, position: number, variant: number): EvidenceCite {
   const cells = item.parts.map((part) => ({
     row: 0,
-    value: variant === 2 && part.kind === 'number' ? '5.0' : part.value,
+    value: variant === 2 && /^\d+(\.\d+)?$/.test(part.value) ? '5.0' : part.value,
     labels: variant === 1 ? [] : part.labels.slice(0, 1),
     inTable: true,
   }));

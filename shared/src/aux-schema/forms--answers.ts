@@ -107,11 +107,13 @@ export type FileRef = z.infer<typeof FileRefSchema>;
 
 /* ---------- Minh chứng đi theo câu trả lời ---------- */
 
-/** Phần chung của đoạn trích minh chứng. Không có chữ người nộp ghi: câu trả lời chính là chữ đó. */
+/** Phần chung của đoạn trích minh chứng. */
 const evidenceCiteBase = {
   ...machineBase,
   /** Các key của mục trích: một ô thì một key, nhóm cột đi đôi thì key của mọi cột trong nhóm (business-rules/forms--evidence-items.ts) */
   keys: z.array(z.string().min(1)).min(1),
+  /** Key người soạn thêm → chữ người nộp nhập lúc trích, như typedText của câu Tải tệp; mục không có key đó: bỏ trống */
+  typedTexts: z.record(z.string(), z.string().max(2000)).optional(),
 };
 
 /** Đoạn trích trên tệp minh chứng cho một mục trích: kéo khung hoặc bôi đen chữ. */

@@ -1,4 +1,4 @@
-/* Các mục phải trích dưới danh sách tệp (nộp đơn, sửa đơn): mỗi mục ✔ đã trích (kèm giá trị, tệp, nhãn kết quả so) / ✗ chưa trích,
+/* Các mục phải trích dưới danh sách tệp (nộp đơn, sửa đơn): mỗi mục ✔ đã trích (kèm giá trị, chữ máy đọc, nhãn kết quả so) / ✗ chưa trích,
    nút Trích / Sửa mở trình xem đúng tệp, ở chế độ trích mục đó. Thiếu mục nào thì lúc gửi đơn báo lỗi (validators/forms--answers.ts). */
 import { acceptedExtensionsText, type FileRules } from '@ulaw/shared';
 import { CiteParts } from '../file-preview/CiteParts';
@@ -21,26 +21,21 @@ export function CiteChecklist({ citing: { title, targets, files }, rules, onOpen
     <ul className={styles.citeList} aria-label={title}>
       <li className={styles.citeListTitle}>{title}: chỉ chỗ có từng mục trên tệp</li>
       {targets.map((target) => {
-        const { id, label, found } = target;
+        const { id, label, heading, found } = target;
         const openIndex = openIndexOf(target);
-        const fileName = found && files[found.fileIndex]?.name;
-        // Khung nhiều key: chữ đã ghi nằm ở CiteParts
-        const state = found ? (found.typedTexts.length === 1 ? found.typedTexts[0] : '') : openIndex >= 0 ? 'Chưa trích' : uploadHint;
         return (
-          <li key={id} className={styles.citeRow}>
-            <span className={`${styles.citeMark} ${found ? styles.citeDone : styles.citeMissing}`} aria-hidden="true">
-              {found ? '✔' : '✗'}
-            </span>
-            <span className={styles.citeMain}>
-              <span className={styles.citeLabel}>{label}</span>
-              <span className={styles.citeText}>
-                <CiteParts target={target} matches={found && target.matchesOf(found)} />
+          <li key={id} className={styles.citeItem}>
+            <span className={styles.citeHead}>
+              <span className={`${styles.citeMark} ${found ? styles.citeDone : styles.citeMissing}`} aria-hidden="true">
+                {found ? '✔' : '✗'}
               </span>
-              <span className={styles.citeText}>{[state, fileName].filter(Boolean).join(' · ')}</span>
+              <span className={styles.citeLabel}>{heading}</span>
+              <button type="button" className={styles.citeButton} disabled={openIndex < 0} aria-label={`${found ? 'Sửa đoạn trích' : 'Trích'} ${label}`} onClick={() => onOpen(openIndex, id)}>
+                {found ? 'Sửa' : 'Trích'}
+              </button>
             </span>
-            <button type="button" className={styles.citeButton} disabled={openIndex < 0} aria-label={`${found ? 'Sửa đoạn trích' : 'Trích'} ${label}`} onClick={() => onOpen(openIndex, id)}>
-              {found ? 'Sửa' : 'Trích'}
-            </button>
+            <CiteParts target={target} reading={found && target.readingOf(found)} />
+            {!found && <span className={styles.citeText}>{openIndex >= 0 ? 'Chưa trích' : uploadHint}</span>}
           </li>
         );
       })}

@@ -9,7 +9,7 @@ import { GrowingTextarea } from './GrowingTextarea';
 import { SelectOptions, useOptionFull } from './optionLimits';
 import styles from './FormRenderer.module.css';
 
-type SimpleType = 'text' | 'para' | 'number' | 'date' | 'select';
+export type SimpleType = 'text' | 'para' | 'number' | 'date' | 'select';
 
 /**
  * Câu trả lời của đoạn văn thành văn bản có định dạng (đơn cũ còn lưu dạng chuỗi).
@@ -34,6 +34,11 @@ function readOnlyText(type: SimpleType, answerValue: unknown): string | null {
   return type === 'date' ? formatDate(answerValue) : answerValue;
 }
 
+interface SimpleAnswerProps extends AnswerProps<SimpleType> {
+  /** Ô chọn: cách riêng để biết một lựa chọn đã đủ số lượng tối đa chưa (vd cột Chọn của bảng); bỏ trống: xét theo câu hỏi */
+  isFull?: (option: string) => boolean;
+}
+
 /**
  * Ô trả lời một giá trị. Chỉ xem thì hiện câu trả lời dạng chữ ("—" khi chưa trả lời).
  * Câu trả lời lưu: chữ (ngày dạng 'YYYY-MM-DD'), số thì số hoặc null khi để trống.
@@ -47,7 +52,8 @@ export function SimpleAnswer({
   invalid,
   labelId,
   describedBy,
-}: AnswerProps<SimpleType>) {
+  isFull,
+}: SimpleAnswerProps) {
   // Danh sách thả xuống: lựa chọn đã đủ số lượng tối đa thì khóa (hook gọi trước mọi nhánh return)
   const isOptionFull = useOptionFull(question.id, 'optionLimits' in question ? question.optionLimits : undefined);
 
@@ -108,7 +114,7 @@ export function SimpleAnswer({
     case 'select':
       return (
         <select value={textValue} onChange={(event) => onAnswerChange(event.target.value)} {...inputProps}>
-          <SelectOptions options={question.options} selected={textValue} isFull={isOptionFull} />
+          <SelectOptions options={question.options} selected={textValue} isFull={isFull ?? isOptionFull} />
         </select>
       );
     default:

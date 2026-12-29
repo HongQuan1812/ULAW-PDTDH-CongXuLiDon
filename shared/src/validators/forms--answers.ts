@@ -6,7 +6,7 @@ import { RichTextDocSchema, isRichTextEmpty, type RichTextDoc } from '../aux-sch
 import { fileExtension } from './files';
 import { isAnswerable, type AnswerValue, type EvidenceFile, type FileCite, type FileRef, type FormAnswers, type FormEvidence, type TableCell } from '../aux-schema/forms--answers';
 import { findCites } from '../business-rules/forms--cite-match';
-import { evidenceItems, evidenceKeyFrames, evidenceKeySlots, isBlankAnswer, isCiteOf, needsEvidence, usedChecks } from '../business-rules/forms--evidence-items';
+import { evidenceItems, evidenceKeyFrames, evidenceKeySlots, isBlankAnswer, isCiteOf, needsEvidence, usedChecks, withTypedTexts } from '../business-rules/forms--evidence-items';
 
 /** Câu báo lỗi khi kiểm tra câu trả lời (hiện ngay dưới câu hỏi, hoặc dưới nút Gửi đơn). */
 export const ANSWER_MESSAGES = {
@@ -351,6 +351,9 @@ export function validateEvidence(question: Question, answer: AnswerValue | undef
   const needed = items.map((item) => ({ label: item.label, count: cites.filter((cite) => isCiteOf(cite, item)).length }));
   const repeated = needed.find(({ count }) => count > 1);
   if (repeated) return ANSWER_MESSAGES.citeDuplicate(repeated.label);
+  // Key người soạn thêm phải có chữ người nộp nhập, như câu Tải tệp
+  const emptyPart = cites.flatMap((cite) => items.filter((item) => isCiteOf(cite, item)).flatMap((item) => withTypedTexts(item, cite.typedTexts))).find(({ isTyped, value }) => isTyped && !value.trim());
+  if (emptyPart) return ANSWER_MESSAGES.citeTextEmpty(emptyPart.label);
   const missingLabels = needed.filter(({ count }) => !count).map(({ label }) => label);
   return missingLabels.length ? ANSWER_MESSAGES.citeMissing(missingLabels) : '';
 }

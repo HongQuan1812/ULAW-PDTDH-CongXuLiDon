@@ -18,17 +18,12 @@
 .label{flex:1;min-width:0;font-weight:600;font-size:14px;overflow-wrap:anywhere}
 .done{flex:none;font-size:12px;font-weight:600;color:var(--ok)}
 .missing{flex:none;font-size:12px;font-weight:600;color:var(--danger)}
-.itemButton>.text:empty{display:none}
-.text{font-size:13.5px;line-height:1.5;color:var(--muted);overflow-wrap:anywhere;white-space:pre-line;padding-left:18px}
+.parts{padding-left:18px}
+.parts:empty{display:none}
 
-/* đang trích: chỗ trích, chữ máy đọc, ô chữ bạn ghi, các nút */
+/* đang trích: các giá trị (dòng Nhập tay là ô điền), câu hướng dẫn, các nút */
 .compose{display:grid;gap:8px;padding:0 12px 12px 22px}
 .hint{margin:0;font-size:13px;line-height:1.5;color:var(--muted)}
-.where{margin:0;font-size:12.5px;font-weight:600;color:var(--fg);overflow-wrap:anywhere}
-.fieldLabel{font-size:12px;font-weight:600;color:var(--muted)}
-/* ô Máy đọc được (chỉ đọc, xám theo global.css), ô Chữ bạn ghi: cao theo chữ (khung nhiều hàng), tối đa 30vh rồi cuộn */
-.area{field-sizing:content;width:100%;box-sizing:border-box;min-height:56px;max-height:30vh;padding:8px 10px;border-radius:10px;border:1px solid var(--line-2);background:var(--surface);color:var(--fg);font:inherit;font-size:14px;line-height:1.5;resize:vertical}
-.area:focus{outline:0;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
 .error{margin:0;font-size:13px;font-weight:500;color:var(--danger)}
 .buttons{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 .gap{flex:1}

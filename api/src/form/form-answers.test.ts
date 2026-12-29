@@ -57,6 +57,12 @@ describe('withMachineTexts', () => {
     expect(readMachineText).toHaveBeenCalledTimes(1);
   });
 
+  it('minh chứng: thay chữ máy, giữ chữ người nộp nhập cho key người soạn thêm', async () => {
+    const typed = { ...evidenceCite([10, 10, 20, 5]), typedTexts: { 'them-qd': '12/QĐ' } };
+    const checked = await withMachineTexts(SECTIONS, content({}, { diem: [evidenceFile('local-1', [typed])] }), content({}), async () => ({ text: '13/QĐ' }));
+    expect(checked.evidence['diem']![0]!.cites![0]).toMatchObject({ machineText: '13/QĐ', typedTexts: { 'them-qd': '12/QĐ' } });
+  });
+
   it('câu tải tệp cũng lưu các ô của máy chủ, bỏ ô trình duyệt gửi', async () => {
     const cells = [{ row: 0, value: '079', labels: ['Số CCCD'], inTable: false }];
     const answers: FormAnswers = { 'giay-to': [fileRef('local-1', [{ ...boxCite([10, 10, 20, 5]), cells: [{ ...cells[0]!, value: 'BỊA' }] }])] };

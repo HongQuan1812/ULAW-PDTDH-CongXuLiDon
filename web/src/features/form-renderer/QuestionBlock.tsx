@@ -97,7 +97,7 @@ export function QuestionBlock({ question, answerValue, onAnswerChange, evidenceV
           question={question}
           answerValue={answerValue}
           files={evidenceView.evidence[question.id] ?? []}
-          onFilesChange={readOnly ? undefined : (files) => evidenceView.onEvidenceChange?.(question.id, files)}
+          onFilesChange={readOnly ? undefined : (files, nextAnswer) => evidenceView.onEvidenceChange?.(question.id, files, nextAnswer)}
           applicant={evidenceView.applicant}
           error={evidenceView.evidenceErrors?.[question.id]}
         />

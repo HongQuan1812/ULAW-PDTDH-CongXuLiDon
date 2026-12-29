@@ -4,7 +4,6 @@
 import {
   EVIDENCE_IDENTITY_KINDS,
   EVIDENCE_IDENTITY_LABEL,
-  type CheckKind,
   type EvidenceExtraKey,
   type EvidenceIdentityKind,
   type EvidenceKey,
@@ -18,6 +17,7 @@ import type { FormSection } from '../aux-schema/form-types--sections';
 import type { AnswerValue, EvidenceCite, EvidenceFile, FormAnswers, FormEvidence, TableCell } from '../aux-schema/forms--answers';
 import { richTextToPlainText, type RichTextDoc } from '../aux-schema/rich-text';
 import { columnTag, questionTag } from './exports--tags';
+import { formatDate } from './lists--display-text';
 
 /** Key của định danh. Trùng mã chung {ho_ten}, {mssv} nên không câu hỏi, cột nào đặt mã này được. */
 export const EVIDENCE_IDENTITY_KEY: Record<EvidenceIdentityKind, string> = { name: 'ho_ten', studentId: 'mssv' };
@@ -27,21 +27,22 @@ export interface EvidencePart {
   key: string;
   /** Tên câu hỏi, tên cột hoặc tên key thêm */
   label: string;
-  kind: CheckKind;
   /** Chữ để so; "" = không có gì để so */
   value: string;
-  /** Các nhãn câu hỏi; key tự đặt: [] */
+  /** Các nhãn câu hỏi */
   labels: readonly string[];
   /** Ô của một dòng trong bảng: các ô chung khung phải nằm cùng một hàng trên giấy */
   isCell?: true;
-  /** Key tự đặt: trong khung có một trong các chữ này là khớp, không cần nhãn */
-  anyOf?: readonly string[];
+  /** Key người soạn tự thêm: giá trị là chữ người nộp nhập lúc trích, lưu trong đoạn trích */
+  isTyped?: true;
 }
 
 /** Một mục trích: một khung chứa đủ các giá trị này. */
 export interface EvidenceItem {
   /** vd 'Dòng 2 · Môn học + Điểm' */
   label: string;
+  /** Dòng của bảng, vd 'Dòng 2'; không phải bảng thì không có */
+  rowLabel?: string;
   /** Một giá trị, hoặc các giá trị của những key gom chung một khung */
   parts: EvidencePart[];
 }
@@ -64,15 +65,12 @@ export function defaultEvidenceLabels(label: string): string[] {
   return label.trim() ? [label.trim()] : [];
 }
 
-/** Chữ của câu trả lời / ô bảng; trống: "". */
-function plainAnswer(value: AnswerValue | TableCell | undefined): string {
-  if (typeof value === 'string') return value.trim();
+/** Chữ của câu trả lời / ô bảng, ngày thì dạng dd/mm/yyyy như lúc nhập; trống: "". */
+function plainAnswer(value: AnswerValue | TableCell | undefined, type?: string): string {
+  if (typeof value === 'string') return type === 'date' && value ? formatDate(value) : value.trim();
   if (typeof value === 'number') return String(value);
   return '';
 }
-
-/** Kiểu so theo loại câu hỏi, loại cột: Số, Ngày giữ nguyên, còn lại là Chữ. */
-const checkKindOf = (type: string): CheckKind => (type === 'number' || type === 'date' ? type : 'text');
 
 /**
  * Câu trả lời còn trống không (trống thì không đòi minh chứng, không so).
@@ -189,16 +187,18 @@ export interface EvidenceApplicant {
   studentId: string | null;
 }
 
-/** Giá trị phải có trong khung của một key thêm. */
+/** Giá trị phải có trong khung của một key thêm: định danh lấy ở hồ sơ; key người soạn thêm thì để trống, chờ chữ người nộp nhập lúc trích (withTypedTexts). */
 function extraPart({ id, label, extraKind, key }: EvidenceKeySlot, applicant: EvidenceApplicant | undefined): EvidencePart {
   const labels = key!.labels;
-  if (extraKind === 'custom') return { key: `them-${id}`, label, kind: 'text', value: labels.join(' hoặc '), labels: [], anyOf: labels };
+  if (extraKind === 'custom') return { key: `them-${id}`, label, value: '', labels, isTyped: true };
   const kind = extraKind as EvidenceIdentityKind;
-  return { key: EVIDENCE_IDENTITY_KEY[kind], label, kind: 'text', value: applicant?.[kind] ?? '', labels };
+  return { key: EVIDENCE_IDENTITY_KEY[kind], label, value: applicant?.[kind] ?? '', labels };
 }
 
 /** Một lượt trích các key của câu trả lời: mỗi dòng của bảng, mỗi lựa chọn đã tick một lượt; câu khác một lượt. */
 interface AnswerRound {
+  /** Dòng của bảng, vd 'Dòng 2' */
+  rowLabel?: string;
   /** Tên mục trích từ tên các key trong khung */
   labelOf: (slots: readonly EvidenceKeySlot[]) => string;
   /** Giá trị của key câu trả lời ở lượt này */
@@ -212,21 +212,22 @@ function answerRounds(question: EvidenceQuestion, answer: AnswerValue | undefine
 
   if (question.type === 'table') {
     return (answer as TableCell[][]).map((row, rowIndex) => ({
+      rowLabel: `Dòng ${rowIndex + 1}`,
       labelOf: (slots) => `Dòng ${rowIndex + 1} · ${joinNames(slots)}`,
       partOf: ({ label, columnIndex, key }) => {
         const column = question.columns[columnIndex!]!;
-        return { key: `${columnTag(question, column)}_${rowIndex + 1}`, label, kind: checkKindOf(column.type), value: plainAnswer(row[columnIndex!]), labels: key!.labels, isCell: true };
+        return { key: `${columnTag(question, column)}_${rowIndex + 1}`, label, value: plainAnswer(row[columnIndex!], column.type), labels: key!.labels, isCell: true };
       },
     }));
   }
   if (question.type === 'check') {
     return (answer as string[]).map((choice, index) => ({
       labelOf: (slots) => joinNames(slots.map((slot) => (slot.extraKind ? slot : { ...slot, label: choice }))),
-      partOf: ({ key }) => ({ key: `${tag}_${index + 1}`, label: choice, kind: 'text', value: choice, labels: key!.labels }),
+      partOf: ({ key }) => ({ key: `${tag}_${index + 1}`, label: choice, value: choice, labels: key!.labels }),
     }));
   }
-  const value = Array.isArray(answer) ? richTextToPlainText(answer as RichTextDoc).trim() : plainAnswer(answer);
-  return [{ labelOf: joinNames, partOf: ({ label, key }) => ({ key: tag, label, kind: checkKindOf(question.type), value, labels: key!.labels }) }];
+  const value = Array.isArray(answer) ? richTextToPlainText(answer as RichTextDoc).trim() : plainAnswer(answer, question.type);
+  return [{ labelOf: joinNames, partOf: ({ label, key }) => ({ key: tag, label, value, labels: key!.labels }) }];
 }
 
 /**
@@ -245,10 +246,20 @@ export function evidenceItems(question: Question, answer: AnswerValue | undefine
   const onceItems = frames.filter(isOnce).map((slots) => ({ label: `${slots.map(({ label }) => label).join(' + ')} trên giấy`, parts: slots.map((slot) => extraPart(slot, applicant)) }));
   if (isBlankAnswer(question, answer)) return onceItems;
   const answerFrames = frames.filter((slots) => !isOnce(slots));
-  const answerItems = answerRounds(question, answer).flatMap(({ labelOf, partOf }) =>
-    answerFrames.map((slots) => ({ label: labelOf(slots), parts: slots.map((slot) => (slot.extraKind ? extraPart(slot, applicant) : partOf(slot))) })),
+  const answerItems = answerRounds(question, answer).flatMap(({ rowLabel, labelOf, partOf }) =>
+    answerFrames.map((slots) => ({ label: labelOf(slots), ...(rowLabel && { rowLabel }), parts: slots.map((slot) => (slot.extraKind ? extraPart(slot, applicant) : partOf(slot))) })),
   );
   return [...onceItems, ...answerItems];
+}
+
+/**
+ * Các giá trị của một mục, điền chữ người nộp nhập lúc trích cho key người soạn thêm.
+ * @param item        mục trích
+ * @param typedTexts  key → chữ người nộp nhập, lưu trong đoạn trích; không có: bỏ trống
+ * @returns           các giá trị đủ để so
+ */
+export function withTypedTexts({ parts }: EvidenceItem, typedTexts: EvidenceCite['typedTexts'] = {}): EvidencePart[] {
+  return parts.map((part) => (part.isTyped ? { ...part, value: typedTexts[part.key] ?? '' } : part));
 }
 
 /**
@@ -265,6 +276,18 @@ export function isCiteOf(cite: Pick<EvidenceCite, 'keys'>, item: EvidenceItem): 
 
 /** Key có số thứ tự ở cuối: phần đầu và số. */
 const NUMBERED_KEY = /^(.+_)(\d+)$/;
+
+/**
+ * Chỗ của một key trong câu trả lời, để sửa đúng ô đó.
+ * @param question  câu hỏi có minh chứng
+ * @param key       key của câu trả lời
+ * @returns         dòng của bảng / thứ tự lựa chọn đã tick (từ 0; câu khác: 0), cột của bảng (không phải bảng: null)
+ */
+export function answerPlaceOf(question: EvidenceQuestion, key: string): { index: number; columnIndex: number | null } {
+  const [, prefix = '', number = '1'] = question.type === 'table' || question.type === 'check' ? (NUMBERED_KEY.exec(key) ?? []) : [];
+  const columnIndex = question.type === 'table' ? question.columns.findIndex((column) => `${columnTag(question, column)}_` === prefix) : null;
+  return { index: Number(number) - 1, columnIndex };
+}
 
 /**
  * Đánh số lại key của các đoạn trích, bỏ đoạn trích của dòng / lựa chọn đã mất. Key thêm không có số nên giữ nguyên.

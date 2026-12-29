@@ -45,13 +45,13 @@ describe('evidenceItems', () => {
     const items = evidenceItems(table, ROWS);
     expect(items.map((item) => item.label)).toEqual(['Họ tên trên giấy', 'Dòng 1 · Mã', 'Dòng 1 · Môn học + Điểm', 'Dòng 2 · Mã', 'Dòng 2 · Môn học + Điểm']);
     expect(items[2]!.parts).toEqual([
-      { key: 'hp_mon_hoc_1', label: 'Môn học', kind: 'text', value: 'Triết học', labels: ['Môn học'], isCell: true },
-      { key: 'hp_diem_1', label: 'Điểm', kind: 'number', value: '8.4', labels: ['Điểm', 'Mark'], isCell: true },
+      { key: 'hp_mon_hoc_1', label: 'Môn học', value: 'Triết học', labels: ['Môn học'], isCell: true },
+      { key: 'hp_diem_1', label: 'Điểm', value: '8.4', labels: ['Điểm', 'Mark'], isCell: true },
     ]);
   });
 
   it('câu một câu trả lời, câu chọn nhiều, đoạn văn', () => {
-    expect(evidenceItems(questionOf({ type: 'date' }), '2026-05-06')[0]!.parts[0]).toEqual({ key: 'cau', label: 'Câu hỏi', kind: 'date', value: '2026-05-06', labels: ['Nhãn'] });
+    expect(evidenceItems(questionOf({ type: 'date' }), '2026-05-06')[0]!.parts[0]).toEqual({ key: 'cau', label: 'Câu hỏi', value: '06/05/2026', labels: ['Nhãn'] });
     expect(keysOf(questionOf({ type: 'check', options: ['A', 'B', 'C'] }), ['A', 'C'])).toEqual([['cau_1'], ['cau_2']]);
     expect(evidenceItems(questionOf({ type: 'para' }), plainTextToRichText('Khen thưởng'))[0]!.parts[0]!.value).toBe('Khen thưởng');
   });
@@ -67,15 +67,15 @@ describe('evidenceItems', () => {
 
   it('khung chỉ có key thêm: trích một lần, chưa trả lời vẫn có; định danh lấy giá trị ở hồ sơ', () => {
     expect(evidenceItems(table, [], { name: 'Võ Minh Khang', studentId: null })).toEqual([
-      { label: 'Họ tên trên giấy', parts: [{ key: 'ho_ten', label: 'Họ tên', kind: 'text', value: 'Võ Minh Khang', labels: ['Họ tên'] }] },
+      { label: 'Họ tên trên giấy', parts: [{ key: 'ho_ten', label: 'Họ tên', value: 'Võ Minh Khang', labels: ['Họ tên'] }] },
     ]);
   });
 
   it('gom key: Họ tên chung khung với key tự đặt; gom với cột thì dòng nào cũng phải có', () => {
-    const paper = { kind: 'custom', id: 'c-1', label: 'Loại giấy tờ', labels: ['Bảng điểm', 'Phiếu điểm'], group: 2 };
+    const paper = { kind: 'custom', id: 'c-1', label: 'Số quyết định', labels: ['Số quyết định', 'Số QĐ'], group: 2 };
     const withExtra = (nameGroup: number) => QuestionSchema.parse({ ...table, evidence: { ...evidence, extraKeys: [{ kind: 'name', labels: ['Họ tên'], group: nameGroup }, paper] } });
-    expect(evidenceItems(withExtra(2), [ROWS[0]!]).map((item) => item.label)).toEqual(['Họ tên + Loại giấy tờ trên giấy', 'Dòng 1 · Mã', 'Dòng 1 · Môn học + Điểm']);
-    expect(evidenceItems(withExtra(2), [])[0]!.parts[1]).toEqual({ key: 'them-c-1', label: 'Loại giấy tờ', kind: 'text', value: 'Bảng điểm hoặc Phiếu điểm', labels: [], anyOf: paper.labels });
+    expect(evidenceItems(withExtra(2), [ROWS[0]!]).map((item) => item.label)).toEqual(['Họ tên + Số quyết định trên giấy', 'Dòng 1 · Mã', 'Dòng 1 · Môn học + Điểm']);
+    expect(evidenceItems(withExtra(2), [])[0]!.parts[1]).toEqual({ key: 'them-c-1', label: 'Số quyết định', value: '', labels: paper.labels, isTyped: true });
     expect(keysOf(withExtra(1), ROWS)).toEqual([['them-c-1'], ['hp_ma_1'], ['hp_mon_hoc_1', 'hp_diem_1', 'ho_ten'], ['hp_ma_2'], ['hp_mon_hoc_2', 'hp_diem_2', 'ho_ten']]);
     const choices = questionOf({ type: 'check', options: ['A', 'B'], evidence: { ...evidence, answerKey: { labels: ['Nhãn'], group: 1 }, extraKeys: [{ kind: 'name', labels: ['Họ tên'], group: 1 }] } });
     expect(evidenceItems(choices, ['B']).map((item) => item.label)).toEqual(['B + Họ tên']);

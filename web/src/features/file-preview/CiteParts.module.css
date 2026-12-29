@@ -1,0 +1,12 @@
+/* Các giá trị của một mục trích: tên key, rồi các dòng "nhãn dòng | chữ" thẳng cột với nhau. */
+.parts{display:grid;gap:12px;min-width:0;font-size:14px;line-height:1.5}
+.part{display:grid;gap:2px;min-width:0}
+.name{font-weight:500;color:var(--fg);overflow-wrap:anywhere}
+/* Cột trái: bề rộng cột nhãn dòng, đủ cho 'Chưa xác định' để mọi dòng trong mục thẳng hàng */
+.line{display:grid;grid-template-columns:92px minmax(0,1fr);gap:0 10px;align-items:baseline}
+.lineName{font-size:13px;color:var(--muted)}
+.lineText{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;min-width:0;min-height:25px;color:var(--fg)}
+.text{min-width:0;overflow-wrap:anywhere;white-space:pre-line}
+/* Ô điền của dòng Nhập tay: gọn như ô trong bảng */
+.input{flex:1;min-width:0}
+.input :is(input,textarea,select){min-height:36px;padding:6px 10px;font-size:14px;line-height:1.45}

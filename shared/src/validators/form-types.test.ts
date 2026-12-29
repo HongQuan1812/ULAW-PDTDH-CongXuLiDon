@@ -271,8 +271,8 @@ describe('validateFormTypeDraft: minh chứng đi theo câu trả lời', () => 
   it('key tự đặt: cần tên, không trùng tên key khác, cần nhãn', () => {
     const custom = (id: string, label: string, ...labels: string[]) => ({ kind: 'custom', id, label, labels });
     const messages = (...extraKeys: object[]) => issuesOf({ type: 'text', evidence: { ...settings, extraKeys } }).map(({ message }) => message);
-    expect(messages(custom('a', 'Loại giấy tờ', 'Bảng điểm'))).toEqual([]);
-    expect(messages(custom('a', ' ', 'Bảng điểm'), custom('b', 'họ tên', 'x'), custom('c', 'Loại'))).toEqual([
+    expect(messages(custom('a', 'Số quyết định', 'Số QĐ'))).toEqual([]);
+    expect(messages(custom('a', ' ', 'Số QĐ'), custom('b', 'họ tên', 'x'), custom('c', 'Loại'))).toEqual([
       FORM_TYPE_DRAFT_MESSAGES.evidenceKeyNameRequired(1, 1),
       FORM_TYPE_DRAFT_MESSAGES.evidenceKeyNameTaken(1, 1, 'họ tên'),
       FORM_TYPE_DRAFT_MESSAGES.evidenceLabelsRequired(1, 1, 'Loại'),

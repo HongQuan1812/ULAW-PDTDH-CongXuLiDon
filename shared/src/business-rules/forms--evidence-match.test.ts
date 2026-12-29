@@ -1,18 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { QuestionSchema, type CheckKind } from '../aux-schema/form-types--question-types';
+import { QuestionSchema } from '../aux-schema/form-types--question-types';
 import { FormSectionSchema } from '../aux-schema/form-types--sections';
 import type { AnswerValue, EvidenceCite, EvidenceFile, MachineCell } from '../aux-schema/forms--answers';
 import type { EvidencePart } from './forms--evidence-items';
-import { countSparePieces, formMatchOf, matchEvidenceItem, matchFileCheck, questionEvidenceResult, suggestCheckTexts } from './forms--evidence-match';
+import { countSparePieces, fileCheckPart, formMatchOf, matchEvidenceItem, matchFileCheck, questionEvidenceResult, readEvidenceItem, suggestTypedTexts } from './forms--evidence-match';
 
 /** Box chữ mẫu, trong bảng. */
 const cell = (row: number, value: string, ...labels: string[]): MachineCell => ({ row, value, labels, inTable: true });
 /** Đoạn trích đã đọc. */
 const read = (...cells: MachineCell[]) => ({ machineText: cells.map(({ value }) => value).join(' ___ '), cells });
 /** Một giá trị cần có trong khung. */
-const part = (kind: CheckKind, value: string, ...labels: string[]): EvidencePart => ({ key: labels[0]!, label: labels[0]!, kind, value, labels });
+const part = (value: string, ...labels: string[]): EvidencePart => ({ key: labels[0]!, label: labels[0]!, value, labels });
 /** So một giá trị với một box đã ghép được nhãn. */
-const compare = (kind: CheckKind, paper: string, answer: string) => matchEvidenceItem([part(kind, answer, 'Nhãn')], read(cell(0, paper, 'Nhãn')))[0];
+const compare = (paper: string, expected: string) => matchEvidenceItem([part(expected, 'Nhãn')], read(cell(0, paper, 'Nhãn')))[0];
 
 describe('bước 1: ghép nhãn', () => {
   /** Số mảnh thừa của box trong bảng, ngoài bảng. */
@@ -53,7 +53,7 @@ describe('bước 1: ghép nhãn', () => {
 
   it('nhiều cột cùng trùng: lấy cột ít mảnh thừa nhất', () => {
     const frame = read(cell(0, '8.2', 'Điểm', 'Đ.10'), cell(0, '3.0', 'Điểm', 'Đ.4'));
-    const compareScore = (answer: string, ...labels: string[]) => matchEvidenceItem([part('number', answer, ...labels)], frame)[0];
+    const compareScore = (answer: string, ...labels: string[]) => matchEvidenceItem([part(answer, ...labels)], frame)[0];
     expect(compareScore('8.2', 'Điểm', 'Đ.10')).toBe('match');
     expect(compareScore('3', 'Điểm', 'Đ.10')).toBe('mismatch');
     // List chỉ có 'Điểm': hai cột thừa bằng nhau nên lấy cả hai, khác giá trị thì chưa chắc
@@ -63,44 +63,35 @@ describe('bước 1: ghép nhãn', () => {
 });
 
 describe('bước 2: so giá trị', () => {
-  it('Chữ: đúng cụm từ, không cắt giữa từ', () => {
-    expect(compare('text', 'TRIẾT HỌC Mác - Lênin', 'Triết học Mác – Lênin')).toBe('match');
-    expect(compare('text', 'Triết học', 'Triết')).toBe('match');
-    expect(compare('text', 'Triết học', 'Triết họ')).toBe('mismatch');
-    expect(compare('text', 'Triết học', '–')).toBe('review');
-  });
-
   it.each([
-    ['8.4', '8.4', 'match'],
+    ['TRIẾT HỌC', 'Triết học', 'match'],
+    ['Triết  học Mác - Lênin:', 'Triết học Mác – Lênin', 'match'],
+    ['Triết học Mác', 'Triết học', 'mismatch'],
+    ['Triết', 'Triết học', 'mismatch'],
+    ['Triết học', '–', 'review'],
+    ['7.0', '7', 'match'],
     ['8,40', '8.4', 'match'],
-    ['3 TC', '3', 'match'],
-    ['2.500.000 đồng', '2500000', 'match'],
-    ['1.234,5', '1234.5', 'match'],
-    ['O7,5', '7.5', 'match'],
-    ['1.0', '10', 'mismatch'],
-    ['9.5', '8.4', 'mismatch'],
+    ['84', '8.4', 'mismatch'],
     ['-5', '5', 'mismatch'],
-    ['không', '5', 'mismatch'],
-    ['84', '8.4', 'review'],
-    ['80', '8', 'review'],
-    ['2.500', '2500', 'review'],
-    ['3.2/4', '4', 'review'],
-  ])('Số: giấy "%s", trả lời %s → %s', (paper, answer, expected) => {
-    expect(compare('number', paper, answer)).toBe(expected);
-  });
-
-  it.each([
-    ['06/05/1993', 'match'],
-    ['Cấp ngày 6-5-93 tại TP.HCM', 'match'],
-    ['TP.HCM, ngày 6 tháng 05 năm 1993', 'match'],
-    ['05/06/1993', 'mismatch'],
-    ['1993', 'mismatch'],
-  ])('Ngày: giấy "%s" → %s', (paper, expected) => {
-    expect(compare('date', paper, '1993-05-06')).toBe(expected);
+    ['2.500', '2500', 'mismatch'],
+    ['2.500.000', '2500000', 'mismatch'],
+    ['3.2/4', '3.2', 'mismatch'],
+    ['3 TC', '3', 'mismatch'],
+    ['079', '79', 'mismatch'],
+    ['079', '079', 'match'],
+    ['O7,5', '7.5', 'mismatch'],
+    ['7.0 em học sinh', '7 em học sinh', 'mismatch'],
+    ['6/5/1993', '06/05/1993', 'match'],
+    ['ngày 6 tháng 05 năm 1993', '06/05/1993', 'match'],
+    ['05/06/1993', '06/05/1993', 'mismatch'],
+    ['Cấp ngày 6/5/1993', '06/05/1993', 'mismatch'],
+    ['1993', '06/05/1993', 'mismatch'],
+  ])('giấy "%s", so với "%s" → %s', (paper, expected, match) => {
+    expect(compare(paper, expected)).toBe(match);
   });
 
   it('không box nào ghép được nhãn: Cần xem lại; máy không đọc ra chữ: Không đọc được', () => {
-    const score = [part('number', '3', 'Điểm')];
+    const score = [part('3', 'Điểm')];
     expect(matchEvidenceItem(score, read(cell(0, 'Triết học', 'Môn học'), cell(0, '3', 'Tín chỉ')))).toEqual(['review']);
     expect(matchEvidenceItem(score, { machineText: '3' })).toEqual(['review']);
     expect(matchEvidenceItem(score, { machineText: ' ', cells: [] })).toEqual(['unread']);
@@ -113,7 +104,7 @@ describe('bước 3: cùng hàng (nhóm cột đi đôi)', () => {
     cell(0, 'Triết học', 'Môn học'), cell(0, '3', 'Tín chỉ'), cell(0, '8.4', 'Điểm'),
     cell(1, 'Tin học', 'Môn học'), cell(1, '2', 'Tín chỉ'), cell(1, '7.0', 'Điểm'),
   );
-  const rowOf = (subject: string, score: string) => [part('text', subject, 'Môn học'), part('number', score, 'Điểm')].map((cellPart) => ({ ...cellPart, isCell: true as const }));
+  const rowOf = (subject: string, score: string) => [part(subject, 'Môn học'), part(score, 'Điểm')].map((cellPart) => ({ ...cellPart, isCell: true as const }));
 
   it('đúng dòng: Khớp · sai điểm: Lệch ở Điểm · điểm của dòng khác: Cần xem lại', () => {
     expect(matchEvidenceItem(rowOf('Tin học', '7'), twoRows)).toEqual(['match', 'match']);
@@ -123,18 +114,23 @@ describe('bước 3: cùng hàng (nhóm cột đi đôi)', () => {
 
   it('key thêm gom chung khung: họ tên ở hàng khác vẫn Khớp; nhầm dòng thì chỉ các ô của bảng Cần xem lại', () => {
     const frame = read({ ...cell(9, 'Nguyễn Văn An', 'Họ tên'), inTable: false }, ...twoRows.cells);
-    const name = part('text', 'Nguyễn Văn An', 'Họ tên');
+    const name = part('Nguyễn Văn An', 'Họ tên');
     expect(matchEvidenceItem([...rowOf('Tin học', '7'), name], frame)).toEqual(['match', 'match', 'match']);
     expect(matchEvidenceItem([...rowOf('Tin học', '8.4'), name], frame)).toEqual(['review', 'review', 'match']);
   });
 });
 
-it('key tự đặt: có một trong các chữ người soạn ghi là Khớp, không cần nhãn; không có thì Cần xem lại', () => {
-  const paper: EvidencePart = { key: 'them-c', label: 'Loại giấy tờ', kind: 'text', value: '', labels: [], anyOf: ['Phiếu điểm', 'Bảng điểm'] };
-  expect(matchEvidenceItem([paper], read(cell(0, 'BẢNG ĐIỂM HỌC TẬP')))).toEqual(['match']);
-  expect(matchEvidenceItem([paper], { machineText: 'Bảng điểm' })).toEqual(['match']);
-  expect(matchEvidenceItem([paper], read(cell(0, 'GIẤY KHEN')))).toEqual(['review']);
-  expect(matchEvidenceItem([paper], read())).toEqual(['unread']);
+it('chữ máy đọc của từng giá trị; còn giá trị chưa tìm ra thì các chữ dư là chưa xác định, tìm ra đủ thì bỏ chữ dư', () => {
+  const parts = [part('Tin học', 'Môn học'), part('7', 'Điểm')];
+  const machineOf = (cite: Parameters<typeof readEvidenceItem>[1]) => {
+    const reading = readEvidenceItem(parts, cite);
+    return [reading.parts.map(({ machineText }) => machineText), reading.unassigned];
+  };
+  expect(machineOf(read(cell(0, 'Tin học', 'Môn học'), cell(0, '3', 'Tín chỉ'), cell(0, '5.0', 'Điểm')))).toEqual([['Tin học', '5.0'], []]);
+  expect(machineOf(read(cell(0, 'Tin học', 'Môn học'), cell(0, '3', 'Tín chỉ'), cell(0, '5.0')))).toEqual([['Tin học', ''], ['3', '5.0']]);
+  expect(machineOf(read(cell(0, 'Tin học'), cell(0, '7.0')))).toEqual([['', ''], ['Tin học', '7.0']]);
+  expect(machineOf({ machineText: 'Tin học 7.0' })).toEqual([['', ''], ['Tin học 7.0']]);
+  expect(machineOf(read())).toEqual([['', ''], []]);
 });
 
 /* ---------- Cả câu hỏi ---------- */
@@ -172,6 +168,14 @@ describe('questionEvidenceResult', () => {
   });
 });
 
+it('key người soạn thêm so với chữ người nộp nhập lúc trích, cùng luật với mọi key', () => {
+  const question = QuestionSchema.parse({ ...score, evidence: { ...settings, extraKeys: [{ kind: 'custom', id: 'qd', label: 'Số quyết định', labels: ['Số'] }] } });
+  const matchOf = (typed: string, label = 'Số') => questionEvidenceResult(question, 8.4, [file('a', { ...cite('them-qd', '12/QĐ', label), typedTexts: { 'them-qd': typed } })], applicant)!.keys[0]!.match;
+  expect(matchOf('12/QĐ')).toBe('match');
+  expect(matchOf('13/QĐ')).toBe('mismatch');
+  expect(matchOf('12/QĐ', 'Ngày')).toBe('review');
+});
+
 describe('formMatchOf: kết quả cả đơn lấy chỗ xấu nhất', () => {
   const papers = QuestionSchema.parse({ id: 'giay', type: 'file', label: 'Giấy tờ', required: false, accept: ['pdf'], maxMB: 5, checks: [{ id: 'so', label: 'Số' }] });
   const sections = [FormSectionSchema.parse({ id: 's', title: 'Phần', questions: [score, papers] })];
@@ -205,23 +209,15 @@ it('câu Tải tệp so chữ người nộp ghi cùng luật, chưa có list nh
   expect(matchFileCheck({ ...idNumber, labels: ['Số CCCD', 'Số'] }, { ...read(cell(0, '079203001234', 'Số')), typedText: '079203001234' })).toBe('match');
 });
 
-it('câu Tải tệp: máy tự nhận số, ngày, chữ từ chữ người nộp ghi', () => {
-  const compareTyped = (paper: string, typedText: string) => matchFileCheck({ id: 'k', label: 'Key' }, { ...read(cell(0, paper, 'Key')), typedText });
-  expect(compareTyped('8.40', '8,4')).toBe('match');
-  expect(compareTyped('84', '8.4')).toBe('review');
-  expect(compareTyped('06/05/1993', '6-5-1993')).toBe('match');
-  expect(compareTyped('06/05/1993', '07/05/1993')).toBe('mismatch');
-  expect(compareTyped('Nguyễn Văn A', 'NGUYEN VAN A')).toBe('match');
-});
-
-it('chữ điền sẵn ở câu Tải tệp: giá trị của box đúng tên thông tin, không ghép được nhãn thì cả đoạn', () => {
-  const name = { label: 'Họ tên' };
-  const birth = { label: 'Ngày sinh', labels: ['Sinh ngày'] };
+it('chữ điền sẵn: giá trị của box đúng nhãn; không ghép được nhãn thì khung một key lấy cả đoạn', () => {
+  const name = fileCheckPart({ id: 'ten', label: 'Họ tên' }, '');
+  const birth = fileCheckPart({ id: 'ns', label: 'Ngày sinh', labels: ['Sinh ngày'] }, '');
   const { machineText, cells } = { machineText: 'Họ tên: Nguyễn Văn A ___ Nam', cells: [cell(0, 'Nguyễn Văn A', 'Họ tên'), cell(0, 'Nam')] };
-  expect(suggestCheckTexts([name], { machineText, cells })).toEqual(['Nguyễn Văn A']);
-  expect(suggestCheckTexts([name], { machineText, cells: [cell(0, 'Nam')] })).toEqual([machineText]);
-  expect(suggestCheckTexts([name], { machineText: 'bôi đen' })).toEqual(['bôi đen']);
-  // Khung nhiều key: key nào có nhãn thì điền giá trị của nó, không thì để trống
-  expect(suggestCheckTexts([name, birth], { machineText, cells: [...cells, cell(1, '06/05/1993', 'Sinh ngày')] })).toEqual(['Nguyễn Văn A', '06/05/1993']);
-  expect(suggestCheckTexts([name, birth], { machineText, cells })).toEqual(['Nguyễn Văn A', '']);
+  expect(suggestTypedTexts([name], { machineText, cells })).toEqual(['Nguyễn Văn A']);
+  expect(suggestTypedTexts([name], { machineText, cells: [cell(0, 'Nam')] })).toEqual([machineText]);
+  expect(suggestTypedTexts([name], { machineText: 'bôi đen' })).toEqual(['bôi đen']);
+  // Khung nhiều key: key nào có nhãn thì điền giá trị của nó, không thì để trống; key của câu trả lời thì không phải nhập
+  expect(suggestTypedTexts([name, birth], { machineText, cells: [...cells, cell(1, '06/05/1993', 'Sinh ngày')] })).toEqual(['Nguyễn Văn A', '06/05/1993']);
+  expect(suggestTypedTexts([name, birth], { machineText, cells })).toEqual(['Nguyễn Văn A', '']);
+  expect(suggestTypedTexts([part('7', 'Điểm'), birth], { machineText, cells })).toEqual(['']);
 });

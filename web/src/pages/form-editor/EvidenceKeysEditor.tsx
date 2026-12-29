@@ -108,8 +108,8 @@ export function EvidenceKeysEditor({ question, onChange }: { question: KeyedQues
       <small className={styles.checksHint}>
         Người nộp đơn kéo khung chỗ có từng key trên tệp, máy đọc rồi so. Nhãn là chữ in trên giấy, vd “Điểm”, “Điểm thi”; giấy ghi một trong các nhãn là được.{' '}
         {isFile
-          ? 'Lúc trích, máy điền sẵn chữ đọc được, người nộp sửa nếu sai. Không thêm key nào thì tải tệp như thường.'
-          : 'Họ tên, MSSV so với hồ sơ của người nộp đơn; giấy của trường khác thì đừng chọn MSSV.'}
+          ? 'Key bạn thêm: lúc trích máy điền sẵn chữ đọc được, người nộp sửa nếu sai. Không thêm key nào thì tải tệp như thường.'
+          : 'Key bạn thêm: lúc trích máy điền sẵn chữ đọc được, người nộp sửa nếu sai. Họ tên, MSSV so với hồ sơ của người nộp đơn; giấy của trường khác thì đừng chọn MSSV.'}
         {slots.length > 0 && uncitableText(isFile ? question.accept : question.evidence!.accept)}
       </small>
 

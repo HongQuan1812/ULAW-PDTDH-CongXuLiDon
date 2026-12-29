@@ -1,17 +1,19 @@
-/* Trích đoạn minh chứng trong trình xem tệp (nộp đơn, sửa đơn): chọn mục cần trích, chỉ chỗ trên tệp, máy đọc chữ rồi lưu.
+/* Trích đoạn minh chứng trong trình xem tệp (nộp đơn, sửa đơn): chọn mục cần trích, chỉ chỗ trên tệp, máy đọc chữ, sửa ô Nhập tay nếu cần, rồi lưu.
    Lúc xem đơn (không có onCiteChange) thì chỉ xem: chọn mục để tới chỗ đã trích, không trích, không sửa.
    Mỗi mục đúng một đoạn trích, ở tệp nào cũng được (trừ mục chỉ thuộc một tệp): lưu ở tệp này thì bỏ đoạn cũ ở tệp khác.
    Trạng thái nằm ngoài phần xem một tệp (chuyển tab tệp thì phần đó dựng lại), nên chọn mục rồi sang tệp khác vẫn còn. */
 import { useRef, useState } from 'react';
-import { CITE_EXTENSIONS, fileExtension, previewKindOf, type EvidenceMatch } from '@ulaw/shared';
+import { CITE_EXTENSIONS, fileExtension, previewKindOf, type AnswerValue, type EvidenceReading } from '@ulaw/shared';
 import { ApiError } from '../../api/client';
 import { readFileRegion } from '../form-renderer/regionReading';
 import { hueOf, type CiteHits } from './citeHits';
 import type { CitePick, PickProps } from './citePick';
-import type { CiteEditing, CiteTarget, PlacedCite } from './citeTargets';
+import type { CiteEditing, CiteEdits, CiteTarget, PlacedCite } from './citeTargets';
 
-/** Đoạn đang trích, chưa lưu; chữ người nộp ghi được điền sẵn bằng chữ máy. */
-interface CiteDraft extends PlacedCite {
+/** Mục đang trích, chưa lưu; chữ của key phải nhập được điền sẵn bằng chữ máy. */
+interface CiteDraft extends CiteEdits {
+  /** Đoạn đã chỉ trên tệp; chưa chỉ: null */
+  picked: Omit<PlacedCite, 'typedTexts'> | null;
   /** đang đợi máy chủ đọc chữ trong khung */
   reading: boolean;
 }
@@ -59,11 +61,15 @@ export function canCiteFile(fileName: string): boolean {
 }
 
 /**
- * Bản nháp từ đoạn trích đã lưu (bấm vào mục đã trích).
- * @param target  mục
- * @returns       bản nháp; chưa trích: null
+ * Bản nháp lúc vừa bấm vào một mục: theo đoạn trích đã lưu.
+ * @param target  mục; không chọn mục nào: undefined
+ * @returns       bản nháp, chưa sửa gì
  */
-const draftOf = (target: CiteTarget | undefined): CiteDraft | null => (target?.found ? { ...target.found, reading: false } : null);
+function draftOf(target: CiteTarget | undefined): CiteDraft {
+  if (!target?.found) return { picked: null, typedTexts: [], reading: false };
+  const { typedTexts, ...picked } = target.found;
+  return { picked, typedTexts, reading: false };
+}
 
 /**
  * @param editing       phần trích; không trích (chỉ xem tệp): undefined
@@ -82,7 +88,7 @@ export function useCiteEditor(editing: CiteEditing | undefined, startId: string 
     if (startId || readOnly) return startId ?? null;
     return targets.find((target) => !target.found)?.id ?? null;
   });
-  const [draft, setDraft] = useState<CiteDraft | null>(() => draftOf(targetOf(activeId)));
+  const [draft, setDraft] = useState<CiteDraft>(() => draftOf(targetOf(activeId)));
   const [error, setError] = useState('');
   // Số lần bấm chọn mục, để bấm lại thì trình xem cuộn lại tới chỗ trích
   const [chooseTurn, setChooseTurn] = useState(0);
@@ -108,7 +114,7 @@ export function useCiteEditor(editing: CiteEditing | undefined, startId: string 
     setChooseTurn((turn) => turn + 1);
     if (targetId === activeId && !readOnly) {
       setActiveId(null);
-      setDraft(null);
+      setDraft(draftOf(undefined));
       return;
     }
     const target = targetOf(targetId);
@@ -130,7 +136,14 @@ export function useCiteEditor(editing: CiteEditing | undefined, startId: string 
     const openFile = files[file.index];
     const target = targetOf(activeId);
     const needsReading = pick.place.kind === 'box' && !!openFile;
-    setDraft({ fileIndex: file.index, place: pick.place, machineText: pick.text, typedTexts: target?.typing?.suggest({ machineText: pick.text }) ?? [], reading: needsReading });
+    const suggestedNow = target?.suggest?.({ machineText: pick.text }) ?? [];
+    // Chỉ chỗ lần đầu thì giữ chữ người nộp đã gõ trước đó; trích lại thì điền theo chỗ mới. Câu trả lời đang sửa luôn giữ
+    setDraft((current) => ({
+      ...current,
+      picked: { fileIndex: file.index, place: pick.place, machineText: pick.text },
+      typedTexts: suggestedNow.map((text, index) => (current.picked ? text : current.typedTexts[index] || text)),
+      reading: needsReading,
+    }));
     if (pick.place.kind !== 'box' || !openFile) return;
 
     // Đọc chữ trong khung; người nộp đã gõ trong lúc chờ thì giữ chữ họ gõ
@@ -139,13 +152,13 @@ export function useCiteEditor(editing: CiteEditing | undefined, startId: string 
       .then(({ text, cells }) => {
         if (token !== readTokenRef.current) return;
         const read = { machineText: text, cells };
-        const suggested = target?.typing?.suggest(read) ?? [];
-        setDraft((current) => current && { ...current, ...read, typedTexts: suggested.map((text, index) => current.typedTexts[index] || text), reading: false });
+        const suggested = target?.suggest?.(read) ?? [];
+        setDraft((current) => ({ ...current, picked: current.picked && { ...current.picked, ...read }, typedTexts: suggested.map((text, index) => current.typedTexts[index] || text), reading: false }));
       })
       .catch((readError: unknown) => {
         if (token !== readTokenRef.current) return;
-        setDraft((current) => current && { ...current, reading: false });
-        const nextStep = target?.typing ? 'Hãy ghi chữ bạn thấy.' : 'Hãy kéo lại khung.';
+        setDraft((current) => ({ ...current, reading: false }));
+        const nextStep = target?.suggest ? 'Hãy ghi chữ bạn thấy.' : 'Hãy kéo lại khung.';
         setError(readError instanceof ApiError ? readError.message : `Chưa đọc được chữ trong khung. ${nextStep}`);
       });
   };
@@ -156,24 +169,37 @@ export function useCiteEditor(editing: CiteEditing | undefined, startId: string 
    * @param typedText  chữ mới
    */
   const setTypedText = (index: number, typedText: string) =>
-    setDraft((current) => current && { ...current, typedTexts: current.typedTexts.map((text, textIndex) => (textIndex === index ? typedText : text)) });
+    setDraft((current) => {
+      const typedTexts = [...current.typedTexts];
+      typedTexts[index] = typedText;
+      return { ...current, typedTexts: Array.from(typedTexts, (text) => text ?? '') };
+    });
 
-  // Lưu được: đã chỉ chỗ, đã đọc xong; mục phải ghi chữ thì đã ghi đủ các key
-  const canSave = !!draft && !draft.reading && draft.typedTexts.every((text) => text.trim());
+  /**
+   * Sửa câu trả lời ngay trong trình xem; bấm Lưu mới ghi ra ngoài.
+   * @param answer  cả câu trả lời mới
+   */
+  const setAnswer = (answer: AnswerValue) => setDraft((current) => ({ ...current, answer }));
 
-  /** Kết quả so của đoạn đang trích; chưa chỉ chỗ, đang đọc: null. */
-  const draftMatches: EvidenceMatch[] | null = draft && !draft.reading ? (targetOf(activeId)?.matchesOf(draft) ?? null) : null;
+  // Mục đang trích: các giá trị theo những gì đang sửa
+  const draftParts = targetOf(activeId)?.partsWith(draft) ?? [];
+  // Có gì để Bỏ: đã chỉ chỗ, hoặc đã sửa một ô Nhập tay
+  const hasDraft = !!draft.picked || draft.answer !== undefined || draft.typedTexts.some((text) => text.trim());
+  // Lưu được: đã chỉ chỗ, đã đọc xong, không ô Nhập tay nào trống
+  const canSave = !!draft.picked && !draft.reading && draftParts.every(({ input, text }) => !input || text.trim());
+
+  /** Kết quả so, chữ máy đọc của đoạn đang trích; chưa chỉ chỗ, đang đọc: null. */
+  const draftReading: EvidenceReading | null = draft.picked && !draft.reading ? (targetOf(activeId)?.readingOf({ ...draft.picked, typedTexts: [...draft.typedTexts], answer: draft.answer }) ?? null) : null;
 
   /** Lưu bản nháp, rồi chuyển sang mục tiếp theo chưa trích (hết thì thu lại). */
   const save = () => {
-    if (!editing?.onCiteChange || !activeId || !draft || !canSave) return;
-    const { reading: _reading, ...cite } = draft;
-    editing.onCiteChange(activeId, { ...cite, typedTexts: draft.typedTexts.map((text) => text.trim()) });
+    if (!editing?.onCiteChange || !activeId || !draft.picked || !canSave) return;
+    editing.onCiteChange(activeId, { ...draft.picked, typedTexts: draft.typedTexts.map((text) => text.trim()) }, draft.answer);
     // Bỏ vùng bôi đen của trình duyệt để thấy màu tô của đoạn vừa lưu
     window.getSelection()?.removeAllRanges();
     const next = targets.find((target) => target.id !== activeId && !target.found);
     setActiveId(next?.id ?? null);
-    setDraft(null);
+    setDraft(draftOf(next));
     setError('');
   };
 
@@ -189,7 +215,7 @@ export function useCiteEditor(editing: CiteEditing | undefined, startId: string 
     if (!editing?.onCiteChange || !activeId) return;
     readTokenRef.current++;
     editing.onCiteChange(activeId, null);
-    setDraft(null);
+    setDraft(draftOf(undefined));
     setError('');
   };
 
@@ -204,7 +230,7 @@ export function useCiteEditor(editing: CiteEditing | undefined, startId: string 
     const hits = targets.flatMap(({ id, found }, index) => {
       const [fill, line] = hueOf(index);
       if (id === activeId && !readOnly) {
-        return draft && draft.fileIndex === fileIndex && draft.place.kind === 'text' ? [{ id, place: draft.place, fill, line }] : [];
+        return draft.picked?.fileIndex === fileIndex && draft.picked.place.kind === 'text' ? [{ id, place: draft.picked.place, fill, line }] : [];
       }
       return found?.fileIndex === fileIndex ? [{ id, place: found.place, fill, line }] : [];
     });
@@ -219,7 +245,7 @@ export function useCiteEditor(editing: CiteEditing | undefined, startId: string 
   const pickFor = (file: OpenCiteFile): PickProps | undefined => {
     const target = targetOf(activeId);
     if (readOnly || !panelOpen || !target || !canCiteFile(file.name)) return undefined;
-    return { picked: draft && draft.fileIndex === file.index ? draft.place : null, onPick: (picked, pickError) => pick(picked, file, pickError) };
+    return { picked: draft.picked?.fileIndex === file.index ? draft.picked.place : null, onPick: (picked, pickError) => pick(picked, file, pickError) };
   };
 
   return {
@@ -234,11 +260,14 @@ export function useCiteEditor(editing: CiteEditing | undefined, startId: string 
     files,
     activeId,
     draft,
-    draftMatches,
+    draftParts,
+    draftReading,
+    hasDraft,
     error,
     canSave,
     choose,
     setTypedText,
+    setAnswer,
     save,
     revert,
     remove,

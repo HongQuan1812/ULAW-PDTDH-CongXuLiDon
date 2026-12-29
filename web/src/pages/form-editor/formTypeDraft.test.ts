@@ -270,10 +270,10 @@ describe('minh chứng đi theo câu trả lời', () => {
   it('key thêm: định danh có nhãn sẵn; key tự đặt thêm, đổi tên, xóa; bỏ hết thì không còn extraKeys', () => {
     const { question: added, keyId } = addEvidenceKey(choose(score(), 'name'));
     expect(slotOf(added, 'name').key!.labels).toContain('Họ tên');
-    const named = setEvidenceKey(added, { ...slotOf(added, keyId), label: 'Loại giấy tờ' }, { labels: ['Bảng điểm'] });
-    expect(named.evidence!.extraKeys![1]).toEqual({ kind: 'custom', id: keyId, label: 'Loại giấy tờ', labels: ['Bảng điểm'] });
+    const named = setEvidenceKey(added, { ...slotOf(added, keyId), label: 'Số quyết định' }, { labels: ['Số QĐ'] });
+    expect(named.evidence!.extraKeys![1]).toEqual({ kind: 'custom', id: keyId, label: 'Số quyết định', labels: ['Số QĐ'] });
     // Đổi tên: nhãn điền sẵn theo tên, như key của câu Tải tệp
-    expect(slotOf(renameEvidenceKey(added, slotOf(added, keyId), 'Bảng điểm'), keyId).key).toEqual({ labels: ['Bảng điểm'] });
+    expect(slotOf(renameEvidenceKey(added, slotOf(added, keyId), 'Số QĐ'), keyId).key).toEqual({ labels: ['Số QĐ'] });
     expect(QuestionSchema.safeParse(named).success).toBe(true);
     expect(changeQuestionType(named, 'table')).toMatchObject({ evidence: { extraKeys: named.evidence!.extraKeys } });
     expect(chooseEvidenceKey(setEvidenceKey(named, slotOf(named, keyId), null), slotOf(named, 'name'), false)).toEqual({ ...named, evidence: { ...named.evidence, extraKeys: undefined } });

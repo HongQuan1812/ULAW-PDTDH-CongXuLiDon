@@ -1,12 +1,12 @@
 /* So câu trả lời với minh chứng, ba bước: ghép nhãn → so giá trị → cùng hàng (các ô của bảng gom chung một khung).
-   Key tự đặt không qua ba bước: trong khung có một trong các chữ người soạn ghi sẵn là khớp.
+   Một luật cho mọi key; chỉ khác chỗ lấy giá trị để so: câu trả lời, hồ sơ, hoặc chữ người nộp nhập lúc trích.
    Nhãn minh chứng: chữ in trên giấy, máy tìm (MachineCell.labels). Nhãn câu hỏi: list người soạn đặt (EvidencePart.labels).
    Không chắc thì không báo Khớp, vì chỗ Khớp thì cán bộ không xem lại. Kết quả không chặn gửi đơn. */
-import type { CheckKind, FileCheck, Question } from '../aux-schema/form-types--question-types';
+import type { FileCheck, Question } from '../aux-schema/form-types--question-types';
 import type { FormSection } from '../aux-schema/form-types--sections';
 import type { AnswerValue, EvidenceCite, EvidenceFile, FileRef, FormAnswers, FormEvidence, MachineCell } from '../aux-schema/forms--answers';
-import { CITE_MATCH_LABEL, findCites, fixDigitLookalikes, normalizeCiteText, parseCiteDate, type CiteMatch } from './forms--cite-match';
-import { evidenceItems, fileCheckFrames, fileCheckLabels, isBlankAnswer, isCiteOf, needsEvidence, type EvidenceApplicant, type EvidenceItem, type EvidencePart } from './forms--evidence-items';
+import { CITE_MATCH_LABEL, findCites, normalizeCiteText, parseCiteDate, type CiteMatch } from './forms--cite-match';
+import { evidenceItems, fileCheckFrames, fileCheckLabels, isBlankAnswer, isCiteOf, needsEvidence, withTypedTexts, type EvidenceApplicant, type EvidenceItem, type EvidencePart } from './forms--evidence-items';
 
 /** Kết quả của một key: thêm Cần xem lại (máy không chắc) và Không có minh chứng (chưa nộp tệp, chưa trích). */
 export type EvidenceMatch = CiteMatch | 'review' | 'missing';
@@ -20,77 +20,31 @@ export const EVIDENCE_MATCH_LABEL: Record<EvidenceMatch, string> = {
 
 /* ---------- So giá trị ---------- */
 
-/** Một số viết trên giấy hoặc trong câu trả lời. */
-interface WrittenNumber {
-  value: number;
-  /** Giá trị khi coi dấu là dấu ngàn: '2.500' → 2500; không mơ hồ: null */
-  ungrouped: number | null;
-  /** Viết liền, không có dấu: có thể máy sót dấu chấm */
-  isPlain: boolean;
+/**
+ * Cả đoạn chữ là một con số thì viết về một dạng: dấu phẩy thành dấu chấm, bỏ số 0 thừa cuối phần thập phân. Số 0 ở đầu giữ nguyên (CCCD 079 không thành 79).
+ * @param text  vd '8,40'
+ * @returns     vd '8.4'; có kèm chữ hoặc không phải một số: null
+ */
+function plainNumber(text: string): string | null {
+  const [, whole, decimals = ''] = /^(-?\d+)(?:[.,](\d+))?$/.exec(text.trim()) ?? [];
+  if (!whole) return null;
+  const kept = decimals.replace(/0+$/, '');
+  return kept ? `${whole}.${kept}` : whole;
 }
 
 /**
- * Các số trong một đoạn chữ.
- * @param text  vd '8,4', '2.500.000 đồng'
- * @returns     các số; cụm không đọc được thành số (vd 15.06.2026) thì bỏ
+ * Giá trị trên giấy có giống giá trị cần so không, một luật cho mọi key. Cả hai là một con số: so theo số; cả hai là một ngày: so theo ngày;
+ * còn lại: giống nguyên cả đoạn sau khi chuẩn hóa như nhãn (hoa thường, dấu, dấu câu, khoảng trắng), không tính chứa một phần.
+ * @param paper     chữ trong box
+ * @param expected  câu trả lời, hồ sơ hoặc chữ người nộp nhập
+ * @returns         true: giống
  */
-function numbersIn(text: string): WrittenNumber[] {
-  const tokens = text.match(/(?:(?<![^\s])-)?\d+(?:[.,]\d+)*/g) ?? [];
-  return tokens.flatMap((token): WrittenNumber[] => {
-    const separators = token.match(/[.,]/g) ?? [];
-    if (!separators.length) return [{ value: Number(token), ungrouped: null, isPlain: true }];
-    if (separators.length === 1) {
-      const value = Number(token.replace(',', '.'));
-      return [{ value, ungrouped: /[.,]\d{3}$/.test(token) ? Number(token.replace(/[.,]/, '')) : null, isPlain: false }];
-    }
-    // Từ 2 dấu: phải là dấu ngàn, vd 2.500.000 hoặc 1.234.567,8
-    const [, whole, decimals] = /^(-?\d{1,3}(?:([.,])\d{3})(?:\2\d{3})*)(?:(?!\2)[.,](\d+))?$/.exec(token)?.filter((_, i) => i !== 2) ?? [];
-    return whole ? [{ value: Number(`${whole.replace(/[.,]/g, '')}.${decimals ?? 0}`), ungrouped: null, isPlain: false }] : [];
-  });
-}
-
-/** Hai số bằng nhau (bỏ qua sai số của số thập phân). */
-const isSameNumber = (first: number, second: number) => Math.abs(first - second) < 1e-9;
-
-/** So một box với một số: box có nhiều số khác nhau, có thể sót dấu chấm hoặc dấu có thể là dấu ngàn thì không chắc. */
-function matchNumber(cellText: string, answer: string): 'match' | 'mismatch' | 'review' {
-  const expected = numbersIn(answer)[0]?.value;
-  if (expected === undefined) return 'review';
-  const written = numbersIn(fixDigitLookalikes(cellText));
-  if (written.some(({ value }) => isSameNumber(value, expected))) return written.every(({ value }) => isSameNumber(value, expected)) ? 'match' : 'review';
-  const isUncertain = written.some(
-    ({ value, ungrouped, isPlain }) =>
-      (ungrouped !== null && isSameNumber(ungrouped, expected)) || (isPlain && expected !== 0 && [10, 100, 1000].some((scale) => isSameNumber(value, expected * scale))),
-  );
-  return isUncertain ? 'review' : 'mismatch';
-}
-
-/** Các ngày trong một box: 6/5/1993, 06-05-93, 1993.05.06, 'ngày 6 tháng 5 năm 1993'. */
-function datesIn(cellText: string): (string | null)[] {
-  const text = fixDigitLookalikes(cellText);
-  const numeric = text.match(/(?<!\d)\d{1,4}\s*[/.-]\s*\d{1,2}\s*[/.-]\s*\d{1,4}(?!\d)/g) ?? [];
-  const spelled = normalizeCiteText(text).match(/\b\d{1,2} thang \d{1,2} nam \d{4}\b/g) ?? [];
-  return [...numeric, ...spelled].map((date) => parseCiteDate(date, false));
-}
-
-/**
- * So giá trị của một box với giá trị cần tìm.
- * @param kind      kiểu so
- * @param cellText  chữ trong box
- * @param answer    chữ của câu trả lời
- * @returns         đúng · sai · không chắc
- */
-function matchValue(kind: CheckKind, cellText: string, answer: string): 'match' | 'mismatch' | 'review' {
-  if (kind === 'number') return matchNumber(cellText, answer);
-  if (kind === 'date') {
-    const expected = parseCiteDate(answer, false);
-    if (!expected) return 'review';
-    return datesIn(cellText).includes(expected) ? 'match' : 'mismatch';
+function isSameValue(paper: string, expected: string): boolean {
+  for (const read of [plainNumber, parseCiteDate]) {
+    const [first, second] = [read(paper), read(expected)];
+    if (first !== null && second !== null) return first === second;
   }
-  // Chữ: có đúng cụm từ đó, không cắt giữa từ
-  const phrase = normalizeCiteText(answer);
-  if (!phrase) return 'review';
-  return ` ${normalizeCiteText(cellText)} `.includes(` ${phrase} `) ? 'match' : 'mismatch';
+  return normalizeCiteText(paper) === normalizeCiteText(expected);
 }
 
 /* ---------- Ba bước cho một đoạn trích ---------- */
@@ -145,32 +99,56 @@ function pickCells(cells: readonly MachineCell[], labels: readonly string[]): { 
   return { picked: matched.filter(({ spare }) => spare === least).map(({ cell }) => cell), spare: least };
 }
 
+/** Kết quả đọc và so một mục trích. */
+export interface EvidenceReading {
+  /** Theo thứ tự các giá trị: kết quả so, chữ máy đọc của riêng giá trị đó (máy không biết phần nào là của nó: '') */
+  parts: { match: EvidenceMatch; machineText: string }[];
+  /** Có giá trị máy chưa tìm ra: các chữ còn lại trong khung, mỗi box một chữ, để người xem tự tìm. Giá trị nào cũng tìm ra rồi: [] (chữ dư, vd số tín chỉ nằm giữa môn và điểm, không ai hỏi) */
+  unassigned: string[];
+}
+
 /**
- * So các giá trị của một mục trích với chữ trong khung.
+ * So các giá trị của một mục trích với chữ trong khung, kèm chữ máy đọc của từng giá trị.
  * @param parts  các giá trị phải có trong khung
  * @param cite   đoạn trích: chữ máy đọc và các box kèm nhãn minh chứng
- * @returns      kết quả từng giá trị, theo thứ tự parts
+ * @returns      kết quả, chữ máy đọc từng giá trị; phần chữ chưa xác định
  */
-export function matchEvidenceItem(parts: readonly EvidencePart[], cite: ReadCite): EvidenceMatch[] {
+export function readEvidenceItem(parts: readonly EvidencePart[], cite: ReadCite): EvidenceReading {
   const cells = cite.cells ?? [];
-  if (!normalizeCiteText([cite.machineText, ...cells.map((cell) => cell.value)].join(' '))) return parts.map(() => 'unread');
+  if (!normalizeCiteText([cite.machineText, ...cells.map((cell) => cell.value)].join(' '))) return { parts: parts.map(() => ({ match: 'unread', machineText: '' })), unassigned: [] };
 
   // Bước 1, 2: chỉ xét box ghép được nhãn; một box đúng giá trị là đủ. Còn mảnh thừa thì chưa chắc đúng cột nên không báo Lệch
-  const compared = parts.map(({ isCell = false, ...part }): { match: EvidenceMatch; rows: number[]; isCell: boolean } => {
-    if (part.anyOf) return { match: part.anyOf.some((text) => matchValue('text', cite.machineText, text) === 'match') ? 'match' : 'review', rows: [], isCell };
+  const compared = parts.map(({ isCell = false, ...part }): { match: EvidenceMatch; rows: number[]; isCell: boolean; shown: MachineCell[] } => {
     const { picked, spare } = pickCells(cells, part.labels);
-    const labelled = picked.map((cell) => ({ row: cell.row, match: matchValue(part.kind, cell.value, part.value) }));
-    const rows = labelled.filter(({ match }) => match === 'match').map(({ row }) => row);
-    const isMismatch = labelled.length > 0 && spare === 0 && labelled.every(({ match }) => match === 'mismatch');
-    const match: EvidenceMatch = rows.length ? 'match' : isMismatch ? 'mismatch' : 'review';
-    return { match, rows, isCell };
+    // Không có gì để so (vd đơn không có MSSV) thì không báo Khớp, không báo Lệch
+    const hasValue = Boolean(normalizeCiteText(part.value));
+    const matched = hasValue ? picked.filter((cell) => isSameValue(cell.value, part.value)) : [];
+    const match: EvidenceMatch = matched.length ? 'match' : hasValue && picked.length && spare === 0 ? 'mismatch' : 'review';
+    return { match, rows: matched.map(({ row }) => row), isCell, shown: matched.length ? matched : picked };
   });
 
   // Bước 3: mọi ô của dòng đều đúng mà không có hàng nào chứa đủ thì có thể ghép nhầm dòng. Key thêm (vd họ tên) không nằm trong bảng nên không xét
   const rowCells = compared.filter(({ isCell }) => isCell);
   const isSameRow = rowCells[0]?.rows.some((row) => rowCells.every(({ rows }) => rows.includes(row))) ?? true;
   const isWrongRow = !isSameRow && rowCells.every(({ match }) => match === 'match');
-  return compared.map(({ match, isCell }) => (isCell && isWrongRow ? 'review' : match));
+
+  const isAllFound = compared.every(({ shown }) => shown.length > 0);
+  const assigned = new Set(compared.flatMap(({ shown }) => shown));
+  return {
+    parts: compared.map(({ match, isCell, shown }) => ({ match: isCell && isWrongRow ? 'review' : match, machineText: shown.map((cell) => cell.value).join(', ') })),
+    // Bôi đen chữ thì không có box: cả đoạn là chưa xác định
+    unassigned: isAllFound ? [] : cells.length ? cells.filter((cell) => !assigned.has(cell)).map((cell) => cell.value) : [cite.machineText.trim()],
+  };
+}
+
+/**
+ * Chỉ lấy kết quả so các giá trị của một mục trích (readEvidenceItem).
+ * @param parts  các giá trị phải có trong khung
+ * @param cite   đoạn trích
+ * @returns      kết quả từng giá trị, theo thứ tự parts
+ */
+export function matchEvidenceItem(parts: readonly EvidencePart[], cite: ReadCite): EvidenceMatch[] {
+  return readEvidenceItem(parts, cite).parts.map(({ match }) => match);
 }
 
 /* ---------- Cả câu hỏi ---------- */
@@ -215,7 +193,7 @@ export function questionEvidenceResult(
   /** Kết quả một mục, đoạn trích ở tệp nào cũng được. */
   const itemResults = (item: EvidenceItem): EvidenceKeyResult[] => {
     const found = files.flatMap((file, fileIndex) => (file.cites ?? []).filter((cite) => isCiteOf(cite, item)).map((cite) => ({ fileIndex, cite })))[0];
-    const matches = found && matchEvidenceItem(item.parts, found.cite);
+    const matches = found && matchEvidenceItem(withTypedTexts(item, found.cite.typedTexts), found.cite);
     return item.parts.map((part, index) => ({
       key: part.key,
       itemLabel: item.label,
@@ -230,39 +208,37 @@ export function questionEvidenceResult(
 }
 
 /**
- * Chữ điền sẵn cho người nộp ở các key của câu Tải tệp chung một khung: chỉ giá trị của box đúng nhãn câu hỏi, vd khung 'Họ tên: Nguyễn Văn A' thì 'Nguyễn Văn A'.
- * @param checks  các key trong khung
- * @param cite    chữ máy đọc và các box trong khung
- * @returns       mỗi key một giá trị. Không box nào ghép được nhãn (hoặc bôi đen): khung một key thì cả đoạn chữ máy đọc, khung nhiều key thì '' (không biết phần nào của key nào)
+ * Chữ điền sẵn cho người nộp ở các key phải nhập lúc trích (câu Tải tệp, key người soạn thêm ở minh chứng): giá trị của box đúng nhãn, vd khung 'Họ tên: Nguyễn Văn A' thì 'Nguyễn Văn A'.
+ * @param parts  các giá trị của mục trích
+ * @param cite   chữ máy đọc và các box trong khung
+ * @returns      mỗi key phải nhập một chữ. Không box nào ghép được nhãn (hoặc bôi đen): khung một key thì cả đoạn chữ máy đọc, khung nhiều key thì '' (không biết phần nào của key nào)
  */
-export function suggestCheckTexts(checks: readonly Pick<FileCheck, 'label' | 'labels'>[], cite: ReadCite): string[] {
-  return checks.map((check) => {
-    const { picked } = pickCells(cite.cells ?? [], fileCheckLabels(check));
+export function suggestTypedTexts(parts: readonly EvidencePart[], cite: ReadCite): string[] {
+  return parts.filter(({ isTyped }) => isTyped).map(({ labels }) => {
+    const { picked } = pickCells(cite.cells ?? [], labels);
     if (picked.length) return picked.map((cell) => cell.value).join(' ');
-    return checks.length === 1 ? cite.machineText : '';
+    return parts.length === 1 ? cite.machineText : '';
   });
 }
 
 /**
- * Kiểu của chữ người nộp ghi ở câu Tải tệp, máy tự nhận.
- * @param text  vd '8.4', '06/05/1993', 'Nguyễn Văn A'
- * @returns     cả đoạn là một số: 'number' · cả đoạn là một ngày: 'date' · còn lại: 'text'
+ * Giá trị phải có trong khung của một key câu Tải tệp: chữ người nộp ghi, để so cùng luật với minh chứng của câu trả lời.
+ * @param check      key
+ * @param typedText  chữ người nộp ghi; chưa ghi: ''
+ * @returns          giá trị để so
  */
-function typedKindOf(text: string): CheckKind {
-  const typed = text.trim();
-  if (/^-?\d+(?:[.,]\d+)?$/.test(typed)) return 'number';
-  const isDateShape = /^\d{1,4}[/.\-]\d{1,2}[/.\-]\d{1,4}$/.test(typed) || /^ngày\s/i.test(typed);
-  return isDateShape && parseCiteDate(typed, false) ? 'date' : 'text';
+export function fileCheckPart(check: FileCheck, typedText: string): EvidencePart {
+  return { key: check.id, label: check.label, value: typedText, labels: fileCheckLabels(check), isTyped: true };
 }
 
 /**
- * So một key của câu Tải tệp với chữ người nộp ghi, cùng luật với minh chứng của câu trả lời.
+ * So một key của câu Tải tệp với chữ người nộp ghi.
  * @param check  key
  * @param cite   đoạn trích, chữ người nộp ghi
  * @returns      kết quả
  */
 export function matchFileCheck(check: FileCheck, cite: ReadCite & { typedText: string }): EvidenceMatch {
-  return matchEvidenceItem([{ key: check.id, label: check.label, kind: typedKindOf(cite.typedText), value: cite.typedText, labels: fileCheckLabels(check) }], cite)[0]!;
+  return matchEvidenceItem([fileCheckPart(check, cite.typedText)], cite)[0]!;
 }
 
 /* ---------- Cả lá đơn ---------- */

@@ -1,13 +1,12 @@
 /* Bảng các mục cần trích trong trình xem tệp (nộp đơn, sửa đơn), theo bảng Đoạn trích của trình xem Quản lý công việc: nằm bên trái tệp (≤ 720px: dưới tệp).
    Mỗi mục một dòng (màu, tên, đã trích hoặc Chưa trích, nhãn kết quả so). Bấm một dòng để trích: chỉ chỗ trên tệp → máy đọc chữ → Lưu.
-   Câu Tải tệp: người nộp sửa chữ máy điền sẵn. Minh chứng của câu trả lời: ghi rõ khung phải chứa những gì, không phải ghi chữ.
+   Mục đang mở: dòng Nhập tay là ô điền, sửa được cả câu trả lời (Lưu thì câu trả lời ngoài đơn đổi theo) lẫn chữ máy điền sẵn cho key người soạn thêm; hồ sơ chỉ là chữ.
    Lúc xem đơn: mỗi dòng có nhãn so, chữ người nộp ghi, chữ máy đọc; bấm thì tới chỗ đã trích. */
-import { Fragment, useEffect, useRef } from 'react';
-import { previewKindOf, type CiteTurn } from '@ulaw/shared';
+import { useEffect, useRef } from 'react';
+import { previewKindOf } from '@ulaw/shared';
+import { CiteInput } from './CiteInput';
 import { CiteParts } from './CiteParts';
-import { CiteTexts } from './CiteTexts';
 import { hueOf, hitStyle } from './citeHits';
-import type { CitePlace } from './citePick';
 import type { CiteTarget } from './citeTargets';
 import { canCiteFile, type CiteEditor } from './useCiteEditor';
 import styles from './CitePanel.module.css';
@@ -33,27 +32,13 @@ function pickHint(target: CiteTarget, { files }: CiteEditor, fileName: string): 
   return `Bôi đen đoạn chữ ${what}.`;
 }
 
-/** Chữ ghi góc xoay khi trích (khung trên ảnh đã xoay). */
-const TURN_TEXT: Record<CiteTurn, string> = { 0: '', 90: ', xoay 90°', 180: ', xoay 180°', 270: ', xoay 270°' };
-
-/**
- * Chỗ trích, viết gọn.
- * @param fileName  tên tệp chứa đoạn trích
- * @param place     chỗ trích
- * @returns         vd "cccd.jpg · khung" · "bang-diem.pdf · trang 2, bôi đen"
- */
-function placeText(fileName: string, place: CitePlace): string {
-  const page = previewKindOf(fileName) === 'pdf' ? `trang ${place.page}, ` : '';
-  return `${fileName} · ${page}${place.kind === 'box' ? `khung${TURN_TEXT[place.turn]}` : 'bôi đen'}`;
-}
-
 /**
  * @param editor       trạng thái trích (useCiteEditor)
  * @param currentFile  tên tệp đang mở
  * @returns            bảng bên cạnh tệp
  */
 export function CitePanel({ editor, currentFile }: { editor: CiteEditor; currentFile: string }) {
-  const { targets, files, activeId, draft, draftMatches, error, readOnly, citedCount } = editor;
+  const { targets, activeId, draft, draftParts, draftReading, error, readOnly, citedCount } = editor;
 
   // Mục đang chọn nằm khuất dưới bảng (nhiều mục, điện thoại) thì cuộn bảng tới nó
   const listRef = useRef<HTMLUListElement>(null);
@@ -74,59 +59,47 @@ export function CitePanel({ editor, currentFile }: { editor: CiteEditor; current
           const [fill, line] = hueOf(index);
           const saved = target.found;
           const active = target.id === activeId;
-          const draftFile = draft ? files[draft.fileIndex] : undefined;
           // Đang trích lại thì nhãn theo đoạn đang trích, còn lại theo đoạn đã lưu
-          const matches = active && !readOnly ? draftMatches : saved && target.matchesOf(saved);
+          const isEditing = active && !readOnly;
+          const reading = isEditing ? draftReading : saved && target.readingOf(saved);
           return (
             <li key={target.id} data-active={active || undefined} className={`${styles.item} ${active ? styles.active : ''}`} style={hitStyle({ fill, line })}>
               <button type="button" className={styles.itemButton} aria-expanded={readOnly ? undefined : active} aria-current={readOnly && active} disabled={readOnly && !saved} onClick={() => editor.choose(target.id)}>
                 <span className={styles.itemHead}>
                   <span className={styles.dot} aria-hidden="true" />
-                  <span className={styles.label}>{target.label}</span>
+                  <span className={styles.label}>{target.heading}</span>
                   {!(readOnly && saved) && <span className={saved ? styles.done : styles.missing}>{saved ? '✔ Đã trích' : 'Chưa trích'}</span>}
                 </span>
-                <span className={styles.text}>
-                  <CiteParts target={target} matches={matches} typedTexts={active && draft ? draft.typedTexts : undefined} />
-                </span>
-                {readOnly && saved && <CiteTexts cite={saved} />}
-                {!readOnly && saved?.typedTexts.length === 1 && !active && <span className={styles.text}>{saved.typedTexts[0]}</span>}
+                {/* Mục đang mở có ô điền nên các giá trị nằm ngoài nút bấm, xem bên dưới */}
+                {!isEditing && (
+                  <span className={styles.parts}>
+                    <CiteParts target={target} reading={reading} />
+                  </span>
+                )}
               </button>
 
-              {active && !readOnly && (
+              {isEditing && (
                 <div className={styles.compose}>
-                  {!draft && <p className={styles.hint}>{pickHint(target, editor, currentFile)}</p>}
-                  {draft && (
+                  <div className={styles.parts}>
+                    <CiteParts
+                      target={target}
+                      reading={reading}
+                      parts={draftParts}
+                      inputOf={({ input, name, text }) =>
+                        input && <CiteInput field={input} name={name} text={text} reading={draft.reading} onTypedText={editor.setTypedText} onAnswer={editor.setAnswer} />
+                      }
+                    />
+                  </div>
+                  {!draft.picked && <p className={styles.hint}>{pickHint(target, editor, currentFile)}</p>}
+                  {draft.picked && (
                     <>
-                      <p className={styles.where}>{draftFile ? placeText(draftFile.name, draft.place) : ''}</p>
-                      {/* Chữ máy đọc: ô xám có khoá, chỉ xem */}
-                      <label className={styles.fieldLabel} htmlFor="cite-machine">
-                        Máy đọc được
-                      </label>
-                      <textarea
-                        id="cite-machine"
-                        className={styles.area}
-                        rows={2}
-                        readOnly
-                        value={draft.reading ? '' : draft.machineText}
-                        placeholder={draft.reading ? 'Đang đọc chữ trong khung…' : target.typing ? 'Máy không đọc ra chữ. Hãy ghi chữ bạn thấy.' : 'Máy không đọc ra chữ.'}
-                      />
-                      {/* Khung nhiều key: mỗi key một ô, tên ô là tên key */}
-                      {target.typing?.names.map((name, nameIndex, names) => (
-                        <Fragment key={nameIndex}>
-                          <label className={styles.fieldLabel} htmlFor={`cite-typed-${nameIndex}`}>
-                            {names.length > 1 ? name : 'Chữ bạn ghi'}
-                          </label>
-                          <textarea
-                            id={`cite-typed-${nameIndex}`}
-                            className={styles.area}
-                            rows={names.length > 1 ? 1 : 2}
-                            value={draft.typedTexts[nameIndex] ?? ''}
-                            placeholder={draft.reading ? 'Đợi máy đọc xong, hoặc gõ luôn' : `Ghi ${name.toLowerCase()} đúng như trên tệp`}
-                            onChange={(event) => editor.setTypedText(nameIndex, event.target.value)}
-                          />
-                        </Fragment>
-                      ))}
-                      <p className={styles.hint}>{target.typing ? 'Sửa lại nếu máy đọc sai. Chọn lại trên tệp để đổi chỗ trích.' : 'Chọn lại trên tệp để đổi chỗ trích.'}</p>
+                      {/* Đọc xong thì chữ máy đọc hiện ở dòng Máy đọc phía trên */}
+                      {draft.reading && (
+                        <p className={styles.hint} role="status">
+                          Đang đọc chữ trong khung…
+                        </p>
+                      )}
+                      <p className={styles.hint}>{target.suggest ? 'Sửa lại nếu máy đọc sai. Chọn lại trên tệp để đổi chỗ trích.' : 'Chọn lại trên tệp để đổi chỗ trích.'}</p>
                     </>
                   )}
                   {error && (
@@ -141,7 +114,7 @@ export function CitePanel({ editor, currentFile }: { editor: CiteEditor; current
                       </button>
                     )}
                     <span className={styles.gap} />
-                    {draft && (
+                    {editor.hasDraft && (
                       <button type="button" className={styles.button} onClick={editor.revert}>
                         Bỏ
                       </button>

@@ -49,8 +49,7 @@ const questionBase = {
 
 /** Tùy chọn của một key cần khớp, mọi key dùng chung: key của câu trả lời, của cột trong bảng, key thêm. */
 export const EvidenceKeySchema = z.object({
-  /** Nhãn câu hỏi: chữ in trên giấy trùng một nhãn trong list là đúng thông tin này, vd ['Điểm', 'Điểm thi', 'Mark'].
-      Key tự đặt của minh chứng không có giá trị để so: trong khung có một trong các nhãn là khớp, vd ['Bảng điểm', 'Phiếu điểm'] */
+  /** Nhãn câu hỏi: chữ in trên giấy trùng một nhãn trong list là đúng thông tin này, vd ['Điểm', 'Điểm thi', 'Mark'] */
   labels: z.array(z.string()),
   /** Các key cùng số thì phải trích chung một khung; bỏ trống = trích riêng */
   group: z.number().int().positive().optional(),
@@ -61,7 +60,7 @@ export type EvidenceKey = z.infer<typeof EvidenceKeySchema>;
 const AddedKeySchema = EvidenceKeySchema.extend({
   /** Định danh, không đổi khi sửa tên; đoạn trích ghi theo id này */
   id: z.string().min(1),
-  /** Tên key, vd "Số CCCD", "Loại giấy tờ" */
+  /** Tên key, vd "Số CCCD", "Số quyết định" */
   label: z.string(),
   /** Người soạn đang bỏ tick: giữ tên, nhãn trong trình soạn, người nộp không phải trích; bỏ trống = đang dùng */
   unused: z.literal(true).optional(),
@@ -83,7 +82,7 @@ export const DEFAULT_IDENTITY_LABELS: Record<EvidenceIdentityKind, readonly stri
   studentId: ['MSSV', 'Mã số sinh viên', 'Mã sinh viên'],
 };
 
-/** Key thêm: thông tin trên giấy nằm ngoài câu trả lời. Định danh thì so với hồ sơ; key tự đặt thì tìm các nhãn của nó. */
+/** Key thêm: thông tin trên giấy nằm ngoài câu trả lời. Định danh thì so với hồ sơ; key tự đặt thì so với chữ người nộp nhập lúc trích. */
 export const EvidenceExtraKeySchema = z.discriminatedUnion('kind', [
   EvidenceKeySchema.extend({ kind: z.enum(EVIDENCE_IDENTITY_KINDS) }),
   AddedKeySchema.extend({ kind: z.literal('custom') }),
@@ -132,10 +131,6 @@ const ChoiceQuestionSchema = z.object({
   /** Số lượng tối đa của từng lựa chọn; bỏ trống = mọi lựa chọn không giới hạn */
   optionLimits: OptionLimitsSchema.optional(),
 });
-
-/** Kiểu giá trị của một key: quyết định cách so chữ máy đọc với giá trị phải có (business-rules/forms--evidence-match.ts). */
-export const CHECK_KINDS = ['text', 'number', 'date'] as const;
-export type CheckKind = (typeof CHECK_KINDS)[number];
 
 /** Đuôi tệp trích được đoạn trích: ảnh, PDF (kéo khung / bôi đen theo trang), Word .docx (bôi đen). Tệp đuôi khác (vd .doc cũ, trình xem không mở được) vẫn tải lên được nhưng không trích được. */
 export const CITE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'pdf', 'docx'] as const;

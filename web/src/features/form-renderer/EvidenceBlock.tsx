@@ -10,7 +10,8 @@ import styles from './FormRenderer.module.css';
 export interface EvidenceView {
   /** Minh chứng theo id câu hỏi */
   evidence: FormEvidence;
-  onEvidenceChange?: (questionId: string, files: EvidenceFile[]) => void;
+  /** Đổi các tệp; sửa câu trả lời ngay trong trình xem thì kèm câu trả lời mới */
+  onEvidenceChange?: (questionId: string, files: EvidenceFile[], answerValue?: AnswerValue) => void;
   /** Lỗi minh chứng theo id câu hỏi (lấy từ useFormAnswers) */
   evidenceErrors?: Record<string, string>;
   /** Hồ sơ của đơn, để so định danh trên giấy */
@@ -35,8 +36,8 @@ interface EvidenceBlockProps {
   answerValue: AnswerValue | undefined;
   /** Các tệp minh chứng của câu này */
   files: readonly EvidenceFile[];
-  /** Ghi lại các tệp; chỉ xem: undefined */
-  onFilesChange: ((files: EvidenceFile[]) => void) | undefined;
+  /** Ghi lại các tệp, kèm câu trả lời nếu vừa sửa trong trình xem; chỉ xem: undefined */
+  onFilesChange: ((files: EvidenceFile[], answerValue?: AnswerValue) => void) | undefined;
   /** Hồ sơ của đơn, để so định danh */
   applicant: EvidenceApplicant;
   /** Câu báo lỗi; trống = không lỗi */

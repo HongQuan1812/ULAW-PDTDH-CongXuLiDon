@@ -14,18 +14,16 @@ describe('normalizeCiteText', () => {
 
 describe('parseCiteDate', () => {
   it('đọc ngày với mọi dấu ngăn, năm đầu hoặc cuối, năm 2 chữ số', () => {
-    expect(parseCiteDate('06/05/1993', false)).toBe('1993-05-06');
-    expect(parseCiteDate('6-5-1993', false)).toBe('1993-05-06');
-    expect(parseCiteDate('ngày 06 tháng 05 năm 1993', false)).toBe('1993-05-06');
-    expect(parseCiteDate('1993-05-06', false)).toBe('1993-05-06');
-    expect(parseCiteDate('06.05.93', false)).toBe('1993-05-06');
-    expect(parseCiteDate('06.05.07', false)).toBe('2007-05-06');
+    expect(parseCiteDate('06/05/1993')).toBe('1993-05-06');
+    expect(parseCiteDate('6-5-1993')).toBe('1993-05-06');
+    expect(parseCiteDate('ngày 06 tháng 05 năm 1993')).toBe('1993-05-06');
+    expect(parseCiteDate('1993-05-06')).toBe('1993-05-06');
+    expect(parseCiteDate('06.05.93')).toBe('1993-05-06');
+    expect(parseCiteDate('06.05.07')).toBe('2007-05-06');
   });
 
-  it('bản máy đọc đổi chữ nhầm; ngày không có thật hoặc không đủ ba số thì null', () => {
-    expect(parseCiteDate('Sinh: O6/05/l993', true)).toBe('1993-05-06');
-    expect(parseCiteDate('31/02/2020', false)).toBeNull();
-    expect(parseCiteDate('05/1993', false)).toBeNull();
+  it('kèm chữ khác, ngày không có thật, không đủ ba số, đọc nhầm chữ thì null', () => {
+    for (const text of ['Sinh: 06/05/1993', 'O6/05/l993', '31/02/2020', '05/1993', '06/05-1993', '6 5 1993', '']) expect(parseCiteDate(text)).toBeNull();
   });
 });
 
