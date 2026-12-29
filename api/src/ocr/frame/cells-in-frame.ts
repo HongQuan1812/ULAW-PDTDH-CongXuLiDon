@@ -1,6 +1,6 @@
 /* Chọn các ô (đã đọc sẵn lúc tải lên) nằm trong khung người nộp kéo, rồi ghép chữ theo hàng.
    Mỗi ô kèm giá trị và nhãn minh chứng (labels/label-cells.ts) để so với câu trả lời.
-   Luật (docs/business-rules.md, mục Đoạn trích minh chứng): ô có hơn nửa diện tích nằm trong khung thì lấy trọn chữ của ô, không thì bỏ.
+   Luật (docs/business-rules.md, mục Đoạn trích minh chứng): khung phủ hơn nửa ô thì lấy trọn chữ của ô; ô dài hơn khung thì bề ngang tính theo khung, để khoanh riêng tên trong 'Họ tên: Nguyễn Văn A' vẫn lấy được ô.
    Trang dọc (đã xoay lúc tách) thì xét theo hướng chữ. */
 import type { CiteBox, MachineCell } from '@ulaw/shared';
 import { boxToPixels } from '../clean/clean-page';
@@ -39,7 +39,7 @@ export interface PageRead extends PageCells {
   cells: LabelledCell[];
 }
 
-/** Ô có hơn chừng này diện tích nằm trong khung thì lấy. */
+/** Phần chung của ô và khung phải hơn chừng này thì lấy ô. */
 const MIN_INSIDE = 0.5;
 
 /**
@@ -57,7 +57,8 @@ export function frameInReading(box: CiteBox, { size: [readWidth, readHeight], tu
 }
 
 /**
- * Các ô lấy được theo khung: hơn nửa diện tích ô nằm trong khung.
+ * Các ô lấy được theo khung: phần chung hơn nửa ô. Ô dài hơn khung thì bề ngang tính theo khung, vì một ô có thể dài hơn chỗ người nộp cần.
+ * Bề cao luôn tính theo ô: tính theo khung thì khoanh một dòng dính cả ô rác đứng dọc (chữ kí, con dấu).
  * @param cells  các ô của trang (PageRead.cells)
  * @param frame  khung theo hướng đọc (frameInReading)
  * @returns      các ô lấy được, thứ tự như cells
@@ -66,7 +67,7 @@ export function cellsInFrame<T extends Pick<ReadCell, 'box'>>(cells: readonly T[
   return cells.filter(({ box: [x0, y0, x1, y1] }) => {
     const insideWidth = Math.max(0, Math.min(x1, right) - Math.max(x0, left));
     const insideHeight = Math.max(0, Math.min(y1, bottom) - Math.max(y0, top));
-    return insideWidth * insideHeight > MIN_INSIDE * (x1 - x0) * (y1 - y0);
+    return insideWidth * insideHeight > MIN_INSIDE * Math.min(x1 - x0, right - left) * (y1 - y0);
   });
 }
 

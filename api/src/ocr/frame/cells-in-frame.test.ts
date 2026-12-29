@@ -34,6 +34,23 @@ describe('cellsInFrame', () => {
     expect(cellsInFrame([cell([50, 120, 290, 150], 'Nguyễn Văn A')], frame)).toEqual([cell([50, 120, 290, 150], 'Nguyễn Văn A')]);
   });
 
+  it('ô dài hơn khung: hơn nửa khung nằm trên ô thì lấy trọn ô, chỉ dính một chút thì bỏ', () => {
+    // Ô 'Họ tên sinh viên: Nguyễn Văn A' rộng 625, chỉ khoanh phần tên rộng 230
+    const long = cell([318, 469, 943, 561], 'Họ tên sinh viên: Nguyễn Văn A');
+    const below = cell([318, 550, 943, 640], 'Ngành: Luật');
+    expect(cellsInFrame([long, below], [720, 460, 950, 570])).toEqual([long]);
+    // Lòi ra ngoài gần nửa khung: vẫn lấy
+    expect(cellsInFrame([long], [820, 460, 1050, 570])).toEqual([long]);
+    // Khoanh một ô điểm, khung lấn sang ô tên môn dài kế bên
+    const score = cell([400, 100, 440, 130], '8.4');
+    expect(cellsInFrame([cell([50, 100, 395, 130], 'Triết học'), score], [380, 95, 445, 135])).toEqual([score]);
+  });
+
+  it('khoanh một dòng ngang: không lấy ô rác đứng dọc cao hơn khung', () => {
+    const name = cell([100, 100, 400, 150], 'Triết học');
+    expect(cellsInFrame([name, cell([500, 0, 540, 600], 'P')], [90, 95, 600, 155])).toEqual([name]);
+  });
+
   it('ô nằm chéo ngoài khung (lệch cả ngang lẫn dọc): bỏ', () => {
     expect(picked([400, 300, 500, 340])).toBe(false);
   });
