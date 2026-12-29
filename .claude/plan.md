@@ -145,7 +145,7 @@ Mỗi bước xong thì báo cậu xem, cậu cho phép mới commit, rồi mớ
 | 3 | Đọc cả trang lúc tải lên | `api/src/ocr`: tải tệp thì VietOCR đọc cả trang một lượt, lưu kết quả theo tệp, xóa ảnh sạch ngay · kéo khung chỉ tra kết quả đã lưu · test | ✓ |
 | 4 | Bỏ Tesseract | ba số đo tính từ kết quả VietOCR, ngưỡng thành 79 / 80 / 85 · xóa Tesseract (code, Dockerfile, tài liệu) · test | ✓ |
 | 5 | Nhãn minh chứng | vùng bảng, header, nhãn của từng box: chuyển từ `experiments/evidence-labels/labels.ts`, chạy cùng lượt đọc lúc tải lên, lưu chung kết quả · kéo khung: ra chữ kèm nhãn · test | ✓ |
-| 6 | Máy chủ | migration cột `evidence` · nộp, sửa đơn nhận, kiểm, đọc lại chữ máy cho minh chứng · lưu, xóa, tải tệp tính cả minh chứng · test | |
+| 6 | Máy chủ | migration cột `evidence` · nộp, sửa đơn nhận, kiểm, đọc lại chữ máy cho minh chứng · lưu, xóa, tải tệp tính cả minh chứng · test | ✓ |
 | 7 | Trình soạn loại đơn | bộ tùy chọn minh chứng dùng chung cho mọi loại câu · list nhãn câu hỏi · bảng: tick cột có key, gom nhóm cột đi đôi · chọn định danh (Họ tên, MSSV) · xem thử đơn | |
 | 8 | Nộp đơn, sửa đơn | khối Minh chứng dưới câu trả lời, tách từ phần tệp + danh sách trích của câu Tải tệp để dùng chung · trình xem: ghi rõ mục đang trích gồm những gì · nhãn kết quả ngay lúc nộp, sửa đơn (cả câu Tải tệp) · lỗi thiếu minh chứng · nháp, Hoàn tác, tệp hết hạn · 390 / 360 / desktop | |
 | 9 | Xem, xử lí đơn | nhãn Khớp / Lệch / Cần xem lại / Không đọc được / Không có minh chứng cạnh câu trả lời, trong ô của bảng; bấm thì mở đúng chỗ trích · 390 / 360 / desktop | |
