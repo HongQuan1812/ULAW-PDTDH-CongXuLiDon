@@ -15,14 +15,12 @@ export function CiteResults({ citing: { title, targets, files }, onOpen }: { cit
     <ul className={styles.citeList} aria-label={title}>
       <li className={styles.citeListTitle}>{title}</li>
       {targets.map((target) => {
-        const { id, label, kindLabel, found } = target;
+        const { id, label, found } = target;
         return (
           <li key={id} className={styles.citeResult}>
             <span className={styles.citeResultHead}>
               <span className={styles.citeResultName}>
-                <span className={styles.citeLabel}>
-                  {label} {kindLabel && <span className={styles.citeText}>({kindLabel})</span>}
-                </span>
+                <span className={styles.citeLabel}>{label}</span>
                 {found ? <CiteParts target={target} matches={target.matchesOf(found)} /> : <span className={styles.citeText}>Chưa trích</span>}
               </span>
               {found && (

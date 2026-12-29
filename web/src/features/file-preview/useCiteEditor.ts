@@ -130,7 +130,7 @@ export function useCiteEditor(editing: CiteEditing | undefined, startId: string 
     const openFile = files[file.index];
     const target = targetOf(activeId);
     const needsReading = pick.place.kind === 'box' && !!openFile;
-    setDraft({ fileIndex: file.index, place: pick.place, machineText: pick.text, typedText: target?.suggestText ? pick.text : '', reading: needsReading });
+    setDraft({ fileIndex: file.index, place: pick.place, machineText: pick.text, typedTexts: target?.typing?.suggest({ machineText: pick.text }) ?? [], reading: needsReading });
     if (pick.place.kind !== 'box' || !openFile) return;
 
     // Đọc chữ trong khung; người nộp đã gõ trong lúc chờ thì giữ chữ họ gõ
@@ -139,24 +139,27 @@ export function useCiteEditor(editing: CiteEditing | undefined, startId: string 
       .then(({ text, cells }) => {
         if (token !== readTokenRef.current) return;
         const read = { machineText: text, cells };
-        setDraft((current) => current && { ...current, ...read, typedText: current.typedText || (target?.suggestText?.(read) ?? ''), reading: false });
+        const suggested = target?.typing?.suggest(read) ?? [];
+        setDraft((current) => current && { ...current, ...read, typedTexts: suggested.map((text, index) => current.typedTexts[index] || text), reading: false });
       })
       .catch((readError: unknown) => {
         if (token !== readTokenRef.current) return;
         setDraft((current) => current && { ...current, reading: false });
-        const nextStep = target?.suggestText ? 'Hãy ghi chữ bạn thấy.' : 'Hãy kéo lại khung.';
+        const nextStep = target?.typing ? 'Hãy ghi chữ bạn thấy.' : 'Hãy kéo lại khung.';
         setError(readError instanceof ApiError ? readError.message : `Chưa đọc được chữ trong khung. ${nextStep}`);
       });
   };
 
   /**
-   * Ghi chữ người nộp.
+   * Ghi chữ người nộp cho một key trong khung.
+   * @param index      thứ tự key
    * @param typedText  chữ mới
    */
-  const setTypedText = (typedText: string) => setDraft((current) => current && { ...current, typedText });
+  const setTypedText = (index: number, typedText: string) =>
+    setDraft((current) => current && { ...current, typedTexts: current.typedTexts.map((text, textIndex) => (textIndex === index ? typedText : text)) });
 
-  // Lưu được: đã chỉ chỗ, đã đọc xong; mục phải ghi chữ thì đã ghi
-  const canSave = !!draft && !draft.reading && (!targetOf(activeId)?.suggestText || !!draft.typedText.trim());
+  // Lưu được: đã chỉ chỗ, đã đọc xong; mục phải ghi chữ thì đã ghi đủ các key
+  const canSave = !!draft && !draft.reading && draft.typedTexts.every((text) => text.trim());
 
   /** Kết quả so của đoạn đang trích; chưa chỉ chỗ, đang đọc: null. */
   const draftMatches: EvidenceMatch[] | null = draft && !draft.reading ? (targetOf(activeId)?.matchesOf(draft) ?? null) : null;
@@ -165,7 +168,7 @@ export function useCiteEditor(editing: CiteEditing | undefined, startId: string 
   const save = () => {
     if (!editing?.onCiteChange || !activeId || !draft || !canSave) return;
     const { reading: _reading, ...cite } = draft;
-    editing.onCiteChange(activeId, { ...cite, typedText: draft.typedText.trim() });
+    editing.onCiteChange(activeId, { ...cite, typedTexts: draft.typedTexts.map((text) => text.trim()) });
     // Bỏ vùng bôi đen của trình duyệt để thấy màu tô của đoạn vừa lưu
     window.getSelection()?.removeAllRanges();
     const next = targets.find((target) => target.id !== activeId && !target.found);

@@ -1,7 +1,8 @@
-/* Các key cần khớp với minh chứng, một danh sách cho mọi loại câu: key của câu trả lời (câu Bảng: từng cột), Họ tên, MSSV, key tự đặt.
+/* Danh sách key, dùng chung cho mọi loại câu. Câu có minh chứng: key của câu trả lời (câu Bảng: từng cột), Họ tên, MSSV, key tự đặt.
+   Câu Tải tệp: không có key nào sẵn, người soạn tự thêm; mỗi key có tên, list nhãn.
    Mỗi ô viền là một khung người nộp phải kéo; gom key thì chung một ô viền: một khung phải chứa đủ các key đó. */
 import { useLayoutEffect, useRef, useState } from 'react';
-import { FORM_TYPE_ISSUE_TARGET, evidenceKeyFrames, evidenceKeySlots, type EvidenceKeySlot, type EvidenceQuestion, type Question } from '@ulaw/shared';
+import { FORM_TYPE_ISSUE_TARGET, evidenceKeyFrames, evidenceKeySlots, type EvidenceKeySlot, type KeyedQuestion, type Question } from '@ulaw/shared';
 import { Button } from '../../components/Button';
 import { RequiredMark } from '../../components/Field';
 import { IconButton } from '../../components/IconButton';
@@ -9,7 +10,7 @@ import { Modal } from '../../components/Modal';
 import { GrowingTextarea } from '../../features/form-renderer/GrowingTextarea';
 import { useDraftIssues } from './draftIssues';
 import { EvidenceLabelsInput } from './EvidenceLabelsInput';
-import { addCustomEvidenceKey, chooseEvidenceKey, setEvidenceKey, setKeysTogether } from './formTypeDraft';
+import { addEvidenceKey, chooseEvidenceKey, renameEvidenceKey, setEvidenceKey, setKeysTogether, uncitableText } from './formTypeDraft';
 import styles from './FormTypeEditor.module.css';
 
 /** Tên key để hiện; chưa đặt tên thì tên tạm, vd "Cột 2". */
@@ -26,18 +27,19 @@ const frameName = (frame: readonly EvidenceKeySlot[]) => frame.map(keyName).join
  * @param frame     các key trong khung
  * @returns         khung có key của câu trả lời: mỗi dòng (câu Bảng), mỗi lựa chọn (câu Chọn nhiều) một lần; còn lại một lần
  */
-function repeatText({ type }: EvidenceQuestion, frame: readonly EvidenceKeySlot[]): string {
+function repeatText({ type }: KeyedQuestion, frame: readonly EvidenceKeySlot[]): string {
   if (frame.every(({ extraKind }) => extraKind)) return 'trích một lần';
   return type === 'table' ? 'mỗi dòng trích một lần' : type === 'check' ? 'mỗi lựa chọn trích một lần' : 'trích một lần';
 }
 
 /**
- * @param question  câu hỏi đang bật minh chứng cần khớp
+ * @param question  câu Tải tệp, hoặc câu đang bật minh chứng cần khớp
  * @param onChange  gọi với câu hỏi đã sửa
- * @returns         mỗi key một ô đánh dấu, key đã chọn có list nhãn; nút "+ Thêm key"; từ hai khung trở lên thì có nút "+ Gom key"
+ * @returns         mỗi key một ô đánh dấu, ô tên; key đã chọn có list nhãn; nút "+ Thêm key"; từ hai khung trở lên thì có nút "+ Gom key"
  */
-export function EvidenceKeysEditor({ question, onChange }: { question: EvidenceQuestion; onChange: (nextQuestion: Question) => void }) {
+export function EvidenceKeysEditor({ question, onChange }: { question: KeyedQuestion; onChange: (nextQuestion: Question) => void }) {
   const invalidTargets = useDraftIssues();
+  const isFile = question.type === 'file';
   const noKey = invalidTargets.has(FORM_TYPE_ISSUE_TARGET.evidenceKeys(question.id));
   const [isPicking, setIsPicking] = useState(false);
   const slots = evidenceKeySlots(question);
@@ -52,42 +54,43 @@ export function EvidenceKeysEditor({ question, onChange }: { question: EvidenceQ
     focusIdRef.current = null;
   }, [question]);
 
-  /** Thêm một key tự đặt ở cuối. */
+  /** Thêm một key ở cuối. */
   const addKey = () => {
-    const added = addCustomEvidenceKey(question);
+    const added = addEvidenceKey(question);
     focusIdRef.current = added.keyId;
     onChange(added.question);
   };
 
-  /** Một key: ô đánh dấu (key tự đặt: ô tên, nút xóa), dưới là list nhãn. */
+  /** Một key: ô đánh dấu, ô tên (tên có sẵn thì khóa), nút xóa nếu là key người soạn thêm; đang chọn thì dưới là list nhãn. */
   const renderKey = (slot: EvidenceKeySlot) => {
     const { id, label, key, extraKind } = slot;
-    const isCustom = extraKind === 'custom';
+    const isAdded = extraKind === 'custom';
     return (
       <div key={id} className={styles.evidenceRow} data-key-id={id}>
-        {isCustom ? (
-          <div className={styles.customKey}>
-            <GrowingTextarea
-              className={styles.growing}
-              value={label}
-              placeholder="Tên key, VD: Loại giấy tờ"
-              aria-label="Tên key"
-              aria-invalid={invalidTargets.has(FORM_TYPE_ISSUE_TARGET.evidenceKeyName(question.id, id)) || undefined}
-              onValueChange={(nextLabel) => onChange(setEvidenceKey(question, { ...slot, label: nextLabel }, key))}
-            />
-            <IconButton icon="remove" label={`Xóa key ${label.trim()}`.trim()} onClick={() => onChange(setEvidenceKey(question, slot, null))} />
-          </div>
-        ) : (
-          <label className={styles.check}>
-            <input type="checkbox" checked={Boolean(key)} aria-invalid={noKey || undefined} onChange={(event) => onChange(chooseEvidenceKey(question, slot, event.target.checked))} />
-            {keyName(slot)}
-          </label>
-        )}
+        <div className={styles.keyHead}>
+          <input
+            type="checkbox"
+            checked={Boolean(key)}
+            aria-label={keyName(slot)}
+            aria-invalid={noKey || undefined}
+            onChange={(event) => onChange(chooseEvidenceKey(question, slot, event.target.checked))}
+          />
+          {/* Tên có sẵn: ô xám có khóa. Tên người soạn đặt: ô trắng, sửa được */}
+          <GrowingTextarea
+            className={styles.growing}
+            value={isAdded ? label : keyName(slot)}
+            readOnly={!isAdded}
+            placeholder="Tên key, VD: Số CCCD"
+            aria-label={`Tên key ${isAdded ? '' : keyName(slot)}`.trim()}
+            aria-invalid={invalidTargets.has(FORM_TYPE_ISSUE_TARGET.evidenceKeyName(question.id, id)) || undefined}
+            onValueChange={(nextLabel) => onChange(renameEvidenceKey(question, slot, nextLabel))}
+          />
+          {isAdded && <IconButton icon="remove" label={`Xóa key ${label.trim()}`.trim()} onClick={() => onChange(setEvidenceKey(question, slot, null))} />}
+        </div>
         {key && (
           <EvidenceLabelsInput
             labels={key.labels}
             name={keyName(slot)}
-            addText={isCustom ? '+ Chữ phải có' : '+ Thêm nhãn'}
             invalid={invalidTargets.has(FORM_TYPE_ISSUE_TARGET.evidenceKeyLabels(question.id, id))}
             onChange={(labels) => onChange(setEvidenceKey(question, slot, { ...key, labels }))}
           />
@@ -100,9 +103,15 @@ export function EvidenceKeysEditor({ question, onChange }: { question: EvidenceQ
     <div ref={listRef} className={`${styles.evidenceBlock} ${noKey ? styles.formatsInvalid : ''}`}>
       <span className={styles.subLabel}>
         Key cần khớp
-        <RequiredMark />
+        {!isFile && <RequiredMark />}
       </span>
-      <small className={styles.checksHint}>Họ tên, MSSV so với hồ sơ của người nộp đơn. Giấy của trường khác thì đừng chọn MSSV. Key tự thêm thì ghi sẵn chữ phải có trên giấy, vd “Bảng điểm”, “Phiếu điểm”; có một trong các chữ là khớp.</small>
+      <small className={styles.checksHint}>
+        Người nộp đơn kéo khung chỗ có từng key trên tệp, máy đọc rồi so. Nhãn là chữ in trên giấy, vd “Điểm”, “Điểm thi”; giấy ghi một trong các nhãn là được.{' '}
+        {isFile
+          ? 'Lúc trích, máy điền sẵn chữ đọc được, người nộp sửa nếu sai. Không thêm key nào thì tải tệp như thường.'
+          : 'Họ tên, MSSV so với hồ sơ của người nộp đơn; giấy của trường khác thì đừng chọn MSSV.'}
+        {slots.length > 0 && uncitableText(isFile ? question.accept : question.evidence!.accept)}
+      </small>
 
       {/* Mỗi khung người nộp phải kéo là một ô viền, nhóm key đã gom đứng ở chỗ key đầu của nhóm; key chưa chọn thì không viền */}
       {slots.map((slot) => {

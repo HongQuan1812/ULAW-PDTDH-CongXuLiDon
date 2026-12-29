@@ -10,7 +10,9 @@ import {
   type EvidenceKey,
   type EvidenceQuestion,
   type EvidenceSettings,
+  type FileCheck,
   type Question,
+  type QuestionOf,
 } from '../aux-schema/form-types--question-types';
 import type { FormSection } from '../aux-schema/form-types--sections';
 import type { AnswerValue, EvidenceCite, EvidenceFile, FormAnswers, FormEvidence, TableCell } from '../aux-schema/forms--answers';
@@ -86,6 +88,9 @@ export function isBlankAnswer(question: EvidenceQuestion, answer: AnswerValue | 
 
 /* ---------- Các key của câu hỏi ---------- */
 
+/** Câu hỏi có danh sách key: câu bật được minh chứng, câu Tải tệp. */
+export type KeyedQuestion = EvidenceQuestion | QuestionOf<'file'>;
+
 /** Một key người soạn chọn được cho câu hỏi. */
 export interface EvidenceKeySlot {
   /** Phân biệt các key trong một câu hỏi: 'answer' · 'column-0' · 'name' · 'studentId' · id của key tự đặt */
@@ -94,18 +99,48 @@ export interface EvidenceKeySlot {
   label: string;
   /** Key của cột thứ mấy; không phải cột: null */
   columnIndex: number | null;
-  /** Key thêm loại nào; key của câu trả lời: null */
+  /** Key thêm loại nào; 'custom': key người soạn tự thêm, kể cả ở câu Tải tệp; key của câu trả lời: null */
   extraKind: EvidenceExtraKey['kind'] | null;
   /** Tùy chọn của key; chưa chọn: null */
   key: EvidenceKey | null;
+  /** Key người soạn thêm đang bỏ tick: tùy chọn giữ lại để tick lại không phải nhập lại */
+  kept?: EvidenceKey;
+}
+
+/** Key người soạn tự thêm, ở câu Tải tệp hay ở minh chứng đều như nhau. */
+function addedKeySlot(added: FileCheck): EvidenceKeySlot {
+  const { id, label, group, unused } = added;
+  const labels = fileCheckLabels(added);
+  const base = { id, label, columnIndex: null, extraKind: 'custom' as const };
+  return unused ? { ...base, key: null, kept: { labels } } : { ...base, key: { labels, ...(group !== undefined && { group }) } };
+}
+
+/**
+ * Các key đang dùng của câu Tải tệp.
+ * @param question  câu Tải tệp
+ * @returns         các key không bị bỏ tick
+ */
+export function usedChecks({ checks = [] }: QuestionOf<'file'>): FileCheck[] {
+  return checks.filter(({ unused }) => !unused);
+}
+
+/**
+ * Nhãn câu hỏi của một key câu Tải tệp.
+ * @param check  key
+ * @returns      list người soạn đặt; loại đơn cũ chưa có list: tên key
+ */
+export function fileCheckLabels({ labels, label }: Pick<FileCheck, 'labels' | 'label'>): string[] {
+  return labels ?? defaultEvidenceLabels(label);
 }
 
 /**
  * Mọi key chọn được của câu hỏi, theo thứ tự hiện: câu trả lời (câu Bảng: từng cột), Họ tên, MSSV, các key tự đặt.
- * @param question  câu hỏi bật được minh chứng
+ * Câu Tải tệp: chỉ các key người soạn đã thêm.
+ * @param question  câu hỏi có danh sách key
  * @returns         các key, kể cả key chưa chọn
  */
-export function evidenceKeySlots(question: EvidenceQuestion): EvidenceKeySlot[] {
+export function evidenceKeySlots(question: KeyedQuestion): EvidenceKeySlot[] {
+  if (question.type === 'file') return (question.checks ?? []).map(addedKeySlot);
   const extraKeys = question.evidence?.extraKeys ?? [];
   const answerSlots: EvidenceKeySlot[] =
     question.type === 'table'
@@ -114,7 +149,7 @@ export function evidenceKeySlots(question: EvidenceQuestion): EvidenceKeySlot[] 
   return [
     ...answerSlots,
     ...EVIDENCE_IDENTITY_KINDS.map((kind) => ({ id: kind, label: EVIDENCE_IDENTITY_LABEL[kind], columnIndex: null, extraKind: kind, key: extraKeys.find((extraKey) => extraKey.kind === kind) ?? null })),
-    ...extraKeys.flatMap((extraKey) => (extraKey.kind === 'custom' ? [{ id: extraKey.id, label: extraKey.label, columnIndex: null, extraKind: extraKey.kind, key: extraKey }] : [])),
+    ...extraKeys.flatMap((extraKey) => (extraKey.kind === 'custom' ? [addedKeySlot(extraKey)] : [])),
   ];
 }
 

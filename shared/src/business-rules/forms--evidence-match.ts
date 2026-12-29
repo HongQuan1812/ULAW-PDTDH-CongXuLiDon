@@ -5,7 +5,7 @@
 import type { CheckKind, FileCheck, Question } from '../aux-schema/form-types--question-types';
 import type { AnswerValue, EvidenceCite, EvidenceFile, MachineCell } from '../aux-schema/forms--answers';
 import { CITE_MATCH_LABEL, fixDigitLookalikes, normalizeCiteText, parseCiteDate, type CiteMatch } from './forms--cite-match';
-import { evidenceItems, isBlankAnswer, isCiteOf, needsEvidence, type EvidenceApplicant, type EvidenceItem, type EvidencePart } from './forms--evidence-items';
+import { evidenceItems, fileCheckLabels, isBlankAnswer, isCiteOf, needsEvidence, type EvidenceApplicant, type EvidenceItem, type EvidencePart } from './forms--evidence-items';
 
 /** Kết quả của một key: thêm Cần xem lại (máy không chắc) và Không có minh chứng (chưa nộp tệp, chưa trích). */
 export type EvidenceMatch = CiteMatch | 'review' | 'missing';
@@ -229,22 +229,37 @@ export function questionEvidenceResult(
 }
 
 /**
- * Chữ điền sẵn cho người nộp ở một thông tin cần xác minh: chỉ giá trị của box đúng tên thông tin, vd khung 'Họ tên: Nguyễn Văn A' thì 'Nguyễn Văn A'.
- * @param check  thông tin cần xác minh
- * @param cite   chữ máy đọc và các box trong khung
- * @returns      giá trị của các box được chọn; không box nào ghép được nhãn (hoặc bôi đen): cả đoạn chữ máy đọc
+ * Chữ điền sẵn cho người nộp ở các key của câu Tải tệp chung một khung: chỉ giá trị của box đúng nhãn câu hỏi, vd khung 'Họ tên: Nguyễn Văn A' thì 'Nguyễn Văn A'.
+ * @param checks  các key trong khung
+ * @param cite    chữ máy đọc và các box trong khung
+ * @returns       mỗi key một giá trị. Không box nào ghép được nhãn (hoặc bôi đen): khung một key thì cả đoạn chữ máy đọc, khung nhiều key thì '' (không biết phần nào của key nào)
  */
-export function suggestCheckText(check: Pick<FileCheck, 'label'>, cite: ReadCite): string {
-  const { picked } = pickCells(cite.cells ?? [], [check.label]);
-  return picked.length ? picked.map((cell) => cell.value).join(' ') : cite.machineText;
+export function suggestCheckTexts(checks: readonly Pick<FileCheck, 'label' | 'labels'>[], cite: ReadCite): string[] {
+  return checks.map((check) => {
+    const { picked } = pickCells(cite.cells ?? [], fileCheckLabels(check));
+    if (picked.length) return picked.map((cell) => cell.value).join(' ');
+    return checks.length === 1 ? cite.machineText : '';
+  });
 }
 
 /**
- * So một thông tin cần xác minh của câu Tải tệp với chữ người nộp ghi, cùng luật với minh chứng của câu trả lời; nhãn câu hỏi là tên thông tin.
- * @param check  thông tin cần xác minh
+ * Kiểu của chữ người nộp ghi ở câu Tải tệp, máy tự nhận.
+ * @param text  vd '8.4', '06/05/1993', 'Nguyễn Văn A'
+ * @returns     cả đoạn là một số: 'number' · cả đoạn là một ngày: 'date' · còn lại: 'text'
+ */
+function typedKindOf(text: string): CheckKind {
+  const typed = text.trim();
+  if (/^-?\d+(?:[.,]\d+)?$/.test(typed)) return 'number';
+  const isDateShape = /^\d{1,4}[/.\-]\d{1,2}[/.\-]\d{1,4}$/.test(typed) || /^ngày\s/i.test(typed);
+  return isDateShape && parseCiteDate(typed, false) ? 'date' : 'text';
+}
+
+/**
+ * So một key của câu Tải tệp với chữ người nộp ghi, cùng luật với minh chứng của câu trả lời.
+ * @param check  key
  * @param cite   đoạn trích, chữ người nộp ghi
  * @returns      kết quả
  */
 export function matchFileCheck(check: FileCheck, cite: ReadCite & { typedText: string }): EvidenceMatch {
-  return matchEvidenceItem([{ key: check.id, label: check.label, kind: check.kind, value: cite.typedText, labels: [check.label] }], cite)[0]!;
+  return matchEvidenceItem([{ key: check.id, label: check.label, kind: typedKindOf(cite.typedText), value: cite.typedText, labels: fileCheckLabels(check) }], cite)[0]!;
 }

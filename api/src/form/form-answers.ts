@@ -1,6 +1,7 @@
 /* Xử lí câu trả lời, minh chứng của một lá đơn: tìm các tệp, lấy lại chữ máy của đoạn trích từ tệp thật, ghép bản mới đè lên bản đang lưu. */
 import {
   isAnswerable,
+  isSameCitePlace,
   type EvidenceCite,
   type EvidenceFile,
   type FileCite,
@@ -50,18 +51,6 @@ export function formFilesIn(sections: readonly FormSection[], { answers, evidenc
 }
 
 /**
- * Hai đoạn trích có cùng chỗ trên tệp không (không xét chữ).
- * @param first   đoạn trích thứ nhất
- * @param second  đoạn trích thứ hai
- * @returns       true: cùng trang, cùng khung và góc xoay / cùng đoạn bôi đen
- */
-function sameCitePlace(first: AnyCite, second: AnyCite): boolean {
-  if (first.page !== second.page) return false;
-  if (first.kind === 'box') return second.kind === 'box' && first.turn === second.turn && first.box.every((edge, index) => edge === second.box[index]);
-  return second.kind === 'text' && first.quote === second.quote && first.occurrence === second.occurrence;
-}
-
-/**
  * Thay chữ máy và các ô của mọi đoạn trích trên các tệp. Đoạn trích không đổi chỗ trên tệp đã lưu thì giữ bản cũ, không đọc lại.
  * @param files        các tệp mới
  * @param oldFiles     các tệp đang lưu
@@ -78,7 +67,7 @@ function withReplacedCites<Cite extends AnyCite, File extends CitedFile<Cite>>(
     files.map(async (file) => {
       if (!file.cites?.length) return file;
       const cites = file.cites.map(async ({ cells: _sentCells, ...cite }) => {
-        const keptCite = oldCites.get(file.id)?.find((oldCite) => sameCitePlace(oldCite, cite as Cite));
+        const keptCite = oldCites.get(file.id)?.find((oldCite) => isSameCitePlace(oldCite, cite as Cite));
         const machine = keptCite ? { text: keptCite.machineText, cells: keptCite.cells } : await readMachine(file.id, cite as Cite);
         return { ...cite, machineText: machine.text, ...(machine.cells && { cells: machine.cells }) } as Cite;
       });

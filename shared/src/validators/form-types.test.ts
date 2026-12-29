@@ -208,32 +208,38 @@ describe('SaveFormTypeTimeSettingsRequestSchema', () => {
   });
 });
 
-describe('validateFormTypeDraft: thông tin cần xác minh của câu tải tệp', () => {
-  /** Bản soạn có một câu tải tệp với các thông tin cần xác minh. */
-  const draftWithChecks = (checks: { id: string; label: string; kind: 'text' | 'number' | 'date' }[], accept = ['jpg', 'pdf', 'docx']) => ({
+describe('validateFormTypeDraft: key của câu tải tệp', () => {
+  /** Bản soạn có một câu tải tệp với các key. */
+  const draftWithChecks = (checks: { id: string; label: string; labels?: string[] }[], accept = ['jpg', 'pdf', 'docx']) => ({
     ...validDraft(),
     sections: [FormSectionSchema.parse({ id: 's1', title: 'Minh chứng', questions: [{ id: 'q1', type: 'file', label: 'Ảnh CCCD', accept, maxMB: 10, checks }] })],
   });
 
   it('hợp lệ, kể cả câu nhận Word', () => {
     const checks = [
-      { id: 'c1', label: 'Họ tên', kind: 'text' as const },
-      { id: 'c2', label: 'Số CCCD', kind: 'number' as const },
+      { id: 'c1', label: 'Họ tên' },
+      { id: 'c2', label: 'Số CCCD' },
     ];
     expect(validateFormTypeDraft(draftWithChecks(checks), [])).toEqual([]);
   });
 
-  it('báo thông tin chưa có tên, trùng tên (không dấu, không hoa)', () => {
+  it('báo key chưa có tên, trùng tên (không dấu, không hoa), không còn nhãn nào', () => {
     const checks = [
-      { id: 'c1', label: 'Họ tên', kind: 'text' as const },
-      { id: 'c2', label: ' ', kind: 'text' as const },
-      { id: 'c3', label: 'HỌ TÊN', kind: 'text' as const },
+      { id: 'c1', label: 'Họ tên' },
+      { id: 'c2', label: ' ', labels: ['Số'] },
+      { id: 'c3', label: 'HỌ TÊN' },
+      { id: 'c4', label: 'Số CCCD', labels: [] },
     ];
     const issues = validateFormTypeDraft(draftWithChecks(checks), []);
-    expect(issues.map((issue) => issue.target)).toEqual([FORM_TYPE_ISSUE_TARGET.checkLabel('q1', 'c2'), FORM_TYPE_ISSUE_TARGET.checkLabel('q1', 'c3')]);
+    expect(issues.map((issue) => issue.target)).toEqual([
+      FORM_TYPE_ISSUE_TARGET.evidenceKeyName('q1', 'c2'),
+      FORM_TYPE_ISSUE_TARGET.evidenceKeyName('q1', 'c3'),
+      FORM_TYPE_ISSUE_TARGET.evidenceKeyLabels('q1', 'c4'),
+    ]);
     expect(issues.map((issue) => issue.message)).toEqual([
-      FORM_TYPE_DRAFT_MESSAGES.checkLabelRequired(1, 1),
-      FORM_TYPE_DRAFT_MESSAGES.checkLabelTaken(1, 1, 'HỌ TÊN'),
+      FORM_TYPE_DRAFT_MESSAGES.evidenceKeyNameRequired(1, 1),
+      FORM_TYPE_DRAFT_MESSAGES.evidenceKeyNameTaken(1, 1, 'HỌ TÊN'),
+      FORM_TYPE_DRAFT_MESSAGES.evidenceLabelsRequired(1, 1, 'Số CCCD'),
     ]);
   });
 });
@@ -262,14 +268,14 @@ describe('validateFormTypeDraft: minh chứng đi theo câu trả lời', () => 
     expect(issuesOf({ type: 'text', evidence: { ...settings, hasKeys: false, accept: [] } }).map(({ target }) => target)).toEqual([FORM_TYPE_ISSUE_TARGET.fileFormats('q1')]);
   });
 
-  it('key tự đặt: cần tên, không trùng tên key khác, cần chữ phải có trên giấy', () => {
+  it('key tự đặt: cần tên, không trùng tên key khác, cần nhãn', () => {
     const custom = (id: string, label: string, ...labels: string[]) => ({ kind: 'custom', id, label, labels });
     const messages = (...extraKeys: object[]) => issuesOf({ type: 'text', evidence: { ...settings, extraKeys } }).map(({ message }) => message);
     expect(messages(custom('a', 'Loại giấy tờ', 'Bảng điểm'))).toEqual([]);
     expect(messages(custom('a', ' ', 'Bảng điểm'), custom('b', 'họ tên', 'x'), custom('c', 'Loại'))).toEqual([
       FORM_TYPE_DRAFT_MESSAGES.evidenceKeyNameRequired(1, 1),
       FORM_TYPE_DRAFT_MESSAGES.evidenceKeyNameTaken(1, 1, 'họ tên'),
-      FORM_TYPE_DRAFT_MESSAGES.evidenceTextsRequired(1, 1, 'Loại'),
+      FORM_TYPE_DRAFT_MESSAGES.evidenceLabelsRequired(1, 1, 'Loại'),
     ]);
   });
 });

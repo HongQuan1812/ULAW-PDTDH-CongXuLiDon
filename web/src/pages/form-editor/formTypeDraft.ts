@@ -1,5 +1,6 @@
 /* Bản đang soạn của một loại đơn và các phép sửa trên đó. Mọi hàm đều thuần: nhận bản cũ, trả bản mới, không sửa bản cũ. */
 import {
+  CITE_EXTENSIONS,
   DEFAULT_IDENTITY_LABELS,
   EMPTY_RICH_TEXT_DOC,
   FORM_TYPE_PREFIX_MAX,
@@ -16,10 +17,12 @@ import {
   type EvidenceSettings,
   type FileCheck,
   type FormSection,
+  type KeyedQuestion,
   type FormTypeStatus,
   type FormTypeVersion,
   type OptionLimits,
   type Question,
+  type QuestionOf,
   type QuestionType,
   type TableColumn,
 } from '@ulaw/shared';
@@ -52,11 +55,11 @@ export const MAX_MB_LIMIT = 50;
 const DEFAULT_ACCEPT: readonly string[] = ['pdf', 'jpg', 'png'];
 
 /**
- * Id mới cho phần, câu hỏi, thông tin cần xác minh, key tự đặt của minh chứng: tiền tố và 8 kí tự ngẫu nhiên, vd 'q-1a2b3c4d'.
- * @param prefix  's' cho phần, 'q' cho câu hỏi, 'c' cho thông tin cần xác minh, 'k' cho key tự đặt
+ * Id mới cho phần, câu hỏi, key người soạn thêm: tiền tố và 8 kí tự ngẫu nhiên, vd 'q-1a2b3c4d'.
+ * @param prefix  's' cho phần, 'q' cho câu hỏi, 'k' cho key
  * @returns       id chưa dùng
  */
-function newId(prefix: 's' | 'q' | 'c' | 'k'): string {
+function newId(prefix: 's' | 'q' | 'k'): string {
   return `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
 }
 
@@ -67,14 +70,6 @@ function newId(prefix: 's' | 'q' | 'c' | 'k'): string {
  */
 export function newQuestion(type: QuestionType = 'text'): Question {
   return changeQuestionType({ id: newId('q'), type: 'text', label: '', help: '', required: false }, type);
-}
-
-/**
- * Thông tin cần xác minh mới của câu Tải tệp: chưa có tên, kiểu Chữ.
- * @returns  thông tin mới, id riêng (đoạn trích ghi theo id, sửa tên không mất đoạn trích)
- */
-export function newFileCheck(): FileCheck {
-  return { id: newId('c'), label: '', kind: 'text' };
 }
 
 /**
@@ -190,6 +185,16 @@ function withQuestionType(question: Question, type: QuestionType): Question {
 /* ---------- Minh chứng đi theo câu trả lời ---------- */
 
 /**
+ * Câu báo cho người soạn: định dạng đã chọn nhưng không trích được (vd Word .doc cũ).
+ * @param accept  các đuôi tệp đã chọn
+ * @returns       câu báo, có khoảng trắng đầu để ghép sau chú thích; đuôi nào cũng trích được: ""
+ */
+export function uncitableText(accept: readonly string[]): string {
+  const uncitable = accept.filter((extension) => !(CITE_EXTENSIONS as readonly string[]).includes(extension));
+  return uncitable.length ? ` Tệp .${uncitable.join(', .')} vẫn tải lên được nhưng không trích được.` : '';
+}
+
+/**
  * Bật / tắt "Cần minh chứng". Mới bật: bắt buộc nộp, chỉ tải tệp (chưa cần khớp với câu trả lời).
  * @param question  câu hỏi bật được minh chứng
  * @param isOn      true: bật
@@ -218,12 +223,39 @@ export function setEvidenceHasKeys(question: EvidenceQuestion & { evidence: Evid
 
 /**
  * Ghi tùy chọn của một key.
- * @param question  câu hỏi đang bật minh chứng
- * @param slot      key
- * @param key       tùy chọn mới; null = bỏ key (key tự đặt thì xóa hẳn)
+ * @param question  câu Tải tệp, hoặc câu đang bật minh chứng
+ * @param slot      key; slot.kept có thì ghi là đang bỏ tick
+ * @param key       tùy chọn mới; null = bỏ key (key tự đặt, key của câu Tải tệp thì xóa hẳn)
  * @returns         câu hỏi mới
  */
-export function setEvidenceKey(question: EvidenceQuestion, slot: EvidenceKeySlot, key: EvidenceKey | null): EvidenceQuestion {
+export function setEvidenceKey<Keyed extends KeyedQuestion>(question: Keyed, slot: EvidenceKeySlot, key: EvidenceKey | null): Keyed {
+  return (question.type === 'file' ? withFileKey(question, slot, key) : withEvidenceKey(question, slot, key)) as Keyed;
+}
+
+/**
+ * Ghi một key vào list: thay tại chỗ, chưa có thì thêm ở cuối.
+ * @param keys    các key đang có
+ * @param isThis  nhận ra key cần ghi
+ * @param next    key mới; null = xóa
+ * @returns       list mới
+ */
+function putKey<Item>(keys: readonly Item[], isThis: (key: Item) => boolean, next: Item | null): Item[] {
+  const added = next ? [next] : [];
+  return keys.some(isThis) ? keys.flatMap((key) => (isThis(key) ? added : [key])) : [...keys, ...added];
+}
+
+/** Dạng lưu của một key người soạn tự thêm; đang bỏ tick thì đánh dấu unused. */
+const addedKeyOf = ({ id, label, kept }: EvidenceKeySlot, key: EvidenceKey) => ({ ...key, id, label, ...(kept && { unused: true as const }) });
+
+/** Phần của setEvidenceKey cho câu Tải tệp: thay tại chỗ, chưa có thì thêm ở cuối; hết key thì bỏ trường checks. */
+function withFileKey(question: QuestionOf<'file'>, slot: EvidenceKeySlot, key: EvidenceKey | null): QuestionOf<'file'> {
+  const { checks = [], ...withoutChecks } = question;
+  const nextChecks = putKey<FileCheck>(checks, ({ id }) => id === slot.id, key && addedKeyOf(slot, key));
+  return nextChecks.length ? { ...withoutChecks, checks: nextChecks } : withoutChecks;
+}
+
+/** Phần của setEvidenceKey cho câu có minh chứng. */
+function withEvidenceKey(question: EvidenceQuestion, slot: EvidenceKeySlot, key: EvidenceKey | null): EvidenceQuestion {
   // Key của cột: nằm ở cột
   if (question.type === 'table' && slot.columnIndex !== null) {
     const columns = question.columns.map((column, index) => {
@@ -234,50 +266,67 @@ export function setEvidenceKey(question: EvidenceQuestion, slot: EvidenceKeySlot
     return { ...question, columns };
   }
   if (!question.evidence) return question;
-  if (!slot.extraKind) {
+  const { extraKind } = slot;
+  if (!extraKind) {
     const { answerKey: _answerKey, ...evidence } = question.evidence;
     return { ...question, evidence: key ? { ...evidence, answerKey: key } : evidence };
   }
 
   // Key thêm: thay tại chỗ, chưa có thì thêm ở cuối
   const { extraKeys = [], ...evidence } = question.evidence;
-  const isThis = (extraKey: EvidenceExtraKey) => (extraKey.kind === 'custom' ? extraKey.id === slot.id : extraKey.kind === slot.extraKind);
-  const nextKey: EvidenceExtraKey | null = key && (slot.extraKind === 'custom' ? { ...key, kind: slot.extraKind, id: slot.id, label: slot.label } : { ...key, kind: slot.extraKind });
-  const nextKeys = extraKeys.some(isThis) ? extraKeys.flatMap((extraKey) => (isThis(extraKey) ? (nextKey ?? []) : extraKey)) : [...extraKeys, ...(nextKey ? [nextKey] : [])];
+  const isThis = (extraKey: EvidenceExtraKey) => (extraKey.kind === 'custom' ? extraKey.id === slot.id : extraKey.kind === extraKind);
+  const nextKey: EvidenceExtraKey | null = key && (extraKind === 'custom' ? { ...addedKeyOf(slot, key), kind: extraKind } : { ...key, kind: extraKind });
+  const nextKeys = putKey(extraKeys, isThis, nextKey);
   return { ...question, evidence: { ...evidence, ...(nextKeys.length && { extraKeys: nextKeys }) } };
 }
 
 /**
  * Chọn / bỏ một key cần khớp. Mới chọn thì trích khung riêng, nhãn điền sẵn: tên câu hỏi, tên cột, hoặc các nhãn thường gặp của định danh.
- * @param question  câu hỏi đang bật minh chứng
+ * Key người soạn thêm: bỏ tick thì vẫn còn trong danh sách, giữ tên và nhãn; tick lại thì dùng tiếp.
+ * @param question  câu Tải tệp, hoặc câu đang bật minh chứng
  * @param slot      key
  * @param isOn      true: chọn
  * @returns         câu hỏi mới
  */
-export function chooseEvidenceKey(question: EvidenceQuestion, slot: EvidenceKeySlot, isOn: boolean): EvidenceQuestion {
+export function chooseEvidenceKey<Keyed extends KeyedQuestion>(question: Keyed, slot: EvidenceKeySlot, isOn: boolean): Keyed {
+  if (slot.extraKind === 'custom') {
+    const { labels } = slot.key ?? slot.kept!;
+    return setEvidenceKey(question, { ...slot, kept: isOn ? undefined : { labels } }, { labels });
+  }
   if (!isOn) return setEvidenceKey(question, slot, null);
-  const isIdentity = slot.extraKind !== null && slot.extraKind !== 'custom';
-  return setEvidenceKey(question, slot, { labels: isIdentity ? [...DEFAULT_IDENTITY_LABELS[slot.extraKind as keyof typeof DEFAULT_IDENTITY_LABELS]] : defaultEvidenceLabels(slot.label) });
+  return setEvidenceKey(question, slot, { labels: slot.extraKind ? [...DEFAULT_IDENTITY_LABELS[slot.extraKind]] : defaultEvidenceLabels(slot.label) });
 }
 
 /**
- * Thêm một key tự đặt, chưa có tên, chưa có chữ phải có.
- * @param question  câu hỏi đang bật minh chứng
+ * Thêm một key, chưa có tên, chưa có nhãn.
+ * @param question  câu Tải tệp, hoặc câu đang bật minh chứng
  * @returns         câu hỏi mới, id của key vừa thêm
  */
-export function addCustomEvidenceKey(question: EvidenceQuestion): { question: EvidenceQuestion; keyId: string } {
+export function addEvidenceKey<Keyed extends KeyedQuestion>(question: Keyed): { question: Keyed; keyId: string } {
   const keyId = newId('k');
   return { question: setEvidenceKey(question, { id: keyId, label: '', columnIndex: null, extraKind: 'custom', key: null }, { labels: [] }), keyId };
 }
 
 /**
+ * Đổi tên một key người soạn thêm; nhãn điền sẵn đổi theo tên.
+ * @param question  câu Tải tệp, hoặc câu đang bật minh chứng
+ * @param slot      key
+ * @param label     tên mới
+ * @returns         câu hỏi mới
+ */
+export function renameEvidenceKey<Keyed extends KeyedQuestion>(question: Keyed, slot: EvidenceKeySlot, label: string): Keyed {
+  const { labels, ...key } = slot.key ?? slot.kept!;
+  return setEvidenceKey(question, { ...slot, label }, { ...key, labels: evidenceLabelsAfterRename(labels, slot.label, label) });
+}
+
+/**
  * Gom các key vào chung một khung trích, hoặc tách ra mỗi key một khung.
- * @param question    câu hỏi đang bật minh chứng
+ * @param question    câu Tải tệp, hoặc câu đang bật minh chứng
  * @param slots       các key cần gom / tách (đều đã chọn)
  * @param isTogether  true: gom chung một khung; false: tách ra
  * @returns           câu hỏi mới
  */
-export function setKeysTogether(question: EvidenceQuestion, slots: readonly EvidenceKeySlot[], isTogether: boolean): EvidenceQuestion {
+export function setKeysTogether<Keyed extends KeyedQuestion>(question: Keyed, slots: readonly EvidenceKeySlot[], isTogether: boolean): Keyed {
   // Số nhóm chưa key nào dùng
   const newGroup = Math.max(0, ...evidenceKeySlots(question).map(({ key }) => key?.group ?? 0)) + 1;
   return slots.reduce((changed, slot) => {

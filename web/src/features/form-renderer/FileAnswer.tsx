@@ -1,5 +1,5 @@
-/* Ô trả lời tải tệp: chỗ tải tệp (FileUploads); câu có thông tin cần xác minh thì kèm phần trích, đoạn trích lưu trong FileRef.cites. */
-import type { FileRef } from '@ulaw/shared';
+/* Ô trả lời tải tệp: chỗ tải tệp (FileUploads); câu có key cần trích thì kèm phần trích, đoạn trích lưu trong FileRef.cites. */
+import { usedChecks, type FileRef } from '@ulaw/shared';
 import { fileCheckCiting } from '../file-preview/citeTargets';
 import type { AnswerProps } from './answerProps';
 import { FileUploads } from './FileUploads';
@@ -18,18 +18,18 @@ function readFiles(answerValue: unknown): FileRef[] {
 
 /**
  * Câu tải tệp. Câu trả lời lưu: các tệp (FileRef).
- * @returns  chỗ tải tệp, các thông tin cần xác minh
+ * @returns  chỗ tải tệp, các mục cần trích
  */
 export function FileAnswer({ question, answerValue, onAnswerChange, readOnly, ...labelling }: AnswerProps<'file'>) {
   const files = readFiles(answerValue);
-  const checks = question.checks ?? [];
+  const hasKeys = usedChecks(question).length > 0;
   return (
     <FileUploads<FileRef>
       rules={question}
-      needsCites={checks.length > 0}
+      needsCites={hasKeys}
       files={files}
       onFilesChange={onAnswerChange}
-      citing={checks.length ? fileCheckCiting(checks, files, readOnly ? undefined : onAnswerChange) : undefined}
+      citing={hasKeys ? fileCheckCiting(question, files, readOnly ? undefined : onAnswerChange) : undefined}
       readOnly={readOnly}
       {...labelling}
     />

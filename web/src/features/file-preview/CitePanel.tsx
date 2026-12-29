@@ -1,8 +1,8 @@
 /* Bảng các mục cần trích trong trình xem tệp (nộp đơn, sửa đơn), theo bảng Đoạn trích của trình xem Quản lý công việc: nằm bên trái tệp (≤ 720px: dưới tệp).
-   Mỗi mục một dòng (màu, tên, kiểu, đã trích hoặc Chưa trích, nhãn kết quả so). Bấm một dòng để trích: chỉ chỗ trên tệp → máy đọc chữ → Lưu.
+   Mỗi mục một dòng (màu, tên, đã trích hoặc Chưa trích, nhãn kết quả so). Bấm một dòng để trích: chỉ chỗ trên tệp → máy đọc chữ → Lưu.
    Câu Tải tệp: người nộp sửa chữ máy điền sẵn. Minh chứng của câu trả lời: ghi rõ khung phải chứa những gì, không phải ghi chữ.
    Lúc xem đơn: mỗi dòng có nhãn so, chữ người nộp ghi, chữ máy đọc; bấm thì tới chỗ đã trích. */
-import { useEffect, useRef } from 'react';
+import { Fragment, useEffect, useRef } from 'react';
 import { previewKindOf, type CiteTurn } from '@ulaw/shared';
 import { CiteParts } from './CiteParts';
 import { CiteTexts } from './CiteTexts';
@@ -83,14 +83,13 @@ export function CitePanel({ editor, currentFile }: { editor: CiteEditor; current
                 <span className={styles.itemHead}>
                   <span className={styles.dot} aria-hidden="true" />
                   <span className={styles.label}>{target.label}</span>
-                  {target.kindLabel && <span className={styles.kindTag}>{target.kindLabel}</span>}
                   {!(readOnly && saved) && <span className={saved ? styles.done : styles.missing}>{saved ? '✔ Đã trích' : 'Chưa trích'}</span>}
                 </span>
                 <span className={styles.text}>
-                  <CiteParts target={target} matches={matches} />
+                  <CiteParts target={target} matches={matches} typedTexts={active && draft ? draft.typedTexts : undefined} />
                 </span>
                 {readOnly && saved && <CiteTexts cite={saved} />}
-                {!readOnly && saved?.typedText && !active && <span className={styles.text}>{saved.typedText}</span>}
+                {!readOnly && saved?.typedTexts.length === 1 && !active && <span className={styles.text}>{saved.typedTexts[0]}</span>}
               </button>
 
               {active && !readOnly && (
@@ -109,24 +108,25 @@ export function CitePanel({ editor, currentFile }: { editor: CiteEditor; current
                         rows={2}
                         readOnly
                         value={draft.reading ? '' : draft.machineText}
-                        placeholder={draft.reading ? 'Đang đọc chữ trong khung…' : target.suggestText ? 'Máy không đọc ra chữ. Hãy ghi chữ bạn thấy.' : 'Máy không đọc ra chữ.'}
+                        placeholder={draft.reading ? 'Đang đọc chữ trong khung…' : target.typing ? 'Máy không đọc ra chữ. Hãy ghi chữ bạn thấy.' : 'Máy không đọc ra chữ.'}
                       />
-                      {target.suggestText && (
-                        <>
-                          <label className={styles.fieldLabel} htmlFor="cite-typed">
-                            Chữ bạn ghi
+                      {/* Khung nhiều key: mỗi key một ô, tên ô là tên key */}
+                      {target.typing?.names.map((name, nameIndex, names) => (
+                        <Fragment key={nameIndex}>
+                          <label className={styles.fieldLabel} htmlFor={`cite-typed-${nameIndex}`}>
+                            {names.length > 1 ? name : 'Chữ bạn ghi'}
                           </label>
                           <textarea
-                            id="cite-typed"
+                            id={`cite-typed-${nameIndex}`}
                             className={styles.area}
-                            rows={2}
-                            value={draft.typedText}
-                            placeholder={draft.reading ? 'Đợi máy đọc xong, hoặc gõ luôn' : `Ghi ${target.label.toLowerCase()} đúng như trên tệp`}
-                            onChange={(event) => editor.setTypedText(event.target.value)}
+                            rows={names.length > 1 ? 1 : 2}
+                            value={draft.typedTexts[nameIndex] ?? ''}
+                            placeholder={draft.reading ? 'Đợi máy đọc xong, hoặc gõ luôn' : `Ghi ${name.toLowerCase()} đúng như trên tệp`}
+                            onChange={(event) => editor.setTypedText(nameIndex, event.target.value)}
                           />
-                        </>
-                      )}
-                      <p className={styles.hint}>{target.suggestText ? 'Sửa lại nếu máy đọc sai. Chọn lại trên tệp để đổi chỗ trích.' : 'Chọn lại trên tệp để đổi chỗ trích.'}</p>
+                        </Fragment>
+                      ))}
+                      <p className={styles.hint}>{target.typing ? 'Sửa lại nếu máy đọc sai. Chọn lại trên tệp để đổi chỗ trích.' : 'Chọn lại trên tệp để đổi chỗ trích.'}</p>
                     </>
                   )}
                   {error && (

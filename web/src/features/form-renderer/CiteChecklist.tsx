@@ -21,19 +21,18 @@ export function CiteChecklist({ citing: { title, targets, files }, rules, onOpen
     <ul className={styles.citeList} aria-label={title}>
       <li className={styles.citeListTitle}>{title}: chỉ chỗ có từng mục trên tệp</li>
       {targets.map((target) => {
-        const { id, label, kindLabel, found } = target;
+        const { id, label, found } = target;
         const openIndex = openIndexOf(target);
         const fileName = found && files[found.fileIndex]?.name;
-        const state = found ? found.typedText : openIndex >= 0 ? 'Chưa trích' : uploadHint;
+        // Khung nhiều key: chữ đã ghi nằm ở CiteParts
+        const state = found ? (found.typedTexts.length === 1 ? found.typedTexts[0] : '') : openIndex >= 0 ? 'Chưa trích' : uploadHint;
         return (
           <li key={id} className={styles.citeRow}>
             <span className={`${styles.citeMark} ${found ? styles.citeDone : styles.citeMissing}`} aria-hidden="true">
               {found ? '✔' : '✗'}
             </span>
             <span className={styles.citeMain}>
-              <span className={styles.citeLabel}>
-                {label} {kindLabel && <span className={styles.citeText}>({kindLabel})</span>}
-              </span>
+              <span className={styles.citeLabel}>{label}</span>
               <span className={styles.citeText}>
                 <CiteParts target={target} matches={found && target.matchesOf(found)} />
               </span>

@@ -225,8 +225,8 @@ describe('validateAnswer: đoạn trích của câu tải tệp', () => {
     accept: ['jpg', 'png', 'pdf', 'doc', 'docx'],
     maxMB: 10,
     checks: [
-      { id: 'ten', label: 'Họ tên', kind: 'text' },
-      { id: 'so', label: 'Số CCCD', kind: 'number' },
+      { id: 'ten', label: 'Họ tên' },
+      { id: 'so', label: 'Số CCCD' },
     ],
   }) as AnswerableQuestion;
   /** Đoạn trích mẫu. */
@@ -261,7 +261,18 @@ describe('validateAnswer: đoạn trích của câu tải tệp', () => {
     expect(validateAnswer(question, [{ id: 'f1', name: 'don.docx', sizeBytes: 1, cites: [quote] }, { id: 'f2', name: 'b.pdf', sizeBytes: 1, cites: [cite('so')] }])).toBe('');
   });
 
-  it('câu không bắt buộc, chưa có tệp thì không đòi trích; câu không có thông tin cần xác minh thì như cũ', () => {
+  it('key gom chung một khung mà trích khác chỗ thì phải trích lại cả khung', () => {
+    const grouped = { ...question, checks: [{ id: 'ten', label: 'Họ tên', group: 1 }, { id: 'so', label: 'Số CCCD', group: 1 }] } as AnswerableQuestion;
+    expect(validateAnswer(grouped, [{ id: 'f1', name: 'a.jpg', sizeBytes: 1, cites: [cite('ten'), cite('so')] }])).toBe('');
+    expect(validateAnswer(grouped, [{ id: 'f1', name: 'a.jpg', sizeBytes: 1, cites: [cite('ten'), { ...cite('so'), page: 2 }] }])).toBe(ANSWER_MESSAGES.citeMissing(['Họ tên', 'Số CCCD']));
+  });
+
+  it('key người soạn bỏ tick thì không đòi trích', () => {
+    const partly = { ...question, checks: [{ id: 'ten', label: 'Họ tên' }, { id: 'so', label: 'Số CCCD', unused: true }] } as AnswerableQuestion;
+    expect(validateAnswer(partly, [{ id: 'f1', name: 'a.jpg', sizeBytes: 1, cites: [cite('ten')] }])).toBe('');
+  });
+
+  it('câu không bắt buộc, chưa có tệp thì không đòi trích; câu không có key thì như cũ', () => {
     expect(validateAnswer({ ...question, required: false } as AnswerableQuestion, [])).toBe('');
     const plain = QuestionSchema.parse({ id: 'f', type: 'file', label: 'Tệp', required: true, accept: ['pdf'], maxMB: 10 }) as AnswerableQuestion;
     expect(validateAnswer(plain, [{ id: 'f1', name: 'a.pdf', sizeBytes: 1 }])).toBe('');

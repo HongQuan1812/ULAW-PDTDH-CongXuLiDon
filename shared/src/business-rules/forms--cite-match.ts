@@ -1,6 +1,5 @@
 /* Chuẩn hoá chữ, đọc ngày để so chữ máy đọc với chữ người nộp; tìm đoạn trích của câu Tải tệp. Luật so khớp: forms--evidence-match.ts. */
-import type { FileCheck } from '../aux-schema/form-types--question-types';
-import type { FileCite, FileRef } from '../aux-schema/forms--answers';
+import type { EvidenceCite, FileCite, FileRef } from '../aux-schema/forms--answers';
 
 /** Kết quả so: khớp · lệch · không đọc được (máy không đọc ra chữ nào). */
 export type CiteMatch = 'match' | 'mismatch' | 'unread';
@@ -61,33 +60,36 @@ export function parseCiteDate(text: string, fromMachine: boolean): string | null
   return `${String(fullYear).padStart(4, '0')}-${String(monthNumber).padStart(2, '0')}-${String(dayNumber).padStart(2, '0')}`;
 }
 
-/** Một đoạn trích tìm được cho một thông tin cần xác minh: tệp chứa nó và vị trí tệp trong câu trả lời. */
-export interface FoundCite {
-  file: FileRef;
+/**
+ * Hai đoạn trích có cùng chỗ trên tệp không (không xét chữ).
+ * @param first   đoạn trích thứ nhất
+ * @param second  đoạn trích thứ hai
+ * @returns       true: cùng trang, cùng khung và góc xoay / cùng đoạn bôi đen
+ */
+export function isSameCitePlace(first: FileCite | EvidenceCite, second: FileCite | EvidenceCite): boolean {
+  if (first.page !== second.page) return false;
+  if (first.kind === 'box') return second.kind === 'box' && first.turn === second.turn && first.box.every((edge, index) => edge === second.box[index]);
+  return second.kind === 'text' && first.quote === second.quote && first.occurrence === second.occurrence;
+}
+
+/** Các đoạn trích của một khung ở câu Tải tệp: mỗi key một đoạn, cùng một chỗ. */
+export interface FoundCites {
+  /** Vị trí tệp trong câu trả lời */
   fileIndex: number;
-  cite: FileCite;
+  /** Theo thứ tự các key */
+  cites: FileCite[];
 }
 
 /**
- * Tìm đoạn trích của một thông tin trong các tệp của câu trả lời (mỗi thông tin đúng một đoạn, ở tệp nào cũng được).
- * @param files    các tệp của câu trả lời
- * @param checkId  id thông tin cần xác minh
- * @returns        đoạn trích đầu tiên tìm được; chưa trích: null
+ * Tìm đoạn trích của các key chung một khung, ở tệp nào cũng được.
+ * @param files     các tệp của câu trả lời
+ * @param checkIds  id các key trong khung
+ * @returns         các đoạn trích; thiếu key nào hoặc các key không cùng một chỗ: null
  */
-export function findCite(files: readonly FileRef[], checkId: string): FoundCite | null {
+export function findCites(files: readonly FileRef[], checkIds: readonly string[]): FoundCites | null {
   for (const [fileIndex, file] of files.entries()) {
-    const cite = file.cites?.find((candidate) => candidate.checkId === checkId);
-    if (cite) return { file, fileIndex, cite };
+    const cites = checkIds.flatMap((checkId) => file.cites?.find((cite) => cite.checkId === checkId) ?? []);
+    if (cites.length === checkIds.length && cites.every((cite) => isSameCitePlace(cite, cites[0]!))) return { fileIndex, cites };
   }
   return null;
-}
-
-/**
- * Các thông tin cần xác minh chưa có đoạn trích.
- * @param checks  thông tin cần xác minh của câu hỏi
- * @param files   các tệp của câu trả lời
- * @returns       các thông tin còn thiếu, theo thứ tự của câu hỏi
- */
-export function missingChecks(checks: readonly FileCheck[], files: readonly FileRef[]): FileCheck[] {
-  return checks.filter((check) => !findCite(files, check.id));
 }

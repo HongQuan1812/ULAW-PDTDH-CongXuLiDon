@@ -1,6 +1,6 @@
 /* Tùy chọn minh chứng của một câu hỏi, mọi loại câu dùng chung (trừ Tải tệp, Khối thông báo):
    Cần minh chứng → Bắt buộc nộp, định dạng và dung lượng tệp, Cần khớp với câu trả lời → các key cần khớp (EvidenceKeysEditor). */
-import { CITE_EXTENSIONS, type EvidenceQuestion, type EvidenceSettings, type Question } from '@ulaw/shared';
+import { type EvidenceQuestion, type EvidenceSettings, type Question } from '@ulaw/shared';
 import { Switch } from '../../components/Switch';
 import { EvidenceKeysEditor } from './EvidenceKeysEditor';
 import { FileRules } from './FileRules';
@@ -16,8 +16,6 @@ import styles from './FormTypeEditor.module.css';
 export function EvidenceEditor({ question, onChange }: { question: EvidenceQuestion; onChange: (nextQuestion: Question) => void }) {
   const { evidence } = question;
   const changeEvidence = (changes: Partial<EvidenceSettings>) => evidence && onChange({ ...question, evidence: { ...evidence, ...changes } });
-  // Định dạng đã chọn nhưng không trích được (vd Word .doc cũ): báo người soạn
-  const uncitable = evidence?.hasKeys ? evidence.accept.filter((extension) => !(CITE_EXTENSIONS as readonly string[]).includes(extension)) : [];
 
   return (
     <div className={`${styles.evidence} ${evidence ? styles.settings : ''}`}>
@@ -32,15 +30,7 @@ export function EvidenceEditor({ question, onChange }: { question: EvidenceQuest
         </>
       )}
 
-      {evidence?.hasKeys && (
-        <>
-          <small className={styles.checksHint}>
-            Người nộp đơn kéo khung chỗ có từng key trên tệp, máy đọc rồi so. Nhãn câu hỏi là chữ in cạnh thông tin đó trên giấy, vd “Điểm”, “Điểm thi”; giấy ghi một trong các nhãn là được.
-            {uncitable.length > 0 && ` Tệp .${uncitable.join(', .')} vẫn tải lên được nhưng không trích được.`}
-          </small>
-          <EvidenceKeysEditor question={question} onChange={onChange} />
-        </>
-      )}
+      {evidence?.hasKeys && <EvidenceKeysEditor question={question} onChange={onChange} />}
     </div>
   );
 }

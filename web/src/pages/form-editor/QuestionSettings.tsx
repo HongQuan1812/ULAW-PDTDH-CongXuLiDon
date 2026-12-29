@@ -1,5 +1,5 @@
 /* Cài đặt riêng theo loại câu hỏi trong trình soạn:
-   các lựa chọn (Chọn một / Chọn nhiều / Danh sách thả xuống), các cột của bảng, định dạng, dung lượng tệp và thông tin cần xác minh trên tệp.
+   các lựa chọn (Chọn một / Chọn nhiều / Danh sách thả xuống), các cột của bảng, định dạng, dung lượng tệp và các key cần khớp trên tệp.
    Loại câu hỏi khác không có cài đặt riêng. */
 import {
   FORM_TYPE_ISSUE_TARGET,
@@ -15,7 +15,7 @@ import { RequiredMark } from '../../components/Field';
 import { GrowingTextarea } from '../../features/form-renderer/GrowingTextarea';
 import { useDraftIssues } from './draftIssues';
 import { IconButton } from '../../components/IconButton';
-import { FileChecksEditor } from './FileChecksEditor';
+import { EvidenceKeysEditor } from './EvidenceKeysEditor';
 import { OptionsEditor } from './OptionsEditor';
 import { FileRules } from './FileRules';
 import { removeTableColumn, renameColumn, replaceAt } from './formTypeDraft';
@@ -260,16 +260,18 @@ function LimitGroupPicker({
 }
 
 /**
- * Cài đặt tải tệp: định dạng, dung lượng (dùng chung với minh chứng) và thông tin cần xác minh trên tệp.
+ * Cài đặt tải tệp: định dạng, dung lượng và các key cần khớp, đều dùng chung với minh chứng.
  * @param question  câu hỏi Tải tệp
  * @param onChange  gọi với câu hỏi đã sửa
- * @returns         hai cột: Định dạng cho phép | Tối đa mỗi tệp (MB); dưới cùng, trải hết chiều ngang: Thông tin cần xác minh
+ * @returns         hai cột: Định dạng cho phép | Tối đa mỗi tệp (MB); dưới cùng, trải hết chiều ngang: Key cần khớp
  */
 function FileSettings({ question, onChange }: { question: QuestionOf<'file'>; onChange: (nextQuestion: Question) => void }) {
   return (
     <div className={styles.fileSettings}>
       <FileRules questionId={question.id} accept={question.accept} maxMB={question.maxMB} onChange={(rules) => onChange({ ...question, ...rules })} />
-      <FileChecksEditor question={question} onChange={onChange} />
+      <div className={styles.fileKeys}>
+        <EvidenceKeysEditor question={question} onChange={onChange} />
+      </div>
     </div>
   );
 }

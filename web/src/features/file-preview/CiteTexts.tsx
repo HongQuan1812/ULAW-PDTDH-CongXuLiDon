@@ -5,11 +5,11 @@ import styles from './CiteTexts.module.css';
 /**
  * Dùng thẻ <span> vì có chỗ nằm trong nút bấm.
  * @param cite  đoạn trích
- * @returns     chữ người nộp (mục không cần ghi thì không có), chữ máy (không đọc được thì không có)
+ * @returns     chữ người nộp (mục không cần ghi, hoặc khung nhiều key đã ghi ở CiteParts, thì không có), chữ máy (không đọc được thì không có)
  */
-export function CiteTexts({ cite }: { cite: Pick<CiteRead, 'typedText' | 'machineText'> }) {
+export function CiteTexts({ cite }: { cite: Pick<CiteRead, 'typedTexts' | 'machineText'> }) {
   const versions = [
-    { name: 'Người nộp ghi', text: cite.typedText },
+    { name: 'Người nộp ghi', text: cite.typedTexts.length === 1 ? cite.typedTexts[0] : '' },
     { name: 'Máy đọc', text: cite.machineText.trim() },
   ].filter((version) => version.text);
   return (

@@ -50,12 +50,22 @@ const questionBase = {
 /** Tùy chọn của một key cần khớp, mọi key dùng chung: key của câu trả lời, của cột trong bảng, key thêm. */
 export const EvidenceKeySchema = z.object({
   /** Nhãn câu hỏi: chữ in trên giấy trùng một nhãn trong list là đúng thông tin này, vd ['Điểm', 'Điểm thi', 'Mark'].
-      Key tự đặt (kind 'custom') thì là các chữ phải có trên giấy, vd ['Bảng điểm', 'Phiếu điểm']: có một trong các chữ là khớp */
+      Key tự đặt của minh chứng không có giá trị để so: trong khung có một trong các nhãn là khớp, vd ['Bảng điểm', 'Phiếu điểm'] */
   labels: z.array(z.string()),
   /** Các key cùng số thì phải trích chung một khung; bỏ trống = trích riêng */
   group: z.number().int().positive().optional(),
 });
 export type EvidenceKey = z.infer<typeof EvidenceKeySchema>;
+
+/** Key người soạn tự thêm (key tự đặt), câu Tải tệp và minh chứng dùng chung. */
+const AddedKeySchema = EvidenceKeySchema.extend({
+  /** Định danh, không đổi khi sửa tên; đoạn trích ghi theo id này */
+  id: z.string().min(1),
+  /** Tên key, vd "Số CCCD", "Loại giấy tờ" */
+  label: z.string(),
+  /** Người soạn đang bỏ tick: giữ tên, nhãn trong trình soạn, người nộp không phải trích; bỏ trống = đang dùng */
+  unused: z.literal(true).optional(),
+});
 
 /** Định danh trên giấy minh chứng, máy so với hồ sơ của đơn. */
 export const EVIDENCE_IDENTITY_KINDS = ['name', 'studentId'] as const;
@@ -73,16 +83,10 @@ export const DEFAULT_IDENTITY_LABELS: Record<EvidenceIdentityKind, readonly stri
   studentId: ['MSSV', 'Mã số sinh viên', 'Mã sinh viên'],
 };
 
-/** Key thêm: thông tin trên giấy nằm ngoài câu trả lời. Định danh thì so với hồ sơ; key tự đặt thì tìm chữ người soạn ghi sẵn. */
+/** Key thêm: thông tin trên giấy nằm ngoài câu trả lời. Định danh thì so với hồ sơ; key tự đặt thì tìm các nhãn của nó. */
 export const EvidenceExtraKeySchema = z.discriminatedUnion('kind', [
   EvidenceKeySchema.extend({ kind: z.enum(EVIDENCE_IDENTITY_KINDS) }),
-  EvidenceKeySchema.extend({
-    kind: z.literal('custom'),
-    /** Định danh, không đổi khi sửa tên; đoạn trích ghi theo id này */
-    id: z.string().min(1),
-    /** Tên key, vd "Loại giấy tờ" */
-    label: z.string(),
-  }),
+  AddedKeySchema.extend({ kind: z.literal('custom') }),
 ]);
 export type EvidenceExtraKey = z.infer<typeof EvidenceExtraKeySchema>;
 
@@ -131,28 +135,16 @@ const ChoiceQuestionSchema = z.object({
   optionLimits: OptionLimitsSchema.optional(),
 });
 
-/** Kiểu của một thông tin cần xác minh trên tệp: quyết định cách so chữ máy đọc với chữ người nộp (business-rules/forms--cite-match.ts). */
+/** Kiểu giá trị của một key: quyết định cách so chữ máy đọc với giá trị phải có (business-rules/forms--evidence-match.ts). */
 export const CHECK_KINDS = ['text', 'number', 'date'] as const;
 export type CheckKind = (typeof CHECK_KINDS)[number];
-
-/** Tên kiểu hiện trong trình soạn loại đơn. */
-export const CHECK_KIND_LABEL: Record<CheckKind, string> = {
-  text: 'Chữ',
-  number: 'Số',
-  date: 'Ngày',
-};
 
 /** Đuôi tệp trích được đoạn trích: ảnh, PDF (kéo khung / bôi đen theo trang), Word .docx (bôi đen). Tệp đuôi khác (vd .doc cũ, trình xem không mở được) vẫn tải lên được nhưng không trích được. */
 export const CITE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'pdf', 'docx'] as const;
 
-/** Một thông tin cần xác minh trên tệp, vd Họ tên (Chữ), Số CCCD (Số). Người nộp trích đúng một đoạn cho mỗi thông tin. */
-export const FileCheckSchema = z.object({
-  /** Định danh, không đổi khi sửa tên; đoạn trích ghi theo id này */
-  id: z.string().min(1),
-  /** Tên thông tin, vd "Số CCCD" */
-  label: z.string(),
-  kind: z.enum(CHECK_KINDS),
-});
+/** Một key của câu Tải tệp, vd Họ tên, Số CCCD. Người nộp trích đúng một đoạn cho mỗi key; key cùng nhóm thì chung một khung.
+    Loại đơn cũ chưa có list nhãn (labels) thì tên key là nhãn. */
+export const FileCheckSchema = AddedKeySchema.partial({ labels: true });
 export type FileCheck = z.infer<typeof FileCheckSchema>;
 
 /** Tải tệp. */
@@ -163,7 +155,7 @@ const FileQuestionSchema = z.object({
   accept: z.array(z.string().regex(/^[a-z0-9]+$/)).min(1),
   /** Dung lượng tối đa mỗi tệp (MB) */
   maxMB: z.number().positive(),
-  /** Thông tin cần xác minh trên tệp; bỏ trống = không cần trích đoạn nào */
+  /** Các key phải trích trên tệp; bỏ trống = không cần trích đoạn nào */
   checks: z.array(FileCheckSchema).optional(),
 });
 

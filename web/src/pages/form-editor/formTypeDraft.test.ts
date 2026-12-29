@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { EMPTY_RICH_TEXT_DOC, QuestionSchema, evidenceKeyFrames, evidenceKeySlots, type EvidenceQuestion, type EvidenceSettings, type Question, type QuestionOf } from '@ulaw/shared';
 import {
-  addCustomEvidenceKey,
+  addEvidenceKey,
   addEvidenceLabels,
   changeQuestionType,
   chooseEvidenceKey,
@@ -12,7 +12,6 @@ import {
   insertEmptyOption,
   moveItem,
   moveQuestion,
-  newFileCheck,
   newFormTypeDraft,
   newQuestion,
   optionLimitList,
@@ -21,6 +20,7 @@ import {
   pasteOptions,
   removeTableColumn,
   renameColumn,
+  renameEvidenceKey,
   renameQuestion,
   setEvidenceHasKeys,
   setEvidenceKey,
@@ -171,18 +171,43 @@ describe('xóa cột của bảng', () => {
   });
 });
 
-describe('thông tin cần xác minh của câu Tải tệp', () => {
-  it('thông tin mới: chưa có tên, kiểu Chữ, id riêng mỗi lần', () => {
-    const [first, second] = [newFileCheck(), newFileCheck()];
-    expect(first).toMatchObject({ label: '', kind: 'text' });
-    expect(first.id).toMatch(/^c-/);
-    expect(first.id).not.toBe(second.id);
+describe('key của câu Tải tệp', () => {
+  /** Câu Tải tệp mới, thêm hai key: Họ tên, Số CCCD. */
+  const withKeys = () => {
+    const first = addEvidenceKey(newQuestion('file') as QuestionOf<'file'>);
+    const second = addEvidenceKey(renameEvidenceKey(first.question, evidenceKeySlots(first.question)[0]!, 'Họ tên'));
+    const slot = evidenceKeySlots(second.question)[1]!;
+    return renameEvidenceKey(second.question, slot, 'Số CCCD');
+  };
+
+  it('câu mới không có key nào sẵn; key thêm vào: id riêng, nhãn đi theo tên', () => {
+    expect(evidenceKeySlots(newQuestion('file') as QuestionOf<'file'>)).toEqual([]);
+    const { checks } = withKeys();
+    expect(checks).toMatchObject([{ label: 'Họ tên', labels: ['Họ tên'] }, { label: 'Số CCCD', labels: ['Số CCCD'] }]);
+    expect(checks![0]!.id).not.toBe(checks![1]!.id);
+    expect(QuestionSchema.parse(withKeys())).toMatchObject({ checks: [{ labels: ['Họ tên'] }, { labels: ['Số CCCD'] }] });
   });
 
-  it('đổi câu Tải tệp sang loại khác rồi đổi lại thì không còn thông tin cũ', () => {
-    const file: Question = { id: 'q1', type: 'file', label: 'CCCD', help: '', required: true, accept: ['jpg'], maxMB: 10, checks: [newFileCheck()] };
-    expect(QuestionSchema.parse(file)).toBeTruthy();
-    expect(changeQuestionType(changeQuestionType(file, 'text'), 'file')).not.toHaveProperty('checks');
+  it('gom chung khung giữ tên; tách ra thì về như cũ; xóa hết key thì bỏ trường checks', () => {
+    const question = withKeys();
+    const grouped = setKeysTogether(question, evidenceKeySlots(question), true);
+    expect(grouped.checks).toMatchObject([{ label: 'Họ tên', group: 1 }, { label: 'Số CCCD', group: 1 }]);
+    expect(setKeysTogether(grouped, evidenceKeySlots(grouped), false)).toEqual(question);
+    expect(evidenceKeySlots(question).reduce((rest, slot) => setEvidenceKey(rest, slot, null), question)).not.toHaveProperty('checks');
+  });
+
+  it('bỏ tick key tự thêm: còn trong danh sách, giữ tên và nhãn, không tính là khung phải trích; tick lại thì như cũ', () => {
+    const question = withKeys();
+    const off = chooseEvidenceKey(question, evidenceKeySlots(question)[1]!, false);
+    expect(off.checks![1]).toMatchObject({ label: 'Số CCCD', labels: ['Số CCCD'], unused: true });
+    expect(evidenceKeyFrames(evidenceKeySlots(off))).toHaveLength(1);
+    const renamed = renameEvidenceKey(off, evidenceKeySlots(off)[1]!, 'CCCD');
+    expect(renamed.checks![1]).toMatchObject({ label: 'CCCD', labels: ['CCCD'], unused: true });
+    expect(chooseEvidenceKey(off, evidenceKeySlots(off)[1]!, true)).toEqual(question);
+  });
+
+  it('đổi câu Tải tệp sang loại khác rồi đổi lại thì không còn key cũ', () => {
+    expect(changeQuestionType(changeQuestionType(withKeys(), 'text'), 'file')).not.toHaveProperty('checks');
   });
 });
 
@@ -243,10 +268,12 @@ describe('minh chứng đi theo câu trả lời', () => {
   });
 
   it('key thêm: định danh có nhãn sẵn; key tự đặt thêm, đổi tên, xóa; bỏ hết thì không còn extraKeys', () => {
-    const { question: added, keyId } = addCustomEvidenceKey(choose(score(), 'name'));
+    const { question: added, keyId } = addEvidenceKey(choose(score(), 'name'));
     expect(slotOf(added, 'name').key!.labels).toContain('Họ tên');
     const named = setEvidenceKey(added, { ...slotOf(added, keyId), label: 'Loại giấy tờ' }, { labels: ['Bảng điểm'] });
     expect(named.evidence!.extraKeys![1]).toEqual({ kind: 'custom', id: keyId, label: 'Loại giấy tờ', labels: ['Bảng điểm'] });
+    // Đổi tên: nhãn điền sẵn theo tên, như key của câu Tải tệp
+    expect(slotOf(renameEvidenceKey(added, slotOf(added, keyId), 'Bảng điểm'), keyId).key).toEqual({ labels: ['Bảng điểm'] });
     expect(QuestionSchema.safeParse(named).success).toBe(true);
     expect(changeQuestionType(named, 'table')).toMatchObject({ evidence: { extraKeys: named.evidence!.extraKeys } });
     expect(chooseEvidenceKey(setEvidenceKey(named, slotOf(named, keyId), null), slotOf(named, 'name'), false)).toEqual({ ...named, evidence: { ...named.evidence, extraKeys: undefined } });

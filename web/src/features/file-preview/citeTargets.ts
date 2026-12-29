@@ -1,13 +1,15 @@
-/* Các mục phải trích trên tệp, chung cho hai nơi: thông tin cần xác minh của câu Tải tệp (người nộp ghi chữ), minh chứng của một câu trả lời (câu trả lời chính là chữ đó).
+/* Các mục phải trích trên tệp, chung cho hai nơi: key của câu Tải tệp (người nộp ghi chữ), minh chứng của một câu trả lời (câu trả lời chính là chữ đó).
    Trình xem tệp và danh sách dưới ô tệp chỉ biết CiteTarget; chỗ lưu đoạn trích của từng nơi nằm ở đây. */
 import {
-  CHECK_KIND_LABEL,
   evidenceItems,
-  findCite,
+  evidenceKeyFrames,
+  evidenceKeySlots,
+  findCites,
   isCiteOf,
   matchEvidenceItem,
   matchFileCheck,
-  suggestCheckText,
+  suggestCheckTexts,
+  usedChecks,
   type AnswerValue,
   type EvidenceApplicant,
   type EvidenceCite,
@@ -19,6 +21,7 @@ import {
   type FileRef,
   type MachineCell,
   type Question,
+  type QuestionOf,
 } from '@ulaw/shared';
 import { formatDate } from '../../lib/format';
 import type { CitePlace } from './citePick';
@@ -28,8 +31,8 @@ export interface CiteRead {
   machineText: string;
   /** Các box máy đọc trong khung; bôi đen: không có */
   cells?: MachineCell[];
-  /** Chữ người nộp ghi; mục không cần ghi: '' */
-  typedText: string;
+  /** Chữ người nộp ghi, mỗi key trong khung một chữ; mục không cần ghi: [] */
+  typedTexts: string[];
 }
 
 /** Đoạn trích của một mục và chỗ trích. */
@@ -44,15 +47,13 @@ export interface CiteTarget {
   id: string;
   /** vd 'Số CCCD', 'Dòng 2 · Môn học + Điểm' */
   label: string;
-  /** Kiểu thông tin hiện cạnh tên (Chữ / Số / Ngày); minh chứng: null */
-  kindLabel: string | null;
-  /** Các giá trị phải có trong khung, để người nộp biết cần chỉ chỗ nào; câu Tải tệp: [] */
+  /** Các giá trị phải có trong khung, để người nộp biết cần chỉ chỗ nào; câu Tải tệp: khung nhiều key thì tên các key (text ''), một key thì [] */
   parts: { name: string; text: string }[];
   /** Đoạn đã trích; chưa trích: null */
   found: PlacedCite | null;
-  /** Chữ điền sẵn cho người nộp sửa; mục không cần ghi chữ: null */
-  suggestText: ((read: Pick<CiteRead, 'machineText' | 'cells'>) => string) | null;
-  /** Kết quả so: minh chứng theo thứ tự parts, câu Tải tệp một kết quả */
+  /** Người nộp phải ghi chữ: tên từng key, hàm lấy chữ điền sẵn cho từng key; mục không cần ghi chữ: null */
+  typing: { names: string[]; suggest: (read: Pick<CiteRead, 'machineText' | 'cells'>) => string[] } | null;
+  /** Kết quả so theo thứ tự các key trong khung */
   matchesOf: (read: CiteRead) => EvidenceMatch[];
 }
 
@@ -77,16 +78,16 @@ const placeOf = (cite: FileCite | EvidenceCite): CitePlace =>
     : { kind: 'text', page: cite.page, quote: cite.quote, occurrence: cite.occurrence };
 
 /**
- * Các tệp sau khi bỏ đoạn trích cũ của một mục, rồi (nếu có) thêm đoạn mới vào một tệp.
+ * Các tệp sau khi bỏ đoạn trích cũ của một mục, rồi (nếu có) thêm các đoạn mới vào một tệp.
  * @param files  các tệp
  * @param isOld  đoạn trích này có phải của mục đang ghi không
- * @param added  đoạn mới và tệp nhận; chỉ xoá: null
+ * @param added  các đoạn mới và tệp nhận; chỉ xoá: null
  * @returns      các tệp mới; tệp hết đoạn trích thì bỏ trường cites
  */
-function replaceCite<Cite, File extends CitedFile<Cite>>(files: readonly File[], isOld: (cite: Cite) => boolean, added: { fileIndex: number; cite: Cite } | null): File[] {
+function replaceCites<Cite, File extends CitedFile<Cite>>(files: readonly File[], isOld: (cite: Cite) => boolean, added: { fileIndex: number; cites: Cite[] } | null): File[] {
   return files.map((file, fileIndex) => {
     const cites = (file.cites ?? []).filter((cite) => !isOld(cite));
-    if (added?.fileIndex === fileIndex) cites.push(added.cite);
+    if (added?.fileIndex === fileIndex) cites.push(...added.cites);
     const { cites: _oldCites, ...fileInfo } = file;
     return (cites.length ? { ...fileInfo, cites } : fileInfo) as File;
   });
@@ -96,38 +97,44 @@ function replaceCite<Cite, File extends CitedFile<Cite>>(files: readonly File[],
 const machineOf = ({ machineText, cells }: CiteRead) => ({ machineText, ...(cells && { cells }) });
 
 /**
- * Phần trích của câu Tải tệp: mỗi thông tin cần xác minh một mục, ở tệp nào cũng được.
- * @param checks         thông tin cần xác minh
+ * Phần trích của câu Tải tệp: mỗi khung một mục (key gom chung thì chung một khung), ở tệp nào cũng được.
+ * Lưu mỗi key một đoạn trích, các key chung khung thì cùng một chỗ.
+ * @param question       câu Tải tệp
  * @param files          các tệp của câu trả lời
  * @param onFilesChange  ghi lại các tệp; chỉ xem: undefined
- * @returns              phần trích
+ * @returns              phần trích; câu không có key: không có mục nào
  */
-export function fileCheckCiting(checks: readonly FileCheck[], files: readonly FileRef[], onFilesChange?: (files: FileRef[]) => void): CiteEditing {
+export function fileCheckCiting(question: QuestionOf<'file'>, files: readonly FileRef[], onFilesChange?: (files: FileRef[]) => void): CiteEditing {
+  const checkById = new Map(usedChecks(question).map((check) => [check.id, check]));
+  const frames = evidenceKeyFrames(evidenceKeySlots(question)).map((frame) => frame.map(({ id }) => checkById.get(id)!));
+  const idOf = (checks: readonly FileCheck[]) => checks.map(({ id }) => id).join('+');
+
   return {
     title: 'Thông tin cần xác minh',
     files,
-    targets: checks.map((check) => {
-      const found = findCite(files, check.id);
+    targets: frames.map((checks) => {
+      const found = findCites(files, checks.map(({ id }) => id));
+      const [first] = found?.cites ?? [];
       return {
-        id: check.id,
-        label: check.label,
-        kindLabel: CHECK_KIND_LABEL[check.kind],
-        parts: [],
-        found: found && { fileIndex: found.fileIndex, place: placeOf(found.cite), machineText: found.cite.machineText, cells: found.cite.cells, typedText: found.cite.typedText },
-        suggestText: (read) => suggestCheckText(check, read),
-        matchesOf: (read) => [matchFileCheck(check, read)],
+        id: idOf(checks),
+        label: checks.map(({ label }) => label).join(' + '),
+        parts: checks.length > 1 ? checks.map(({ label }) => ({ name: label, text: '' })) : [],
+        found: found && first ? { fileIndex: found.fileIndex, place: placeOf(first), machineText: first.machineText, cells: first.cells, typedTexts: found.cites.map(({ typedText }) => typedText) } : null,
+        typing: { names: checks.map(({ label }) => label), suggest: (read) => suggestCheckTexts(checks, read) },
+        matchesOf: (read) => checks.map((check, index) => matchFileCheck(check, { ...read, typedText: read.typedTexts[index] ?? '' })),
       };
     }),
     onCiteChange:
       onFilesChange &&
-      ((checkId, cite) =>
-        onFilesChange(
-          replaceCite<FileCite, FileRef>(
-            files,
-            (oldCite) => oldCite.checkId === checkId,
-            cite && { fileIndex: cite.fileIndex, cite: { checkId, typedText: cite.typedText, ...machineOf(cite), ...cite.place } },
-          ),
-        )),
+      ((targetId, cite) => {
+        const checks = frames.find((frame) => idOf(frame) === targetId);
+        if (!checks) return;
+        const added = cite && {
+          fileIndex: cite.fileIndex,
+          cites: checks.map(({ id }, index): FileCite => ({ checkId: id, typedText: cite.typedTexts[index] ?? '', ...machineOf(cite), ...cite.place })),
+        };
+        onFilesChange(replaceCites<FileCite, FileRef>(files, (oldCite) => checks.some(({ id }) => id === oldCite.checkId), added));
+      }),
   };
 }
 
@@ -158,10 +165,9 @@ export function evidenceCiting(
       return {
         id: idOf(item),
         label: item.label,
-        kindLabel: null,
         parts: item.parts.map((part) => ({ name: part.label, text: part.kind === 'date' && part.value ? formatDate(part.value) : part.value })),
-        found: found ? { fileIndex: found.fileIndex, place: placeOf(found.cite), machineText: found.cite.machineText, cells: found.cite.cells, typedText: '' } : null,
-        suggestText: null,
+        found: found ? { fileIndex: found.fileIndex, place: placeOf(found.cite), machineText: found.cite.machineText, cells: found.cite.cells, typedTexts: [] } : null,
+        typing: null,
         matchesOf: (read) => matchEvidenceItem(item.parts, read),
       };
     }),
@@ -171,7 +177,7 @@ export function evidenceCiting(
         const item = items.find((candidate) => idOf(candidate) === targetId);
         if (!item) return;
         onFilesChange(
-          replaceCite<EvidenceCite, EvidenceFile>(files, (oldCite) => isCiteOf(oldCite, item), cite && { fileIndex: cite.fileIndex, cite: { keys: item.parts.map((part) => part.key), ...machineOf(cite), ...cite.place } }),
+          replaceCites<EvidenceCite, EvidenceFile>(files, (oldCite) => isCiteOf(oldCite, item), cite && { fileIndex: cite.fileIndex, cites: [{ keys: item.parts.map((part) => part.key), ...machineOf(cite), ...cite.place }] }),
         );
       }),
   };

@@ -18,8 +18,8 @@ const SECTIONS = [
         accept: ['pdf', 'jpg'],
         maxMB: 10,
         checks: [
-          { id: 'ho-ten', label: 'Họ tên', kind: 'text' },
-          { id: 'so-cccd', label: 'Số CCCD', kind: 'number' },
+          { id: 'ho-ten', label: 'Họ tên' },
+          { id: 'so-cccd', label: 'Số CCCD' },
         ],
       },
     ],

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { QuestionSchema, type CheckKind } from '../aux-schema/form-types--question-types';
 import type { EvidenceCite, EvidenceFile, MachineCell } from '../aux-schema/forms--answers';
 import type { EvidencePart } from './forms--evidence-items';
-import { countSparePieces, matchEvidenceItem, matchFileCheck, questionEvidenceResult, suggestCheckText } from './forms--evidence-match';
+import { countSparePieces, matchEvidenceItem, matchFileCheck, questionEvidenceResult, suggestCheckTexts } from './forms--evidence-match';
 
 /** Box chữ mẫu, trong bảng. */
 const cell = (row: number, value: string, ...labels: string[]): MachineCell => ({ row, value, labels, inTable: true });
@@ -171,16 +171,30 @@ describe('questionEvidenceResult', () => {
   });
 });
 
-it('câu Tải tệp so chữ người nộp ghi cùng luật, nhãn câu hỏi là tên thông tin', () => {
-  const idNumber = { id: 'so', label: 'Số CCCD', kind: 'number' as const };
+it('câu Tải tệp so chữ người nộp ghi cùng luật, chưa có list nhãn thì lấy tên key', () => {
+  const idNumber = { id: 'so', label: 'Số CCCD' };
   expect(matchFileCheck(idNumber, { ...read(cell(0, '079203001234', 'SỐ CCCD')), typedText: '079203001234' })).toBe('match');
   expect(matchFileCheck(idNumber, { ...read(cell(0, '079203001234', 'Số')), typedText: '079203001234' })).toBe('review');
+  expect(matchFileCheck({ ...idNumber, labels: ['Số CCCD', 'Số'] }, { ...read(cell(0, '079203001234', 'Số')), typedText: '079203001234' })).toBe('match');
+});
+
+it('câu Tải tệp: máy tự nhận số, ngày, chữ từ chữ người nộp ghi', () => {
+  const compareTyped = (paper: string, typedText: string) => matchFileCheck({ id: 'k', label: 'Key' }, { ...read(cell(0, paper, 'Key')), typedText });
+  expect(compareTyped('8.40', '8,4')).toBe('match');
+  expect(compareTyped('84', '8.4')).toBe('review');
+  expect(compareTyped('06/05/1993', '6-5-1993')).toBe('match');
+  expect(compareTyped('06/05/1993', '07/05/1993')).toBe('mismatch');
+  expect(compareTyped('Nguyễn Văn A', 'NGUYEN VAN A')).toBe('match');
 });
 
 it('chữ điền sẵn ở câu Tải tệp: giá trị của box đúng tên thông tin, không ghép được nhãn thì cả đoạn', () => {
   const name = { label: 'Họ tên' };
+  const birth = { label: 'Ngày sinh', labels: ['Sinh ngày'] };
   const { machineText, cells } = { machineText: 'Họ tên: Nguyễn Văn A ___ Nam', cells: [cell(0, 'Nguyễn Văn A', 'Họ tên'), cell(0, 'Nam')] };
-  expect(suggestCheckText(name, { machineText, cells })).toBe('Nguyễn Văn A');
-  expect(suggestCheckText(name, { machineText, cells: [cell(0, 'Nam')] })).toBe(machineText);
-  expect(suggestCheckText(name, { machineText: 'bôi đen' })).toBe('bôi đen');
+  expect(suggestCheckTexts([name], { machineText, cells })).toEqual(['Nguyễn Văn A']);
+  expect(suggestCheckTexts([name], { machineText, cells: [cell(0, 'Nam')] })).toEqual([machineText]);
+  expect(suggestCheckTexts([name], { machineText: 'bôi đen' })).toEqual(['bôi đen']);
+  // Khung nhiều key: key nào có nhãn thì điền giá trị của nó, không thì để trống
+  expect(suggestCheckTexts([name, birth], { machineText, cells: [...cells, cell(1, '06/05/1993', 'Sinh ngày')] })).toEqual(['Nguyễn Văn A', '06/05/1993']);
+  expect(suggestCheckTexts([name, birth], { machineText, cells })).toEqual(['Nguyễn Văn A', '']);
 });
