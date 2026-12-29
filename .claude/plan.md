@@ -37,14 +37,32 @@ Khớp chỉ nói câu trả lời giống giấy đã nộp, không nói giấy
   | Chọn nhiều | `<câu>_1`, `<câu>_2`… | lựa chọn đã tick |
   | Bảng nhiều dòng | `<câu>_<cột>_1`, `<câu>_<cột>_2`… | chữ trong ô; chỉ cột được người soạn tick |
 
-- **Kiểu so** theo câu hỏi, cột: Số, Ngày so kiểu Số, Ngày; còn lại so kiểu Chữ.
+- **Không có kiểu so**: key nào cũng so như nhau, không phân biệt câu hỏi, cột là chữ, số hay ngày (mục So khớp, bước 2).
 - **Xóa dòng của bảng, bỏ tick lựa chọn là xóa luôn đoạn trích của nó**; các dòng còn lại giữ đúng đoạn trích của mình, key đánh số lại theo dòng.
 - **Sửa câu trả lời** thì đoạn trích giữ nguyên, chỉ so lại.
-- **Gom key** (người soạn gom, vd `Môn học + Điểm`, `Họ tên + Loại giấy tờ`): các key gom chung là **một mục trích, một khung phải chứa đủ**, để không trích tên môn này với điểm môn khác. Key không gom thì mỗi key một mục trích, ở tệp khác cũng được. Một key chỉ thuộc một nhóm, key nào cũng gom được với key nào. Người nộp không phải chọn khung dùng cho key nào.
+- **Gom key** (người soạn gom, vd `Môn học + Điểm`, `Họ tên + Số quyết định`): các key gom chung là **một mục trích, một khung phải chứa đủ**, để không trích tên môn này với điểm môn khác. Key không gom thì mỗi key một mục trích, ở tệp khác cũng được. Một key chỉ thuộc một nhóm, key nào cũng gom được với key nào. Người nộp không phải chọn khung dùng cho key nào.
   Khung có key của câu trả lời thì trích ở mỗi dòng của bảng, mỗi lựa chọn đã tick (gom Họ tên với Điểm thì dòng nào cũng phải khoanh dính họ tên); khung chỉ có key thêm thì trích một lần cho cả câu.
   Không dùng khoảng cách giữa hai khung: trong bảng điểm, hai dòng sát nhau hơn hai cột nên không bắt được ghép nhầm dòng.
-- **Không còn ô "chữ người nộp ghi"** ở các câu này: câu trả lời chính là chữ đó.
-- **So khớp**, ba bước. Hai loại nhãn, không gọi "nhãn" trống:
+- **Giá trị đem so với chữ máy đọc**:
+
+  | Key | So với |
+  |---|---|
+  | Câu trả lời, cột của bảng | câu trả lời đã nhập, lúc trích không ghi gì thêm |
+  | Họ tên, MSSV | hồ sơ của đơn |
+  | Key tự đặt, key của câu Tải tệp | chữ máy điền sẵn, người nộp sửa nếu sai |
+
+- **So khớp**: một luật cho mọi key, không có luật riêng cho key nào, loại câu nào.
+
+  | Trong khung | Kết quả |
+  |---|---|
+  | Không đọc ra chữ nào | Không đọc được |
+  | Không thấy nhãn của key | Cần xem lại |
+  | Thấy nhãn, giá trị giống | Khớp |
+  | Thấy nhãn, giá trị khác | Lệch |
+  | Nhãn chỉ trúng một phần (thừa mảnh), giá trị khác | Cần xem lại |
+  | Môn và điểm đều đúng nhưng khác hàng | Cần xem lại |
+
+  Chi tiết ba bước ở dưới. Hai loại nhãn, không gọi "nhãn" trống:
   - **Nhãn minh chứng**: chữ in trên giấy, máy tự tìm (mục Nhãn minh chứng bên dưới). Vd `ĐIỂM THI`.
   - **Nhãn câu hỏi**: mỗi câu, mỗi cột có key có **một list**, app điền sẵn tên câu hỏi / tên cột, người soạn thêm, xóa tùy ý. Vd cột Điểm: `Điểm`, `Điểm thi`, `Mark`.
 
@@ -78,8 +96,25 @@ Khớp chỉ nói câu trả lời giống giấy đã nộp, không nói giấy
      | Không đúng giá trị, box thừa từ 1 mảnh (chưa chắc đúng cột) | Cần xem lại |
      | Không box nào ghép được nhãn | Cần xem lại |
 
-     - Chữ: có đúng cụm từ đó, không cắt giữa từ (bỏ dấu, chữ hoa thường như hiện nay). Ngày: có ngày đó.
-     - Số: so theo giá trị, không bỏ dấu thập phân như hiện nay. Giấy `1.0`, gõ `10` → Lệch. Máy đọc `84` (không thấy dấu), gõ `8.4` → Cần xem lại. Số có đúng 3 chữ số sau dấu (`2.500`, có thể là dấu ngàn) mà chỉ khớp khi bỏ dấu → Cần xem lại.
+     **Thế nào là giống** (chốt 29/12/2026):
+     - Giống nguyên cả ô sau khi chuẩn hóa hai bên như nhãn: không xét hoa thường, dấu tiếng Việt, dấu câu, khoảng trắng thừa. Không tính chứa một phần.
+     - Cả hai bên đều là **một con số**, không kèm chữ: so theo số, dấu phẩy như dấu chấm, bỏ số 0 thừa ở cuối phần thập phân. Số 0 ở đầu giữ nguyên, để CCCD `079` không thành `79`.
+     - Cả hai bên đều là **một ngày**: so theo ngày.
+
+     | Giấy | So với | Kết quả |
+     |---|---|---|
+     | `TRIẾT HỌC` | Triết học | Khớp |
+     | `Triết học Mác` | Triết học | Lệch |
+     | `7.0` | 7 | Khớp |
+     | `8,40` | 8.4 | Khớp |
+     | `6/5/1993` | 06/05/1993 | Khớp |
+     | `84` | 8.4 | Lệch |
+     | `2.500` | 2500 | Lệch |
+     | `3.2/4` | 3.2 | Lệch |
+     | `3 TC` | 3 | Lệch |
+     | `079` | 79 | Lệch |
+     | `O7,5` | 7.5 | Lệch, không tự sửa chữ O thành số 0 |
+
   3. **Cùng hàng**, chỉ với các cột của bảng gom chung khung (key thêm như họ tên nằm ngoài bảng nên không xét): các giá trị phải nằm **cùng một hàng** chữ máy đọc; khác hàng thì Cần xem lại (có thể ghép nhầm dòng, cũng có thể do tên dài bị xuống dòng).
 
   Ghép nhãn chặn lấy nhầm cột (số tín chỉ thành điểm), cùng hàng chặn lấy nhầm dòng (điểm môn khác).
@@ -95,9 +130,9 @@ Khớp chỉ nói câu trả lời giống giấy đã nộp, không nói giấy
   | Tất cả đều Khớp | Khớp |
   | Không câu nào cần so | không hiện |
 
-- **Key thêm**, câu nào cần khớp cũng thêm được, nằm chung một danh sách với key của câu trả lời: **Họ tên**, **MSSV**, **key tự đặt** (vd `Loại giấy tờ`). Trích **một lần, ở tệp nào cũng được** (bảng điểm chụp thành nhiều ảnh thì trang sau không in tên); trang của người khác kẹp vào mà không có tên thì máy không biết, cán bộ tự nhìn.
-  Họ tên, MSSV: máy so với hồ sơ của đơn, người nộp không gõ. Ghép nhãn rồi so giá trị như mọi câu; mỗi định danh có list nhãn riêng, app điền sẵn (Họ tên: `Họ tên`, `Họ và tên` · MSSV: `MSSV`, `Mã số sinh viên`, `Mã sinh viên`), người soạn thêm, xóa được. Họ tên phải đúng cả cụm. Đơn không dùng thông tin sinh viên thì không có MSSV để so: Cần xem lại.
-  Key tự đặt: người soạn đặt tên và list nhãn (vd `Bảng điểm`, `Phiếu điểm`); không có giá trị để so nên trong khung có một trong các nhãn là Khớp, không có thì Cần xem lại.
+- **Key thêm**, câu nào cần khớp cũng thêm được, nằm chung một danh sách với key của câu trả lời: **Họ tên**, **MSSV**, **key tự đặt** (vd `Số quyết định`). Trích **một lần, ở tệp nào cũng được** (bảng điểm chụp thành nhiều ảnh thì trang sau không in tên); trang của người khác kẹp vào mà không có tên thì máy không biết, cán bộ tự nhìn.
+  Họ tên, MSSV: máy so với hồ sơ của đơn, người nộp không gõ. Ghép nhãn rồi so giá trị như mọi câu; mỗi định danh có list nhãn riêng, app điền sẵn (Họ tên: `Họ tên`, `Họ và tên` · MSSV: `MSSV`, `Mã số sinh viên`, `Mã sinh viên`), người soạn thêm, xóa được. Đơn không dùng thông tin sinh viên thì không có MSSV để so: Cần xem lại.
+  Key tự đặt: người soạn đặt tên và list nhãn (vd `Số quyết định`, `Số QĐ`). Máy tìm nhãn, điền sẵn giá trị đọc được, người nộp sửa nếu sai, rồi so như mọi key. Ô nhãn chỉ ghi nhãn, không ghi giá trị: `Bảng điểm` ở đầu tờ giấy là giá trị, không có nhãn đi kèm, nên ra Cần xem lại.
   Câu nào cũng tick, bỏ tick được từng key, cần ít nhất một key.
   MSSV trên giấy của trường khác không phải MSSV của trường mình: loại đơn đó chỉ bật Họ tên.
 - **Tệp**: mỗi câu có chỗ tải riêng, tải được nhiều tệp, tệp của câu nào chỉ dùng cho câu đó. Đuôi tệp, dung lượng tối đa do người soạn đặt như câu Tải tệp.
@@ -106,7 +141,7 @@ Khớp chỉ nói câu trả lời giống giấy đã nộp, không nói giấy
   | | Câu khác có minh chứng | Câu Tải tệp |
   |---|---|---|
   | Key có sẵn | key của câu trả lời, Họ tên, MSSV | không gợi ý gì, danh sách trống |
-  | Lúc trích | người nộp chỉ kéo khung | máy điền sẵn giá trị, người nộp sửa nếu sai (không chọn kiểu, máy tự nhận số / ngày / chữ) |
+  | Lúc trích | người nộp chỉ kéo khung; riêng key tự đặt thì như câu Tải tệp | máy điền sẵn giá trị, người nộp sửa nếu sai |
 
   Key tự đặt là **một loại duy nhất** cho mọi câu, chung code và chữ hiện (`addedKeySlot`, `EvidenceKeysEditor`). Gợi ý nhãn câu hỏi (mục Để sau) gắn vào ô nhãn dùng chung `EvidenceLabelsInput`, có ở mọi câu cùng lúc.
 
@@ -158,20 +193,32 @@ Các học phần xin miễn *
  ┌ Minh chứng * ───────────────────────────────────┐
  │ [ Kéo thả hoặc bấm để chọn tệp ]                │
  │ PDF bang-diem.pdf                            ✕  │
- │ ✔ Họ tên trên giấy         bang-diem.pdf  [Sửa] │
- │ ✔ Dòng 1 · Môn học + Điểm  bang-diem.pdf  [Sửa] │
- │ ✗ Dòng 2 · Môn học + Điểm  Chưa trích   [Trích] │
+ │ ✔ Họ tên                                  [Sửa] │
+ │   Hồ sơ      Nguyễn Văn An                      │
+ │   Máy đọc    Nguyễn Văn An  (Khớp)              │
+ │ ─────────────────────────────────────────────── │
+ │ ✔ Dòng 1                                  [Sửa] │
+ │   Môn học                                       │
+ │   Nhập tay   Triết học                          │
+ │   Máy đọc    Triết học  (Khớp)                  │
+ │   Điểm                                          │
+ │   Nhập tay   8.4                                │
+ │   Máy đọc    (Cần xem lại)                      │
+ │   Chưa xác định   3 · 8.4                       │
+ │ ─────────────────────────────────────────────── │
+ │ ✗ Dòng 2                                 [Trích]│
  └─────────────────────────────────────────────────┘
-
-Bấm Trích thì trình xem ghi sẵn cần chỉ chỗ nào:
- Dòng 2 · Môn học: Tin học, Điểm: 7.0. Kéo một khung chứa đủ các thông tin này.   [Lưu]
 ```
+
+- Lúc nộp, sửa, xem đơn, trong trình xem tệp, câu Tải tệp: chung một cách hiện (`CiteParts`).
+- **Chưa xác định**: chỉ hiện khi còn key chưa tìm ra giá trị, gom các chữ dư trong khung để người xem tự tìm. Tìm ra đủ các key thì bỏ chữ dư (vd số tín chỉ nằm giữa môn và điểm).
+- Trình xem không còn ô xám Máy đọc được, vì chữ đó đã hiện ở dòng Máy đọc.
 
 ### Dữ liệu
 
 - Câu hỏi thêm `evidence` (có key, key của câu trả lời, key thêm, đuôi tệp, dung lượng); cột của bảng thêm key của cột. Mọi key cùng một khuôn: list nhãn, số nhóm (cùng số là chung một khung). Loại đơn cũ không có thì coi như không bật.
 - Lá đơn thêm `evidence`: id câu hỏi → các tệp kèm đoạn trích, **tách khỏi `answers`**. Câu trả lời giữ nguyên hình dạng, nên xuất Word / Excel, thống kê, giới hạn lựa chọn không phải sửa. Cần một migration thêm cột, đơn cũ mặc định trống.
-- Mỗi mục trích (một ô, hoặc một nhóm ô cùng dòng) lưu một đoạn trích kèm các key của nó.
+- Mỗi mục trích (một ô, hoặc một nhóm ô cùng dòng) lưu một đoạn trích kèm các key của nó, và chữ người nộp ghi của key tự đặt.
 - Mọi chỗ gom tệp của đơn (lưu, xóa, quyền xem) phải tính cả tệp minh chứng.
 
 ### Các bước
@@ -192,8 +239,22 @@ Mỗi bước xong thì báo cậu xem, cậu cho phép mới commit, rồi mớ
 | 7d | Câu Tải tệp dùng chung danh sách key | trình soạn: bỏ khối Thông tin cần xác minh riêng, dùng danh sách key chung (thêm key, gom key, nhiều nhãn); key nào cũng có ô tick và ô tên, tên có sẵn thì ô xám khóa, tên tự gõ thì ô trắng; bỏ tick key tự thêm thì giữ lại tên, nhãn · key gom chung một khung thì trích một lần, mỗi key một ô chữ máy điền sẵn · loại đơn cũ chưa có list nhãn thì lấy tên key làm nhãn · test · 390 / 360 / desktop | ✓ |
 | 8 | Nộp đơn, sửa đơn | khối Minh chứng dưới câu trả lời, tách từ phần tệp + danh sách trích của câu Tải tệp để dùng chung · trình xem: ghi rõ mục đang trích gồm những gì · nhãn kết quả ngay lúc nộp, sửa đơn (cả câu Tải tệp) · lỗi thiếu minh chứng · nháp, Hoàn tác, tệp hết hạn · tab Xem trước của trình soạn · 390 / 360 / desktop | ✓ |
 | 9 | Xem, xử lí đơn | câu có minh chứng: danh sách kết quả từng mục dưới câu trả lời, nút Xem mở đúng chỗ trích, y như câu Tải tệp đang có · nhãn kết quả cả đơn: cột **Kết quả khớp** ở mọi bảng đơn (lọc, sắp xếp được), dòng Kết quả khớp ở khung Thông tin đơn; máy chủ tính lúc trả đơn (`formMatchOf`), không lưu · 390 / 360 / desktop | ✓ |
+| 9b | Một luật so cho mọi key | giao diện: gom Nhập tay / Máy đọc / Chưa xác định theo từng key (đã code, chưa commit) · so giá trị theo mục **Thế nào là giống**, bỏ các luật cũ: chứa một phần, sót dấu chấm, dấu ngàn, ô nhiều số, sửa chữ O thành số 0 · key tự đặt: điền sẵn, người nộp sửa, lưu chữ đó, so như mọi key; bỏ luật chỉ cần có chữ trong khung · gửi đơn: key tự đặt chưa ghi chữ thì báo lỗi · test · 390 / 360 / desktop · làm xong chụp hình đủ từng loại cho cậu xem (danh sách ngay dưới bảng), cậu duyệt giao diện rồi mới commit | |
 | 10 | Đo thử | chạy trên hồ sơ đã duyệt tay (cần cậu đưa bộ hồ sơ): bao nhiêu chỗ Khớp nhầm, bao nhiêu chỗ còn phải coi · có số này mới bỏ qua chỗ Khớp khi duyệt thật | |
 | 11 | Tài liệu | `docs/business-rules.md` theo luật mới, sửa câu nói kết quả chỉ để người xử lí đơn xem, sửa câu nói đọc khung có lọc kí tự rác (VietOCR không lọc) · chú thích ở `api/src/ocr/frame/cells-in-frame.ts` đang trỏ tới mục đã xóa của tệp này | |
+
+### Hình phải chụp ở bước 9b
+
+| Loại | Key mẫu | So với |
+|---|---|---|
+| Nhập trước | Môn học + Điểm (bảng), một câu trả lời thường | câu trả lời |
+| Hồ sơ | Họ tên, MSSV | hồ sơ của đơn |
+| Nhập sau, câu có minh chứng | key tự đặt, vd Số quyết định | chữ người nộp nhập lúc trích |
+| Nhập sau, câu Tải tệp | vd Số CCCD | chữ người nộp nhập lúc trích |
+
+- Mỗi loại chụp ở ba chỗ: lúc nộp (danh sách dưới ô tệp), lúc đang trích trong trình xem, lúc cán bộ xem đơn.
+- Có đủ các kết quả: Khớp, Lệch, Cần xem lại kèm Chưa xác định, Không đọc được, Chưa trích.
+- Máy tính và điện thoại (390, 360).
 
 ### Chi tiết bước 2: sửa độ tự tin trong ai-service
 
