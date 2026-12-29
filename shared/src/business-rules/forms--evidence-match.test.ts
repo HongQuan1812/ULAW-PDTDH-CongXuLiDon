@@ -209,6 +209,13 @@ it('câu Tải tệp so chữ người nộp ghi cùng luật, chưa có list nh
   expect(matchFileCheck({ ...idNumber, labels: ['Số CCCD', 'Số'] }, { ...read(cell(0, '079203001234', 'Số')), typedText: '079203001234' })).toBe('match');
 });
 
+it('chữ hiện cho người xem đủ cả box, kể cả nhãn; so khớp chỉ xét giá trị', () => {
+  const name = fileCheckPart({ id: 'ten', label: 'Họ tên' }, 'Nguyễn Văn A');
+  const box: MachineCell = { row: 0, value: 'Nguyễn Văn A', text: 'Họ tên: Nguyễn Văn A', labels: ['Họ tên'], inTable: false };
+  expect(readEvidenceItem([name], read(box)).parts).toEqual([{ match: 'match', machineText: 'Họ tên: Nguyễn Văn A' }]);
+  expect(readEvidenceItem([name], read({ ...box, labels: [] })).unassigned).toEqual(['Họ tên: Nguyễn Văn A']);
+});
+
 it('chữ điền sẵn: giá trị của box đúng nhãn; không ghép được nhãn thì khung một key lấy cả đoạn', () => {
   const name = fileCheckPart({ id: 'ten', label: 'Họ tên' }, '');
   const birth = fileCheckPart({ id: 'ns', label: 'Ngày sinh', labels: ['Sinh ngày'] }, '');

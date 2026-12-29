@@ -99,6 +99,9 @@ function pickCells(cells: readonly MachineCell[], labels: readonly string[]): { 
   return { picked: matched.filter(({ spare }) => spare === least).map(({ cell }) => cell), spare: least };
 }
 
+/** Chữ hiện cho người xem của một box: đủ như trên giấy, kể cả nhãn đứng trước dấu ':'. */
+const cellText = (cell: MachineCell): string => cell.text ?? cell.value;
+
 /** Kết quả đọc và so một mục trích. */
 export interface EvidenceReading {
   /** Theo thứ tự các giá trị: kết quả so, chữ máy đọc của riêng giá trị đó (máy không biết phần nào là của nó: '') */
@@ -135,9 +138,9 @@ export function readEvidenceItem(parts: readonly EvidencePart[], cite: ReadCite)
   const isAllFound = compared.every(({ shown }) => shown.length > 0);
   const assigned = new Set(compared.flatMap(({ shown }) => shown));
   return {
-    parts: compared.map(({ match, isCell, shown }) => ({ match: isCell && isWrongRow ? 'review' : match, machineText: shown.map((cell) => cell.value).join(', ') })),
+    parts: compared.map(({ match, isCell, shown }) => ({ match: isCell && isWrongRow ? 'review' : match, machineText: shown.map(cellText).join(', ') })),
     // Bôi đen chữ thì không có box: cả đoạn là chưa xác định
-    unassigned: isAllFound ? [] : cells.length ? cells.filter((cell) => !assigned.has(cell)).map((cell) => cell.value) : [cite.machineText.trim()],
+    unassigned: isAllFound ? [] : cells.length ? cells.filter((cell) => !assigned.has(cell)).map(cellText) : [cite.machineText.trim()],
   };
 }
 

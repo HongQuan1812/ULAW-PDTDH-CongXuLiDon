@@ -502,7 +502,7 @@ Một luật cho mọi key, mọi loại câu (`shared/src/business-rules/forms-
 
 - **Không chặn gửi đơn.** Người nộp thấy y như cán bộ, ở mọi lúc: nộp, sửa đơn, đơn đã khóa. Chỉ hiện tên kết quả, không kèm giải thích.
 - **Màu**: Khớp xanh lá · Lệch đỏ · Cần xem lại vàng · Không đọc được tím · Không có minh chứng xám, chỉ có viền.
-- **Từng mục** hiện các dòng Nhập tay (hoặc Hồ sơ), Máy đọc kèm kết quả. **Chưa xác định**: chỉ hiện khi còn key máy chưa tìm ra giá trị, gồm các chữ còn lại trong khung.
+- **Từng mục** hiện các dòng Nhập tay (hoặc Hồ sơ), Máy đọc kèm kết quả. **Chưa xác định**: chỉ hiện khi còn key máy chưa tìm ra giá trị, gồm các chữ còn lại trong khung. Chữ hiện đủ cả ô như trên giấy (vd `Họ tên: Nguyễn Văn A`), lúc so chỉ xét giá trị.
 - **Lúc xem đơn**: bấm Xem thì trình xem mở đúng tệp, cuộn tới chỗ đã trích và tô đậm; chọn mục khác ở bảng trong trình xem thì nhảy sang chỗ đó, kể cả ở tệp khác.
 - **Kết quả cả đơn**: lấy chỗ xấu nhất, tính cả câu Tải tệp có key. Hiện ở cột **Kết quả khớp** của các bảng đơn (lọc, sắp xếp được) và khung Thông tin đơn. Máy chủ tính lúc trả đơn (`formMatchOf`), không lưu; để biết nên xem đơn nào trước, không dùng để tự duyệt.
 

@@ -79,7 +79,7 @@ describe('machineCells', () => {
     const cells = [labelled(7, ' ', ' ', ['TC']), labelled(9, '8.4', '8.4', ['ĐIỂM', 'LT']), labelled(8, 'Tên: An', 'An', ['Tên'], false), labelled(9, 'Tin', 'Tin', [])];
     expect(machineCells(cells)).toEqual([
       { row: 1, value: '8.4', labels: ['ĐIỂM', 'LT'], inTable: true },
-      { row: 0, value: 'An', labels: ['Tên'], inTable: false },
+      { row: 0, value: 'An', text: 'Tên: An', labels: ['Tên'], inTable: false },
       { row: 1, value: 'Tin', labels: [], inTable: true },
     ]);
   });
