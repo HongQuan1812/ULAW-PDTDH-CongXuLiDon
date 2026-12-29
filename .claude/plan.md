@@ -163,7 +163,7 @@ Khớp chỉ nói câu trả lời giống giấy đã nộp, không nói giấy
    - Ô ở đáy header mà ngay dưới có từ 2 ô trở lên là ô gộp ngang (vd `ĐIỂM` trên `LT`, `TH`): lấy thêm hàng dưới, lặp tới khi hết.
    - Không đoán bảng có header hay không: hàng trên cùng luôn được coi là header.
 
-**Khi người nộp kéo khung**: lấy các box nằm trong khung (hơn nửa box nằm trong thì tính), mỗi box một nhãn riêng.
+**Khi người nộp kéo khung**: lấy các box nằm trong khung (hơn nửa box nằm trong thì tính; box dài hơn khung thì bề ngang tính theo khung), mỗi box một nhãn riêng.
 
 | Box ở đâu | Nhãn |
 |---|---|
