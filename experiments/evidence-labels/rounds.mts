@@ -1,10 +1,11 @@
 /* Gắn nhãn 150 ảnh của 5 lượt bằng chính mã app (src/ocr/labels). Ảnh sạch, chữ đã đọc lấy lại từ lần đo 546 ảnh; chỉ gọi /v1/split để có lại vị trí ô.
-   Ra /out/rounds/pages/<ảnh>.json {turned, letter, tables, cells: [{row, box, text, value, labels}]}. */
+   SET=unseen: 30 ảnh của unseen_pick.py. Ra /out/<SET>/pages/<ảnh>.json {turned, letter, tables, cells: [{row, box, text, value, labels}]}. */
 import { readFileSync, writeFileSync } from 'node:fs';
 import sharp from 'sharp';
 import { labelCells } from './ocr/labels/label-cells';
 import { findTables } from './ocr/labels/find-tables';
-const queue = (JSON.parse(readFileSync('/out/rounds/rounds.json', 'utf8')) as string[][]).flat();
+const DIR = `/out/${process.env.SET ?? 'rounds'}`;
+const queue = (JSON.parse(readFileSync(`${DIR}/rounds.json`, 'utf8')) as string[][]).flat();
 let done = 0;
 await Promise.all(Array.from({ length: 4 }, async () => {
   for (let file = queue.shift(); file; file = queue.shift()) {
@@ -22,7 +23,7 @@ await Promise.all(Array.from({ length: 4 }, async () => {
     const plane = { pixels: data, width: info.width, height: info.height } as any;
     const labels = labelCells(cells, plane, split.letter);
     const { tables } = findTables(plane, split.letter);
-    writeFileSync(`/out/rounds/pages/${file}.json`, JSON.stringify({ turned: split.turned, letter: split.letter, tables, cells: cells.map((cell: any, at: number) => ({ ...cell, ...labels[at] })) }));
+    writeFileSync(`${DIR}/pages/${file}.json`, JSON.stringify({ turned: split.turned, letter: split.letter, tables, cells: cells.map((cell: any, at: number) => ({ ...cell, ...labels[at] })) }));
     done++;
   }
 }));

@@ -1,9 +1,9 @@
 """Vẽ các trang của 5 lượt để chấm bằng mắt: out/rounds/sheet-<lượt>-<tấm>.jpg (6 trang một tấm) và out/rounds/summary-<lượt>.txt.
 Khung xanh dương: vùng bảng; vạch đỏ: đáy header; ô tô màu theo nhãn, ô xám là không có nhãn."""
-import collections, json, os, zlib
+import collections, json, os, sys, zlib
 from concurrent.futures import ProcessPoolExecutor
 from PIL import Image, ImageDraw, ImageFont
-HERE = os.path.dirname(os.path.abspath(__file__)); CLEAN = HERE + '/../vietocr/out/do-tu-tin/clean/'; OUT = HERE + '/out/rounds/'
+HERE = os.path.dirname(os.path.abspath(__file__)); CLEAN = HERE + '/../vietocr/out/do-tu-tin/clean/'; SET = sys.argv[1] if len(sys.argv) > 1 else 'rounds'; OUT = f'{HERE}/out/{SET}/'
 def draw_page(job):
     number, name = job
     page = json.load(open(f'{OUT}pages/{name}.json', encoding='utf-8'))
@@ -28,10 +28,10 @@ if __name__ == '__main__':
     rounds = json.load(open(OUT + 'rounds.json', encoding='utf-8')); font = ImageFont.truetype('arialbd.ttf', 60)
     with ProcessPoolExecutor(6) as pool:
         done = list(pool.map(draw_page, [(at + 1, name) for at, name in enumerate(sum(rounds, []))]))
-    for start in range(0, 150, 6):
+    for start in range(0, len(done), 6):
         sheet = Image.new('RGB', (2000, 1500), 'white')
         for at, (image, _) in enumerate(done[start:start + 6]):
             image.thumbnail((662, 745)); x, y = at % 3 * 667, at // 3 * 750; sheet.paste(image, (x, y))
             ImageDraw.Draw(sheet).text((x + 4, y), f'#{start + at + 1}', fill=(255, 0, 0), font=font)
         sheet.save(f'{OUT}sheet-{start // 30 + 1}-{start % 30 // 6 + 1}.jpg', quality=85)
-    for r in range(5): open(f'{OUT}summary-{r + 1}.txt', 'w', encoding='utf-8').write('\n'.join(text for _, text in done[r * 30:r * 30 + 30]))
+    for r in range(len(rounds)): open(f'{OUT}summary-{r + 1}.txt', 'w', encoding='utf-8').write('\n'.join(text for _, text in done[r * 30:r * 30 + 30]))

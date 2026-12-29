@@ -126,6 +126,26 @@ Một cách so chung cho mọi ô, trong bảng và ngoài bảng. Điểm, tên
 
 Chạy: `sh bfs.sh spare.mts`.
 
+## Kết quả 6: code app sau khi sửa, thêm 30 ảnh chưa dùng (29/12/2026)
+
+**Phạm vi: chỉ cột điểm và tên môn trong bảng**; coi chữ máy đọc là đúng. Chạy thẳng code app (gắn nhãn và `matchEvidenceItem`), list nhãn như Kết quả 5. 30 ảnh mới bốc ngẫu nhiên (seed 20261230) trong 250 ảnh chưa dùng; tính 27 trang, bỏ 2 trang không phải bảng điểm và 1 trang điểm thang 100. Đáp án là cột điểm chỉ tay từng trang.
+
+| | 118 trang cũ (2828 dòng) | 27 trang mới (610 dòng) |
+|---|---|---|
+| Điểm: gõ đúng → Khớp | 80,9% | 86,2% |
+| Điểm: gõ đúng → Lệch oan | 1 dòng | 0 |
+| Điểm: gõ sai → Lệch | 57,2% | 59,3% |
+| Điểm: gõ sai → Khớp nhầm | 0 | 0 |
+| Điểm: gõ số cột bên phải → Khớp nhầm | 145 / 1277 (11,4%) | 0 / 331 |
+| Tên môn: gõ đúng → Khớp | 79,5% | 81,1% |
+| Tên môn: gõ đúng → Lệch oan | 58 dòng (3 trang song ngữ, 1 dòng ở trang khác) | 0 |
+
+Phần còn lại là Cần xem lại.
+
+**Khoanh dính header**: lần đo trước chỉ khoanh đúng một dòng nên không thấy lỗi này. Ô header mang nhãn là chính chữ của nó (`Điểm`), thừa 0 mảnh, nên được chọn thay cho ô điểm (`Điểm` + `Đ.10`, thừa 1): gõ đúng điểm mà ra Lệch 29,4%, tên môn 15,6%. Cho ô header không có nhãn thì khoanh dính header ra đúng như khoanh một dòng.
+
+Chạy: `sh app.sh` (118 trang cũ) · `SET=unseen sh rounds.sh`, rồi `sh app.sh unseen` (cột điểm chỉ tay: `out/unseen/truth.txt`). Mỗi lệnh dưới 30 giây.
+
 ## Chạy lại
 
 Chép ảnh vào `out/in/`, rồi `sh pages.sh`, `sh label.sh` (Git Bash; container dev api và `ai-vietocr` đang bật). Đọc chữ lâu nhất, khoảng 20 giây mỗi trang; lần đầu 5 trang lỗi `fetch failed`, chạy lại là đọc nốt. Xem `out/view/`, `out/summary.txt`.
