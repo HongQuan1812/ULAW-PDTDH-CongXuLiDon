@@ -453,17 +453,17 @@ Lúc vừa chọn ảnh, PDF ở câu có thông tin cần xác minh (`shared/sr
 
 Đọc xong cả trang, mỗi ô chữ được gắn nhãn lấy từ chính tờ giấy (`api/src/ocr/labels/`), để biết giá trị đó là gì:
 
-- **Trong bảng** (cụm đường kẻ chạm nhau, từ 2 hàng × 2 cột): nhãn là tên cột ở header, header nhiều tầng thì mỗi tầng một nhãn; ô header thì nhãn là chính nó. Hàng trên cùng luôn được coi là header.
+- **Trong bảng** (cụm đường kẻ chạm nhau, từ 2 hàng × 2 cột): nhãn là tên cột ở header, mỗi mảnh chữ trên cột là một nhãn, xếp theo thứ tự đọc, không nối sẵn; ô header thì không có nhãn. Hàng trên cùng luôn được coi là header.
 - **Ngoài bảng**: ô có `:` và chữ hai bên thì trước là nhãn, sau là giá trị; còn lại nhãn là ô gần nhất bên trái và ô gần nhất bên trên.
 - **Không chắc thì để trống**: không rõ cột, ô nằm dưới nhiều cột, header không có chữ.
 
-Kéo khung thì máy chủ trả chữ kèm giá trị, nhãn của từng ô. Người nộp vẫn chỉ thấy chữ; chưa dùng để so khớp ở câu Tải tệp.
+Kéo khung thì máy chủ trả chữ kèm giá trị, nhãn của từng ô, ô nằm trong hay ngoài bảng. Người nộp vẫn chỉ thấy chữ; chưa dùng để so khớp ở câu Tải tệp.
 
 ### Ảnh sạch, kết quả đọc
 
 - **Ảnh sạch** là ảnh cả trang đã qua bộ xử lí ảnh, chỉ để máy đọc; tệp gửi kèm đơn, ảnh người dùng thấy vẫn là ảnh gốc.
   Mỗi trang làm một lần lúc tải lên, đo chất lượng và đọc chữ cùng dùng; chỉ nằm trong bộ nhớ, chạy xong là bỏ, không ghi ra ổ đĩa.
-- **Kết quả đọc** (vị trí ô, chữ, độ tự tin, nhãn minh chứng) lưu theo tệp gốc ở `UPLOAD_DIR/page-reads`: gửi đơn thì giữ cùng tệp của đơn, tệp gốc bị xóa (gỡ tệp, tệp tạm quá 10 phút không dùng tới, xóa đơn) thì mất theo. Tệp chưa có kết quả (nộp từ trước khi có bước này) thì lần kéo khung đầu tiên đọc cả trang từ tệp gốc rồi lưu.
+- **Kết quả đọc** (vị trí ô, chữ, độ tự tin, nhãn minh chứng) lưu theo tệp gốc ở `UPLOAD_DIR/page-reads`: gửi đơn thì giữ cùng tệp của đơn, tệp gốc bị xóa (gỡ tệp, tệp tạm quá 10 phút không dùng tới, xóa đơn) thì mất theo. Tệp chưa có kết quả (nộp từ trước khi có bước này) hoặc kết quả kiểu cũ (chưa ghi ô trong hay ngoài bảng) thì lần kéo khung đầu tiên đọc cả trang từ tệp gốc rồi lưu.
 - **Kí tự rác** do nét kẻ, vết bẩn (`|`, `~`, `—`, phụ âm thường đứng lẻ) không lọc: chữ VietOCR đọc sao giữ vậy.
 
 **Bộ xử lí ảnh** (`api/src/ocr/clean/clean-page.ts`), 7 bước:

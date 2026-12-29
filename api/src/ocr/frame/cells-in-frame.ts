@@ -90,12 +90,12 @@ export function joinRows(cells: readonly ReadCell[]): string {
 }
 
 /**
- * Các ô đã chọn, dạng lưu trong đoạn trích: giá trị, nhãn minh chứng, hàng đếm lại từ 0 trong khung.
+ * Các ô đã chọn, dạng lưu trong đoạn trích: giá trị, nhãn minh chứng, trong hay ngoài bảng, hàng đếm lại từ 0 trong khung.
  * @param cells  các ô đã chọn (cellsInFrame)
  * @returns      các ô có chữ, thứ tự như cells
  */
 export function machineCells(cells: readonly LabelledCell[]): MachineCell[] {
   const written = cells.filter(({ text }) => text.trim());
   const rows = [...new Set(written.map(({ row }) => row))].sort((a, b) => a - b);
-  return written.map(({ row, value, labels }) => ({ row: rows.indexOf(row), value: value.trim(), labels }));
+  return written.map(({ row, value, labels, inTable }) => ({ row: rows.indexOf(row), value: value.trim(), labels, inTable }));
 }

@@ -33,13 +33,14 @@ export class PageReadsService {
    * Lấy kết quả đọc của một trang.
    * @param storagePath  chỗ lưu tệp gốc
    * @param page         trang, đếm từ 1
-   * @returns            kết quả; chưa đọc, tệp hỏng: null
+   * @returns            kết quả; chưa đọc, tệp hỏng, đọc từ trước khi ghi ô trong hay ngoài bảng (nhãn kiểu cũ): null, nơi gọi đọc lại
    */
   async read(storagePath: string, page: number): Promise<PageRead | null> {
     const folder = this.folderOf(storagePath);
     if (!folder) return null;
     try {
-      return JSON.parse(await readFile(join(folder, `${page}.json`), 'utf8')) as PageRead;
+      const pageRead = JSON.parse(await readFile(join(folder, `${page}.json`), 'utf8')) as PageRead;
+      return pageRead.cells.every((cell) => typeof cell.inTable === 'boolean') ? pageRead : null;
     } catch {
       return null;
     }

@@ -36,9 +36,14 @@ describe('labelCells: trong bảng', () => {
   const simple = gridRules([100, 300, 500, 700], [100, 160, 220, 280]);
   const header = [at('Môn học', 200, 130), at('TC', 400, 130), at('Điểm', 600, 130)];
 
-  it('nhãn là tên cột, hàng nào cũng vậy; ô header thì nhãn là chính nó', () => {
+  it('nhãn là tên cột, hàng nào cũng vậy; ô header không có nhãn', () => {
     const cells = [...header, at('Triết', 200, 190), at('3', 400, 190), at('8.4', 600, 250)];
-    expect(labelCells(cells, pageWith(simple), LETTER_SIZE).map(({ labels }) => labels)).toEqual([['Môn học'], ['TC'], ['Điểm'], ['Môn học'], ['TC'], ['Điểm']]);
+    expect(labelCells(cells, pageWith(simple), LETTER_SIZE).map(({ labels }) => labels)).toEqual([[], [], [], ['Môn học'], ['TC'], ['Điểm']]);
+  });
+
+  it('ghi ô nằm trong hay ngoài bảng', () => {
+    const cells = [...header, at('8.4', 600, 250), at('Ghi chú', 200, 400)];
+    expect(labelCells(cells, pageWith(simple), LETTER_SIZE).map(({ inTable }) => inTable)).toEqual([true, true, true, true, false]);
   });
 
   it('trang nghiêng vẫn đúng cột', () => {
@@ -50,9 +55,9 @@ describe('labelCells: trong bảng', () => {
     expect([labelsOf('8.4', tilted, pageWith(simple, slope)), labelsOf('Tin', tilted, pageWith(simple, slope))]).toEqual([['Điểm'], ['Môn học']]);
   });
 
-  it('chữ xuống dòng trong một ô header ghép thành một nhãn', () => {
+  it('chữ xuống dòng trong một ô header: mỗi mảnh một nhãn, theo thứ tự đọc', () => {
     const cells = [at('Môn học', 200, 130), at('Điểm', 600, 118), at('thi', 600, 144), at('8.4', 600, 190)];
-    expect(labelsOf('8.4', cells, pageWith(simple))).toEqual(['Điểm thi']);
+    expect(labelsOf('8.4', cells, pageWith(simple))).toEqual(['Điểm', 'thi']);
   });
 
   it('header hai tầng: gom từ trên xuống, ô gộp dọc chỉ một nhãn; bỏ dòng tên bảng gộp hết các cột', () => {
@@ -81,12 +86,12 @@ describe('labelCells: ngoài bảng', () => {
   const label = (cells: ReturnType<typeof at>[]) => labelCells(cells, pageWith([]), LETTER_SIZE);
 
   it("có ':' và chữ hai bên: cắt ở dấu ':' đầu tiên", () => {
-    expect(label([at('Họ tên: Nguyễn Văn A', 200, 100, 100)])).toEqual([{ value: 'Nguyễn Văn A', labels: ['Họ tên'] }]);
-    expect(label([at('Giờ: 08:30', 200, 100)])).toEqual([{ value: '08:30', labels: ['Giờ'] }]);
+    expect(label([at('Họ tên: Nguyễn Văn A', 200, 100, 100)])).toEqual([{ value: 'Nguyễn Văn A', labels: ['Họ tên'], inTable: false }]);
+    expect(label([at('Giờ: 08:30', 200, 100)])).toEqual([{ value: '08:30', labels: ['Giờ'], inTable: false }]);
   });
 
   it("':' thiếu chữ một bên: cả ô là giá trị, nhãn là ô bên trái", () => {
-    expect(label([at('Xếp loại:', 200, 100), at(': 6.68', 300, 100)])[1]).toEqual({ value: ': 6.68', labels: ['Xếp loại:'] });
+    expect(label([at('Xếp loại:', 200, 100), at(': 6.68', 300, 100)])[1]).toEqual({ value: ': 6.68', labels: ['Xếp loại:'], inTable: false });
   });
 
   it('lấy cả bên trái và bên trên', () => {

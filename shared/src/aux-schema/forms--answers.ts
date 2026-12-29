@@ -93,8 +93,10 @@ export const MachineCellSchema = z.object({
   row: z.number().int().nonnegative(),
   /** Giá trị, vd '8.4' */
   value: z.string(),
-  /** Nhãn minh chứng, vd ['ĐIỂM', 'LT']; máy không tìm được hoặc không chắc thì [] */
+  /** Nhãn minh chứng, vd ['ĐIỂM', 'LT']; trong bảng là từng mảnh của tên cột, theo thứ tự đọc; máy không tìm được hoặc không chắc thì [] */
   labels: z.array(z.string()),
+  /** Box nằm trong bảng: so khớp được ghép các mảnh tên cột (business-rules/forms--evidence-match.ts) */
+  inTable: z.boolean(),
 });
 export type MachineCell = z.infer<typeof MachineCellSchema>;
 

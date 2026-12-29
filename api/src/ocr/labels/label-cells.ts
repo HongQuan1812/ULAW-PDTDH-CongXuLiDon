@@ -1,5 +1,5 @@
 /* Gắn nhãn minh chứng cho từng ô chữ, chỉ dựa vào tờ giấy (.claude/plan.md, mục Nhãn minh chứng): chữ in cho biết giá trị trong ô là gì.
-   Trong bảng: leo lên header lấy tên cột. Ngoài bảng: cắt ở dấu ":", không cắt được thì lấy ô bên trái và ô bên trên.
+   Trong bảng: leo lên header lấy tên cột; ô header thì để trống. Ngoài bảng: cắt ở dấu ":", không cắt được thì lấy ô bên trái và ô bên trên.
    Không chắc thì để trống nhãn, không đoán. */
 import type { Plane } from '../clean/erase-table-lines/pixel-ops';
 import type { CellBox, ReadCell } from '../frame/cells-in-frame';
@@ -9,8 +9,10 @@ import { SAME_LINE, SHRINK, findTables, middle, type Table } from './find-tables
 export interface CellLabels {
   /** Chữ của ô; ô kiểu 'Họ tên: Nguyễn Văn A' thì chỉ phần sau dấu ":" */
   value: string;
-  /** Các nhãn, vd ['ĐIỂM', 'LT'] (header hai tầng); không tìm được, không chắc: [] */
+  /** Các nhãn. Trong bảng: từng mảnh chữ của tên cột, theo thứ tự đọc, để rời, vd ['ĐIỂM', 'LT']; lúc so khớp mới ghép. Không tìm được, không chắc: [] */
   labels: string[];
+  /** Ô nằm trong bảng: lúc so khớp được ghép các nhãn */
+  inTable: boolean;
 }
 
 /** Khoảng ngang của một cột: [từ, tới] theo u. */
@@ -103,7 +105,7 @@ function climbToHeader(table: Table, column: Column, v: number, near: number): C
 }
 
 /**
- * Nhãn của ô dưới header: chữ trong header nằm trên cột của ô, mỗi tầng một nhãn, từ trên xuống.
+ * Nhãn của ô dưới header: chữ trong header nằm trên cột của ô, mỗi mảnh chữ một nhãn, tầng trên trước.
  * @param cell        ô chữ dưới header
  * @param placed      mọi ô chữ của trang
  * @param letterSize  cỡ chữ (px)
@@ -131,14 +133,14 @@ function labelsFromHeader(cell: PlacedCell & { table: Table }, placed: readonly 
   // Ô nằm dưới hai cột rời nhau: không chắc thuộc cột nào
   if (above.some((a) => above.some((b) => a.column && b.column && a.column[1] <= b.column[0] + letterSize))) return [];
 
-  // Chữ cùng một ô header là một nhãn, khác tầng thì khác nhãn
+  // Xếp theo thứ tự đọc: hết ô header trên mới tới ô dưới. Không nối, vì có thể lẫn chữ rác hoặc tên cột bên cạnh
   const tiers = new Map<Table['cells'][number] | undefined, PlacedCell[]>();
   for (const header of [...above].sort((a, b) => a.v - b.v)) {
     const headerCell = table.cells.find((c) => header.u > c.u0 && header.u < c.u1 && header.v > c.v0 && header.v < c.v1);
     tiers.set(headerCell, [...(tiers.get(headerCell) ?? []), header]);
   }
   const inReadingOrder = (a: PlacedCell, b: PlacedCell) => (Math.abs(a.v - b.v) > letterSize / 2 ? a.v - b.v : a.u - b.u);
-  return [...tiers.values()].map((parts) => parts.sort(inReadingOrder).map((part) => part.text.trim()).join(' '));
+  return [...tiers.values()].flatMap((parts) => parts.sort(inReadingOrder).map((part) => part.text.trim()));
 }
 
 /**
@@ -150,7 +152,7 @@ function labelsFromHeader(cell: PlacedCell & { table: Table }, placed: readonly 
  */
 function labelsAround(cell: PlacedCell, placed: readonly PlacedCell[], letterSize: number): CellLabels {
   const [, before = '', after = ''] = /^([^:]*):(.*)$/s.exec(cell.text) ?? [];
-  if (before.trim() && after.trim()) return { value: after.trim(), labels: [before.trim()] };
+  if (before.trim() && after.trim()) return { value: after.trim(), labels: [before.trim()], inTable: false };
 
   const [x0, y0, x1, y1] = cell.box;
   const height = y1 - y0;
@@ -162,7 +164,7 @@ function labelsAround(cell: PlacedCell, placed: readonly PlacedCell[], letterSiz
   const [top] = others
     .filter((other) => other.box[3] <= y0 + height / 2 && y0 - other.box[3] < MAX_ABOVE * height && overlap(other) > 0)
     .sort((a, b) => (Math.abs(a.box[3] - b.box[3]) > letterSize / 2 ? b.box[3] - a.box[3] : overlap(b) - overlap(a)));
-  return { value: cell.text, labels: [left, top].flatMap((other) => (other ? [other.text.trim()] : [])) };
+  return { value: cell.text, labels: [left, top].flatMap((other) => (other ? [other.text.trim()] : [])), inTable: false };
 }
 
 /**
@@ -170,7 +172,7 @@ function labelsAround(cell: PlacedCell, placed: readonly PlacedCell[], letterSiz
  * @param cells       các ô đã đọc, theo hướng đọc
  * @param grid        mặt nạ đường kẻ theo hướng đọc, trên 127 là kẻ
  * @param letterSize  cỡ chữ của trang (px)
- * @returns           giá trị, nhãn từng ô, cùng thứ tự cells
+ * @returns           giá trị, nhãn, chỗ nằm của từng ô, cùng thứ tự cells
  */
 export function labelCells(cells: readonly Pick<ReadCell, 'text' | 'box'>[], grid: Plane, letterSize: number): CellLabels[] {
   const { tables, smallMask } = findTables(grid, letterSize);
@@ -178,6 +180,7 @@ export function labelCells(cells: readonly Pick<ReadCell, 'text' | 'box'>[], gri
   return placed.map((cell) => {
     const { table, text } = cell;
     if (!table) return labelsAround(cell, placed, letterSize);
-    return { value: text, labels: cell.isHeader ? [text] : labelsFromHeader({ ...cell, table }, placed, letterSize) };
+    // Ô header là tên cột, không phải giá trị: mang nhãn là chính nó thì khoanh dính header, nó sẽ được chọn thay cho ô giá trị
+    return { value: text, labels: cell.isHeader ? [] : labelsFromHeader({ ...cell, table }, placed, letterSize), inTable: true };
   });
 }

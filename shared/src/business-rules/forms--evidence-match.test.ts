@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { QuestionSchema, type CheckKind } from '../aux-schema/form-types--question-types';
 import type { EvidenceCite, EvidenceFile, MachineCell } from '../aux-schema/forms--answers';
 import type { EvidencePart } from './forms--evidence-items';
-import { isLabelMatched, matchEvidenceItem, matchFileCheck, questionEvidenceResult } from './forms--evidence-match';
+import { countSparePieces, matchEvidenceItem, matchFileCheck, questionEvidenceResult } from './forms--evidence-match';
 
-/** Box chữ mẫu. */
-const cell = (row: number, value: string, ...labels: string[]): MachineCell => ({ row, value, labels });
+/** Box chữ mẫu, trong bảng. */
+const cell = (row: number, value: string, ...labels: string[]): MachineCell => ({ row, value, labels, inTable: true });
 /** Đoạn trích đã đọc. */
 const read = (...cells: MachineCell[]) => ({ machineText: cells.map(({ value }) => value).join(' ___ '), cells });
 /** Một giá trị cần có trong khung. */
@@ -14,15 +14,50 @@ const part = (kind: CheckKind, value: string, ...labels: string[]): EvidencePart
 const compare = (kind: CheckKind, paper: string, answer: string) => matchEvidenceItem([part(kind, answer, 'Nhãn')], read(cell(0, paper, 'Nhãn')))[0];
 
 describe('bước 1: ghép nhãn', () => {
+  /** Số mảnh thừa của box trong bảng, ngoài bảng. */
+  const inside = (pieces: string[], ...labels: string[]) => countSparePieces({ labels: pieces, inTable: true }, labels);
+  const outside = (pieces: string[], ...labels: string[]) => countSparePieces({ labels: pieces, inTable: false }, labels);
+
   it('trùng một nhãn trong list, bỏ qua hoa thường, dấu, dấu câu, khoảng trắng', () => {
-    expect(isLabelMatched(cell(0, '8', 'ĐIỂM  THI:'), ['Điểm', 'Điểm thi'])).toBe(true);
-    expect(isLabelMatched(cell(0, '8', 'ĐIỂM', 'LT'), ['Điểm'])).toBe(true);
+    expect(inside(['ĐIỂM  THI:'], 'Điểm', 'Điểm thi')).toBe(0);
+    expect(outside(['ĐIỂM  THI:'], 'Điểm', 'Điểm thi')).toBe(0);
   });
 
   it('không tính chứa một phần, không đoán gần giống; nhãn trống không trùng nhãn trống', () => {
-    expect(isLabelMatched(cell(0, '8', 'Điểm rèn luyện'), ['Điểm'])).toBe(false);
-    expect(isLabelMatched(cell(0, '8', 'Diem thl'), ['Điểm thi'])).toBe(false);
-    expect(isLabelMatched(cell(0, '8', ' - '), [''])).toBe(false);
+    for (const spare of [inside, outside]) {
+      expect(spare(['Điểm rèn luyện'], 'Điểm')).toBeNull();
+      expect(spare(['Diem thl'], 'Điểm thi')).toBeNull();
+      expect(spare([' - '], '')).toBeNull();
+    }
+  });
+
+  it('trong bảng: ghép các mảnh theo thứ tự đọc, đếm mảnh không dùng tới', () => {
+    expect(inside(['Tên', 'môn học'], 'Tên môn học')).toBe(0);
+    expect(inside(['Mã MH', 'Tên', 'môn học'], 'Tên môn học')).toBe(1);
+    expect(inside(['môn học', 'Tên'], 'Tên môn học')).toBeNull();
+    expect(inside(['Điểm', 'Đ.10'], 'Điểm', 'Đ.10')).toBe(0);
+    expect(inside(['Điểm', 'Đ.4'], 'Điểm', 'Đ.10')).toBe(1);
+  });
+
+  it('ngoài bảng: so từng nhãn, không ghép, không đếm mảnh thừa', () => {
+    expect(outside(['Họ tên', 'BẢNG ĐIỂM'], 'Họ tên')).toBe(0);
+    expect(outside(['Họ', 'tên'], 'Họ tên')).toBeNull();
+  });
+
+  it('trên 10 mảnh thì chỉ thử từng mảnh', () => {
+    const junk = Array.from({ length: 40 }, (_, index) => `rác ${index}`);
+    expect(inside([...junk, 'Điểm'], 'Điểm')).toBe(40);
+    expect(inside([...junk, 'Điểm', 'thi'], 'Điểm thi')).toBeNull();
+  });
+
+  it('nhiều cột cùng trùng: lấy cột ít mảnh thừa nhất', () => {
+    const frame = read(cell(0, '8.2', 'Điểm', 'Đ.10'), cell(0, '3.0', 'Điểm', 'Đ.4'));
+    const compareScore = (answer: string, ...labels: string[]) => matchEvidenceItem([part('number', answer, ...labels)], frame)[0];
+    expect(compareScore('8.2', 'Điểm', 'Đ.10')).toBe('match');
+    expect(compareScore('3', 'Điểm', 'Đ.10')).toBe('mismatch');
+    // List chỉ có 'Điểm': hai cột thừa bằng nhau nên lấy cả hai, khác giá trị thì chưa chắc
+    expect(compareScore('3', 'Điểm')).toBe('match');
+    expect(compareScore('9', 'Điểm')).toBe('review');
   });
 });
 

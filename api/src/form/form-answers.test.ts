@@ -58,9 +58,9 @@ describe('withMachineTexts', () => {
   });
 
   it('minh chứng: chữ và các ô lấy của máy chủ; đoạn không đổi chỗ giữ cả chữ lẫn ô cũ; bôi đen thì không có ô', async () => {
-    const old = { machineText: 'CŨ', cells: [{ row: 0, value: 'CŨ', labels: ['Điểm'] }] };
-    const read = { text: 'MỚI', cells: [{ row: 0, value: 'MỚI', labels: ['Điểm'] }] };
-    const sentCells = { machineText: 'BỊA', cells: [{ row: 0, value: 'BỊA', labels: ['BỊA'] }] };
+    const old = { machineText: 'CŨ', cells: [{ row: 0, value: 'CŨ', labels: ['Điểm'], inTable: false }] };
+    const read = { text: 'MỚI', cells: [{ row: 0, value: 'MỚI', labels: ['Điểm'], inTable: false }] };
+    const sentCells = { machineText: 'BỊA', cells: [{ row: 0, value: 'BỊA', labels: ['BỊA'], inTable: false }] };
     const quote: EvidenceCite = { kind: 'text', keys: ['ten'], page: 1, quote: 'An', occurrence: 0, ...sentCells };
     const readMachine = vi.fn(async (_fileId: string, cite: AnyCite) => (cite.kind === 'box' ? read : { text: cite.quote }));
 

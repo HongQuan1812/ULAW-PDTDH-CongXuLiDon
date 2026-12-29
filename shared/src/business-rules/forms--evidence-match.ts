@@ -96,15 +96,51 @@ function matchValue(kind: CheckKind, cellText: string, answer: string): 'match' 
 /** Phần của đoạn trích cần để so. */
 type ReadCite = { machineText: string; cells?: readonly MachineCell[] };
 
+/** Tên cột nhiều mảnh hơn chừng này (thường do đọc hỏng header) thì chỉ thử từng mảnh: số cách ghép gấp đôi theo mỗi mảnh. */
+const MAX_JOINED_PIECES = 10;
+
 /**
- * Nhãn minh chứng của box có trùng một nhãn câu hỏi không: giống nhau cả nhãn sau khi chuẩn hóa, không tính chứa một phần.
+ * Ghép nhãn minh chứng của box với nhãn câu hỏi. Trùng: giống nhau cả nhãn sau khi chuẩn hóa, không tính chứa một phần.
+ * Ngoài bảng: so từng nhãn riêng. Trong bảng: tên cột bị cắt thành nhiều mảnh nên thử từng mảnh và mọi cách ghép theo thứ tự đọc.
  * @param cell    box chữ
  * @param labels  các nhãn câu hỏi
- * @returns       true: trùng ít nhất một nhãn
+ * @returns       số mảnh thừa: mảnh không nằm trong cách ghép nào trùng (ngoài bảng luôn 0) · không trùng nhãn nào: null
  */
-export function isLabelMatched(cell: MachineCell, labels: readonly string[]): boolean {
+export function countSparePieces(cell: Pick<MachineCell, 'labels' | 'inTable'>, labels: readonly string[]): number | null {
   const wanted = new Set(labels.map(normalizeCiteText).filter(Boolean));
-  return cell.labels.some((label) => wanted.has(normalizeCiteText(label)));
+  const pieces = cell.labels.map(normalizeCiteText).filter(Boolean);
+  const isAnyMatched = pieces.some((piece) => wanted.has(piece));
+  if (!cell.inTable) return isAnyMatched ? 0 : null;
+  if (pieces.length > MAX_JOINED_PIECES) return isAnyMatched ? pieces.filter((piece) => !wanted.has(piece)).length : null;
+
+  // Mỗi số từ 1 tới 2^n - 1 là một cách ghép: bit thứ i bật là có mảnh i
+  const used = new Set<number>();
+  for (let picked = 1; picked < 1 << pieces.length; picked++) {
+    const indexes = pieces.flatMap((_, index) => (picked & (1 << index) ? [index] : []));
+    if (wanted.has(indexes.map((index) => pieces[index]).join(' '))) indexes.forEach((index) => used.add(index));
+  }
+  return used.size ? pieces.length - used.size : null;
+}
+
+/**
+ * Chọn các box để so giá trị: box trùng nhãn câu hỏi, thừa ít mảnh nhất; bằng nhau thì lấy hết.
+ * Vd list có 'Điểm', 'Đ.10': cột 'Điểm' + 'Đ.10' thừa 0, cột 'Điểm' + 'Đ.4' thừa 1, nên chỉ lấy cột trước.
+ * @param cells   các box trong khung
+ * @param labels  các nhãn câu hỏi
+ * @returns       các box được chọn và số mảnh thừa của chúng; không box nào trùng: [], 0
+ */
+function pickCells(cells: readonly MachineCell[], labels: readonly string[]): { picked: MachineCell[]; spare: number } {
+  // Các box cùng cột có tên giống nhau: chỉ tính một lần
+  const spareByName = new Map<string, number | null>();
+  const matched = cells.flatMap((cell) => {
+    const name = JSON.stringify([cell.inTable, cell.labels]);
+    if (!spareByName.has(name)) spareByName.set(name, countSparePieces(cell, labels));
+    const spare = spareByName.get(name) ?? null;
+    return spare === null ? [] : [{ cell, spare }];
+  });
+  if (!matched.length) return { picked: [], spare: 0 };
+  const least = matched.reduce((min, { spare }) => Math.min(min, spare), Infinity);
+  return { picked: matched.filter(({ spare }) => spare === least).map(({ cell }) => cell), spare: least };
 }
 
 /**
@@ -117,11 +153,12 @@ export function matchEvidenceItem(parts: readonly EvidencePart[], cite: ReadCite
   const cells = cite.cells ?? [];
   if (!normalizeCiteText([cite.machineText, ...cells.map((cell) => cell.value)].join(' '))) return parts.map(() => 'unread');
 
-  // Bước 1, 2: chỉ xét box ghép được nhãn; một box đúng giá trị là đủ
+  // Bước 1, 2: chỉ xét box ghép được nhãn; một box đúng giá trị là đủ. Còn mảnh thừa thì chưa chắc đúng cột nên không báo Lệch
   const compared = parts.map((part) => {
-    const labelled = cells.filter((cell) => isLabelMatched(cell, part.labels)).map((cell) => ({ row: cell.row, match: matchValue(part.kind, cell.value, part.value) }));
+    const { picked, spare } = pickCells(cells, part.labels);
+    const labelled = picked.map((cell) => ({ row: cell.row, match: matchValue(part.kind, cell.value, part.value) }));
     const rows = labelled.filter(({ match }) => match === 'match').map(({ row }) => row);
-    const isMismatch = labelled.length > 0 && labelled.every(({ match }) => match === 'mismatch');
+    const isMismatch = labelled.length > 0 && spare === 0 && labelled.every(({ match }) => match === 'mismatch');
     const match: EvidenceMatch = rows.length ? 'match' : isMismatch ? 'mismatch' : 'review';
     return { match, rows };
   });

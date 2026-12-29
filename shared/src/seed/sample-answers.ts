@@ -212,6 +212,7 @@ function sampleEvidenceCite(item: EvidenceItem, position: number, variant: numbe
     row: 0,
     value: variant === 2 && part.kind === 'number' ? '5.0' : part.value,
     labels: variant === 1 ? [] : part.labels.slice(0, 1),
+    inTable: true,
   }));
   return { kind: 'box', keys: item.parts.map((part) => part.key), page: 1, box: [10, 20 + position * 10, 60, 6], turn: 0, machineText: cells.map((cell) => cell.value).join(' ___ '), cells };
 }

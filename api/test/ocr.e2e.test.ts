@@ -1,6 +1,6 @@
 /* Test nhóm API đọc chữ theo mã tệp: quyền dùng tệp, đọc cả trang một lần lúc tải lên, kéo khung chỉ tra kết quả đã lưu, kết quả đi theo tệp gốc, hạn tính từ lần dùng cuối.
    Cần database đã migrate và seed. ai-vietocr (tách ô, đọc chữ) thay bằng bản giả, đếm số lần đọc; bước làm sạch ảnh có test riêng nên bỏ qua, coi như trang không có đường kẻ. */
-import { access, mkdtemp, readdir, rm } from 'node:fs/promises';
+import { access, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -120,13 +120,13 @@ describe('ocr theo mã tệp', () => {
 
     // Dịch vụ tắt vẫn tra được: khung trên chỉ ra ô trên, khung cả trang ra đủ hai hàng, ô dưới mang nhãn là ô ngay trên
     fakeOcr.vietocrFails = true;
-    expect((await readRegion(applicantCookie, { uploadId }).expect(200)).body).toEqual({ text: 'trường', cells: [{ row: 0, value: 'trường', labels: [] }] });
+    expect((await readRegion(applicantCookie, { uploadId }).expect(200)).body).toEqual({ text: 'trường', cells: [{ row: 0, value: 'trường', labels: [], inTable: false }] });
     const wholePage = await request(server()).post(`/api${OCR_ENDPOINTS.region}`).set('Cookie', applicantCookie).send({ source: { uploadId }, ...REGION, box: [0, 0, 100, 100] }).expect(200);
     expect(wholePage.body).toEqual({
       text: 'trường\nluật',
       cells: [
-        { row: 0, value: 'trường', labels: [] },
-        { row: 1, value: 'luật', labels: ['trường'] },
+        { row: 0, value: 'trường', labels: [], inTable: false },
+        { row: 1, value: 'luật', labels: ['trường'], inTable: false },
       ],
     });
     expect(fakeOcr.reads).toBe(1);
@@ -144,6 +144,16 @@ describe('ocr theo mã tệp', () => {
     const responses = await Promise.all([readRegion(applicantCookie, { uploadId }), readRegion(applicantCookie, { uploadId })]);
     expect(responses.map((response) => response.status)).toEqual([200, 200]);
     expect(fakeOcr.reads).toBe(1);
+  });
+
+  it('kết quả đọc kiểu cũ, chưa ghi ô trong hay ngoài bảng: đọc lại từ tệp gốc rồi lưu đè', async () => {
+    const { uploadId, storagePath } = await uploadPicture();
+    await check(applicantCookie, uploadId).expect(200);
+    const path = join(uploadDir, PAGE_READS_FOLDER, storagePath, '1.json');
+    const current = await readFile(path, 'utf8');
+    await writeFile(path, current.replaceAll(/,"inTable":(true|false)/g, ''));
+    await readRegion(applicantCookie, { uploadId }).expect(200);
+    expect([fakeOcr.reads, await readFile(path, 'utf8')]).toEqual([2, current]);
   });
 
   it('không đạt chất lượng: không lưu kết quả đọc, xóa luôn tệp tạm', async () => {

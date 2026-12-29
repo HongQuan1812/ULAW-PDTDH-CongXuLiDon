@@ -47,7 +47,7 @@ const NAME_BOX: [number, number, number, number] = [0, 0, 100, 40];
 const ROW_BOX: [number, number, number, number] = [0, 50, 100, 45];
 
 /** Đoạn trích như trình duyệt gửi, chữ máy bịa. */
-const cite = (keys: string[], box: typeof NAME_BOX): EvidenceCite => ({ kind: 'box', keys, page: 1, box, turn: 0, machineText: 'BỊA', cells: [{ row: 0, value: 'BỊA', labels: ['BỊA'] }] });
+const cite = (keys: string[], box: typeof NAME_BOX): EvidenceCite => ({ kind: 'box', keys, page: 1, box, turn: 0, machineText: 'BỊA', cells: [{ row: 0, value: 'BỊA', labels: ['BỊA'], inTable: false }] });
 
 describe('minh chứng đi theo câu trả lời', () => {
   let app: INestApplication;
@@ -141,8 +141,8 @@ describe('minh chứng đi theo câu trả lời', () => {
       keys: rowKeys[0],
       machineText: 'Môn học: Triết học ___ Điểm: 8.0',
       cells: [
-        { row: 0, value: 'Triết học', labels: ['Môn học'] },
-        { row: 0, value: '8.0', labels: ['Điểm'] },
+        { row: 0, value: 'Triết học', labels: ['Môn học'], inTable: false },
+        { row: 0, value: '8.0', labels: ['Điểm'], inTable: false },
       ],
     });
     expect(matchesOf(form)).toEqual(['match', 'match', 'match']);
