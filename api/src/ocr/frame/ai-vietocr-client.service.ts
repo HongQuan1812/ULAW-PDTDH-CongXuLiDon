@@ -1,13 +1,13 @@
-/* Gọi dịch vụ ai-vietocr của ai-service (docs/05-vietocr.md bên ai-service): tách ô cả trang lúc tải lên (/v1/split), đọc đúng các ô trong khung lúc kéo khung (/v1/read).
-   Chưa điền VIETOCR_URL thì không bật; dịch vụ tắt hoặc lỗi thì kéo khung báo 503. */
+/* Gọi dịch vụ ai-vietocr của ai-service (docs/05-vietocr.md bên ai-service): lúc tải lên, tách ô cả trang (/v1/split) rồi đọc mọi ô (/v1/read).
+   Chưa điền VIETOCR_URL thì không bật. */
 import { Injectable } from '@nestjs/common';
 import { AppConfig } from '../../config/app-config';
-import type { CellBox, PageCells, ReadCell } from './cells-in-frame';
+import type { CellBox, CellText, PageCells } from './cells-in-frame';
 
 /** Chờ tách ô một trang tối đa chừng này (ms): tách khoảng 1 giây, còn chờ model rảnh. */
 const SPLIT_TIMEOUT_MS = 60_000;
-/** Chờ đọc các ô trong khung tối đa chừng này (ms): lần đầu phải nạp model. */
-const READ_TIMEOUT_MS = 120_000;
+/** Chờ đọc cả trang tối đa chừng này (ms): một trang khoảng 13 giây, lần đầu phải nạp model, còn chờ model rảnh. */
+const READ_TIMEOUT_MS = 180_000;
 
 /** Kết quả /v1/split. */
 interface SplitResponse {
@@ -54,14 +54,14 @@ export class AiVietocrClientService {
    * @returns       chữ từng ô, cùng thứ tự boxes
    * @throws        như split
    */
-  async read(clean: Buffer, turned: boolean, boxes: readonly CellBox[]): Promise<ReadCell[]> {
+  async read(clean: Buffer, turned: boolean, boxes: readonly CellBox[]): Promise<CellText[]> {
     if (!boxes.length) return [];
     const form = new FormData();
     form.append('image', new Blob([new Uint8Array(clean)], { type: 'image/png' }), 'clean.png');
     form.append('turned', String(turned));
     form.append('boxes', JSON.stringify(boxes));
     const read = await this.post<ReadResponse>('/v1/read', form, READ_TIMEOUT_MS);
-    return read.cells.map(({ box, text, prob }) => ({ box, text, prob }));
+    return read.cells.map(({ text, prob }) => ({ text, prob }));
   }
 
   /**

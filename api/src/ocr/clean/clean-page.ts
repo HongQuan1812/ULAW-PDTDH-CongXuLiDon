@@ -1,4 +1,4 @@
-/* Bộ xử lí ảnh trước khi đọc chữ, làm trên cả trang ra ảnh sạch; đo chất lượng và đọc chữ trong khung trích cùng dùng ảnh sạch này:
+/* Bộ xử lí ảnh trước khi đọc chữ, làm trên cả trang ra ảnh sạch; đo chất lượng và đọc chữ cùng dùng ảnh sạch này:
    1 xoay theo hướng chụp · 2 đổi sang xám · 3 đo cỡ chữ · 4 đổi cỡ ảnh cho chữ về cỡ chuẩn
    · 5 làm sáng đều nền · 6 xóa đường kẻ bảng (erase-table-lines/) · 7 khử nhiễu (median rồi Gaussian nhẹ). Không đoán hướng trang (OSD): ảnh chụp ngang, ngược thì người nộp xoay rồi tải lại.
    Chữ về một cỡ thì độ nhòe nền, độ dài đường kẻ luôn đúng tỉ lệ với chữ: chữ to không bị xóa nét như đường kẻ, chữ li ti được phóng to.

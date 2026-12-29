@@ -419,9 +419,9 @@ Người soạn loại đơn nói trước **cần xác minh thông tin nào**; 
   | Chỗ trích | Cách trích | Chữ máy đọc |
   |---|---|---|
   | Trang chữ của PDF, Word `.docx` | bôi đen chữ | chính đoạn bôi đen, nếu đoạn đó có thật ở trang đó (PDF) / trong tệp (Word) |
-  | Ảnh JPG, PNG, trang scan của PDF | kéo khung (xoay ảnh trước nếu chữ nằm ngang, ngược) | VietOCR đọc các ô chữ trong khung; chưa bật VietOCR hoặc dịch vụ lỗi thì không đọc được (Tesseract chỉ dùng đo chất lượng lúc tải lên) |
+  | Ảnh JPG, PNG, trang scan của PDF | kéo khung (xoay ảnh trước nếu chữ nằm ngang, ngược) | chữ của các ô nằm trong khung, VietOCR đã đọc sẵn lúc tải lên (Tesseract chỉ dùng đo chất lượng) |
 
-  VietOCR (dịch vụ `ai-vietocr` của ai-service, biến `VIETOCR_URL`) chỉ đọc được từng ô một dòng, nên máy chủ tách sẵn các ô chữ của cả trang lúc tải lên (trang chụp dọc thì tự xoay), giữ cạnh ảnh sạch. Lúc kéo khung chỉ đọc các ô trong khung: dọc: ô nằm trong khung từ nửa chiều cao trở lên thì lấy, ít hơn thì bỏ · ngang: ô lòi ra ngoài khung thì cắt bớt phần lòi ra. Chữ ghép theo hàng (mỗi hàng một dòng), trái sang phải, các ô trong hàng cách nhau bằng ` ___ ` (vd `Phương pháp nghiên cứu khoa học ___ 2 ___ 8.3 ___ B ___ 3.0`); lúc so khớp dấu này bị bỏ như mọi kí tự không phải chữ, số.
+  VietOCR (dịch vụ `ai-vietocr` của ai-service, biến `VIETOCR_URL`) chỉ đọc được từng ô một dòng, nên lúc tải lên máy chủ tách cả trang thành ô chữ (trang chụp dọc thì tự xoay) rồi đọc hết một lượt, lưu kết quả theo tệp; đọc xong mới trích được. Dịch vụ lỗi thì không nhận tệp; chưa bật VietOCR thì nhận tệp nhưng kéo khung không đọc được. Lúc kéo khung chỉ tra kết quả đã lưu: ô có hơn nửa nằm trong khung thì lấy trọn chữ của ô, không thì bỏ. Chữ ghép theo hàng (mỗi hàng một dòng), trái sang phải, các ô trong hàng cách nhau bằng ` ___ ` (vd `Phương pháp nghiên cứu khoa học ___ 2 ___ 8.3 ___ B ___ 3.0`); lúc so khớp dấu này bị bỏ như mọi kí tự không phải chữ, số.
 
   Trang PDF có từ 10 chữ, số trong lớp chữ trở lên là trang chữ, ít hơn là trang scan. Tệp khác (vd Word `.doc` cũ) tải lên được nhưng không trích được.
 - **Chữ người nộp ghi** được điền sẵn bằng chữ máy đọc, sửa được. Ô chữ máy đọc màu xám, có khóa, không sửa được.
@@ -449,12 +449,12 @@ Lúc vừa chọn ảnh, PDF ở câu có thông tin cần xác minh (`shared/sr
 - Không số đo nào biết được chữ số đọc sai (ngày, điểm, MSSV). Máy hay sót dấu chấm của điểm (`8.4` → `84`).
 - Chưa đạt thì đọc lại kiểu tìm chữ rời rạc (bảng có ô lẻ), rồi đọc ảnh chưa làm sáng nền (giấy trên bàn có vân). Lần nào đạt thì nhận luôn.
 
-### Ảnh sạch, đọc chữ trong khung
+### Ảnh sạch, kết quả đọc
 
 - **Ảnh sạch** là ảnh cả trang đã qua bộ xử lí ảnh, chỉ để máy đọc; tệp gửi kèm đơn, ảnh người dùng thấy vẫn là ảnh gốc.
-  Mỗi trang chỉ làm một lần rồi giữ tạm theo tệp gốc (`UPLOAD_DIR/clean-pages`), đo chất lượng và đọc khung cùng dùng. Lưu đơn xong, tệp gốc bị xóa, hoặc quá 10 phút không dùng tới thì xóa. Mất thì làm lại từ tệp gốc, vd lúc sửa đơn đã nộp. Bản sao lưu bỏ qua ảnh sạch.
-- **Đọc khung**: cắt khung từ ảnh sạch, xoay theo góc người nộp đã xoay, thêm viền trắng rồi đọc; không ra chữ nào thì đọc lại từ ảnh chưa làm sáng nền. Làm sạch cả trang rồi mới cắt, vì khung nhỏ không đủ chữ, đủ kẻ để nhận ra bảng.
-- **Sau khi đọc** (cả đo chất lượng lẫn đọc khung): bỏ kí tự rác do nét kẻ, vết bẩn (`|`, `~`, `—`, phụ âm thường đứng lẻ). Đọc khung thì còn xếp lại chữ theo hàng trên ảnh, mỗi hàng một dòng.
+  Mỗi trang làm một lần lúc tải lên, đo chất lượng và đọc chữ cùng dùng; chỉ nằm trong bộ nhớ, chạy xong là bỏ, không ghi ra ổ đĩa.
+- **Kết quả đọc** (vị trí ô, chữ, độ tự tin) lưu theo tệp gốc ở `UPLOAD_DIR/page-reads`: gửi đơn thì giữ cùng tệp của đơn, tệp gốc bị xóa (gỡ tệp, tệp tạm quá 10 phút không dùng tới, xóa đơn) thì mất theo. Tệp chưa có kết quả (nộp từ trước khi có bước này) thì lần kéo khung đầu tiên đọc cả trang từ tệp gốc rồi lưu.
+- **Kí tự rác** do nét kẻ, vết bẩn (`|`, `~`, `—`, phụ âm thường đứng lẻ) chỉ bỏ lúc đo chất lượng bằng Tesseract; chữ VietOCR đọc thì giữ nguyên.
 
 **Bộ xử lí ảnh** (`api/src/ocr/clean/clean-page.ts`), 7 bước:
 

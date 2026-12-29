@@ -127,7 +127,7 @@ export class AppConfig {
   readonly google: GoogleOAuthConfig | null;
   /** Database trường; null khi chưa điền SCHOOL_DB_HOST. */
   readonly schoolDatabase: SchoolDatabaseConfig | null;
-  /** Địa chỉ dịch vụ ai-vietocr, vd 'http://host.docker.internal:8101'; null khi chưa điền VIETOCR_URL (kéo khung báo 503). */
+  /** Địa chỉ dịch vụ ai-vietocr, vd 'http://host.docker.internal:8101'; null khi chưa điền VIETOCR_URL (không đọc chữ, kéo khung báo 503). */
   readonly vietocrUrl: string | null;
 
   /**

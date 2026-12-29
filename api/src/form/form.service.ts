@@ -33,7 +33,6 @@ import {
 import { ApiException } from '../common/api-exception';
 import { PrismaService } from '../common/prisma.service';
 import { FormEmailService } from '../email/form-email.service';
-import { CleanPagesService } from '../files/clean-pages.service';
 import { FileStorageService } from '../files/file-storage.service';
 import { TempUploadsService, claimTempUpload } from '../files/temp-uploads.service';
 import { FormTypesService } from '../form-types/form-types.service';
@@ -80,7 +79,6 @@ export class FormService {
    * @param holidays    ngày nghỉ, để tính hạn xử lí
    * @param studentDirectory  MSSV đang dùng của người nộp đơn
    * @param citeReader  lấy chữ máy của đoạn trích từ tệp thật
-   * @param cleanPages  bỏ ảnh sạch của các tệp khi đơn đã lưu
    */
   constructor(
     private readonly prisma: PrismaService,
@@ -91,7 +89,6 @@ export class FormService {
     private readonly holidays: HolidaysService,
     private readonly studentDirectory: StudentDirectoryService,
     private readonly citeReader: CiteReaderService,
-    private readonly cleanPages: CleanPagesService,
   ) {}
 
   /**
@@ -318,8 +315,7 @@ export class FormService {
       return { code, formTypeId: form.formTypeId, formTypeName: formType.name, submittedAt: toVietnamTime(submittedAt), status: form.status };
     });
 
-    // Đơn đã lưu: ảnh sạch hết việc; báo cho người nộp đơn
-    await this.cleanPages.removeQuietly([...storagePaths.values()]);
+    // Đơn đã lưu: báo cho người nộp đơn
     this.formEmail.notifyStatusChange(summary.code, 'nop');
     return summary;
   }
@@ -401,9 +397,8 @@ export class FormService {
       });
     });
 
-    // Đơn đã lưu xong: xóa hẳn nội dung các tệp bị gỡ trên ổ đĩa, bỏ ảnh sạch của các tệp còn lại
+    // Đơn đã lưu xong: xóa hẳn nội dung các tệp bị gỡ trên ổ đĩa
     await this.storage.removeQuietly(removedPaths);
-    await this.cleanPages.removeQuietly([...storagePaths.values()]);
     return this.findDetail(code, editor);
   }
 

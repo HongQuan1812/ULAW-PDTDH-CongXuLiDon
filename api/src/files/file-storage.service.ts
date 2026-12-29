@@ -1,20 +1,20 @@
 /* Lưu, đọc, xóa tệp trên ổ đĩa máy chủ (thư mục UPLOAD_DIR). Database chỉ giữ đường dẫn tương đối trong thư mục đó. */
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { access, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, extname, isAbsolute, relative, resolve } from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { AppConfig } from '../config/app-config';
-import { CleanPagesService } from './clean-pages.service';
+import { PageReadsService } from './page-reads.service';
 
 @Injectable()
 export class FileStorageService {
   /**
-   * @param config      cho biết thư mục lưu tệp
-   * @param cleanPages  ảnh sạch của tệp, xóa cùng tệp
+   * @param config     cho biết thư mục lưu tệp
+   * @param pageReads  kết quả máy đọc của tệp, xóa cùng tệp
    */
   constructor(
     private readonly config: AppConfig,
-    private readonly cleanPages: CleanPagesService,
+    private readonly pageReads: PageReadsService,
   ) {}
 
   /**
@@ -60,13 +60,23 @@ export class FileStorageService {
   }
 
   /**
-   * Xóa hẳn một tệp khỏi ổ đĩa, kèm ảnh sạch của tệp. Không có tệp thì bỏ qua.
+   * Tệp còn trên ổ đĩa không.
+   * @param storagePath  đường dẫn tương đối lấy từ database
+   * @returns            true: còn
+   */
+  async exists(storagePath: string): Promise<boolean> {
+    const absolutePath = this.resolveInUploadDir(storagePath);
+    return absolutePath !== null && access(absolutePath).then(() => true, () => false);
+  }
+
+  /**
+   * Xóa hẳn một tệp khỏi ổ đĩa, kèm kết quả máy đọc của tệp. Không có tệp thì bỏ qua.
    * @param storagePath  đường dẫn tương đối lấy từ database
    */
   async remove(storagePath: string): Promise<void> {
     const absolutePath = this.resolveInUploadDir(storagePath);
     if (absolutePath) await rm(absolutePath, { force: true });
-    await this.cleanPages.remove(storagePath);
+    await this.pageReads.remove(storagePath);
   }
 
   /**

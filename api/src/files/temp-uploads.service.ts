@@ -1,13 +1,12 @@
 /* Tệp tạm (docs/business-rules.md, mục Gửi tệp; làm như Quản lí công việc): chọn tệp là tải lên ngay; hết 10 giây Hoàn tác form gửi kèm mã tệp tạm.
    Tệp tạm nằm cùng thư mục với tệp thật. Chỉ người tải dùng, gắn, xóa được tệp tạm của mình.
-   Quá TEMP_UPLOAD_TTL_MS không dùng tới thì xóa, cả ảnh sạch của tệp (kiểm lúc bật backend rồi mỗi phút). */
+   Quá TEMP_UPLOAD_TTL_MS không dùng tới thì xóa, cả kết quả máy đọc của tệp (kiểm lúc bật backend rồi mỗi phút). */
 import { randomUUID } from 'node:crypto';
 import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { TEMP_UPLOAD_TTL_MS, UPLOAD_MESSAGES, type TempUpload } from '@ulaw/shared';
 import { ApiException } from '../common/api-exception';
 import { PrismaService } from '../common/prisma.service';
 import type { Prisma, TempUpload as TempUploadRow } from '../generated/prisma/client';
-import { CleanPagesService } from './clean-pages.service';
 import { FileStorageService } from './file-storage.service';
 
 /** Một tệp vừa nhận: tên người dùng đặt và nội dung. */
@@ -38,14 +37,12 @@ export class TempUploadsService implements OnModuleInit, OnModuleDestroy {
   private checkTimer: NodeJS.Timeout | null = null;
 
   /**
-   * @param prisma      đọc, ghi bảng tệp tạm
-   * @param storage     ghi, xóa tệp trên ổ đĩa
-   * @param cleanPages  ảnh sạch của tệp, cùng hạn với tệp
+   * @param prisma   đọc, ghi bảng tệp tạm
+   * @param storage  ghi, xóa tệp trên ổ đĩa (kèm kết quả máy đọc)
    */
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: FileStorageService,
-    private readonly cleanPages: CleanPagesService,
   ) {}
 
   /** Bật backend: dọn ngay (tệp quá hạn lúc máy chủ tắt) rồi mỗi phút. */
@@ -92,7 +89,7 @@ export class TempUploadsService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * Ghi nhận vừa dùng tới các tệp tạm (tính lại hạn cho tệp và ảnh sạch), rồi lấy ra.
+   * Ghi nhận vừa dùng tới các tệp tạm (tính lại hạn), rồi lấy ra.
    * @param userId     người tải
    * @param uploadIds  mã tệp tạm
    * @returns          dòng tạm theo mã
@@ -104,7 +101,6 @@ export class TempUploadsService implements OnModuleInit, OnModuleDestroy {
     await this.prisma.tempUpload.updateMany({ where: ownUploads, data: { lastUsedAt: new Date() } });
     const rows = await this.prisma.tempUpload.findMany({ where: ownUploads });
     if (rows.length !== uploadIds.length) throw new ApiException(422, UPLOAD_MESSAGES.gone);
-    await Promise.all(rows.map((row) => this.cleanPages.touch(row.storagePath)));
     return new Map(rows.map((row) => [row.id, row]));
   }
 
@@ -122,14 +118,12 @@ export class TempUploadsService implements OnModuleInit, OnModuleDestroy {
     return new Map(Object.entries(uploadIds).map(([tempId, uploadId]) => [tempId, byId.get(uploadId)!]));
   }
 
-  /** Xóa tệp tạm quá hạn (dòng, tệp trên ổ đĩa, ảnh sạch) và ảnh sạch quá hạn của tệp đã lưu (sửa đơn). Lỗi thì ghi nhật kí, lần sau dọn tiếp. */
+  /** Xóa tệp tạm quá hạn (dòng, tệp trên ổ đĩa, kết quả máy đọc). Lỗi thì ghi nhật kí, lần sau dọn tiếp. */
   async removeExpired(): Promise<void> {
     try {
-      const expiredBefore = new Date(Date.now() - TEMP_UPLOAD_TTL_MS);
-      const lastUsedAt = { lt: expiredBefore };
+      const lastUsedAt = { lt: new Date(Date.now() - TEMP_UPLOAD_TTL_MS) };
       const expired = await this.prisma.tempUpload.findMany({ where: { lastUsedAt } });
       for (const row of expired) await this.removeRow(row, { id: row.id, lastUsedAt });
-      await this.cleanPages.removeUnusedSince(expiredBefore);
     } catch (error) {
       this.logger.error(`Dọn tệp tạm lỗi: ${String(error)}`);
     }

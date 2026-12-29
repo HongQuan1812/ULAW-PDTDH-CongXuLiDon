@@ -165,7 +165,7 @@ Chỉ email trường (`SCHOOL_EMAIL_DOMAINS`, `shared/src/validators/auth.ts`) 
 | `DEV_EMAIL_REDIRECT_TO` | bản giả `dev-email`: mọi thư tự động (cho người nộp đơn, thư chuyển giao, thư nhắc hạn cho cán bộ) gửi về địa chỉ này thay cho người nhận thật · trống: chỉ in ra console |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | OAuth client của Google · trống: chưa bật đăng nhập Google |
 | `GOOGLE_PICKER_API_KEY` | API key cho Google Picker (chọn thư mục Drive của nơi lưu sao lưu) · trống: chưa chọn được thư mục Drive |
-| `VIETOCR_URL` | địa chỉ dịch vụ `ai-vietocr` của ai-service (vd `http://host.docker.internal:8101`): tách ô cả trang lúc tải lên, đọc chữ trong khung bằng VietOCR · trống, dịch vụ tắt hoặc lỗi: kéo khung không đọc được (Tesseract chỉ đo chất lượng lúc tải lên) |
+| `VIETOCR_URL` | địa chỉ dịch vụ `ai-vietocr` của ai-service (vd `http://host.docker.internal:8101`): đọc chữ cả trang bằng VietOCR lúc tải lên · trống: kéo khung không đọc được · dịch vụ tắt hoặc lỗi: không nhận tệp cần trích (Tesseract chỉ đo chất lượng) |
 | `SCHOOL_DB_HOST`, `SCHOOL_DB_PORT`, `SCHOOL_DB_USER`, `SCHOOL_DB_PASSWORD` | database trường (SQL Server, chỉ đọc) cho thông tin sinh viên; tên database, bảng, cột ở `api/src/student-directory/school-database/` · `SCHOOL_DB_HOST` trống: chưa kết nối, trang hồ sơ báo chưa lấy được thông tin sinh viên. Bản thật dùng tài khoản chỉ có quyền SELECT |
 | `FIRST_ADMIN_EMAIL` | email Admin đầu tiên (bản thật, bắt buộc): container `api` tạo khi bật nếu chưa có |
 | `FIRST_ADMIN_NAME` | họ tên Admin đầu tiên (bản thật): có thì đăng nhập là vào thẳng · trống: lần đầu tự nhập · chỉ dùng khi tạo mới |

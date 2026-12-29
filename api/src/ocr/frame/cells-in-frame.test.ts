@@ -1,58 +1,57 @@
 import { describe, expect, it } from 'vitest';
-import { cellsInFrame, frameInReading, joinRows, type CellBox, type PageCells } from './cells-in-frame';
+import { cellsInFrame, frameInReading, joinRows, type CellBox, type ReadCell } from './cells-in-frame';
+
+/** Ô đã đọc, chữ và hàng đặt được. */
+const cell = (box: CellBox, text = 'chữ', row = 0): ReadCell => ({ row, box, text, prob: 0.9 });
 
 describe('frameInReading', () => {
-  it('trang ngang: giữ nguyên khung', () => {
-    expect(frameInReading({ left: 10, top: 20, width: 30, height: 40 }, 200, false)).toEqual([10, 20, 40, 60]);
+  it('trang ngang: đổi % sang px', () => {
+    expect(frameInReading([5, 20, 15, 40], { size: [200, 100], turned: false })).toEqual([10, 20, 40, 60]);
   });
 
   it('trang dọc (đã xoay trái 90°): đổi sang toạ độ trang xoay', () => {
-    // Trang gốc rộng 200: khung x 10–40, y 20–60 → trên trang xoay x 20–60, y 160–190
-    expect(frameInReading({ left: 10, top: 20, width: 30, height: 40 }, 200, true)).toEqual([20, 160, 60, 190]);
+    // Trang gốc 200 × 100, lúc đọc là 100 × 200: khung x 10–40, y 20–60 → trên trang xoay x 20–60, y 160–190
+    expect(frameInReading([5, 20, 15, 40], { size: [100, 200], turned: true })).toEqual([20, 160, 60, 190]);
   });
 });
 
 describe('cellsInFrame', () => {
   const frame: CellBox = [100, 100, 300, 200];
-  const cell = (box: CellBox, row = 0) => ({ row, box });
+  const picked = (box: CellBox) => cellsInFrame([cell(box)], frame).length === 1;
 
-  it('ô nằm trọn trong khung: lấy nguyên', () => {
-    expect(cellsInFrame([cell([120, 120, 200, 150])], frame)).toEqual([cell([120, 120, 200, 150])]);
+  it('ô nằm trọn trong khung: lấy', () => {
+    expect(picked([120, 120, 200, 150])).toBe(true);
   });
 
-  it('dọc: nằm trong khung từ nửa chiều cao thì lấy, ít hơn thì bỏ', () => {
-    // Ô cao 40: lấn 20 (đúng nửa) thì lấy, lấn 10 thì bỏ
-    expect(cellsInFrame([cell([120, 180, 200, 220])], frame)).toHaveLength(1);
-    expect(cellsInFrame([cell([120, 190, 200, 230])], frame)).toEqual([]);
-    expect(cellsInFrame([cell([120, 70, 200, 110])], frame)).toEqual([]);
+  it('hơn nửa ô nằm trong khung thì lấy, đúng nửa hoặc ít hơn thì bỏ', () => {
+    // Dọc: ô cao 40, lấn 30 / 20 / 10
+    expect([170, 180, 190].map((top) => picked([120, top, 200, top + 40]))).toEqual([true, false, false]);
+    // Ngang: ô rộng 100, lấn 60 / 50 / 40
+    expect([240, 250, 260].map((left) => picked([left, 120, left + 100, 150]))).toEqual([true, false, false]);
   });
 
-  it('dọc: lấy thì giữ nguyên chiều cao ô, không cắt theo khung', () => {
-    expect(cellsInFrame([cell([120, 170, 200, 210])], frame)).toEqual([cell([120, 170, 200, 210])]);
+  it('ô lòi ra ngoài mà vẫn lấy thì giữ trọn chữ, trọn khung của ô', () => {
+    expect(cellsInFrame([cell([50, 120, 290, 150], 'Nguyễn Văn A')], frame)).toEqual([cell([50, 120, 290, 150], 'Nguyễn Văn A')]);
   });
 
-  it('ngang: ô lòi ra ngoài khung thì cắt bớt phần lòi ra', () => {
-    expect(cellsInFrame([cell([50, 120, 350, 150], 3)], frame)).toEqual([cell([100, 120, 300, 150], 3)]);
-  });
-
-  it('ngang: ô nằm ngoài khung, hoặc chỉ chạm mép vài px: bỏ', () => {
-    expect(cellsInFrame([cell([310, 120, 400, 150]), cell([20, 120, 102, 150])], frame)).toEqual([]);
+  it('ô nằm chéo ngoài khung (lệch cả ngang lẫn dọc): bỏ', () => {
+    expect(picked([400, 300, 500, 340])).toBe(false);
   });
 });
 
 describe('joinRows', () => {
   it('mỗi hàng một dòng, trong hàng trái sang phải, bỏ ô không có chữ', () => {
-    const cells: PageCells['cells'] = [
-      { row: 2, box: [300, 0, 350, 10] },
-      { row: 1, box: [200, 0, 250, 10] },
-      { row: 2, box: [100, 0, 150, 10] },
-      { row: 1, box: [10, 0, 50, 10] },
-      { row: 3, box: [10, 0, 50, 10] },
+    const cells = [
+      cell([300, 0, 350, 10], '8.5', 2),
+      cell([200, 0, 250, 10], 'Văn', 1),
+      cell([100, 0, 150, 10], 'Toán', 2),
+      cell([10, 0, 50, 10], 'Môn', 1),
+      cell([10, 0, 50, 10], '  ', 3),
     ];
-    expect(joinRows(cells, ['8.5', 'Văn', 'Toán', 'Môn', '  '])).toBe('Môn ___ Văn\nToán ___ 8.5');
+    expect(joinRows(cells)).toBe('Môn ___ Văn\nToán ___ 8.5');
   });
 
   it('không ô nào có chữ: chuỗi rỗng', () => {
-    expect(joinRows([], [])).toBe('');
+    expect(joinRows([])).toBe('');
   });
 });

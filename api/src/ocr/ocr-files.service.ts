@@ -1,4 +1,4 @@
-/* Đo chất lượng, đọc khung theo mã tệp: kiểm quyền dùng tệp, tính lại hạn của tệp tạm, rồi giao cho OcrService. */
+/* Đo chất lượng, đọc cả trang, tra chữ trong khung theo mã tệp: kiểm quyền dùng tệp, tính lại hạn của tệp tạm, rồi giao cho OcrService. */
 import { Injectable } from '@nestjs/common';
 import { FILE_MESSAGES, ocrFileIssue, type OcrCheckResult, type OcrFileSource, type OcrRegion } from '@ulaw/shared';
 import { ApiException } from '../common/api-exception';
@@ -21,7 +21,7 @@ export class OcrFilesService {
   ) {}
 
   /**
-   * Đo chất lượng một tệp tạm; dưới ngưỡng thì xóa luôn tệp tạm và ảnh sạch.
+   * Đo chất lượng rồi đọc cả trang một tệp tạm; dưới ngưỡng thì xóa luôn tệp tạm và kết quả đọc.
    * @param user      người đang đăng nhập
    * @param uploadId  mã tệp tạm
    * @returns         số đo các trang đã đo

@@ -19,7 +19,7 @@ export const UPLOAD_FORM_PARTS = { file: 'file' } as const;
 /** Tệp tạm lớn nhất (MB): bằng mức chặn chung khi nộp, sửa đơn (cỡ theo từng câu hỏi kiểm lúc gắn). */
 export const UPLOAD_FILE_MAX_MB = 200;
 
-/** Tệp tạm (và ảnh sạch của tệp) không ai dùng tới thì máy chủ xóa sau chừng này (mili giây), tính theo giờ máy chủ từ lần dùng cuối: tải lên, đo, đọc khung, gửi form. */
+/** Tệp tạm (và kết quả máy đọc của tệp) không ai dùng tới thì máy chủ xóa sau chừng này (mili giây), tính theo giờ máy chủ từ lần dùng cuối: tải lên, đo, đọc khung, gửi form. */
 export const TEMP_UPLOAD_TTL_MS = 10 * 60 * 1000;
 
 /**
