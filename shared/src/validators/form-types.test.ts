@@ -245,7 +245,7 @@ describe('validateFormTypeDraft: key của câu tải tệp', () => {
 });
 
 describe('validateFormTypeDraft: minh chứng đi theo câu trả lời', () => {
-  const settings = { required: true, hasKeys: true, accept: ['pdf'], maxMB: 5 };
+  const settings = { hasKeys: true, accept: ['pdf'], maxMB: 5 };
   /** Lỗi của bản soạn có một câu hỏi. */
   const issuesOf = (question: object) =>
     validateFormTypeDraft({ ...validDraft(), sections: [{ id: 's1', title: 'P', main: false, questions: [{ id: 'q1', label: 'Câu', required: false, ...question }] } as FormSection] }, []);

@@ -90,10 +90,8 @@ export const EvidenceExtraKeySchema = z.discriminatedUnion('kind', [
 ]);
 export type EvidenceExtraKey = z.infer<typeof EvidenceExtraKeySchema>;
 
-/** Tùy chọn minh chứng của một câu hỏi, mọi loại câu dùng chung. Câu không có trường này: không cần minh chứng. */
+/** Tùy chọn minh chứng của một câu hỏi, mọi loại câu dùng chung. Có trường này: đã trả lời thì bắt buộc nộp minh chứng. Không có: không cần minh chứng. */
 export const EvidenceSettingsSchema = z.object({
-  /** Bắt buộc nộp minh chứng khi đã trả lời câu hỏi */
-  required: z.boolean(),
   /** Cần khớp với câu trả lời: người nộp trích từng mục, máy so. false: chỉ tải tệp, cán bộ tự xem */
   hasKeys: z.boolean(),
   /** Key của câu trả lời; bỏ trống = không cần khớp. Câu Bảng thì mỗi cột một key (TableColumn.evidence) */

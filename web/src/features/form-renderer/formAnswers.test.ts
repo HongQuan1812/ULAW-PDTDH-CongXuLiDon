@@ -95,7 +95,7 @@ describe('contentChanged', () => {
   });
 
   it('thêm tệp minh chứng: có đổi', () => {
-    const section = { ...SECTION, questions: [{ ...TABLE, evidence: { required: true, hasKeys: false, accept: ['pdf'], maxMB: 1 } }] };
+    const section = { ...SECTION, questions: [{ ...TABLE, evidence: { hasKeys: false, accept: ['pdf'], maxMB: 1 } }] };
     const content = { answers: {}, evidence: {} };
     expect(contentChanged([section], content, { answers: {}, evidence: { mon: [] } })).toBe(false);
     expect(contentChanged([section], content, { answers: {}, evidence: { mon: [evidenceFile()] } })).toBe(true);

@@ -195,13 +195,13 @@ export function uncitableText(accept: readonly string[]): string {
 }
 
 /**
- * Bật / tắt "Cần minh chứng". Mới bật: bắt buộc nộp, chỉ tải tệp (chưa cần khớp với câu trả lời).
+ * Bật / tắt "Cần minh chứng". Mới bật: chỉ tải tệp (chưa cần khớp với câu trả lời).
  * @param question  câu hỏi bật được minh chứng
  * @param isOn      true: bật
  * @returns         câu hỏi mới; tắt thì bỏ hết tùy chọn minh chứng, kể cả ở các cột
  */
 export function setNeedsEvidence(question: EvidenceQuestion, isOn: boolean): EvidenceQuestion {
-  if (isOn) return { ...question, evidence: { required: true, hasKeys: false, accept: [...DEFAULT_ACCEPT], maxMB: DEFAULT_MAX_MB } };
+  if (isOn) return { ...question, evidence: { hasKeys: false, accept: [...DEFAULT_ACCEPT], maxMB: DEFAULT_MAX_MB } };
   const { evidence: _evidence, ...withoutEvidence } = question;
   if (withoutEvidence.type !== 'table') return withoutEvidence;
   return { ...withoutEvidence, columns: withoutEvidence.columns.map(({ evidence: _columnEvidence, ...column }) => column) };

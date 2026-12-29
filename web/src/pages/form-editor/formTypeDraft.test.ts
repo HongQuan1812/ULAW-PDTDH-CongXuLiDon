@@ -226,7 +226,7 @@ describe('minh chứng đi theo câu trả lời', () => {
   const framesOf = (question: EvidenceQuestion) => evidenceKeyFrames(evidenceKeySlots(question)).map((frame) => frame.map(({ id }) => id));
 
   it('bật: nhãn điền sẵn theo tên câu hỏi, đúng schema; tắt: bỏ hết, kể cả ở cột', () => {
-    expect(score().evidence).toEqual({ required: true, hasKeys: true, accept: ['pdf', 'jpg', 'png'], maxMB: 10, answerKey: { labels: ['Điểm'] } });
+    expect(score().evidence).toEqual({ hasKeys: true, accept: ['pdf', 'jpg', 'png'], maxMB: 10, answerKey: { labels: ['Điểm'] } });
     expect(QuestionSchema.safeParse(score()).success).toBe(true);
     const table = setNeedsEvidence(newQuestion('table') as QuestionOf<'table'>, true) as QuestionOf<'table'>;
     const chosen = choose(table, 'column-0') as QuestionOf<'table'>;

@@ -138,7 +138,7 @@ it('key tự đặt: có một trong các chữ người soạn ghi là Khớp, 
 
 /* ---------- Cả câu hỏi ---------- */
 
-const settings = { required: false, hasKeys: true, accept: ['pdf'], maxMB: 5 };
+const settings = { hasKeys: true, accept: ['pdf'], maxMB: 5 };
 const score = QuestionSchema.parse({
   id: 'diem',
   tag: 'diem',

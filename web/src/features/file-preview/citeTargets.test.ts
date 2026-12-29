@@ -19,7 +19,7 @@ const TABLE = {
   label: 'Môn',
   required: true,
   rowName: 'môn',
-  evidence: { required: true, hasKeys: true, extraKeys: [{ kind: 'name', labels: ['Họ tên'] }], accept: ['jpg'], maxMB: 5 },
+  evidence: { hasKeys: true, extraKeys: [{ kind: 'name', labels: ['Họ tên'] }], accept: ['jpg'], maxMB: 5 },
   columns: [
     { label: 'Môn học', type: 'text', evidence: { labels: ['Môn học'], group: 1 } },
     { label: 'Điểm', type: 'number', evidence: { labels: ['Điểm'], group: 1 } },

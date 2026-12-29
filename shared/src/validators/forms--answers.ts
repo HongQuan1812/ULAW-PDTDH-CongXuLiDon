@@ -22,7 +22,7 @@ export const ANSWER_MESSAGES = {
   notNumber: 'Nhập một số.',
   invalidDate: 'Ngày không hợp lệ.',
   fileRequired: 'Tải lên ít nhất một tệp.',
-  /** Câu bắt buộc có minh chứng mà chưa tải tệp nào */
+  /** Câu cần minh chứng, đã trả lời mà chưa tải tệp nào */
   evidenceRequired: 'Tải lên ít nhất một tệp minh chứng.',
   /** Câu tải tệp còn key chưa trích, vd "Chưa trích đoạn cho: Họ tên, Số CCCD." */
   citeMissing: (checkLabels: readonly string[]) => `Chưa trích đoạn cho: ${checkLabels.join(', ')}.`,
@@ -338,7 +338,7 @@ export function validateAnswer(question: AnswerableQuestion, value: AnswerValue 
  */
 export function validateEvidence(question: Question, answer: AnswerValue | undefined, files: readonly EvidenceFile[]): string {
   if (!needsEvidence(question) || isBlankAnswer(question, answer)) return '';
-  if (!files.length) return question.evidence.required ? ANSWER_MESSAGES.evidenceRequired : '';
+  if (!files.length) return ANSWER_MESSAGES.evidenceRequired;
 
   // Tệp phải trích được theo kiểu đã trích
   const uncitableFile = files.find((file) => file.cites?.some((cite) => !canCiteOn(file.name, cite.kind)));

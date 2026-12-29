@@ -280,7 +280,7 @@ describe('validateAnswer: đoạn trích của câu tải tệp', () => {
 });
 
 describe('validateEvidence', () => {
-  const settings = { required: true, hasKeys: true, answerKey: { labels: ['Điểm'] }, extraKeys: [{ kind: 'name', labels: ['Họ tên'] }], accept: ['pdf', 'docx', 'doc'], maxMB: 5 };
+  const settings = { hasKeys: true, answerKey: { labels: ['Điểm'] }, extraKeys: [{ kind: 'name', labels: ['Họ tên'] }], accept: ['pdf', 'docx', 'doc'], maxMB: 5 };
   const scoreWith = (evidence: object) => questionOf({ id: 'd', tag: 'diem', type: 'number', label: 'Điểm', evidence: { ...settings, ...evidence } });
   const score = scoreWith({});
   /** Đoạn trích mẫu cho một key. */
@@ -288,15 +288,14 @@ describe('validateEvidence', () => {
   /** Tệp minh chứng mẫu. */
   const file = (name: string, ...keys: string[]) => ({ id: name, name, sizeBytes: 1, cites: keys.map(cite) });
 
-  it('bắt buộc mà thiếu tệp: báo lỗi; không bắt buộc, hoặc chưa trả lời: không đòi', () => {
+  it('đã trả lời mà thiếu tệp: báo lỗi; chưa trả lời: không đòi', () => {
     expect(validateEvidence(score, 8, [])).toBe(ANSWER_MESSAGES.evidenceRequired);
-    expect(validateEvidence(scoreWith({ required: false }), 8, [])).toBe('');
     expect(validateEvidence(score, null, [])).toBe('');
   });
 
-  it('có tệp thì phải trích đủ mọi key, họ tên một lần ở tệp nào cũng được, kể cả câu không bắt buộc', () => {
+  it('có tệp thì phải trích đủ mọi key, họ tên một lần ở tệp nào cũng được', () => {
     expect(validateEvidence(score, 8, [file('a.pdf', 'diem'), file('b.pdf', 'ho_ten')])).toBe('');
-    expect(validateEvidence(scoreWith({ required: false }), 8, [file('a.pdf'), file('b.pdf')])).toBe(ANSWER_MESSAGES.citeMissing(['Họ tên trên giấy', 'Điểm']));
+    expect(validateEvidence(score, 8, [file('a.pdf'), file('b.pdf')])).toBe(ANSWER_MESSAGES.citeMissing(['Họ tên trên giấy', 'Điểm']));
     expect(validateEvidence(scoreWith({ hasKeys: false }), 8, [file('a.pdf')])).toBe('');
   });
 

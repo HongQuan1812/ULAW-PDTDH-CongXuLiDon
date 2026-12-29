@@ -31,7 +31,7 @@ interface EvidenceBlockProps {
 }
 
 /**
- * @returns  khung có tiêu đề Minh chứng (dấu * nếu bắt buộc), chỗ tải tệp, các mục cần trích, câu báo lỗi
+ * @returns  khung có tiêu đề Minh chứng (dấu *: luôn bắt buộc), chỗ tải tệp, các mục cần trích, câu báo lỗi
  */
 export function EvidenceBlock({ question, answerValue, files, onFilesChange, applicant, error }: EvidenceBlockProps) {
   const labelId = useId();
@@ -41,14 +41,10 @@ export function EvidenceBlock({ question, answerValue, files, onFilesChange, app
     <section className={styles.evidence} aria-labelledby={labelId} data-evidence>
       <h3 id={labelId} className={styles.evidenceTitle}>
         Minh chứng
-        {evidence.required && (
-          <>
-            <span className={styles.required} aria-hidden="true">
-              {' '}*
-            </span>
-            <span className="sr-only"> (bắt buộc)</span>
-          </>
-        )}
+        <span className={styles.required} aria-hidden="true">
+          {' '}*
+        </span>
+        <span className="sr-only"> (bắt buộc)</span>
       </h3>
       <FileUploads<EvidenceFile>
         rules={evidence}

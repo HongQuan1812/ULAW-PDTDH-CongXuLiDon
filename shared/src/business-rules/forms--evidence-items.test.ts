@@ -6,7 +6,7 @@ import { plainTextToRichText } from '../aux-schema/rich-text';
 import { evidenceAfterChoicesChanged, evidenceAfterRowRemoved, evidenceInUse, evidenceItems, evidenceKeyFrames, evidenceKeySlots, isCiteOf } from './forms--evidence-items';
 
 /** Tùy chọn minh chứng mẫu, có key. */
-const evidence = { required: true, hasKeys: true, answerKey: { labels: ['Nhãn'] }, accept: ['pdf'], maxMB: 5 };
+const evidence = { hasKeys: true, answerKey: { labels: ['Nhãn'] }, accept: ['pdf'], maxMB: 5 };
 /** Bảng học phần: Môn học + Điểm đi đôi, Tín chỉ không có key, Mã trích riêng. */
 const table = QuestionSchema.parse({
   id: 'q1',

@@ -1,5 +1,5 @@
 /* Tùy chọn minh chứng của một câu hỏi, mọi loại câu dùng chung (trừ Tải tệp, Khối thông báo):
-   Cần minh chứng → Bắt buộc nộp, định dạng và dung lượng tệp, Cần khớp với câu trả lời → các key cần khớp (EvidenceKeysEditor). */
+   Cần minh chứng (bật là bắt buộc nộp) → định dạng và dung lượng tệp, Cần khớp với câu trả lời → các key cần khớp (EvidenceKeysEditor). */
 import { type EvidenceQuestion, type EvidenceSettings, type Question } from '@ulaw/shared';
 import { Switch } from '../../components/Switch';
 import { EvidenceKeysEditor } from './EvidenceKeysEditor';
@@ -22,7 +22,6 @@ export function EvidenceEditor({ question, onChange }: { question: EvidenceQuest
       <Switch checked={Boolean(evidence)} onChange={(isOn) => onChange(setNeedsEvidence(question, isOn))} label="Cần minh chứng" />
       {evidence && (
         <>
-          <Switch checked={evidence.required} onChange={(required) => changeEvidence({ required })} label="Bắt buộc nộp minh chứng" />
           <div className={styles.fileSettings}>
             <FileRules questionId={question.id} accept={evidence.accept} maxMB={evidence.maxMB} onChange={changeEvidence} />
           </div>

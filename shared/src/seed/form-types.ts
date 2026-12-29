@@ -17,7 +17,6 @@ const DEV_EVIDENCE_FORM_TYPE_ID = 'xmt';
 /** Minh chứng của bảng học phần: bảng điểm, trích Họ tên và từng học phần (tên + điểm chung một khung).
     Không bật MSSV: sinh viên đã tốt nghiệp nên bảng điểm ghi MSSV khóa trước. */
 const DEV_TABLE_EVIDENCE: EvidenceSettings = {
-  required: true,
   hasKeys: true,
   extraKeys: [{ kind: 'name', labels: [...DEFAULT_IDENTITY_LABELS.name] }],
   accept: ['pdf', 'jpg', 'png'],
