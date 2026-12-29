@@ -86,6 +86,15 @@ Khớp chỉ nói câu trả lời giống giấy đã nộp, không nói giấy
   Vd khung trùm hai dòng `Triết học ___ 3 ___ 8.4` và `Tin học ___ 2 ___ 7.0`: gõ Tin học, 7.0 → Khớp · gõ Tin học, 9.5 → Lệch ở Điểm · gõ Tin học, 8.4 → Cần xem lại. Khoanh Môn học và Tín chỉ `3`, gõ điểm `3` → Cần xem lại.
   Mọi kết quả không chặn gửi đơn.
 - **Người nộp thấy kết quả y như cán bộ** (Khớp / Lệch / Cần xem lại / Không đọc được / Không có minh chứng), ở mọi lúc: nộp, sửa đơn, đơn đã khóa. Chỉ hiện nhãn, không kèm câu giải thích. Câu Tải tệp cũng vậy.
+- **Kết quả cả đơn** lấy chỗ xấu nhất trong đơn, tính cả câu Tải tệp có key, để cán bộ biết nên xem đơn nào trước; không dùng để tự duyệt:
+
+  | Trong đơn có | Kết quả cả đơn |
+  |---|---|
+  | Ít nhất một chỗ Lệch | Lệch |
+  | Không Lệch, có chỗ Cần xem lại, Không đọc được hoặc Không có minh chứng | Cần xem lại |
+  | Tất cả đều Khớp | Khớp |
+  | Không câu nào cần so | không hiện |
+
 - **Định danh trên giấy**: người soạn bật cho từng câu có key: **Họ tên**, **MSSV**, hoặc cả hai. Người nộp trích thêm trên **mỗi tệp**; máy so với hồ sơ của đơn, người nộp không gõ. Ghép nhãn rồi so giá trị như mọi câu; mỗi định danh có list nhãn riêng, app điền sẵn (Họ tên: `Họ tên`, `Họ và tên` · MSSV: `MSSV`, `Mã số sinh viên`, `Mã sinh viên`), người soạn thêm, xóa được. Họ tên phải đúng cả cụm. Đơn không dùng thông tin sinh viên thì không có MSSV để so: Cần xem lại.
   MSSV trên giấy của trường khác không phải MSSV của trường mình: loại đơn đó chỉ bật Họ tên.
 - **Tệp**: mỗi câu có chỗ tải riêng, tải được nhiều tệp, tệp của câu nào chỉ dùng cho câu đó. Đuôi tệp, dung lượng tối đa do người soạn đặt như câu Tải tệp.
@@ -170,7 +179,7 @@ Mỗi bước xong thì báo cậu xem, cậu cho phép mới commit, rồi mớ
 | 7 | Trình soạn loại đơn | bộ tùy chọn minh chứng dùng chung cho mọi loại câu · list nhãn câu hỏi · bảng: tick cột có key, gom nhóm cột đi đôi · chọn định danh (Họ tên, MSSV) | ✓ |
 | 7b | So khớp bằng BFS | `label-cells.ts`: giữ từng mảnh tên cột, thôi nối chữ cùng ô header; ghi thêm box nằm trong hay ngoài bảng · `forms--evidence-match.ts`: trong bảng BFS, ngoài bảng so từng nhãn, đếm mảnh thừa; thừa từ 1 mảnh mà khác giá trị thì Cần xem lại · kết quả đọc đã lưu theo cách cũ (tệp thử trên máy dev) phải đọc lại · test · đo lại trên 30 ảnh chưa dùng. Số đo thử: `experiments/evidence-labels/README.md`, Kết quả 4 tới 6 | ✓ |
 | 8 | Nộp đơn, sửa đơn | khối Minh chứng dưới câu trả lời, tách từ phần tệp + danh sách trích của câu Tải tệp để dùng chung · trình xem: ghi rõ mục đang trích gồm những gì · nhãn kết quả ngay lúc nộp, sửa đơn (cả câu Tải tệp) · lỗi thiếu minh chứng · nháp, Hoàn tác, tệp hết hạn · tab Xem trước của trình soạn · 390 / 360 / desktop | |
-| 9 | Xem, xử lí đơn | nhãn Khớp / Lệch / Cần xem lại / Không đọc được / Không có minh chứng cạnh câu trả lời, trong ô của bảng; bấm thì mở đúng chỗ trích · 390 / 360 / desktop | |
+| 9 | Xem, xử lí đơn | nhãn Khớp / Lệch / Cần xem lại / Không đọc được / Không có minh chứng cạnh câu trả lời, trong ô của bảng; bấm thì mở đúng chỗ trích · nhãn kết quả cả đơn, ở danh sách đơn và chi tiết đơn · 390 / 360 / desktop | |
 | 10 | Đo thử | chạy trên hồ sơ đã duyệt tay (cần cậu đưa bộ hồ sơ): bao nhiêu chỗ Khớp nhầm, bao nhiêu chỗ còn phải coi · có số này mới bỏ qua chỗ Khớp khi duyệt thật | |
 | 11 | Tài liệu | `docs/business-rules.md` theo luật mới, sửa câu nói kết quả chỉ để người xử lí đơn xem, sửa câu nói đọc khung có lọc kí tự rác (VietOCR không lọc) · chú thích ở `api/src/ocr/frame/cells-in-frame.ts` đang trỏ tới mục đã xóa của tệp này | |
 
@@ -200,7 +209,7 @@ Hỏng thì quay về bản cũ: `git revert`, push, `docker restart ai-vietocr`
 ### Để sau
 
 - Nhãn minh chứng cho PDF chữ, Word: người nộp bôi đen, không kéo khung, nên chưa có nhãn. Chưa làm thì các đoạn trích này ra Cần xem lại.
-- Xuất Excel để lọc (chưa bàn): có kết quả của từng câu hỏi. Không tính kết quả chung cho cả đơn. Xuất Word: không làm.
+- Xuất Excel để lọc (chưa bàn): có kết quả của từng câu hỏi. Xuất Word: không làm.
 - Tệp minh chứng dùng chung cho cả đơn (tải một lần, nhiều câu trích).
 - Nhận diện bảng phức tạp (gộp ô, header nhiều hàng): nghi là nguyên nhân chính làm nhãn minh chứng sai. Đếm trước trên các trang chấm mắt chưa đúng (`experiments/evidence-labels/README.md`, Kết quả 7: cột điểm đúng 85 / 130 trang) rồi mới sửa. Trong lúc chờ, phần lớn các trang này ra Cần xem lại.
 - Gợi ý nhãn câu hỏi lúc soạn đơn mới: tra từ một kho từ, không dùng danh sách cứng. Chưa chốt cách làm; đang nghiêng về hai hướng: Elasticsearch, hoặc `pg_trgm` trong Postgres đang có (nhẹ hơn). Cả hai chỉ tìm theo mặt chữ nên kho phải lưu thêm nhóm từ cùng nghĩa (`Điểm`, `ĐTK`, `Thang 10`). Nguồn từ: tên cột trên giấy thật, nhãn người soạn đã chọn; tên cột phải gặp ở nhiều hồ sơ mới gợi ý, để không lọt dữ liệu cá nhân.
