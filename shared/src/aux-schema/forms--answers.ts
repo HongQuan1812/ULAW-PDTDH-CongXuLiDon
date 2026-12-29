@@ -26,11 +26,31 @@ export type CiteTurn = z.infer<typeof CiteTurnSchema>;
 /** Chữ máy lấy được ở chỗ trích; máy chủ lấy lại từ tệp thật lúc gửi / sửa đơn, không tin chữ trình duyệt gửi. */
 const MachineTextSchema = z.string().max(2000);
 
+/** Một box chữ máy đọc trong khung, kèm nhãn minh chứng (chữ in trên giấy cho biết giá trị này là gì). */
+export const MachineCellSchema = z.object({
+  /** Hàng chữ chứa box, đếm từ trên xuống trong khung */
+  row: z.number().int().nonnegative(),
+  /** Giá trị, vd '8.4' */
+  value: z.string(),
+  /** Nhãn minh chứng, vd ['ĐIỂM', 'LT']; trong bảng là từng mảnh của tên cột, theo thứ tự đọc; máy không tìm được hoặc không chắc thì [] */
+  labels: z.array(z.string()),
+  /** Box nằm trong bảng: so khớp được ghép các mảnh tên cột (business-rules/forms--evidence-match.ts) */
+  inTable: z.boolean(),
+});
+export type MachineCell = z.infer<typeof MachineCellSchema>;
+
+/** Phần máy lấy được ở chỗ trích, chung cho câu tải tệp và minh chứng. */
+const machineBase = {
+  machineText: MachineTextSchema,
+  /** Các box trong khung; máy chủ ghi, không tin bản trình duyệt gửi. Bôi đen chữ thì chưa có: bỏ trống */
+  cells: z.array(MachineCellSchema).optional(),
+};
+
 /** Phần chung của mọi đoạn trích trên câu tải tệp. */
 const citeBase = {
+  ...machineBase,
   /** Id thông tin cần xác minh (FileCheck) */
   checkId: z.string().min(1),
-  machineText: MachineTextSchema,
   /** Chữ người nộp ghi (điền sẵn bằng chữ máy lấy được, sửa được) */
   typedText: z.string().max(2000),
 };
@@ -87,26 +107,11 @@ export type FileRef = z.infer<typeof FileRefSchema>;
 
 /* ---------- Minh chứng đi theo câu trả lời ---------- */
 
-/** Một box chữ máy đọc trong khung, kèm nhãn minh chứng (chữ in trên giấy cho biết giá trị này là gì). */
-export const MachineCellSchema = z.object({
-  /** Hàng chữ chứa box, đếm từ trên xuống trong khung */
-  row: z.number().int().nonnegative(),
-  /** Giá trị, vd '8.4' */
-  value: z.string(),
-  /** Nhãn minh chứng, vd ['ĐIỂM', 'LT']; trong bảng là từng mảnh của tên cột, theo thứ tự đọc; máy không tìm được hoặc không chắc thì [] */
-  labels: z.array(z.string()),
-  /** Box nằm trong bảng: so khớp được ghép các mảnh tên cột (business-rules/forms--evidence-match.ts) */
-  inTable: z.boolean(),
-});
-export type MachineCell = z.infer<typeof MachineCellSchema>;
-
 /** Phần chung của đoạn trích minh chứng. Không có chữ người nộp ghi: câu trả lời chính là chữ đó. */
 const evidenceCiteBase = {
+  ...machineBase,
   /** Các key của mục trích: một ô thì một key, nhóm cột đi đôi thì key của mọi cột trong nhóm (business-rules/forms--evidence-items.ts) */
   keys: z.array(z.string().min(1)).min(1),
-  machineText: MachineTextSchema,
-  /** Các box trong khung; máy chủ ghi, không tin bản trình duyệt gửi. Bôi đen chữ thì chưa có: bỏ trống */
-  cells: z.array(MachineCellSchema).optional(),
 };
 
 /** Đoạn trích trên tệp minh chứng cho một mục trích: kéo khung hoặc bôi đen chữ. */

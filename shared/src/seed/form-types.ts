@@ -1,6 +1,6 @@
 /* Loại đơn mẫu và các phiên bản của chúng. */
 import type { FormType } from '../api-contract';
-import { DEFAULT_IDENTITY_LABELS, type ColumnEvidence, type EvidenceSettings, type FormSection, type FormTypeStatus } from '../aux-schema';
+import { DEFAULT_IDENTITY_LABELS, type EvidenceKey, type EvidenceSettings, type FormSection, type FormTypeStatus } from '../aux-schema';
 import { FormTypeSchema } from '../api-contract';
 import { cloneSeedValue } from './clone';
 import { SCHOOL_FORM_TYPES_SEED } from './school-form-types';
@@ -19,13 +19,13 @@ const DEV_EVIDENCE_FORM_TYPE_ID = 'xmt';
 const DEV_TABLE_EVIDENCE: EvidenceSettings = {
   required: true,
   hasKeys: true,
-  identities: [{ kind: 'name', labels: [...DEFAULT_IDENTITY_LABELS.name] }],
+  extraKeys: [{ kind: 'name', labels: [...DEFAULT_IDENTITY_LABELS.name] }],
   accept: ['pdf', 'jpg', 'png'],
   maxMB: 5,
 };
 
 /** Cột có key của bảng học phần, theo tên cột. */
-const DEV_COLUMN_EVIDENCE: Readonly<Record<string, ColumnEvidence>> = {
+const DEV_COLUMN_EVIDENCE: Readonly<Record<string, EvidenceKey>> = {
   'Môn học, học phần': { labels: ['Môn học, học phần', 'Môn học', 'Học phần', 'Tên học phần', 'Tên môn học'], group: 1 },
   'Điểm học phần': { labels: ['Điểm học phần', 'Điểm', 'Điểm thi', 'Điểm hệ 10'], group: 1 },
 };

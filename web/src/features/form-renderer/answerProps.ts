@@ -6,8 +6,8 @@ export interface AnswerProps<Type extends AnswerableQuestion['type']> {
   question: QuestionOf<Type>;
   /** Câu trả lời hiện tại; undefined = chưa có (vd câu hỏi mới thêm sau khi đơn đã nộp) */
   answerValue: AnswerValue | undefined;
-  /** Đổi câu trả lời; chỉ gọi khi sửa được */
-  onAnswerChange: (answerValue: AnswerValue) => void;
+  /** Đổi câu trả lời; chỉ gọi khi sửa được. Bảng vừa xóa một dòng thì kèm vị trí dòng đó (từ 0), để đoạn trích của các dòng còn lại đi theo đúng dòng */
+  onAnswerChange: (answerValue: AnswerValue, removedRowIndex?: number) => void;
   /** true: chỉ xem, không sửa */
   readOnly: boolean;
   /** true: câu hỏi đang báo lỗi, tô đỏ ô trả lời */

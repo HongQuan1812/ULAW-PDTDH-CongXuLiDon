@@ -269,7 +269,7 @@ describe('validateAnswer: đoạn trích của câu tải tệp', () => {
 });
 
 describe('validateEvidence', () => {
-  const settings = { required: true, hasKeys: true, labels: ['Điểm'], identities: [{ kind: 'name', labels: ['Họ tên'] }], accept: ['pdf', 'docx', 'doc'], maxMB: 5 };
+  const settings = { required: true, hasKeys: true, answerKey: { labels: ['Điểm'] }, extraKeys: [{ kind: 'name', labels: ['Họ tên'] }], accept: ['pdf', 'docx', 'doc'], maxMB: 5 };
   const scoreWith = (evidence: object) => questionOf({ id: 'd', tag: 'diem', type: 'number', label: 'Điểm', evidence: { ...settings, ...evidence } });
   const score = scoreWith({});
   /** Đoạn trích mẫu cho một key. */
@@ -283,16 +283,18 @@ describe('validateEvidence', () => {
     expect(validateEvidence(score, null, [])).toBe('');
   });
 
-  it('có tệp thì phải trích đủ mọi key, định danh trên từng tệp, kể cả câu không bắt buộc', () => {
-    expect(validateEvidence(score, 8, [file('a.pdf', 'ho_ten', 'diem'), file('b.pdf', 'ho_ten')])).toBe('');
-    expect(validateEvidence(scoreWith({ required: false }), 8, [file('a.pdf', 'ho_ten'), file('b.pdf')])).toBe(ANSWER_MESSAGES.citeMissing(['Họ tên trên giấy b.pdf', 'Điểm']));
+  it('có tệp thì phải trích đủ mọi key, họ tên một lần ở tệp nào cũng được, kể cả câu không bắt buộc', () => {
+    expect(validateEvidence(score, 8, [file('a.pdf', 'diem'), file('b.pdf', 'ho_ten')])).toBe('');
+    expect(validateEvidence(scoreWith({ required: false }), 8, [file('a.pdf'), file('b.pdf')])).toBe(ANSWER_MESSAGES.citeMissing(['Họ tên trên giấy', 'Điểm']));
     expect(validateEvidence(scoreWith({ hasKeys: false }), 8, [file('a.pdf')])).toBe('');
   });
 
   it('báo trích lặp, trích lạ, tệp không trích được', () => {
     expect(validateEvidence(score, 8, [file('a.pdf', 'ho_ten', 'diem', 'diem')])).toBe(ANSWER_MESSAGES.citeDuplicate('Điểm'));
     expect(validateEvidence(score, 8, [file('a.pdf', 'ho_ten', 'diem', 'diem_2')])).toBe(ANSWER_MESSAGES.citeUnknown);
-    expect(validateEvidence(score, 8, [file('a.pdf', 'ho_ten', 'diem'), file('b.doc')])).toBe(ANSWER_MESSAGES.citeFileType('b.doc'));
+    expect(validateEvidence(score, 8, [file('a.pdf', 'ho_ten', 'diem'), file('b.pdf', 'ho_ten')])).toBe(ANSWER_MESSAGES.citeDuplicate('Họ tên trên giấy'));
+    expect(validateEvidence(score, 8, [file('a.pdf', 'ho_ten', 'diem'), file('b.doc')])).toBe('');
+    expect(validateEvidence(score, 8, [file('a.doc', 'ho_ten', 'diem')])).toBe(ANSWER_MESSAGES.citeFileType('a.doc'));
     expect(validateEvidence(score, 8, [file('a.docx', 'ho_ten', 'diem')])).toBe(ANSWER_MESSAGES.citeFileType('a.docx'));
   });
 

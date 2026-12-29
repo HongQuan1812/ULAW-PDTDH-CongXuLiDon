@@ -1,38 +1,37 @@
-/* Kết quả so các thông tin cần xác minh dưới danh sách tệp, lúc xem / xử lí đơn: mỗi thông tin gồm nhãn Khớp / Lệch / Không đọc được,
+/* Kết quả so các mục đã trích dưới danh sách tệp, lúc xem / xử lí đơn: mỗi mục gồm nhãn kết quả so,
    chữ người nộp ghi, chữ máy đọc, nút Xem mở trình xem đúng tệp, đúng chỗ đã trích. */
-import { CHECK_KIND_LABEL, findCite, type FileCheck, type FileRef } from '@ulaw/shared';
-import { CiteMatchPill } from '../../components/StatusPill';
+import { CiteParts } from '../file-preview/CiteParts';
 import { CiteTexts } from '../file-preview/CiteTexts';
+import type { CiteEditing } from '../file-preview/citeTargets';
 import styles from './FormRenderer.module.css';
 
 /**
- * @param checks  thông tin cần xác minh của câu hỏi
- * @param files   các tệp của câu trả lời
- * @param onOpen  mở trình xem tệp thứ index ở đoạn trích của thông tin checkId
- * @returns       danh sách thông tin
+ * @param citing  các mục, các tệp
+ * @param onOpen  mở trình xem tệp thứ index ở đoạn trích của mục targetId
+ * @returns       danh sách mục
  */
-export function CiteResults({ checks, files, onOpen }: { checks: readonly FileCheck[]; files: readonly FileRef[]; onOpen: (index: number, checkId: string) => void }) {
+export function CiteResults({ citing: { title, targets, files }, onOpen }: { citing: CiteEditing; onOpen: (index: number, targetId: string) => void }) {
   return (
-    <ul className={styles.citeList} aria-label="Thông tin cần xác minh">
-      <li className={styles.citeListTitle}>Thông tin cần xác minh</li>
-      {checks.map((check) => {
-        const found = findCite(files, check.id);
+    <ul className={styles.citeList} aria-label={title}>
+      <li className={styles.citeListTitle}>{title}</li>
+      {targets.map((target) => {
+        const { id, label, kindLabel, found } = target;
         return (
-          <li key={check.id} className={styles.citeResult}>
+          <li key={id} className={styles.citeResult}>
             <span className={styles.citeResultHead}>
               <span className={styles.citeResultName}>
                 <span className={styles.citeLabel}>
-                  {check.label} <span className={styles.citeText}>({CHECK_KIND_LABEL[check.kind]})</span>
+                  {label} {kindLabel && <span className={styles.citeText}>({kindLabel})</span>}
                 </span>
-                {found ? <CiteMatchPill kind={check.kind} cite={found.cite} /> : <span className={styles.citeText}>Chưa trích</span>}
+                {found ? <CiteParts target={target} matches={target.matchesOf(found)} /> : <span className={styles.citeText}>Chưa trích</span>}
               </span>
               {found && (
-                <button type="button" className={styles.citeButton} aria-label={`Xem ${check.label} trên tệp ${found.file.name}`} onClick={() => onOpen(found.fileIndex, check.id)}>
+                <button type="button" className={styles.citeButton} aria-label={`Xem ${label} trên tệp ${files[found.fileIndex]!.name}`} onClick={() => onOpen(found.fileIndex, id)}>
                   Xem
                 </button>
               )}
             </span>
-            {found && <CiteTexts kind={check.kind} cite={found.cite} />}
+            {found && <CiteTexts cite={found} />}
           </li>
         );
       })}

@@ -1,27 +1,50 @@
-/* Giữ câu trả lời của lá đơn đang soạn và lỗi của từng câu hỏi. */
+/* Giữ câu trả lời, minh chứng của lá đơn đang soạn và lỗi của từng câu hỏi. */
 import { useCallback, useMemo, useState } from 'react';
 import {
   isAnswerable,
   validateAnswer,
   validateAnswers,
+  validateEvidence,
   type AnswerableQuestion,
   type AnswersValidation,
   type AnswerValue,
-  type FormAnswers,
+  type EvidenceFile,
   type FormSection,
 } from '@ulaw/shared';
-import { initialAnswers } from './formAnswers';
+import { contentWithAnswer, initialAnswers, type FormContent } from './formAnswers';
+
+/** Lỗi theo id câu hỏi (chỉ câu có lỗi). */
+type QuestionErrors = Record<string, string>;
 
 /**
- * Câu trả lời và lỗi của lá đơn đang soạn.
- * Lỗi chỉ hiện sau khi bấm Gửi đơn (validate); sau đó sửa câu nào thì lỗi của câu đó cập nhật ngay, hết lỗi thì ẩn.
- * @param sections       các phần của loại đơn
- * @param savedAnswers   câu trả lời có sẵn (sửa đơn, hoặc nháp đơn mới đang soạn); bỏ trống = đơn trống
- * @returns              answers, setAnswer(id, giá trị), questionErrors (lỗi theo id câu hỏi), validate()
+ * Cập nhật lỗi của một câu vừa sửa; câu đó chưa báo lỗi thì thôi (chỉ báo sau khi bấm Gửi đơn).
+ * @param errors      lỗi đang hiện
+ * @param questionId  câu vừa sửa
+ * @param check       kiểm tra lại câu đó, trả câu báo lỗi hoặc ""
+ * @returns           lỗi mới
  */
-export function useFormAnswers(sections: readonly FormSection[], savedAnswers?: FormAnswers) {
-  const [answers, setAnswers] = useState<FormAnswers>(() => savedAnswers ?? initialAnswers(sections));
-  const [questionErrors, setQuestionErrors] = useState<Record<string, string>>({});
+function recheck(errors: QuestionErrors, questionId: string, check: () => string): QuestionErrors {
+  if (!(questionId in errors)) return errors;
+  const { [questionId]: _oldMessage, ...otherErrors } = errors;
+  const message = check();
+  return message ? { ...otherErrors, [questionId]: message } : otherErrors;
+}
+
+/**
+ * Câu trả lời, minh chứng và lỗi của lá đơn đang soạn.
+ * Lỗi chỉ hiện sau khi bấm Gửi đơn (validate); sau đó sửa câu nào thì lỗi của câu đó cập nhật ngay, hết lỗi thì ẩn.
+ * @param sections  các phần của loại đơn
+ * @param saved     nội dung có sẵn (sửa đơn, hoặc nháp đơn mới đang soạn); bỏ trống = đơn trống
+ * @returns         content (câu trả lời, minh chứng) · setAnswer(id, giá trị, dòng vừa xóa) · setEvidence(id, các tệp)
+ *                  · questionErrors, evidenceErrors (lỗi theo id câu hỏi) · validate()
+ */
+export function useFormAnswers(sections: readonly FormSection[], saved?: FormContent) {
+  const [state, setState] = useState(() => ({
+    content: saved ? { answers: saved.answers, evidence: saved.evidence } : { answers: initialAnswers(sections), evidence: {} },
+    questionErrors: {} as QuestionErrors,
+    evidenceErrors: {} as QuestionErrors,
+  }));
+  const { content, questionErrors, evidenceErrors } = state;
 
   // Tra câu hỏi theo id, để kiểm tra lại đúng câu vừa sửa
   const questionsById = useMemo(() => {
@@ -31,33 +54,56 @@ export function useFormAnswers(sections: readonly FormSection[], savedAnswers?: 
   }, [sections]);
 
   /**
-   * Đổi câu trả lời của một câu hỏi; câu đó đang báo lỗi thì kiểm tra lại ngay.
-   * @param questionId   id câu hỏi
-   * @param answerValue  câu trả lời mới
+   * Ghi nội dung mới; câu vừa sửa đang báo lỗi thì kiểm tra lại ngay.
+   * @param questionId  câu vừa sửa
+   * @param change      nội dung cũ → nội dung mới
    */
-  const setAnswer = useCallback(
-    (questionId: string, answerValue: AnswerValue) => {
-      setAnswers((previousAnswers) => ({ ...previousAnswers, [questionId]: answerValue }));
-      setQuestionErrors((previousErrors) => {
+  const changeContent = useCallback(
+    (questionId: string, change: (content: FormContent, question: AnswerableQuestion | undefined) => FormContent) =>
+      setState((previous) => {
         const question = questionsById.get(questionId);
-        if (!(questionId in previousErrors) || !question) return previousErrors;
-        const { [questionId]: _oldMessage, ...otherErrors } = previousErrors;
-        const message = validateAnswer(question, answerValue);
-        return message ? { ...otherErrors, [questionId]: message } : otherErrors;
-      });
-    },
+        const nextContent = change(previous.content, question);
+        const answerValue = nextContent.answers[questionId];
+        return {
+          content: nextContent,
+          questionErrors: recheck(previous.questionErrors, questionId, () => (question ? validateAnswer(question, answerValue) : '')),
+          evidenceErrors: recheck(previous.evidenceErrors, questionId, () => (question ? validateEvidence(question, answerValue, nextContent.evidence[questionId] ?? []) : '')),
+        };
+      }),
     [questionsById],
   );
 
   /**
-   * Kiểm tra cả lá đơn và hiện lỗi dưới từng câu.
+   * Đổi câu trả lời của một câu hỏi.
+   * @param questionId       id câu hỏi
+   * @param answerValue      câu trả lời mới
+   * @param removedRowIndex  bảng vừa xóa dòng này
+   */
+  const setAnswer = useCallback(
+    (questionId: string, answerValue: AnswerValue, removedRowIndex?: number) =>
+      changeContent(questionId, (previous, question) => contentWithAnswer(previous, question, questionId, answerValue, removedRowIndex)),
+    [changeContent],
+  );
+
+  /**
+   * Đổi các tệp minh chứng (kèm đoạn trích) của một câu hỏi.
+   * @param questionId  id câu hỏi
+   * @param files       các tệp mới
+   */
+  const setEvidence = useCallback(
+    (questionId: string, files: EvidenceFile[]) => changeContent(questionId, ({ answers, evidence }) => ({ answers, evidence: { ...evidence, [questionId]: files } })),
+    [changeContent],
+  );
+
+  /**
+   * Kiểm tra cả lá đơn và hiện lỗi dưới từng câu, từng khối Minh chứng.
    * @returns  lỗi từng câu và câu báo chung từng phần (hiện dưới nút Gửi đơn)
    */
   const validate = useCallback((): AnswersValidation => {
-    const validation = validateAnswers(sections, answers);
-    setQuestionErrors(validation.questionErrors);
+    const validation = validateAnswers(sections, content.answers, content.evidence);
+    setState((previous) => ({ ...previous, questionErrors: validation.questionErrors, evidenceErrors: validation.evidenceErrors }));
     return validation;
-  }, [sections, answers]);
+  }, [sections, content]);
 
-  return { answers, setAnswer, questionErrors, validate };
+  return { content, setAnswer, setEvidence, questionErrors, evidenceErrors, validate };
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { EMPTY_RICH_TEXT_DOC, FormSectionSchema, type QuestionOf } from '@ulaw/shared';
-import { answersChanged, initialAnswers, sumColumn, tableTotalText } from './formAnswers';
+import { EMPTY_RICH_TEXT_DOC, FormSectionSchema, type EvidenceFile, type FormAnswers, type QuestionOf } from '@ulaw/shared';
+import { contentChanged, contentWithAnswer, initialAnswers, sumColumn, tableTotalText } from './formAnswers';
 
 /* Một phần có đủ các kiểu câu trả lời trống. */
 const SECTION = FormSectionSchema.parse({
@@ -54,15 +54,50 @@ describe('dòng tổng của bảng', () => {
   });
 });
 
-describe('answersChanged', () => {
-  const saved = { ten: 'An', so: 3, 'thong-bao-cu': 'giữ' };
+/** Tệp minh chứng có một đoạn trích cho mỗi key. */
+const evidenceFile = (...keys: string[]): EvidenceFile => ({
+  id: 'f',
+  name: 'bang-diem.jpg',
+  sizeBytes: 1,
+  cites: keys.map((key) => ({ kind: 'box', keys: [key], page: 1, box: [0, 0, 10, 10], turn: 0, machineText: key })),
+});
+const keysOf = (files: readonly EvidenceFile[] | undefined) => files![0]!.cites!.map((cite) => cite.keys[0]);
+
+describe('contentWithAnswer', () => {
+  it('xóa dòng 1 của bảng: đoạn trích dòng 1 mất, dòng 2 thành dòng 1', () => {
+    const content = { answers: { mon: [['A', 1], ['B', 2]] }, evidence: { mon: [evidenceFile('mon_ten_1', 'mon_ten_2')] } };
+    const next = contentWithAnswer(content, TABLE, 'mon', [['B', 2]], 0);
+    expect(next.answers.mon).toEqual([['B', 2]]);
+    expect(keysOf(next.evidence.mon)).toEqual(['mon_ten_1']);
+    expect(next.evidence.mon![0]!.cites![0]!.machineText).toBe('mon_ten_2');
+  });
+
+  it('sửa chữ trong bảng thì đoạn trích giữ nguyên; bỏ lựa chọn thì đoạn trích của nó mất', () => {
+    const evidence = { mon: [evidenceFile('mon_ten_1')], chon: [evidenceFile('chon_1', 'chon_2')] };
+    const content = { answers: { mon: [['A', 1]], chon: ['A', 'B'] }, evidence };
+    expect(contentWithAnswer(content, TABLE, 'mon', [['C', 1]]).evidence).toBe(evidence);
+    const next = contentWithAnswer(content, SECTION.questions[3], 'chon', ['B']);
+    expect(next.evidence.chon![0]!.cites!.map((cite) => cite.machineText)).toEqual(['chon_2']);
+  });
+});
+
+describe('contentChanged', () => {
+  const saved = { answers: { ten: 'An', so: 3, 'thong-bao-cu': 'giữ' }, evidence: {} };
+  const changed = (answers: FormAnswers) => contentChanged([SECTION], saved, { answers, evidence: {} });
 
   it('câu trả lời như đã lưu: không đổi; câu hỏi không còn trong loại đơn không tính', () => {
-    expect(answersChanged([SECTION], saved, { ...saved })).toBe(false);
-    expect(answersChanged([SECTION], saved, { ten: 'An', so: 3 })).toBe(false);
+    expect(changed({ ...saved.answers })).toBe(false);
+    expect(changed({ ten: 'An', so: 3 })).toBe(false);
   });
 
   it('sửa một câu: có đổi', () => {
-    expect(answersChanged([SECTION], saved, { ...saved, so: 4 })).toBe(true);
+    expect(changed({ ...saved.answers, so: 4 })).toBe(true);
+  });
+
+  it('thêm tệp minh chứng: có đổi', () => {
+    const section = { ...SECTION, questions: [{ ...TABLE, evidence: { required: true, hasKeys: false, accept: ['pdf'], maxMB: 1 } }] };
+    const content = { answers: {}, evidence: {} };
+    expect(contentChanged([section], content, { answers: {}, evidence: { mon: [] } })).toBe(false);
+    expect(contentChanged([section], content, { answers: {}, evidence: { mon: [evidenceFile()] } })).toBe(true);
   });
 });

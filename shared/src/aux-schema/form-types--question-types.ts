@@ -47,10 +47,17 @@ const questionBase = {
 
 /* ---------- Minh chứng đi theo câu trả lời ---------- */
 
-/** Danh sách nhãn câu hỏi: chữ in trên giấy trùng một nhãn trong list là đúng thông tin này, vd ['Điểm', 'Điểm thi', 'Mark']. */
-const EvidenceLabelsSchema = z.array(z.string());
+/** Tùy chọn của một key cần khớp, mọi key dùng chung: key của câu trả lời, của cột trong bảng, key thêm. */
+export const EvidenceKeySchema = z.object({
+  /** Nhãn câu hỏi: chữ in trên giấy trùng một nhãn trong list là đúng thông tin này, vd ['Điểm', 'Điểm thi', 'Mark'].
+      Key tự đặt (kind 'custom') thì là các chữ phải có trên giấy, vd ['Bảng điểm', 'Phiếu điểm']: có một trong các chữ là khớp */
+  labels: z.array(z.string()),
+  /** Các key cùng số thì phải trích chung một khung; bỏ trống = trích riêng */
+  group: z.number().int().positive().optional(),
+});
+export type EvidenceKey = z.infer<typeof EvidenceKeySchema>;
 
-/** Định danh cần trích trên mỗi tệp minh chứng, máy so với hồ sơ của đơn. */
+/** Định danh trên giấy minh chứng, máy so với hồ sơ của đơn. */
 export const EVIDENCE_IDENTITY_KINDS = ['name', 'studentId'] as const;
 export type EvidenceIdentityKind = (typeof EVIDENCE_IDENTITY_KINDS)[number];
 
@@ -66,12 +73,18 @@ export const DEFAULT_IDENTITY_LABELS: Record<EvidenceIdentityKind, readonly stri
   studentId: ['MSSV', 'Mã số sinh viên', 'Mã sinh viên'],
 };
 
-/** Một định danh người soạn bật cho câu hỏi. */
-export const EvidenceIdentitySchema = z.object({
-  kind: z.enum(EVIDENCE_IDENTITY_KINDS),
-  labels: EvidenceLabelsSchema,
-});
-export type EvidenceIdentity = z.infer<typeof EvidenceIdentitySchema>;
+/** Key thêm: thông tin trên giấy nằm ngoài câu trả lời. Định danh thì so với hồ sơ; key tự đặt thì tìm chữ người soạn ghi sẵn. */
+export const EvidenceExtraKeySchema = z.discriminatedUnion('kind', [
+  EvidenceKeySchema.extend({ kind: z.enum(EVIDENCE_IDENTITY_KINDS) }),
+  EvidenceKeySchema.extend({
+    kind: z.literal('custom'),
+    /** Định danh, không đổi khi sửa tên; đoạn trích ghi theo id này */
+    id: z.string().min(1),
+    /** Tên key, vd "Loại giấy tờ" */
+    label: z.string(),
+  }),
+]);
+export type EvidenceExtraKey = z.infer<typeof EvidenceExtraKeySchema>;
 
 /** Tùy chọn minh chứng của một câu hỏi, mọi loại câu dùng chung. Câu không có trường này: không cần minh chứng. */
 export const EvidenceSettingsSchema = z.object({
@@ -79,10 +92,10 @@ export const EvidenceSettingsSchema = z.object({
   required: z.boolean(),
   /** Cần khớp với câu trả lời: người nộp trích từng mục, máy so. false: chỉ tải tệp, cán bộ tự xem */
   hasKeys: z.boolean(),
-  /** Nhãn câu hỏi (câu có key); câu Bảng thì mỗi cột có list riêng (TableColumn.evidence) */
-  labels: EvidenceLabelsSchema.optional(),
-  /** Định danh cần trích trên mỗi tệp (câu có key); bỏ trống = không cần */
-  identities: z.array(EvidenceIdentitySchema).optional(),
+  /** Key của câu trả lời; bỏ trống = không cần khớp. Câu Bảng thì mỗi cột một key (TableColumn.evidence) */
+  answerKey: EvidenceKeySchema.optional(),
+  /** Key thêm; bỏ trống = không có */
+  extraKeys: z.array(EvidenceExtraKeySchema).optional(),
   /** Đuôi tệp được nhận, chữ thường, như câu Tải tệp */
   accept: z.array(z.string().regex(/^[a-z0-9]+$/)).min(1),
   /** Dung lượng tối đa mỗi tệp (MB) */
@@ -92,15 +105,6 @@ export type EvidenceSettings = z.infer<typeof EvidenceSettingsSchema>;
 
 /** Phần thêm của các loại câu bật được minh chứng (mọi loại trừ Tải tệp, Khối thông báo). */
 const evidenceBase = { evidence: EvidenceSettingsSchema.optional() };
-
-/** Cột có key của câu Bảng có minh chứng. */
-export const ColumnEvidenceSchema = z.object({
-  /** Nhãn câu hỏi của cột */
-  labels: EvidenceLabelsSchema,
-  /** Nhóm cột đi đôi: các cột cùng số thì trong một dòng phải trích chung một khung; bỏ trống = trích riêng */
-  group: z.number().int().positive().optional(),
-});
-export type ColumnEvidence = z.infer<typeof ColumnEvidenceSchema>;
 
 /* ---------- Từng loại câu hỏi ---------- */
 
@@ -198,8 +202,8 @@ export const TableColumnSchema = z.object({
   sumLabel: z.string().optional(),
   /** Mã của cột trong file Word; bỏ trống thì lấy theo mã bảng + tên cột (columnTag) */
   tag: TagSchema.optional(),
-  /** Cột có key khi bảng bật minh chứng có key; bỏ trống = không cần trích cột này */
-  evidence: ColumnEvidenceSchema.optional(),
+  /** Key của cột khi bảng bật minh chứng cần khớp; bỏ trống = không cần trích cột này */
+  evidence: EvidenceKeySchema.optional(),
 });
 export type TableColumn = z.infer<typeof TableColumnSchema>;
 

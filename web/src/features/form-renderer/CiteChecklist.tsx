@@ -1,44 +1,45 @@
-/* Các thông tin cần xác minh dưới danh sách tệp của câu tải tệp (nộp đơn, sửa đơn): mỗi thông tin ✔ đã trích (kèm chữ đã ghi, tệp) / ✗ chưa trích,
-   nút Trích / Sửa mở trình xem đúng tệp, ở chế độ trích thông tin đó. Thiếu thông tin nào thì lúc gửi đơn báo lỗi dưới câu hỏi (validators/forms--answers.ts). */
-import { CHECK_KIND_LABEL, findCite, type FileCheck, type FileRef } from '@ulaw/shared';
+/* Các mục phải trích dưới danh sách tệp (nộp đơn, sửa đơn): mỗi mục ✔ đã trích (kèm giá trị, tệp, nhãn kết quả so) / ✗ chưa trích,
+   nút Trích / Sửa mở trình xem đúng tệp, ở chế độ trích mục đó. Thiếu mục nào thì lúc gửi đơn báo lỗi (validators/forms--answers.ts). */
+import { acceptedExtensionsText, type FileRules } from '@ulaw/shared';
+import { CiteParts } from '../file-preview/CiteParts';
+import type { CiteEditing, CiteTarget } from '../file-preview/citeTargets';
 import { canCiteFile } from '../file-preview/useCiteEditor';
 import styles from './FormRenderer.module.css';
 
 /**
- * @param checks  thông tin cần xác minh của câu hỏi
- * @param files   các tệp của câu trả lời
- * @param onOpen  mở trình xem tệp thứ index để trích thông tin checkId
- * @returns       danh sách thông tin
+ * @param citing  các mục, các tệp
+ * @param rules   luật nhận tệp, để nhắc đúng định dạng khi chưa có tệp trích được
+ * @param onOpen  mở trình xem tệp thứ index để trích mục targetId
+ * @returns       danh sách mục
  */
-export function CiteChecklist({ checks, files, onOpen }: { checks: readonly FileCheck[]; files: readonly FileRef[]; onOpen: (index: number, checkId: string) => void }) {
-  // Chưa trích thì mở ở tệp đầu tiên trích được
-  const firstCitable = files.findIndex((file) => canCiteFile(file.name));
+export function CiteChecklist({ citing: { title, targets, files }, rules, onOpen }: { citing: CiteEditing; rules: FileRules; onOpen: (index: number, targetId: string) => void }) {
+  /** Tệp mở ra khi bấm nút: đã trích thì đúng tệp đó, chưa thì tệp đầu tiên trích được; không có: -1 */
+  const openIndexOf = ({ found }: CiteTarget) => found?.fileIndex ?? files.findIndex((file) => canCiteFile(file.name));
+  const uploadHint = `Tải lên tệp ${acceptedExtensionsText({ accept: rules.accept.filter((extension) => canCiteFile(`tep.${extension}`)) })} để trích`;
+
   return (
-    <ul className={styles.citeList} aria-label="Thông tin cần xác minh">
-      <li className={styles.citeListTitle}>Thông tin cần xác minh: chỉ chỗ có từng thông tin trên tệp</li>
-      {checks.map((check) => {
-        const found = findCite(files, check.id);
-        const openIndex = found ? found.fileIndex : firstCitable;
+    <ul className={styles.citeList} aria-label={title}>
+      <li className={styles.citeListTitle}>{title}: chỉ chỗ có từng mục trên tệp</li>
+      {targets.map((target) => {
+        const { id, label, kindLabel, found } = target;
+        const openIndex = openIndexOf(target);
+        const fileName = found && files[found.fileIndex]?.name;
+        const state = found ? found.typedText : openIndex >= 0 ? 'Chưa trích' : uploadHint;
         return (
-          <li key={check.id} className={styles.citeRow}>
+          <li key={id} className={styles.citeRow}>
             <span className={`${styles.citeMark} ${found ? styles.citeDone : styles.citeMissing}`} aria-hidden="true">
               {found ? '✔' : '✗'}
             </span>
             <span className={styles.citeMain}>
               <span className={styles.citeLabel}>
-                {check.label} <span className={styles.citeText}>({CHECK_KIND_LABEL[check.kind]})</span>
+                {label} {kindLabel && <span className={styles.citeText}>({kindLabel})</span>}
               </span>
               <span className={styles.citeText}>
-                {found ? `${found.cite.typedText} · ${found.file.name}` : openIndex >= 0 ? 'Chưa trích' : 'Tải lên ảnh JPG, PNG, tệp PDF hoặc Word .docx để trích'}
+                <CiteParts target={target} matches={found && target.matchesOf(found)} />
               </span>
+              <span className={styles.citeText}>{[state, fileName].filter(Boolean).join(' · ')}</span>
             </span>
-            <button
-              type="button"
-              className={styles.citeButton}
-              disabled={openIndex < 0}
-              aria-label={`${found ? 'Sửa đoạn trích' : 'Trích'} ${check.label}`}
-              onClick={() => onOpen(openIndex, check.id)}
-            >
+            <button type="button" className={styles.citeButton} disabled={openIndex < 0} aria-label={`${found ? 'Sửa đoạn trích' : 'Trích'} ${label}`} onClick={() => onOpen(openIndex, id)}>
               {found ? 'Sửa' : 'Trích'}
             </button>
           </li>

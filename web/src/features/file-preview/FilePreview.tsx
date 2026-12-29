@@ -4,9 +4,9 @@
    Nhiều tệp cùng chỗ (tabs, vd các tệp của một câu trả lời): dải tab tệp; chuyển tệp bằng tab, mũi tên ‹ › ở hai cạnh (máy tính), vuốt ngang (điện thoại).
    Có sẵn nội dung (content) thì xem thẳng, vd file Word vừa xuất từ mẫu; tệp người nộp vừa chọn (id 'local-…') xem từ trình duyệt;
    còn lại là tệp đã lưu, tải nội dung từ máy chủ. Loại tệp chưa xem trước được (vd .doc cũ) thì chỉ có Tải về. Esc hoặc × để đóng.
-   Đoạn trích minh chứng (citing, câu tải tệp có thông tin cần xác minh): bảng Thông tin cần xác minh bên trái tệp (≤ 720px: dưới tệp),
-   chọn một thông tin thì kéo khung (ảnh, trang scan) / bôi đen (trang chữ PDF, Word) trên tệp; đang chọn thì vuốt ngang không chuyển tệp.
-   Lúc xem đơn, bảng đó chỉ xem: nhãn Khớp / Lệch / Không đọc được, hai bản chữ; bấm một thông tin thì tới chỗ đã trích.
+   Đoạn trích minh chứng (citing: câu tải tệp có thông tin cần xác minh, minh chứng của câu trả lời): bảng các mục cần trích bên trái tệp (≤ 720px: dưới tệp),
+   chọn một mục thì kéo khung (ảnh, trang scan) / bôi đen (trang chữ PDF, Word) trên tệp; đang chọn thì vuốt ngang không chuyển tệp.
+   Lúc xem đơn, bảng đó chỉ xem: nhãn kết quả so, chữ máy đọc; bấm một mục thì tới chỗ đã trích.
    Nút Đoạn trích ở thanh trên (như Quản lý công việc) ẩn / hiện cả bảng lẫn khung tô. */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -28,7 +28,8 @@ import { PictureTurnButtons } from './PictureTurnButtons';
 import { PreviewMessage } from './PreviewMessage';
 import { useAutoHideBar } from './useAutoHideBar';
 import { usePreviewZoom } from './usePreviewZoom';
-import { useCiteEditor, type CiteEditing, type CiteEditor } from './useCiteEditor';
+import type { CiteEditing } from './citeTargets';
+import { useCiteEditor, type CiteEditor } from './useCiteEditor';
 import { useScrollToCite } from './useScrollToCite';
 import { useSwipeFiles, type FileStep } from './useSwipeFiles';
 import { WordView } from './WordView';
@@ -67,6 +68,8 @@ interface FilePreviewProps {
   onClose: () => void;
   /** đoạn trích minh chứng trên các tệp của dải tab: trích (nộp đơn, sửa đơn) hoặc chỉ xem (xem đơn); không có: chỉ xem tệp */
   citing?: CiteEditing;
+  /** mở ở mục trích này; không có: mục đầu tiên chưa trích (chỉ xem: không chọn mục nào) */
+  startTargetId?: string;
 }
 
 /** Vị trí cuộn của dải tab lần trước, theo bộ tệp: chuyển tệp thì trình xem dựng lại, dải tab tiếp từ chỗ cũ thay vì về đầu. */
@@ -79,8 +82,8 @@ let lastTabsScroll: { filesKey: string; left: number } | null = null;
  * @param props  xem FilePreviewProps
  * @returns      lớp phủ toàn màn hình, hoặc không gì cả
  */
-export function FilePreview({ file, tabs, onClose, citing }: FilePreviewProps) {
-  return file ? createPortal(<FilePreviewWithCites file={file} tabs={tabs} onClose={onClose} citing={citing} />, document.body) : null;
+export function FilePreview({ file, tabs, onClose, citing, startTargetId }: FilePreviewProps) {
+  return file ? createPortal(<FilePreviewWithCites file={file} tabs={tabs} onClose={onClose} citing={citing} startTargetId={startTargetId} />, document.body) : null;
 }
 
 /**
@@ -88,8 +91,8 @@ export function FilePreview({ file, tabs, onClose, citing }: FilePreviewProps) {
  * @param props  xem FilePreviewProps (đang mở một tệp)
  * @returns      phần xem tệp đang mở
  */
-function FilePreviewWithCites({ file, tabs, onClose, citing }: FilePreviewProps & { file: PreviewFile }) {
-  const citeEditor = useCiteEditor(citing, (index) => tabs?.onSelect(index));
+function FilePreviewWithCites({ file, tabs, onClose, citing, startTargetId }: FilePreviewProps & { file: PreviewFile }) {
+  const citeEditor = useCiteEditor(citing, startTargetId, (index) => tabs?.onSelect(index));
   return <OpenFilePreview key={file.id} file={file} tabs={tabs} onClose={onClose} citeEditor={citeEditor} />;
 }
 
@@ -98,7 +101,7 @@ function FilePreviewWithCites({ file, tabs, onClose, citing }: FilePreviewProps 
  * @param props  xem FilePreviewProps (tệp đang mở)
  * @returns      lớp phủ có thanh trên, dải tab (nhiều tệp), phần xem tệp và thanh nổi đổi cỡ
  */
-function OpenFilePreview({ file, tabs, onClose, citeEditor }: Omit<FilePreviewProps, 'citing'> & { file: PreviewFile; citeEditor: CiteEditor }) {
+function OpenFilePreview({ file, tabs, onClose, citeEditor }: Omit<FilePreviewProps, 'citing' | 'startTargetId'> & { file: PreviewFile; citeEditor: CiteEditor }) {
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const tabsRef = useRef<HTMLDivElement>(null);
@@ -143,12 +146,12 @@ function OpenFilePreview({ file, tabs, onClose, citeEditor }: Omit<FilePreviewPr
   const goToFile = (step: FileStep) => {
     if (stepFile(step)) fileTabs.onSelect(tabIndex + step);
   };
-  // Đoạn trích: tô trên tệp đang mở; có thông tin đang trích thì trình xem nhận kéo khung / bôi đen
+  // Đoạn trích: tô trên tệp đang mở; có mục đang trích thì trình xem nhận kéo khung / bôi đen
   const citeHits = citeEditor.hitsFor(tabIndex);
   const pick = citeEditor.pickFor({ index: tabIndex, name: file.name });
   useScrollToCite(bodyRef, citeEditor.readOnly && citeEditor.panelOpen ? citeEditor.activeId : null, citeEditor.chooseTurn);
-  // Số trên nút Đoạn trích: đang trích thì đã trích / tổng, chỉ xem thì tổng số thông tin
-  const citeCountText = citeEditor.readOnly ? `${citeEditor.checks.length}` : `${citeEditor.citedCount}/${citeEditor.checks.length}`;
+  // Số trên nút Đoạn trích: đang trích thì đã trích / tổng, chỉ xem thì tổng số mục
+  const citeCountText = citeEditor.readOnly ? `${citeEditor.targets.length}` : `${citeEditor.citedCount}/${citeEditor.targets.length}`;
   const swipe = useSwipeFiles(goToFile, fileTabs.files.length > 1 && !pick);
 
   // Dải tab: tiếp vị trí cuộn cũ (cùng bộ tệp), rồi trượt cho tab đang mở vào giữa; mở lần đầu thì đặt thẳng, không trượt

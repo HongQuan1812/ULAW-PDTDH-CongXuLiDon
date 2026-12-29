@@ -1,13 +1,10 @@
 import {
-  CITE_MATCH_LABEL,
   DEADLINE_STATE_LABEL,
+  EVIDENCE_MATCH_LABEL,
   FORM_STATUS_LABEL,
   FORM_TYPE_STATUS_LABEL,
-  matchCite,
-  type CheckKind,
-  type CiteMatch,
   type DeadlineState,
-  type FileCite,
+  type EvidenceMatch,
   type FormStatus,
   type FormTypeStatus,
 } from '@ulaw/shared';
@@ -64,16 +61,15 @@ export function DeadlinePill({ state, query = '' }: { state: DeadlineState; quer
   );
 }
 
-/* Màu nhãn so đoạn trích cũng mượn màu trạng thái lá đơn: Khớp xanh lá, Lệch vàng (cần xem lại), Không đọc được xám có viền. */
-const CITE_MATCH_COLOR: Record<CiteMatch, FormStatus | 'unread'> = { match: 'duyet', mismatch: 'bs', unread: 'unread' };
+/* Màu nhãn kết quả so minh chứng cũng mượn màu trạng thái lá đơn: Khớp xanh lá, Lệch đỏ, Cần xem lại vàng;
+   Không đọc được, Không có minh chứng xám có viền. */
+const EVIDENCE_MATCH_COLOR: Record<EvidenceMatch, FormStatus | 'unread'> = { match: 'duyet', mismatch: 'tc', review: 'bs', unread: 'unread', missing: 'unread' };
 
 /**
- * Nhãn so chữ máy đọc với chữ người nộp ghi của một đoạn trích.
- * @param kind  kiểu thông tin (Chữ / Số / Ngày)
- * @param cite  đoạn trích
- * @returns     thẻ <span>: Khớp, Lệch hoặc Không đọc được
+ * Nhãn kết quả so một giá trị với minh chứng.
+ * @param match  kết quả so
+ * @returns      thẻ <span>, vd "Khớp" màu xanh lá
  */
-export function CiteMatchPill({ kind, cite }: { kind: CheckKind; cite: FileCite }) {
-  const match = matchCite(kind, cite.machineText, cite.typedText);
-  return <span className={`${styles.pill} ${styles[CITE_MATCH_COLOR[match]]}`}>{CITE_MATCH_LABEL[match]}</span>;
+export function EvidenceMatchPill({ match }: { match: EvidenceMatch }) {
+  return <span className={`${styles.pill} ${styles[EVIDENCE_MATCH_COLOR[match]]}`}>{EVIDENCE_MATCH_LABEL[match]}</span>;
 }

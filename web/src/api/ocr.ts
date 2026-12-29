@@ -15,8 +15,8 @@ export function checkFileText(uploadId: string): Promise<OcrCheckResult> {
 /**
  * Đọc chữ trong một khung trên ảnh / trang scan của PDF.
  * @param regionRequest  tệp (tệp tạm, hoặc tệp của đơn đang sửa), trang, khung, góc xoay
- * @returns              chữ trong khung; không đọc được chữ nào: ''; lỗi thì ném ApiError
+ * @returns              chữ trong khung (không đọc được chữ nào: '') và các box kèm nhãn minh chứng; lỗi thì ném ApiError
  */
-export async function readRegionText(regionRequest: OcrRegionRequest): Promise<string> {
-  return (await apiFetch<OcrRegionResult>(OCR_ENDPOINTS.region, { method: 'POST', body: JSON.stringify(regionRequest) })).text;
+export function readRegion(regionRequest: OcrRegionRequest): Promise<OcrRegionResult> {
+  return apiFetch<OcrRegionResult>(OCR_ENDPOINTS.region, { method: 'POST', body: JSON.stringify(regionRequest) });
 }

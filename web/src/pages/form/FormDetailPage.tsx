@@ -23,7 +23,7 @@ import { useAuth } from '../../features/auth/useAuth';
 import { FormExportButton } from '../../features/export/FormExportButton';
 import { FormNotes } from '../../features/form-notes/FormNotes';
 import { FormSections } from '../../features/form-renderer/FormSections';
-import { answersChanged } from '../../features/form-renderer/formAnswers';
+import { contentChanged } from '../../features/form-renderer/formAnswers';
 import { localFilesIn } from '../../features/form-renderer/localFiles';
 import { useFormAnswers } from '../../features/form-renderer/useFormAnswers';
 import { useSaveFormChanges } from '../../features/form-renderer/useSaveFormChanges';
@@ -246,10 +246,10 @@ function FormEditor({ form, onReset }: { form: FormDetail; onReset: () => void }
   const undoable = useUndoable();
   const busy = saveChanges.isPending || undoable.isPending(form.code);
   const mountedRef = useMountedRef();
-  const { answers, setAnswer, questionErrors, validate } = useFormAnswers(form.sections, form.answers);
+  const { content, setAnswer, setEvidence, questionErrors, evidenceErrors, validate } = useFormAnswers(form.sections, form);
   const commitment = useCommitment();
-  const changed = answersChanged(form.sections, form.answers, answers);
-  const localFiles = useMemo(() => localFilesIn(form.sections, answers), [form.sections, answers]);
+  const changed = contentChanged(form.sections, form, content);
+  const localFiles = useMemo(() => localFilesIn(form.sections, content), [form.sections, content]);
 
   // Chọn tệp là tải lên chỗ tạm ngay; gỡ tệp, Bỏ thay đổi, rời trang (mất phần đang sửa) thì máy chủ xóa
   useFormUploads(localFiles, busy, true);
@@ -279,7 +279,7 @@ function FormEditor({ form, onReset }: { form: FormDetail; onReset: () => void }
       key: form.code,
       message: `Lưu thay đổi đơn ${form.code}`,
       perform: async () => {
-        const savedForm = await saveChanges.mutateAsync({ answers, committed }).catch((error: unknown) => {
+        const savedForm = await saveChanges.mutateAsync({ ...content, committed }).catch((error: unknown) => {
           releaseIfLeft();
           throw error;
         });
@@ -301,9 +301,16 @@ function FormEditor({ form, onReset }: { form: FormDetail; onReset: () => void }
 
   return (
     <form className={styles.main} onSubmit={save} noValidate>
-      <FormSections sections={form.sections} answers={answers} onAnswerChange={setAnswer} questionErrors={questionErrors} optionUsage={form.optionUsage} />
+      <FormSections
+        sections={form.sections}
+        answers={content.answers}
+        onAnswerChange={setAnswer}
+        questionErrors={questionErrors}
+        evidenceEditing={{ evidence: content.evidence, onEvidenceChange: setEvidence, evidenceErrors, applicant: { name: form.applicant.name, studentId: form.studentId } }}
+        optionUsage={form.optionUsage}
+      />
 
-      {/* Cam đoan · Bỏ thay đổi · Lưu thay đổi: chỉ hiện khi đã sửa câu trả lời */}
+      {/* Cam đoan · Bỏ thay đổi · Lưu thay đổi: chỉ hiện khi đã sửa câu trả lời, minh chứng */}
       {changed && (
         <SubmitBar commitment={commitment}>
           <Button variant="ghost" onClick={discardChanges} disabled={busy}>

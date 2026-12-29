@@ -5,17 +5,14 @@ import { OCR_MESSAGES, OcrRegionRequestSchema, isPdfTextPage, needsOcr, ocrFileI
 const goodPage = (page = 1): OcrPageScores => ({ page, kind: 'scan', hasText: true, confidence: 79, realWords: 80, coverage: 85 });
 
 describe('needsOcr', () => {
-  const checks = [{ id: 'ten', label: 'Họ tên', kind: 'text' as const }];
-
-  it('chỉ đo ảnh, PDF ở câu có thông tin cần xác minh; Word có sẵn chữ, không đo', () => {
-    expect(needsOcr({ checks }, 'cccd.JPG')).toBe(true);
-    expect(needsOcr({ checks }, 'bang-diem.pdf')).toBe(true);
-    expect(needsOcr({ checks }, 'don.docx')).toBe(false);
+  it('chỉ đo ảnh, PDF ở nơi phải trích; Word có sẵn chữ, không đo', () => {
+    expect(needsOcr(true, 'cccd.JPG')).toBe(true);
+    expect(needsOcr(true, 'bang-diem.pdf')).toBe(true);
+    expect(needsOcr(true, 'don.docx')).toBe(false);
   });
 
-  it('câu không có thông tin cần xác minh thì như cũ, không đọc', () => {
-    expect(needsOcr({}, 'cccd.jpg')).toBe(false);
-    expect(needsOcr({ checks: [] }, 'cccd.jpg')).toBe(false);
+  it('nơi không phải trích thì không đọc', () => {
+    expect(needsOcr(false, 'cccd.jpg')).toBe(false);
   });
 });
 

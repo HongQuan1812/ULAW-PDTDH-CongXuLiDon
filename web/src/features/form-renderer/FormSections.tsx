@@ -4,7 +4,8 @@
      - xem nhanh (nút ›) trong các bảng đơn (chỉ xem, chỉ các phần nội dung chính)
      - tab "Xem trước" của trình soạn loại đơn
    Thêm loại câu hỏi mới: khai báo ở shared/src/aux-schema/form-types--question-types.ts, rồi thêm ô trả lời trong QuestionBlock. */
-import type { AnswerValue, FormAnswers, FormSection, OptionUsage } from '@ulaw/shared';
+import type { AnswersValidation, AnswerValue, FormAnswers, FormSection, OptionUsage } from '@ulaw/shared';
+import type { EvidenceEditing } from './EvidenceBlock';
 import { OptionUsageProvider } from './optionLimits';
 import { QuestionBlock } from './QuestionBlock';
 import styles from './FormRenderer.module.css';
@@ -14,8 +15,10 @@ interface FormSectionsProps {
   sections: readonly FormSection[];
   /** Câu trả lời theo id câu hỏi */
   answers: FormAnswers;
-  /** Đổi câu trả lời của một câu hỏi; không truyền khi chỉ xem */
-  onAnswerChange?: (questionId: string, answerValue: AnswerValue) => void;
+  /** Đổi câu trả lời của một câu hỏi (bảng vừa xóa dòng thì kèm vị trí dòng); không truyền khi chỉ xem */
+  onAnswerChange?: (questionId: string, answerValue: AnswerValue, removedRowIndex?: number) => void;
+  /** Minh chứng của các câu; không truyền khi chỉ xem */
+  evidenceEditing?: EvidenceEditing;
   /** Lỗi theo id câu hỏi (lấy từ useFormAnswers); chỉ xem thì không hiện */
   questionErrors?: Record<string, string>;
   /** true: chỉ xem, không sửa */
@@ -37,6 +40,7 @@ export function FormSections({
   sections,
   answers,
   onAnswerChange = ignoreAnswerChange,
+  evidenceEditing,
   questionErrors = {},
   readOnly = false,
   onlyMain = false,
@@ -64,6 +68,7 @@ export function FormSections({
                 question={question}
                 answerValue={answers[question.id]}
                 onAnswerChange={onAnswerChange}
+                evidenceEditing={readOnly ? undefined : evidenceEditing}
                 readOnly={readOnly}
                 error={readOnly ? undefined : questionErrors[question.id]}
               />
@@ -76,16 +81,17 @@ export function FormSections({
 }
 
 /**
- * Cuộn tới câu hỏi bị lỗi đầu tiên (theo thứ tự trên trang) và đưa con trỏ vào ô trả lời của câu đó.
- * @param questionErrors  lỗi theo id câu hỏi
+ * Cuộn tới câu hỏi bị lỗi đầu tiên (theo thứ tự trên trang) và đưa con trỏ vào ô trả lời của câu đó; câu chỉ thiếu minh chứng thì tới khối Minh chứng.
+ * @param validation  kết quả kiểm tra cả lá đơn
  */
-export function focusFirstError(questionErrors: Record<string, string>): void {
+export function focusFirstError({ questionErrors, evidenceErrors }: Pick<AnswersValidation, 'questionErrors' | 'evidenceErrors'>): void {
   const firstQuestion = Array.from(document.querySelectorAll<HTMLElement>('[data-question-id]')).find(
-    (element) => element.dataset.questionId! in questionErrors,
+    (element) => element.dataset.questionId! in questionErrors || element.dataset.questionId! in evidenceErrors,
   );
   if (!firstQuestion) return;
-  firstQuestion.scrollIntoView({ block: 'center', behavior: 'smooth' });
-  firstQuestion
+  const errorBlock = firstQuestion.dataset.questionId! in questionErrors ? firstQuestion : (firstQuestion.querySelector<HTMLElement>('[data-evidence]') ?? firstQuestion);
+  errorBlock.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  errorBlock
     // ô trả lời đầu tiên; bảng chưa có dòng nào thì không có ô nhập, con trỏ vào nút "+ Thêm …"
     .querySelector<HTMLElement>('[aria-invalid="true"], input:not([type=hidden]):not([hidden]), textarea, select, [tabindex="0"], button')
     ?.focus({ preventScroll: true });

@@ -102,14 +102,18 @@
 .fileName:hover{color:var(--accent);text-decoration:underline}
 .fileName:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:4px}
 .fileSize{font-size:12.5px;color:var(--muted);white-space:nowrap}
-/* thông tin cần xác minh dưới danh sách tệp (CiteChecklist): mỗi thông tin một dòng, đã trích ✔ xanh / chưa trích ✗ đỏ, nút Trích / Sửa */
+/* khối Minh chứng dưới câu trả lời (EvidenceBlock) */
+.evidence{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin-top:4px;padding:12px 14px 14px;border:1px solid var(--line);border-radius:var(--r)}
+.evidenceTitle{font-size:14px;font-weight:600}
+/* các mục phải trích dưới danh sách tệp (CiteChecklist): mỗi mục một dòng, đã trích ✔ xanh / chưa trích ✗ đỏ, nút Trích / Sửa */
 .citeList{list-style:none;margin:0;padding:10px 12px;display:grid;grid-template-columns:minmax(0,1fr);gap:6px;border-radius:var(--r);background:var(--surface-2)}
 .citeListTitle{font-size:13px;font-weight:600;color:var(--muted)}
 .citeRow{display:flex;align-items:center;gap:10px;min-height:36px}
 .citeMark{flex:none;width:20px;text-align:center;font-weight:700}
 .citeDone{color:var(--ok)}
 .citeMissing{color:var(--danger)}
-.citeMain{flex:1;min-width:0;display:grid;gap:1px}
+.citeMain{flex:1;min-width:0;display:grid;gap:2px}
+.citeMain>:empty{display:none}
 .citeLabel{font-weight:600;font-size:14px;overflow-wrap:anywhere}
 .citeText{font-size:13px;color:var(--muted);overflow-wrap:anywhere;white-space:pre-line}
 .citeButton{flex:none;min-height:32px;padding:0 14px;border-radius:999px;border:1px solid var(--line-2);background:var(--surface);color:var(--fg);font:inherit;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
@@ -130,4 +134,5 @@
 
 @media (max-width:640px){
   .section{padding:20px}
+  .evidence{padding:12px}
 }

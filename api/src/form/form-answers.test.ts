@@ -57,6 +57,13 @@ describe('withMachineTexts', () => {
     expect(readMachineText).toHaveBeenCalledTimes(1);
   });
 
+  it('câu tải tệp cũng lưu các ô của máy chủ, bỏ ô trình duyệt gửi', async () => {
+    const cells = [{ row: 0, value: '079', labels: ['Số CCCD'], inTable: false }];
+    const answers: FormAnswers = { 'giay-to': [fileRef('local-1', [{ ...boxCite([10, 10, 20, 5]), cells: [{ ...cells[0]!, value: 'BỊA' }] }])] };
+    const checked = await withMachineTexts(SECTIONS, content(answers), content({}), async () => ({ text: '079', cells }));
+    expect((checked.answers['giay-to'] as FileRef[])[0]!.cites).toEqual([{ ...boxCite([10, 10, 20, 5]), machineText: '079', cells }]);
+  });
+
   it('minh chứng: chữ và các ô lấy của máy chủ; đoạn không đổi chỗ giữ cả chữ lẫn ô cũ; bôi đen thì không có ô', async () => {
     const old = { machineText: 'CŨ', cells: [{ row: 0, value: 'CŨ', labels: ['Điểm'], inTable: false }] };
     const read = { text: 'MỚI', cells: [{ row: 0, value: 'MỚI', labels: ['Điểm'], inTable: false }] };

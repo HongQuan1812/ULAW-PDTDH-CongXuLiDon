@@ -62,29 +62,33 @@ function sameCitePlace(first: AnyCite, second: AnyCite): boolean {
 }
 
 /**
- * Thay chữ máy của mọi đoạn trích trên các tệp. Đoạn trích không đổi chỗ trên tệp đã lưu thì giữ bản cũ, không đọc lại.
- * @param files         các tệp mới
- * @param oldFiles      các tệp đang lưu
- * @param replaceCite   dựng đoạn trích đem lưu từ đoạn mới và đoạn cũ cùng chỗ (không có: undefined)
+ * Thay chữ máy và các ô của mọi đoạn trích trên các tệp. Đoạn trích không đổi chỗ trên tệp đã lưu thì giữ bản cũ, không đọc lại.
+ * @param files        các tệp mới
+ * @param oldFiles     các tệp đang lưu
+ * @param readMachine  lấy chữ máy của một đoạn trích
  * @returns             các tệp, đoạn trích mang chữ máy của máy chủ
  */
 function withReplacedCites<Cite extends AnyCite, File extends CitedFile<Cite>>(
   files: readonly File[],
   oldFiles: readonly CitedFile<Cite>[],
-  replaceCite: (file: File, cite: Cite, keptCite: Cite | undefined) => Promise<Cite>,
+  readMachine: ReadMachine,
 ): Promise<File[]> {
   const oldCites = new Map(oldFiles.map((file) => [file.id, file.cites ?? []]));
   return Promise.all(
     files.map(async (file) => {
       if (!file.cites?.length) return file;
-      const cites = file.cites.map((cite) => replaceCite(file, cite, oldCites.get(file.id)?.find((oldCite) => sameCitePlace(oldCite, cite))));
+      const cites = file.cites.map(async ({ cells: _sentCells, ...cite }) => {
+        const keptCite = oldCites.get(file.id)?.find((oldCite) => sameCitePlace(oldCite, cite as Cite));
+        const machine = keptCite ? { text: keptCite.machineText, cells: keptCite.cells } : await readMachine(file.id, cite as Cite);
+        return { ...cite, machineText: machine.text, ...(machine.cells && { cells: machine.cells }) } as Cite;
+      });
       return { ...file, cites: await Promise.all(cites) };
     }),
   );
 }
 
 /**
- * Thay chữ máy (và các ô, với minh chứng) trình duyệt gửi bằng bản máy chủ lấy từ tệp thật.
+ * Thay chữ máy và các ô trình duyệt gửi bằng bản máy chủ lấy từ tệp thật.
  * @param sections     các phần của loại đơn
  * @param content      câu trả lời, minh chứng đã kiểm tra
  * @param oldContent   bản đang lưu (nộp đơn mới: trống)
@@ -98,20 +102,14 @@ export async function withMachineTexts(sections: readonly FormSection[], content
   for (const question of sections.flatMap((section) => section.questions)) {
     const answer = content.answers[question.id];
     if (question.type !== 'file' || !Array.isArray(answer)) continue;
-    answers[question.id] = await withReplacedCites<FileCite, FileRef>(answer as FileRef[], oldFileRefs, async (file, cite, keptCite) => ({
-      ...cite,
-      machineText: keptCite ? keptCite.machineText : (await readMachine(file.id, cite)).text,
-    }));
+    answers[question.id] = await withReplacedCites<FileCite, FileRef>(answer as FileRef[], oldFileRefs, readMachine);
   }
 
   // Minh chứng
   const oldEvidenceFiles = Object.values(oldContent.evidence).flat();
   const evidence: FormEvidence = {};
   for (const [questionId, files] of Object.entries(content.evidence)) {
-    evidence[questionId] = await withReplacedCites<EvidenceCite, EvidenceFile>(files, oldEvidenceFiles, async (file, { cells: _sentCells, ...cite }, keptCite) => {
-      const machine = keptCite ? { text: keptCite.machineText, cells: keptCite.cells } : await readMachine(file.id, cite);
-      return { ...cite, machineText: machine.text, ...(machine.cells && { cells: machine.cells }) };
-    });
+    evidence[questionId] = await withReplacedCites<EvidenceCite, EvidenceFile>(files, oldEvidenceFiles, readMachine);
   }
   return { answers, evidence };
 }

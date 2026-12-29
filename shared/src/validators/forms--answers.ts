@@ -5,7 +5,7 @@ import type { FormSection } from '../aux-schema/form-types--sections';
 import { RichTextDocSchema, isRichTextEmpty, type RichTextDoc } from '../aux-schema/rich-text';
 import { fileExtension } from './files';
 import { isAnswerable, type AnswerValue, type EvidenceFile, type FileCite, type FileRef, type FormAnswers, type FormEvidence, type TableCell } from '../aux-schema/forms--answers';
-import { evidenceItems, identityItems, isBlankAnswer, isCiteOf, needsEvidence } from '../business-rules/forms--evidence-items';
+import { evidenceItems, isBlankAnswer, isCiteOf, needsEvidence } from '../business-rules/forms--evidence-items';
 
 /** Câu báo lỗi khi kiểm tra câu trả lời (hiện ngay dưới câu hỏi, hoặc dưới nút Gửi đơn). */
 export const ANSWER_MESSAGES = {
@@ -338,18 +338,15 @@ export function validateEvidence(question: Question, answer: AnswerValue | undef
   if (!needsEvidence(question) || isBlankAnswer(question, answer)) return '';
   if (!files.length) return question.evidence.required ? ANSWER_MESSAGES.evidenceRequired : '';
 
-  // Tệp phải trích được theo kiểu đã trích; cần định danh thì tệp nào cũng phải trích được
-  const identities = identityItems(question);
-  const uncitableFile = files.find((file) => (identities.length > 0 && !isCitableFile(file.name)) || file.cites?.some((cite) => !canCiteOn(file.name, cite.kind)));
+  // Tệp phải trích được theo kiểu đã trích
+  const uncitableFile = files.find((file) => file.cites?.some((cite) => !canCiteOn(file.name, cite.kind)));
   if (uncitableFile) return ANSWER_MESSAGES.citeFileType(uncitableFile.name);
 
-  // Mỗi đoạn trích thuộc một mục, mỗi mục một đoạn: mục của câu trả lời ở tệp nào cũng được, định danh thì trên từng tệp
+  // Mỗi đoạn trích thuộc một mục, mỗi mục một đoạn, ở tệp nào cũng được
   const items = evidenceItems(question, answer);
-  if (files.some((file) => file.cites?.some((cite) => ![...items, ...identities].some((item) => isCiteOf(cite, item))))) return ANSWER_MESSAGES.citeUnknown;
-  const needed = [
-    ...files.flatMap((file) => identities.map((item) => ({ item, label: `${item.label} ${file.name}`, cites: file.cites ?? [] }))),
-    ...items.map((item) => ({ item, label: item.label, cites: files.flatMap((file) => file.cites ?? []) })),
-  ].map(({ item, label, cites }) => ({ label, count: cites.filter((cite) => isCiteOf(cite, item)).length }));
+  const cites = files.flatMap((file) => file.cites ?? []);
+  if (cites.some((cite) => !items.some((item) => isCiteOf(cite, item)))) return ANSWER_MESSAGES.citeUnknown;
+  const needed = items.map((item) => ({ label: item.label, count: cites.filter((cite) => isCiteOf(cite, item)).length }));
   const repeated = needed.find(({ count }) => count > 1);
   if (repeated) return ANSWER_MESSAGES.citeDuplicate(repeated.label);
   const missingLabels = needed.filter(({ count }) => !count).map(({ label }) => label);

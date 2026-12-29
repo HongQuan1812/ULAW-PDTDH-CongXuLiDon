@@ -112,26 +112,33 @@ function NewForm({
   const undoable = useUndoable();
   const applicantQuery = usePersonProfile(applicantId ?? '', !!applicantId);
   const studentsQuery = useStudentsOf(applicantId);
+  const { user } = useAuth();
+  const profileQuery = useMyProfile();
+  // Hồ sơ để so định danh trên giấy, như máy chủ ghi vào đơn: họ tên và MSSV đang dùng của người nộp đơn
+  const applicant = {
+    name: (applicantId ? applicantQuery.data?.name : (profileQuery.data?.name ?? user.name)) ?? '',
+    studentId: studentsQuery.data?.mainStudentId ?? null,
+  };
   const schoolDown = studentsQuery.error instanceof ApiError && studentsQuery.error.status === 503;
   const [askingStudent, setAskingStudent] = useState(false);
   const infoPanel = useFormInfoPanel();
   const navigationType = useNavigationType();
   const draftKey = applicantId ? `${formType.id}@${applicantId}` : formType.id;
   const [savedDraft] = useState(() => (navigationType === 'POP' ? readNewFormDraft(draftKey) : undefined));
-  const { answers, setAnswer, questionErrors, validate } = useFormAnswers(formType.sections, savedDraft?.answers);
+  const { content, setAnswer, setEvidence, questionErrors, evidenceErrors, validate } = useFormAnswers(formType.sections, savedDraft);
   const commitment = useCommitment(savedDraft?.committed ?? false);
   const { committed } = commitment;
   const [previewReadOnly, setPreviewReadOnly] = useState(false);
   const undoKey = `nop-don:${draftKey}`;
   const busy = submitNewForm.isPending || undoable.isPending(undoKey);
   const mountedRef = useMountedRef();
-  const localFiles = useMemo(() => localFilesIn(formType.sections, answers), [formType.sections, answers]);
+  const localFiles = useMemo(() => localFilesIn(formType.sections, content), [formType.sections, content]);
 
   // Chọn tệp là tải lên chỗ tạm ngay, gỡ tệp thì máy chủ xóa. Rời trang thì giữ, vì nháp còn tệp (quay lại bằng Back gửi tiếp được)
   useFormUploads(localFiles, busy, false);
 
-  // Giữ nháp mỗi khi đổi câu trả lời hoặc ô cam đoan, để rời trang rồi quay lại vẫn còn
-  useEffect(() => keepNewFormDraft(draftKey, { answers, committed }), [draftKey, answers, committed]);
+  // Giữ nháp mỗi khi đổi câu trả lời, minh chứng hoặc ô cam đoan, để rời trang rồi quay lại vẫn còn
+  useEffect(() => keepNewFormDraft(draftKey, { ...content, committed }), [draftKey, content, committed]);
 
   /**
    * Bấm Gửi đơn. Còn lỗi thì báo (xem checkBeforeSending); hợp lệ thì gửi (đang chờ / đang gửi thì bỏ qua lần bấm thêm);
@@ -159,7 +166,7 @@ function NewForm({
       key: undoKey,
       message: `Gửi đơn ${formType.name}`,
       perform: async () => {
-        const newForm = await submitNewForm.mutateAsync({ answers, committed, manualStudentId });
+        const newForm = await submitNewForm.mutateAsync({ ...content, committed, manualStudentId });
         discardNewFormDraft(draftKey);
         if (mountedRef.current) onSubmitted();
         toast(applicantName ? FORM_MESSAGES.submittedFor(newForm.code, applicantName) : FORM_MESSAGES.submitted(newForm.code), 'success');
@@ -194,9 +201,10 @@ function NewForm({
         <div className={styles.main}>
           <FormSections
             sections={formType.sections}
-            answers={answers}
+            answers={content.answers}
             onAnswerChange={setAnswer}
             questionErrors={questionErrors}
+            evidenceEditing={{ evidence: content.evidence, onEvidenceChange: setEvidence, evidenceErrors, applicant }}
             readOnly={previewReadOnly}
             optionUsage={formType.optionUsage}
           />

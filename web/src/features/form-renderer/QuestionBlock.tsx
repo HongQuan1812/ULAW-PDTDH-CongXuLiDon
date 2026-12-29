@@ -1,8 +1,9 @@
-/* Một câu hỏi: nhãn (dấu * nếu bắt buộc), mô tả, ô trả lời theo loại câu hỏi, câu báo lỗi. */
+/* Một câu hỏi: nhãn (dấu * nếu bắt buộc), mô tả, ô trả lời theo loại câu hỏi, câu báo lỗi, khối Minh chứng (câu có bật minh chứng). */
 import { useId } from 'react';
-import type { AnswerValue, Question, QuestionOf } from '@ulaw/shared';
+import { needsEvidence, type AnswerValue, type Question, type QuestionOf } from '@ulaw/shared';
 import { RichTextView } from '../../components/rich-text/RichTextView';
 import { ChoiceAnswer } from './ChoiceAnswer';
+import { EvidenceBlock, type EvidenceEditing } from './EvidenceBlock';
 import { FileAnswer } from './FileAnswer';
 import { SimpleAnswer } from './SimpleAnswer';
 import { TableAnswer } from './TableAnswer';
@@ -13,7 +14,9 @@ interface QuestionBlockProps {
   /** Câu trả lời hiện tại */
   answerValue: AnswerValue | undefined;
   /** Đổi câu trả lời của câu hỏi này */
-  onAnswerChange: (questionId: string, answerValue: AnswerValue) => void;
+  onAnswerChange: (questionId: string, answerValue: AnswerValue, removedRowIndex?: number) => void;
+  /** Minh chứng của các câu; chỉ xem: undefined */
+  evidenceEditing: EvidenceEditing | undefined;
   /** true: chỉ xem */
   readOnly: boolean;
   /** Câu báo lỗi; trống = không lỗi */
@@ -24,7 +27,7 @@ interface QuestionBlockProps {
  * Vẽ một câu hỏi. Khối thông báo chỉ có nội dung (văn bản có định dạng), không có ô trả lời.
  * @returns  khối câu hỏi; mang data-question-id để tìm câu bị lỗi đầu tiên (focusFirstError)
  */
-export function QuestionBlock({ question, answerValue, onAnswerChange, readOnly, error }: QuestionBlockProps) {
+export function QuestionBlock({ question, answerValue, onAnswerChange, evidenceEditing, readOnly, error }: QuestionBlockProps) {
   const baseId = useId();
   const labelId = `${baseId}-label`;
   const helpId = `${baseId}-help`;
@@ -45,7 +48,7 @@ export function QuestionBlock({ question, answerValue, onAnswerChange, readOnly,
   const describedBy = [question.help ? helpId : '', error ? errorId : ''].filter(Boolean).join(' ') || undefined;
   const common = {
     answerValue,
-    onAnswerChange: (nextAnswer: AnswerValue) => onAnswerChange(question.id, nextAnswer),
+    onAnswerChange: (nextAnswer: AnswerValue, removedRowIndex?: number) => onAnswerChange(question.id, nextAnswer, removedRowIndex),
     readOnly,
     invalid: Boolean(error),
     labelId,
@@ -86,6 +89,17 @@ export function QuestionBlock({ question, answerValue, onAnswerChange, readOnly,
         <p id={errorId} className={styles.error}>
           {error}
         </p>
+      )}
+
+      {evidenceEditing && needsEvidence(question) && (
+        <EvidenceBlock
+          question={question}
+          answerValue={answerValue}
+          files={evidenceEditing.evidence[question.id] ?? []}
+          onFilesChange={(files) => evidenceEditing.onEvidenceChange(question.id, files)}
+          applicant={evidenceEditing.applicant}
+          error={evidenceEditing.evidenceErrors[question.id]}
+        />
       )}
     </div>
   );

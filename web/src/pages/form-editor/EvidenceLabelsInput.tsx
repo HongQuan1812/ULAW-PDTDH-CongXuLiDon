@@ -1,4 +1,4 @@
-/* Ô nhập list nhãn câu hỏi: mỗi nhãn một thẻ có nút bỏ, ô gõ nằm tiếp sau.
+/* Ô nhập list nhãn câu hỏi của một key (key tự đặt: các chữ phải có trên giấy): mỗi nhãn một thẻ có nút bỏ, ô gõ nằm tiếp sau.
    Enter hoặc rời ô thì thêm nhãn; dán nhiều dòng thì mỗi dòng một nhãn; Backspace ở ô trống bỏ nhãn cuối. */
 import { useRef, useState } from 'react';
 import { CloseIcon } from '../../components/CloseIcon';
@@ -7,8 +7,10 @@ import styles from './FormTypeEditor.module.css';
 
 interface EvidenceLabelsInputProps {
   labels: readonly string[];
-  /** Nhãn của thông tin nào, cho trình đọc màn hình, vd "Điểm" */
+  /** Nhãn của key nào, cho trình đọc màn hình, vd "Điểm" */
   name: string;
+  /** Chữ mờ trong ô gõ, vd "+ Thêm nhãn" */
+  addText: string;
   invalid: boolean;
   onChange: (nextLabels: string[]) => void;
 }
@@ -18,7 +20,7 @@ interface EvidenceLabelsInputProps {
  * @param props  xem EvidenceLabelsInputProps
  * @returns      khung như ô nhập, trong có các thẻ nhãn và ô gõ
  */
-export function EvidenceLabelsInput({ labels, name, invalid, onChange }: EvidenceLabelsInputProps) {
+export function EvidenceLabelsInput({ labels, name, addText, invalid, onChange }: EvidenceLabelsInputProps) {
   const [typed, setTyped] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -43,8 +45,8 @@ export function EvidenceLabelsInput({ labels, name, invalid, onChange }: Evidenc
       <input
         ref={inputRef}
         value={typed}
-        placeholder="+ Thêm nhãn"
-        aria-label={`Thêm nhãn câu hỏi của ${name}`}
+        placeholder={addText}
+        aria-label={`${addText.replace('+ ', '')}, key ${name}`}
         aria-invalid={invalid || undefined}
         autoComplete="off"
         onChange={(event) => setTyped(event.target.value)}

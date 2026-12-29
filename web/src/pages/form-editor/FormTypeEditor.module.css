@@ -149,20 +149,22 @@
 .checkRow>select{height:43px}
 .checkButtons{display:flex;gap:4px;margin-top:4.5px}
 
-/* minh chứng: các công tắc, tệp, cột cần khớp, định danh; đang tắt thì chỉ có công tắc, không khung */
+/* minh chứng: các công tắc, tệp, các key cần khớp; đang tắt thì chỉ có công tắc, không khung */
 .evidence{display:grid;gap:14px;min-width:0}
 .evidenceBlock{display:grid;gap:8px;padding-top:12px;border-top:1px dashed var(--line);min-width:0}
 .evidenceBlock>.formats{min-height:0}
-/* mỗi cột cần khớp, mỗi định danh: ô đánh dấu, dưới là các nhãn thụt vào */
+/* mỗi key: ô đánh dấu (key tự đặt: ô tên, nút xóa), dưới là các nhãn thụt vào */
 .evidenceRow{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;min-width:0}
 .evidenceRow>.check{justify-self:start;min-height:28px;overflow-wrap:anywhere}
 .evidenceRow>.labels{margin-left:24px}
-/* mỗi khung người nộp phải kéo là một ô viền; các cột đã gom nằm chung một ô */
+.customKey{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
+/* mỗi khung người nộp phải kéo là một ô viền; các key đã gom nằm chung một ô */
 .frame{display:grid;gap:8px;min-width:0;padding:6px 12px 12px;border:1px solid var(--accent);border-radius:var(--r)}
 .frameHead{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:28px;font-size:12.5px;font-weight:500;color:var(--muted)}
-/* hộp thoại Gom cột: mỗi khung một ô đánh dấu */
-.mergeColumns{display:grid;gap:4px;justify-items:start}
-.mergeColumns>.check{min-height:36px;overflow-wrap:anywhere}
+.frameHead>button{flex:none}
+/* hộp thoại Gom key: mỗi khung một ô đánh dấu */
+.mergeKeys{display:grid;gap:4px;justify-items:start}
+.mergeKeys>.check{min-height:36px;overflow-wrap:anywhere}
 /* list nhãn câu hỏi: mỗi nhãn một thẻ có nút bỏ, ô thêm nhãn nằm tiếp sau, chung một khung như ô nhập */
 .labels{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-width:0;min-height:42px;padding:5px 6px;border:1px solid var(--line-2);border-radius:var(--r);background:var(--surface);cursor:text}
 .labels:focus-within{border-color:var(--accent)}

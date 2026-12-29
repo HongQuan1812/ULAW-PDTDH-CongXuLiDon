@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { QuestionSchema, type CheckKind } from '../aux-schema/form-types--question-types';
 import type { EvidenceCite, EvidenceFile, MachineCell } from '../aux-schema/forms--answers';
 import type { EvidencePart } from './forms--evidence-items';
-import { countSparePieces, matchEvidenceItem, matchFileCheck, questionEvidenceResult } from './forms--evidence-match';
+import { countSparePieces, matchEvidenceItem, matchFileCheck, questionEvidenceResult, suggestCheckText } from './forms--evidence-match';
 
 /** Box chữ mẫu, trong bảng. */
 const cell = (row: number, value: string, ...labels: string[]): MachineCell => ({ row, value, labels, inTable: true });
@@ -112,13 +112,28 @@ describe('bước 3: cùng hàng (nhóm cột đi đôi)', () => {
     cell(0, 'Triết học', 'Môn học'), cell(0, '3', 'Tín chỉ'), cell(0, '8.4', 'Điểm'),
     cell(1, 'Tin học', 'Môn học'), cell(1, '2', 'Tín chỉ'), cell(1, '7.0', 'Điểm'),
   );
-  const rowOf = (subject: string, score: string) => [part('text', subject, 'Môn học'), part('number', score, 'Điểm')];
+  const rowOf = (subject: string, score: string) => [part('text', subject, 'Môn học'), part('number', score, 'Điểm')].map((cellPart) => ({ ...cellPart, isCell: true as const }));
 
   it('đúng dòng: Khớp · sai điểm: Lệch ở Điểm · điểm của dòng khác: Cần xem lại', () => {
     expect(matchEvidenceItem(rowOf('Tin học', '7'), twoRows)).toEqual(['match', 'match']);
     expect(matchEvidenceItem(rowOf('Tin học', '9.5'), twoRows)).toEqual(['match', 'mismatch']);
     expect(matchEvidenceItem(rowOf('Tin học', '8.4'), twoRows)).toEqual(['review', 'review']);
   });
+
+  it('key thêm gom chung khung: họ tên ở hàng khác vẫn Khớp; nhầm dòng thì chỉ các ô của bảng Cần xem lại', () => {
+    const frame = read({ ...cell(9, 'Nguyễn Văn An', 'Họ tên'), inTable: false }, ...twoRows.cells);
+    const name = part('text', 'Nguyễn Văn An', 'Họ tên');
+    expect(matchEvidenceItem([...rowOf('Tin học', '7'), name], frame)).toEqual(['match', 'match', 'match']);
+    expect(matchEvidenceItem([...rowOf('Tin học', '8.4'), name], frame)).toEqual(['review', 'review', 'match']);
+  });
+});
+
+it('key tự đặt: có một trong các chữ người soạn ghi là Khớp, không cần nhãn; không có thì Cần xem lại', () => {
+  const paper: EvidencePart = { key: 'them-c', label: 'Loại giấy tờ', kind: 'text', value: '', labels: [], anyOf: ['Phiếu điểm', 'Bảng điểm'] };
+  expect(matchEvidenceItem([paper], read(cell(0, 'BẢNG ĐIỂM HỌC TẬP')))).toEqual(['match']);
+  expect(matchEvidenceItem([paper], { machineText: 'Bảng điểm' })).toEqual(['match']);
+  expect(matchEvidenceItem([paper], read(cell(0, 'GIẤY KHEN')))).toEqual(['review']);
+  expect(matchEvidenceItem([paper], read())).toEqual(['unread']);
 });
 
 /* ---------- Cả câu hỏi ---------- */
@@ -129,7 +144,7 @@ const score = QuestionSchema.parse({
   tag: 'diem',
   type: 'number',
   label: 'Điểm',
-  evidence: { ...settings, labels: ['Điểm'], identities: [{ kind: 'name', labels: ['Họ tên'] }, { kind: 'studentId', labels: ['MSSV'] }] },
+  evidence: { ...settings, answerKey: { labels: ['Điểm'] }, extraKeys: [{ kind: 'name', labels: ['Họ tên'] }, { kind: 'studentId', labels: ['MSSV'] }] },
 });
 const applicant = { name: 'Võ Minh Khang', studentId: '2453801012345' };
 
@@ -138,20 +153,18 @@ const identityCites = [cite('ho_ten', 'VÕ MINH KHANG', 'Họ tên'), cite('mssv
 const file = (id: string, ...cites: EvidenceCite[]): EvidenceFile => ({ id, name: `${id}.pdf`, sizeBytes: 1, cites });
 
 describe('questionEvidenceResult', () => {
-  it('định danh xét trên từng tệp, câu trả lời ở tệp nào cũng được', () => {
-    const files = [file('a', ...identityCites), file('b', identityCites[0]!, cite('diem', '8.4', 'Điểm'))];
+  it('key thêm, câu trả lời: mỗi mục một lần, ở tệp nào cũng được', () => {
+    const files = [file('a', cite('diem', '8.4', 'Điểm')), file('b', identityCites[0]!)];
     const result = questionEvidenceResult(score, 8.4, files, applicant)!;
     expect(result.keys.map(({ key, fileIndex, match }) => [key, fileIndex, match])).toEqual([
-      ['ho_ten', 0, 'match'],
-      ['mssv', 0, 'match'],
       ['ho_ten', 1, 'match'],
       ['mssv', null, 'missing'],
-      ['diem', 1, 'match'],
+      ['diem', 0, 'match'],
     ]);
   });
 
   it('chưa nộp tệp: Không có minh chứng; để trống câu trả lời: không xét; đơn không có MSSV: Cần xem lại', () => {
-    expect(questionEvidenceResult(score, 8.4, [], applicant)).toMatchObject({ hasFiles: false, keys: [{ key: 'diem', match: 'missing' }] });
+    expect(questionEvidenceResult(score, 8.4, [], applicant)).toMatchObject({ hasFiles: false, keys: [{ key: 'ho_ten', match: 'missing' }, { key: 'mssv', match: 'missing' }, { key: 'diem', match: 'missing' }] });
     expect(questionEvidenceResult(score, null, [], applicant)).toBeNull();
     const result = questionEvidenceResult(score, 8.4, [file('a', ...identityCites)], { ...applicant, studentId: null })!;
     expect(result.keys.find(({ key }) => key === 'mssv')!.match).toBe('review');
@@ -162,4 +175,12 @@ it('câu Tải tệp so chữ người nộp ghi cùng luật, nhãn câu hỏi 
   const idNumber = { id: 'so', label: 'Số CCCD', kind: 'number' as const };
   expect(matchFileCheck(idNumber, { ...read(cell(0, '079203001234', 'SỐ CCCD')), typedText: '079203001234' })).toBe('match');
   expect(matchFileCheck(idNumber, { ...read(cell(0, '079203001234', 'Số')), typedText: '079203001234' })).toBe('review');
+});
+
+it('chữ điền sẵn ở câu Tải tệp: giá trị của box đúng tên thông tin, không ghép được nhãn thì cả đoạn', () => {
+  const name = { label: 'Họ tên' };
+  const { machineText, cells } = { machineText: 'Họ tên: Nguyễn Văn A ___ Nam', cells: [cell(0, 'Nguyễn Văn A', 'Họ tên'), cell(0, 'Nam')] };
+  expect(suggestCheckText(name, { machineText, cells })).toBe('Nguyễn Văn A');
+  expect(suggestCheckText(name, { machineText, cells: [cell(0, 'Nam')] })).toBe(machineText);
+  expect(suggestCheckText(name, { machineText: 'bôi đen' })).toBe('bôi đen');
 });

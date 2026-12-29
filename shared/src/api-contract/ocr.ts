@@ -1,11 +1,10 @@
 /* HỢP ĐỒNG nhóm API đọc chữ trong tệp (OCR trên máy chủ: VietOCR đọc lúc tải lên, đo chất lượng từ chính chữ đó) cho đoạn trích minh chứng.
    Trình duyệt chỉ gửi mã tệp (tệp tạm đã tải lên, hoặc tệp của đơn đang sửa), không gửi lại nội dung tệp. Máy chủ đọc cả trang một lần lúc tải lên rồi lưu kết quả theo tệp.
-   Chỉ dùng cho câu tải tệp có thông tin cần xác minh (needsOcr); câu không có thì như cũ, không đọc.
+   Chỉ dùng cho nơi phải trích (needsOcr): câu tải tệp có thông tin cần xác minh, minh chứng có key; còn lại không đọc.
    - Lúc chọn tệp: đọc chữ cả trang rồi đo chất lượng từng trang (ảnh: 1 trang), trang nào dưới ngưỡng (OCR_MIN) thì không nhận tệp, yêu cầu tải lại.
    - Lúc kéo khung: tra chữ (kèm nhãn minh chứng của từng ô) trong khung từ kết quả đã lưu, điền sẵn cho người nộp.
    Frontend và backend cùng theo file này. */
 import { z } from 'zod';
-import type { QuestionOf } from '../aux-schema/form-types--question-types';
 import { CiteBoxSchema, CiteTurnSchema, MachineCellSchema } from '../aux-schema/forms--answers';
 import { fileExtension } from '../validators/files';
 
@@ -92,14 +91,13 @@ export type OcrRegionResult = z.infer<typeof OcrRegionResultSchema>;
 /* ---------- Luật ---------- */
 
 /**
- * Tệp có phải đo chất lượng không: chỉ câu có thông tin cần xác minh, chỉ ảnh và PDF (Word có sẵn chữ, không cần đo).
- * Câu không có thông tin cần xác minh thì như cũ, không đọc tệp nào.
- * @param question  câu hỏi tải tệp
- * @param fileName  tên tệp
- * @returns         true: tệp ảnh / PDF ở câu có thông tin cần xác minh
+ * Tệp có phải đo chất lượng không: chỉ nơi phải trích, chỉ ảnh và PDF (Word có sẵn chữ, không cần đo).
+ * @param needsCites  phải trích trên tệp: câu Tải tệp có thông tin cần xác minh, hoặc minh chứng có key
+ * @param fileName    tên tệp
+ * @returns           true: tệp ảnh / PDF ở nơi phải trích
  */
-export function needsOcr(question: Pick<QuestionOf<'file'>, 'checks'>, fileName: string): boolean {
-  return Boolean(question.checks?.length) && OCR_EXTENSIONS.includes(fileExtension(fileName));
+export function needsOcr(needsCites: boolean, fileName: string): boolean {
+  return needsCites && OCR_EXTENSIONS.includes(fileExtension(fileName));
 }
 
 /** Trang PDF có từ chừng này chữ cái / chữ số trong lớp chữ trở lên là trang chữ; ít hơn (trang scan, hoặc chỉ có số trang) là trang scan. */

@@ -1,14 +1,16 @@
 /* Minh chứng đi theo câu trả lời: câu nào cần, phải trích những mục nào, key của từng mục, giữ đúng đoạn trích khi thêm / xóa dòng.
-   Key do máy sinh từ mã câu hỏi, mã cột và số thứ tự, không lấy chữ người nộp gõ. So khớp: forms--evidence-match.ts. */
+   Key gồm: key của câu trả lời (câu Bảng: mỗi cột một key) và key thêm (Họ tên, MSSV, key tự đặt). Key cùng nhóm thì chung một khung.
+   Mã key do máy sinh từ mã câu hỏi, mã cột và số thứ tự, không lấy chữ người nộp gõ. So khớp: forms--evidence-match.ts. */
 import {
+  EVIDENCE_IDENTITY_KINDS,
   EVIDENCE_IDENTITY_LABEL,
   type CheckKind,
+  type EvidenceExtraKey,
   type EvidenceIdentityKind,
+  type EvidenceKey,
   type EvidenceQuestion,
   type EvidenceSettings,
   type Question,
-  type QuestionOf,
-  type TableColumn,
 } from '../aux-schema/form-types--question-types';
 import type { FormSection } from '../aux-schema/form-types--sections';
 import type { AnswerValue, EvidenceCite, EvidenceFile, FormAnswers, FormEvidence, TableCell } from '../aux-schema/forms--answers';
@@ -21,20 +23,24 @@ export const EVIDENCE_IDENTITY_KEY: Record<EvidenceIdentityKind, string> = { nam
 /** Một giá trị phải có trong khung. */
 export interface EvidencePart {
   key: string;
-  /** Tên câu hỏi, tên cột hoặc tên định danh */
+  /** Tên câu hỏi, tên cột hoặc tên key thêm */
   label: string;
   kind: CheckKind;
   /** Chữ để so; "" = không có gì để so */
   value: string;
-  /** Các nhãn câu hỏi */
+  /** Các nhãn câu hỏi; key tự đặt: [] */
   labels: readonly string[];
+  /** Ô của một dòng trong bảng: các ô chung khung phải nằm cùng một hàng trên giấy */
+  isCell?: true;
+  /** Key tự đặt: trong khung có một trong các chữ này là khớp, không cần nhãn */
+  anyOf?: readonly string[];
 }
 
 /** Một mục trích: một khung chứa đủ các giá trị này. */
 export interface EvidenceItem {
   /** vd 'Dòng 2 · Môn học + Điểm' */
   label: string;
-  /** Một giá trị, hoặc nhiều giá trị cùng dòng của nhóm cột đi đôi */
+  /** Một giá trị, hoặc các giá trị của những key gom chung một khung */
   parts: EvidencePart[];
 }
 
@@ -78,68 +84,58 @@ export function isBlankAnswer(question: EvidenceQuestion, answer: AnswerValue | 
   return !plainAnswer(answer);
 }
 
+/* ---------- Các key của câu hỏi ---------- */
+
+/** Một key người soạn chọn được cho câu hỏi. */
+export interface EvidenceKeySlot {
+  /** Phân biệt các key trong một câu hỏi: 'answer' · 'column-0' · 'name' · 'studentId' · id của key tự đặt */
+  id: string;
+  /** Tên câu hỏi, tên cột, tên định danh hoặc tên key tự đặt */
+  label: string;
+  /** Key của cột thứ mấy; không phải cột: null */
+  columnIndex: number | null;
+  /** Key thêm loại nào; key của câu trả lời: null */
+  extraKind: EvidenceExtraKey['kind'] | null;
+  /** Tùy chọn của key; chưa chọn: null */
+  key: EvidenceKey | null;
+}
+
 /**
- * Các khung phải trích ở mỗi dòng của bảng: cột cùng nhóm chung một khung, đứng ở chỗ cột đầu của nhóm.
- * @param columns  các cột của bảng
- * @returns        mỗi khung là vị trí các cột trong khung; cột không cần khớp thì không có
+ * Mọi key chọn được của câu hỏi, theo thứ tự hiện: câu trả lời (câu Bảng: từng cột), Họ tên, MSSV, các key tự đặt.
+ * @param question  câu hỏi bật được minh chứng
+ * @returns         các key, kể cả key chưa chọn
  */
-export function evidenceColumnGroups(columns: readonly TableColumn[]): number[][] {
-  const columnGroups: number[][] = [];
-  columns.forEach((column, index) => {
-    if (!column.evidence) return;
-    const { group } = column.evidence;
-    const sameGroup = group === undefined ? undefined : columnGroups.find((indexes) => columns[indexes[0]!]!.evidence!.group === group);
-    if (sameGroup) sameGroup.push(index);
-    else columnGroups.push([index]);
+export function evidenceKeySlots(question: EvidenceQuestion): EvidenceKeySlot[] {
+  const extraKeys = question.evidence?.extraKeys ?? [];
+  const answerSlots: EvidenceKeySlot[] =
+    question.type === 'table'
+      ? question.columns.map((column, index) => ({ id: `column-${index}`, label: column.label, columnIndex: index, extraKind: null, key: column.evidence ?? null }))
+      : [{ id: 'answer', label: question.label, columnIndex: null, extraKind: null, key: question.evidence?.answerKey ?? null }];
+  return [
+    ...answerSlots,
+    ...EVIDENCE_IDENTITY_KINDS.map((kind) => ({ id: kind, label: EVIDENCE_IDENTITY_LABEL[kind], columnIndex: null, extraKind: kind, key: extraKeys.find((extraKey) => extraKey.kind === kind) ?? null })),
+    ...extraKeys.flatMap((extraKey) => (extraKey.kind === 'custom' ? [{ id: extraKey.id, label: extraKey.label, columnIndex: null, extraKind: extraKey.kind, key: extraKey }] : [])),
+  ];
+}
+
+/**
+ * Các khung phải trích: key cùng nhóm chung một khung, đứng ở chỗ key đầu của nhóm.
+ * @param slots  các key của câu hỏi
+ * @returns      mỗi khung là các key trong khung; key chưa chọn thì không có
+ */
+export function evidenceKeyFrames(slots: readonly EvidenceKeySlot[]): EvidenceKeySlot[][] {
+  const frames: EvidenceKeySlot[][] = [];
+  slots.forEach((slot) => {
+    if (!slot.key) return;
+    const { group } = slot.key;
+    const sameGroup = group === undefined ? undefined : frames.find(([first]) => first!.key!.group === group);
+    if (sameGroup) sameGroup.push(slot);
+    else frames.push([slot]);
   });
-  return columnGroups;
+  return frames;
 }
 
-/**
- * Các mục trích của bảng: mỗi dòng, mỗi cột có key một mục; các cột cùng nhóm gộp thành một mục, đứng ở chỗ cột đầu của nhóm.
- * @param question  câu Bảng
- * @param rows      các dòng của câu trả lời
- * @returns         các mục, theo dòng rồi theo cột
- */
-function tableItems(question: QuestionOf<'table'>, rows: readonly TableCell[][]): EvidenceItem[] {
-  const columnGroups = evidenceColumnGroups(question.columns);
-
-  // Mỗi dòng một bộ mục
-  return rows.flatMap((row, rowIndex) =>
-    columnGroups.map((indexes) => ({
-      label: `Dòng ${rowIndex + 1} · ${indexes.map((index) => question.columns[index]!.label).join(' + ')}`,
-      parts: indexes.map((index) => {
-        const column = question.columns[index]!;
-        return {
-          key: `${columnTag(question, column)}_${rowIndex + 1}`,
-          label: column.label,
-          kind: checkKindOf(column.type),
-          value: plainAnswer(row[index]),
-          labels: column.evidence!.labels,
-        };
-      }),
-    })),
-  );
-}
-
-/**
- * Các mục người nộp phải trích cho câu trả lời (chưa kể định danh).
- * @param question  câu hỏi
- * @param answer    câu trả lời hiện tại
- * @returns         các mục; câu không bật minh chứng có key, hoặc chưa trả lời: []
- */
-export function evidenceItems(question: Question, answer: AnswerValue | undefined): EvidenceItem[] {
-  if (!needsEvidence(question) || !question.evidence.hasKeys || isBlankAnswer(question, answer)) return [];
-  const tag = questionTag(question);
-  const labels = question.evidence.labels ?? [];
-
-  if (question.type === 'table') return tableItems(question, answer as TableCell[][]);
-  if (question.type === 'check') {
-    return (answer as string[]).map((choice, index) => ({ label: choice, parts: [{ key: `${tag}_${index + 1}`, label: choice, kind: 'text', value: choice, labels }] }));
-  }
-  const value = Array.isArray(answer) ? richTextToPlainText(answer as RichTextDoc).trim() : plainAnswer(answer);
-  return [{ label: question.label, parts: [{ key: tag, label: question.label, kind: checkKindOf(question.type), value, labels }] }];
-}
+/* ---------- Các mục phải trích ---------- */
 
 /** Người nộp đơn theo hồ sơ của đơn, để so định danh trên giấy. */
 export interface EvidenceApplicant {
@@ -148,18 +144,66 @@ export interface EvidenceApplicant {
   studentId: string | null;
 }
 
+/** Giá trị phải có trong khung của một key thêm. */
+function extraPart({ id, label, extraKind, key }: EvidenceKeySlot, applicant: EvidenceApplicant | undefined): EvidencePart {
+  const labels = key!.labels;
+  if (extraKind === 'custom') return { key: `them-${id}`, label, kind: 'text', value: labels.join(' hoặc '), labels: [], anyOf: labels };
+  const kind = extraKind as EvidenceIdentityKind;
+  return { key: EVIDENCE_IDENTITY_KEY[kind], label, kind: 'text', value: applicant?.[kind] ?? '', labels };
+}
+
+/** Một lượt trích các key của câu trả lời: mỗi dòng của bảng, mỗi lựa chọn đã tick một lượt; câu khác một lượt. */
+interface AnswerRound {
+  /** Tên mục trích từ tên các key trong khung */
+  labelOf: (slots: readonly EvidenceKeySlot[]) => string;
+  /** Giá trị của key câu trả lời ở lượt này */
+  partOf: (slot: EvidenceKeySlot) => EvidencePart;
+}
+
+/** Các lượt trích của một câu trả lời đã có. */
+function answerRounds(question: EvidenceQuestion, answer: AnswerValue | undefined): AnswerRound[] {
+  const tag = questionTag(question);
+  const joinNames = (slots: readonly EvidenceKeySlot[]) => slots.map(({ label }) => label).join(' + ');
+
+  if (question.type === 'table') {
+    return (answer as TableCell[][]).map((row, rowIndex) => ({
+      labelOf: (slots) => `Dòng ${rowIndex + 1} · ${joinNames(slots)}`,
+      partOf: ({ label, columnIndex, key }) => {
+        const column = question.columns[columnIndex!]!;
+        return { key: `${columnTag(question, column)}_${rowIndex + 1}`, label, kind: checkKindOf(column.type), value: plainAnswer(row[columnIndex!]), labels: key!.labels, isCell: true };
+      },
+    }));
+  }
+  if (question.type === 'check') {
+    return (answer as string[]).map((choice, index) => ({
+      labelOf: (slots) => joinNames(slots.map((slot) => (slot.extraKind ? slot : { ...slot, label: choice }))),
+      partOf: ({ key }) => ({ key: `${tag}_${index + 1}`, label: choice, kind: 'text', value: choice, labels: key!.labels }),
+    }));
+  }
+  const value = Array.isArray(answer) ? richTextToPlainText(answer as RichTextDoc).trim() : plainAnswer(answer);
+  return [{ labelOf: joinNames, partOf: ({ label, key }) => ({ key: tag, label, kind: checkKindOf(question.type), value, labels: key!.labels }) }];
+}
+
 /**
- * Các mục định danh phải trích trên MỖI tệp minh chứng của câu hỏi.
+ * Các mục người nộp phải trích, mỗi mục một khung, ở tệp nào cũng được.
+ * Khung chỉ có key thêm: trích một lần cho cả câu, đứng trước. Khung có key của câu trả lời: mỗi dòng của bảng, mỗi lựa chọn một lần.
  * @param question   câu hỏi
- * @param applicant  hồ sơ của đơn; lúc chỉ cần biết phải trích gì thì bỏ trống
- * @returns          các mục; câu không có key hoặc không bật định danh: []
+ * @param answer     câu trả lời hiện tại
+ * @param applicant  hồ sơ của đơn, để so định danh; lúc chỉ cần biết phải trích gì thì bỏ trống
+ * @returns          các mục; câu không bật minh chứng cần khớp: []; chưa trả lời: chỉ các khung trích một lần
  */
-export function identityItems(question: Question, applicant?: EvidenceApplicant): EvidenceItem[] {
+export function evidenceItems(question: Question, answer: AnswerValue | undefined, applicant?: EvidenceApplicant): EvidenceItem[] {
   if (!needsEvidence(question) || !question.evidence.hasKeys) return [];
-  return (question.evidence.identities ?? []).map(({ kind, labels }) => {
-    const label = EVIDENCE_IDENTITY_LABEL[kind];
-    return { label: `${label} trên giấy`, parts: [{ key: EVIDENCE_IDENTITY_KEY[kind], label, kind: 'text', value: applicant?.[kind] ?? '', labels }] };
-  });
+  const frames = evidenceKeyFrames(evidenceKeySlots(question));
+  const isOnce = (slots: readonly EvidenceKeySlot[]) => slots.every(({ extraKind }) => extraKind);
+
+  const onceItems = frames.filter(isOnce).map((slots) => ({ label: `${slots.map(({ label }) => label).join(' + ')} trên giấy`, parts: slots.map((slot) => extraPart(slot, applicant)) }));
+  if (isBlankAnswer(question, answer)) return onceItems;
+  const answerFrames = frames.filter((slots) => !isOnce(slots));
+  const answerItems = answerRounds(question, answer).flatMap(({ labelOf, partOf }) =>
+    answerFrames.map((slots) => ({ label: labelOf(slots), parts: slots.map((slot) => (slot.extraKind ? extraPart(slot, applicant) : partOf(slot))) })),
+  );
+  return [...onceItems, ...answerItems];
 }
 
 /**
@@ -178,7 +222,7 @@ export function isCiteOf(cite: Pick<EvidenceCite, 'keys'>, item: EvidenceItem): 
 const NUMBERED_KEY = /^(.+_)(\d+)$/;
 
 /**
- * Đánh số lại key của các đoạn trích, bỏ đoạn trích của dòng / lựa chọn đã mất. Định danh không có số nên giữ nguyên.
+ * Đánh số lại key của các đoạn trích, bỏ đoạn trích của dòng / lựa chọn đã mất. Key thêm không có số nên giữ nguyên.
  * @param files       các tệp minh chứng của câu Bảng / Chọn nhiều
  * @param newIndexOf  vị trí cũ (từ 0) → vị trí mới; đã mất: null
  * @returns           các tệp, đủ như cũ, đoạn trích đã đổi key

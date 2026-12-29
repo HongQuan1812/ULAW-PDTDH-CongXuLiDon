@@ -62,7 +62,7 @@ export function checkBeforeSending(
     commitment.committed ? '' : ANSWER_MESSAGES.commitmentRequired,
   ];
   toast(errorMessages.filter(Boolean).join(' '), 'error');
-  if (invalidSectionTitles.length) focusFirstError(validation.questionErrors);
+  if (invalidSectionTitles.length) focusFirstError(validation);
   else commitment.inputRef.current?.focus();
   return false;
 }

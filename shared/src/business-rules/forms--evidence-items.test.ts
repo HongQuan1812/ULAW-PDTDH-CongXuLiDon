@@ -3,10 +3,10 @@ import { QuestionSchema, type Question } from '../aux-schema/form-types--questio
 import { FormSectionSchema } from '../aux-schema/form-types--sections';
 import type { EvidenceCite, EvidenceFile } from '../aux-schema/forms--answers';
 import { plainTextToRichText } from '../aux-schema/rich-text';
-import { evidenceAfterChoicesChanged, evidenceAfterRowRemoved, evidenceInUse, evidenceItems, identityItems, isCiteOf } from './forms--evidence-items';
+import { evidenceAfterChoicesChanged, evidenceAfterRowRemoved, evidenceInUse, evidenceItems, evidenceKeyFrames, evidenceKeySlots, isCiteOf } from './forms--evidence-items';
 
 /** Tùy chọn minh chứng mẫu, có key. */
-const evidence = { required: true, hasKeys: true, labels: ['Nhãn'], accept: ['pdf'], maxMB: 5 };
+const evidence = { required: true, hasKeys: true, answerKey: { labels: ['Nhãn'] }, accept: ['pdf'], maxMB: 5 };
 /** Bảng học phần: Môn học + Điểm đi đôi, Tín chỉ không có key, Mã trích riêng. */
 const table = QuestionSchema.parse({
   id: 'q1',
@@ -14,7 +14,7 @@ const table = QuestionSchema.parse({
   label: 'Học phần',
   tag: 'hp',
   rowName: 'môn',
-  evidence: { ...evidence, identities: [{ kind: 'name', labels: ['Họ tên'] }] },
+  evidence: { ...evidence, answerKey: undefined, extraKeys: [{ kind: 'name', labels: ['Họ tên'] }] },
   columns: [
     { label: 'Mã', type: 'text', evidence: { labels: ['Mã'] } },
     { label: 'Môn học', type: 'text', evidence: { labels: ['Môn học'], group: 1 } },
@@ -43,10 +43,10 @@ const citesOf = (files: EvidenceFile[]) => files.flatMap((file) => (file.cites ?
 describe('evidenceItems', () => {
   it('bảng: mỗi dòng một bộ mục, chỉ cột có key, cột cùng nhóm chung một mục', () => {
     const items = evidenceItems(table, ROWS);
-    expect(items.map((item) => item.label)).toEqual(['Dòng 1 · Mã', 'Dòng 1 · Môn học + Điểm', 'Dòng 2 · Mã', 'Dòng 2 · Môn học + Điểm']);
-    expect(items[1]!.parts).toEqual([
-      { key: 'hp_mon_hoc_1', label: 'Môn học', kind: 'text', value: 'Triết học', labels: ['Môn học'] },
-      { key: 'hp_diem_1', label: 'Điểm', kind: 'number', value: '8.4', labels: ['Điểm', 'Mark'] },
+    expect(items.map((item) => item.label)).toEqual(['Họ tên trên giấy', 'Dòng 1 · Mã', 'Dòng 1 · Môn học + Điểm', 'Dòng 2 · Mã', 'Dòng 2 · Môn học + Điểm']);
+    expect(items[2]!.parts).toEqual([
+      { key: 'hp_mon_hoc_1', label: 'Môn học', kind: 'text', value: 'Triết học', labels: ['Môn học'], isCell: true },
+      { key: 'hp_diem_1', label: 'Điểm', kind: 'number', value: '8.4', labels: ['Điểm', 'Mark'], isCell: true },
     ]);
   });
 
@@ -65,14 +65,30 @@ describe('evidenceItems', () => {
     expect(evidenceItems(questionOf({ type: 'para' }), plainTextToRichText(' '))).toEqual([]);
   });
 
-  it('định danh lấy giá trị ở hồ sơ của đơn', () => {
-    expect(identityItems(table, { name: 'Võ Minh Khang', studentId: null })).toEqual([
+  it('khung chỉ có key thêm: trích một lần, chưa trả lời vẫn có; định danh lấy giá trị ở hồ sơ', () => {
+    expect(evidenceItems(table, [], { name: 'Võ Minh Khang', studentId: null })).toEqual([
       { label: 'Họ tên trên giấy', parts: [{ key: 'ho_ten', label: 'Họ tên', kind: 'text', value: 'Võ Minh Khang', labels: ['Họ tên'] }] },
     ]);
   });
 
+  it('gom key: Họ tên chung khung với key tự đặt; gom với cột thì dòng nào cũng phải có', () => {
+    const paper = { kind: 'custom', id: 'c-1', label: 'Loại giấy tờ', labels: ['Bảng điểm', 'Phiếu điểm'], group: 2 };
+    const withExtra = (nameGroup: number) => QuestionSchema.parse({ ...table, evidence: { ...evidence, extraKeys: [{ kind: 'name', labels: ['Họ tên'], group: nameGroup }, paper] } });
+    expect(evidenceItems(withExtra(2), [ROWS[0]!]).map((item) => item.label)).toEqual(['Họ tên + Loại giấy tờ trên giấy', 'Dòng 1 · Mã', 'Dòng 1 · Môn học + Điểm']);
+    expect(evidenceItems(withExtra(2), [])[0]!.parts[1]).toEqual({ key: 'them-c-1', label: 'Loại giấy tờ', kind: 'text', value: 'Bảng điểm hoặc Phiếu điểm', labels: [], anyOf: paper.labels });
+    expect(keysOf(withExtra(1), ROWS)).toEqual([['them-c-1'], ['hp_ma_1'], ['hp_mon_hoc_1', 'hp_diem_1', 'ho_ten'], ['hp_ma_2'], ['hp_mon_hoc_2', 'hp_diem_2', 'ho_ten']]);
+    const choices = questionOf({ type: 'check', options: ['A', 'B'], evidence: { ...evidence, answerKey: { labels: ['Nhãn'], group: 1 }, extraKeys: [{ kind: 'name', labels: ['Họ tên'], group: 1 }] } });
+    expect(evidenceItems(choices, ['B']).map((item) => item.label)).toEqual(['B + Họ tên']);
+  });
+
+  it('mọi key chọn được, kể cả chưa chọn; khung chỉ gồm key đã chọn', () => {
+    const slots = evidenceKeySlots(table as Parameters<typeof evidenceKeySlots>[0]);
+    expect(slots.map(({ id, key }) => [id, Boolean(key)])).toEqual([['column-0', true], ['column-1', true], ['column-2', false], ['column-3', true], ['name', true], ['studentId', false]]);
+    expect(evidenceKeyFrames(slots).map((frame) => frame.map(({ id }) => id))).toEqual([['column-0'], ['column-1', 'column-3'], ['name']]);
+  });
+
   it('isCiteOf: cùng bộ key, không xét thứ tự; thiếu key của nhóm thì không phải', () => {
-    const item = evidenceItems(table, ROWS)[1]!;
+    const item = evidenceItems(table, ROWS)[2]!;
     expect(isCiteOf({ keys: ['hp_diem_1', 'hp_mon_hoc_1'] }, item)).toBe(true);
     expect(isCiteOf({ keys: ['hp_diem_1'] }, item)).toBe(false);
     expect(isCiteOf({ keys: ['hp_diem_1', 'hp_mon_hoc_2'] }, item)).toBe(false);

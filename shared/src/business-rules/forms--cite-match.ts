@@ -1,6 +1,5 @@
-/* So chữ máy đọc trong đoạn trích với chữ người nộp ghi, theo kiểu của thông tin cần xác minh (Chữ / Số / Ngày).
-   Cả hai bản được chuẩn hoá rồi so bằng nhau. Lệch chỉ gắn cờ cho người xử lí đơn, không chặn gửi đơn. */
-import type { CheckKind, FileCheck } from '../aux-schema/form-types--question-types';
+/* Chuẩn hoá chữ, đọc ngày để so chữ máy đọc với chữ người nộp; tìm đoạn trích của câu Tải tệp. Luật so khớp: forms--evidence-match.ts. */
+import type { FileCheck } from '../aux-schema/form-types--question-types';
 import type { FileCite, FileRef } from '../aux-schema/forms--answers';
 
 /** Kết quả so: khớp · lệch · không đọc được (máy không đọc ra chữ nào). */
@@ -42,16 +41,6 @@ export function fixDigitLookalikes(text: string): string {
 }
 
 /**
- * Chuẩn hoá chữ kiểu Số: chỉ giữ chữ số.
- * @param text         chữ gốc, vd "079 203-001 234"
- * @param fromMachine  bản máy đọc: đổi chữ hay nhầm (O → 0, l → 1…) trước khi bỏ kí tự khác
- * @returns            vd "079203001234"
- */
-export function normalizeCiteNumber(text: string, fromMachine: boolean): string {
-  return (fromMachine ? fixDigitLookalikes(text) : text).replace(/\D/g, '');
-}
-
-/**
  * Đọc một ngày viết theo kiểu Việt Nam: ngày / tháng / năm với mọi dấu ngăn, hoặc "ngày … tháng … năm …".
  * @param text         chữ gốc, vd "06/05/1993", "6-5-1993", "ngày 06 tháng 05 năm 1993"
  * @param fromMachine  bản máy đọc: đổi chữ hay nhầm thành số trước
@@ -70,32 +59,6 @@ export function parseCiteDate(text: string, fromMachine: boolean): string | null
   const date = new Date(Date.UTC(fullYear, monthNumber - 1, dayNumber));
   if (date.getUTCFullYear() !== fullYear || date.getUTCMonth() !== monthNumber - 1 || date.getUTCDate() !== dayNumber) return null;
   return `${String(fullYear).padStart(4, '0')}-${String(monthNumber).padStart(2, '0')}-${String(dayNumber).padStart(2, '0')}`;
-}
-
-/**
- * Chuẩn hoá một bản chữ theo kiểu thông tin.
- * @param kind         kiểu thông tin
- * @param text         chữ gốc
- * @param fromMachine  bản máy đọc hay bản người nộp
- * @returns            chuỗi đã chuẩn hoá để so
- */
-function normalizeByKind(kind: CheckKind, text: string, fromMachine: boolean): string {
-  if (kind === 'text') return normalizeCiteText(text);
-  if (kind === 'number') return normalizeCiteNumber(text, fromMachine);
-  return parseCiteDate(text, fromMachine) ?? normalizeCiteNumber(text, fromMachine);
-}
-
-/**
- * So chữ máy đọc với chữ người nộp.
- * @param kind         kiểu thông tin
- * @param machineText  chữ máy đọc trong khung
- * @param typedText    chữ người nộp ghi
- * @returns            khớp · lệch · không đọc được (máy không đọc ra chữ nào)
- */
-export function matchCite(kind: CheckKind, machineText: string, typedText: string): CiteMatch {
-  const machine = normalizeByKind(kind, machineText, true);
-  if (!machine) return 'unread';
-  return machine === normalizeByKind(kind, typedText, false) ? 'match' : 'mismatch';
 }
 
 /** Một đoạn trích tìm được cho một thông tin cần xác minh: tệp chứa nó và vị trí tệp trong câu trả lời. */

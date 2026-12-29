@@ -3,6 +3,7 @@
 import { ANSWER_MESSAGES } from '@ulaw/shared';
 import { Button } from '../../components/Button';
 import { useToast } from '../../components/Toast';
+import { useAuth } from '../../features/auth/useAuth';
 import { FormSections, focusFirstError } from '../../features/form-renderer/FormSections';
 import { useFormAnswers } from '../../features/form-renderer/useFormAnswers';
 import type { FormTypeDraft } from './formTypeDraft';
@@ -17,7 +18,9 @@ const VALID_ANSWERS_TEXT = 'Các câu trả lời hợp lệ.';
  * @returns      khung báo xem trước, tên và mô tả loại đơn, các phần, nút thử kiểm tra
  */
 export function FormTypePreview({ draft }: { draft: FormTypeDraft }) {
-  const { answers, setAnswer, questionErrors, validate } = useFormAnswers(draft.sections);
+  const { content, setAnswer, setEvidence, questionErrors, evidenceErrors, validate } = useFormAnswers(draft.sections);
+  // Người soạn đứng vai người nộp đơn, để thử so họ tên trên giấy
+  const { user } = useAuth();
   const toast = useToast();
 
   /**
@@ -32,7 +35,7 @@ export function FormTypePreview({ draft }: { draft: FormTypeDraft }) {
       return;
     }
     toast(ANSWER_MESSAGES.sectionsToCheck(invalidSectionTitles), 'error');
-    focusFirstError(validation.questionErrors);
+    focusFirstError(validation);
   };
 
   return (
@@ -44,7 +47,13 @@ export function FormTypePreview({ draft }: { draft: FormTypeDraft }) {
       </div>
 
       {/* Các phần, điền thử được */}
-      <FormSections sections={draft.sections} answers={answers} onAnswerChange={setAnswer} questionErrors={questionErrors} />
+      <FormSections
+        sections={draft.sections}
+        answers={content.answers}
+        onAnswerChange={setAnswer}
+        questionErrors={questionErrors}
+        evidenceEditing={{ evidence: content.evidence, onEvidenceChange: setEvidence, evidenceErrors, applicant: { name: user.name, studentId: null } }}
+      />
 
       {/* Nút thử kiểm tra, bên phải */}
       <div className={styles.previewCheck}>

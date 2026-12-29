@@ -2,15 +2,16 @@
 import {
   DEFAULT_IDENTITY_LABELS,
   EMPTY_RICH_TEXT_DOC,
-  EVIDENCE_IDENTITY_KINDS,
   FORM_TYPE_PREFIX_MAX,
   PLACEHOLDER_QUESTION_TYPES,
   defaultEvidenceLabels,
+  evidenceKeySlots,
   needsEvidence,
   normalizeCiteText,
   type AnswerableQuestion,
-  type EvidenceIdentity,
-  type EvidenceIdentityKind,
+  type EvidenceExtraKey,
+  type EvidenceKey,
+  type EvidenceKeySlot,
   type EvidenceQuestion,
   type EvidenceSettings,
   type FileCheck,
@@ -51,11 +52,11 @@ export const MAX_MB_LIMIT = 50;
 const DEFAULT_ACCEPT: readonly string[] = ['pdf', 'jpg', 'png'];
 
 /**
- * Id mới cho phần, câu hỏi, thông tin cần xác minh: tiền tố và 8 kí tự ngẫu nhiên, vd 'q-1a2b3c4d'.
- * @param prefix  's' cho phần, 'q' cho câu hỏi, 'c' cho thông tin cần xác minh
+ * Id mới cho phần, câu hỏi, thông tin cần xác minh, key tự đặt của minh chứng: tiền tố và 8 kí tự ngẫu nhiên, vd 'q-1a2b3c4d'.
+ * @param prefix  's' cho phần, 'q' cho câu hỏi, 'c' cho thông tin cần xác minh, 'k' cho key tự đặt
  * @returns       id chưa dùng
  */
-function newId(prefix: 's' | 'q' | 'c'): string {
+function newId(prefix: 's' | 'q' | 'c' | 'k'): string {
   return `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
 }
 
@@ -152,9 +153,11 @@ export function draftFromVersion(prefix: string, version: FormTypeVersion): Form
 export function changeQuestionType(question: Question, type: QuestionType): Question {
   const changed = withQuestionType(question, type);
   if (changed.type === question.type || changed.type === 'info' || changed.type === 'file' || !needsEvidence(question)) return changed;
-  // Bảng có list nhãn theo từng cột, loại khác một list chung: đổi qua lại thì lấy nhãn mặc định
-  const { labels, ...evidence } = question.evidence;
-  return setEvidenceHasKeys({ ...changed, evidence: changed.type === 'table' ? evidence : { ...evidence, labels } }, evidence.hasKeys);
+  // Bảng có key theo từng cột, loại khác một key của câu trả lời: đổi qua lại thì lấy key mặc định, key thêm giữ nguyên
+  const { answerKey, ...evidence } = question.evidence;
+  if (changed.type === 'table') return { ...changed, evidence };
+  const nextKey = answerKey ?? (evidence.hasKeys && question.type === 'table' ? { labels: defaultEvidenceLabels(changed.label) } : undefined);
+  return { ...changed, evidence: { ...evidence, ...(nextKey && { answerKey: nextKey }) } };
 }
 
 /** Phần đổi loại của changeQuestionType, chưa tính minh chứng. */
@@ -200,57 +203,87 @@ export function setNeedsEvidence(question: EvidenceQuestion, isOn: boolean): Evi
 }
 
 /**
- * Bật / tắt "Cần khớp với câu trả lời". Bật mà chưa có nhãn câu hỏi thì điền sẵn tên câu hỏi (bảng: nhãn nằm ở từng cột).
- * Tắt thì giữ nhãn, cột đã chọn để bật lại không phải nhập lại.
+ * Bật / tắt "Cần khớp với câu trả lời". Bật mà chưa chọn key nào thì chọn sẵn key của câu trả lời (bảng: người soạn tự chọn cột).
+ * Tắt thì giữ các key đã chọn để bật lại không phải nhập lại.
  * @param question  câu hỏi đang bật minh chứng
  * @param hasKeys   true: cần khớp
  * @returns         câu hỏi mới
  */
 export function setEvidenceHasKeys(question: EvidenceQuestion & { evidence: EvidenceSettings }, hasKeys: boolean): EvidenceQuestion {
-  const evidence = { ...question.evidence, hasKeys };
-  if (hasKeys && question.type !== 'table' && !evidence.labels?.length) evidence.labels = defaultEvidenceLabels(question.label);
-  return { ...question, evidence };
+  const changed = { ...question, evidence: { ...question.evidence, hasKeys } };
+  const [answerSlot] = evidenceKeySlots(changed);
+  if (!hasKeys || question.type === 'table' || evidenceKeySlots(changed).some(({ key }) => key)) return changed;
+  return chooseEvidenceKey(changed, answerSlot!, true);
 }
 
 /**
- * Chọn / bỏ một cột cần khớp. Mới chọn thì nhãn điền sẵn tên cột, trích khung riêng.
- * @param column  cột của bảng
- * @param isOn    true: chọn
- * @returns       cột mới
+ * Ghi tùy chọn của một key.
+ * @param question  câu hỏi đang bật minh chứng
+ * @param slot      key
+ * @param key       tùy chọn mới; null = bỏ key (key tự đặt thì xóa hẳn)
+ * @returns         câu hỏi mới
  */
-export function setColumnEvidence(column: TableColumn, isOn: boolean): TableColumn {
-  const { evidence: _evidence, ...withoutEvidence } = column;
-  return isOn ? { ...withoutEvidence, evidence: { labels: defaultEvidenceLabels(column.label) } } : withoutEvidence;
+export function setEvidenceKey(question: EvidenceQuestion, slot: EvidenceKeySlot, key: EvidenceKey | null): EvidenceQuestion {
+  // Key của cột: nằm ở cột
+  if (question.type === 'table' && slot.columnIndex !== null) {
+    const columns = question.columns.map((column, index) => {
+      if (index !== slot.columnIndex) return column;
+      const { evidence: _evidence, ...withoutKey } = column;
+      return key ? { ...withoutKey, evidence: key } : withoutKey;
+    });
+    return { ...question, columns };
+  }
+  if (!question.evidence) return question;
+  if (!slot.extraKind) {
+    const { answerKey: _answerKey, ...evidence } = question.evidence;
+    return { ...question, evidence: key ? { ...evidence, answerKey: key } : evidence };
+  }
+
+  // Key thêm: thay tại chỗ, chưa có thì thêm ở cuối
+  const { extraKeys = [], ...evidence } = question.evidence;
+  const isThis = (extraKey: EvidenceExtraKey) => (extraKey.kind === 'custom' ? extraKey.id === slot.id : extraKey.kind === slot.extraKind);
+  const nextKey: EvidenceExtraKey | null = key && (slot.extraKind === 'custom' ? { ...key, kind: slot.extraKind, id: slot.id, label: slot.label } : { ...key, kind: slot.extraKind });
+  const nextKeys = extraKeys.some(isThis) ? extraKeys.flatMap((extraKey) => (isThis(extraKey) ? (nextKey ?? []) : extraKey)) : [...extraKeys, ...(nextKey ? [nextKey] : [])];
+  return { ...question, evidence: { ...evidence, ...(nextKeys.length && { extraKeys: nextKeys }) } };
 }
 
 /**
- * Gom các cột vào chung một khung trích, hoặc tách ra mỗi cột một khung.
- * @param columns     các cột của bảng
- * @param indexes     các cột cần gom / tách (đều đã chọn cần khớp)
+ * Chọn / bỏ một key cần khớp. Mới chọn thì trích khung riêng, nhãn điền sẵn: tên câu hỏi, tên cột, hoặc các nhãn thường gặp của định danh.
+ * @param question  câu hỏi đang bật minh chứng
+ * @param slot      key
+ * @param isOn      true: chọn
+ * @returns         câu hỏi mới
+ */
+export function chooseEvidenceKey(question: EvidenceQuestion, slot: EvidenceKeySlot, isOn: boolean): EvidenceQuestion {
+  if (!isOn) return setEvidenceKey(question, slot, null);
+  const isIdentity = slot.extraKind !== null && slot.extraKind !== 'custom';
+  return setEvidenceKey(question, slot, { labels: isIdentity ? [...DEFAULT_IDENTITY_LABELS[slot.extraKind as keyof typeof DEFAULT_IDENTITY_LABELS]] : defaultEvidenceLabels(slot.label) });
+}
+
+/**
+ * Thêm một key tự đặt, chưa có tên, chưa có chữ phải có.
+ * @param question  câu hỏi đang bật minh chứng
+ * @returns         câu hỏi mới, id của key vừa thêm
+ */
+export function addCustomEvidenceKey(question: EvidenceQuestion): { question: EvidenceQuestion; keyId: string } {
+  const keyId = newId('k');
+  return { question: setEvidenceKey(question, { id: keyId, label: '', columnIndex: null, extraKind: 'custom', key: null }, { labels: [] }), keyId };
+}
+
+/**
+ * Gom các key vào chung một khung trích, hoặc tách ra mỗi key một khung.
+ * @param question    câu hỏi đang bật minh chứng
+ * @param slots       các key cần gom / tách (đều đã chọn)
  * @param isTogether  true: gom chung một khung; false: tách ra
- * @returns           các cột mới
+ * @returns           câu hỏi mới
  */
-export function setColumnsTogether(columns: readonly TableColumn[], indexes: readonly number[], isTogether: boolean): TableColumn[] {
-  // Số nhóm chưa cột nào dùng
-  const newGroup = Math.max(0, ...columns.map((column) => column.evidence?.group ?? 0)) + 1;
-  return columns.map((column, i) => {
-    if (!column.evidence || !indexes.includes(i)) return column;
-    const { labels } = column.evidence;
-    return { ...column, evidence: isTogether ? { labels, group: newGroup } : { labels } };
-  });
-}
-
-/**
- * Bật / tắt một định danh cần trích trên mỗi tệp; mới bật thì có sẵn các nhãn thường gặp.
- * @param identities  các định danh đang bật
- * @param kind        định danh
- * @param isOn        true: bật
- * @returns           các định danh mới, theo thứ tự Họ tên, MSSV; không còn cái nào thì undefined
- */
-export function setEvidenceIdentity(identities: readonly EvidenceIdentity[] | undefined, kind: EvidenceIdentityKind, isOn: boolean): EvidenceIdentity[] | undefined {
-  const others = (identities ?? []).filter((identity) => identity.kind !== kind);
-  const next = isOn ? [...others, { kind, labels: [...DEFAULT_IDENTITY_LABELS[kind]] }] : others;
-  return next.length ? next.sort((a, b) => EVIDENCE_IDENTITY_KINDS.indexOf(a.kind) - EVIDENCE_IDENTITY_KINDS.indexOf(b.kind)) : undefined;
+export function setKeysTogether(question: EvidenceQuestion, slots: readonly EvidenceKeySlot[], isTogether: boolean): EvidenceQuestion {
+  // Số nhóm chưa key nào dùng
+  const newGroup = Math.max(0, ...evidenceKeySlots(question).map(({ key }) => key?.group ?? 0)) + 1;
+  return slots.reduce((changed, slot) => {
+    const { labels } = slot.key!;
+    return setEvidenceKey(changed, slot, isTogether ? { labels, group: newGroup } : { labels });
+  }, question);
 }
 
 /**
@@ -294,8 +327,9 @@ export function evidenceLabelsAfterRename(labels: readonly string[], oldName: st
  * @returns         câu hỏi mới
  */
 export function renameQuestion(question: AnswerableQuestion, label: string): AnswerableQuestion {
-  if (!needsEvidence(question) || !question.evidence.labels) return { ...question, label };
-  return { ...question, label, evidence: { ...question.evidence, labels: evidenceLabelsAfterRename(question.evidence.labels, question.label, label) } };
+  if (!needsEvidence(question) || !question.evidence.answerKey) return { ...question, label };
+  const { answerKey } = question.evidence;
+  return { ...question, label, evidence: { ...question.evidence, answerKey: { ...answerKey, labels: evidenceLabelsAfterRename(answerKey.labels, question.label, label) } } };
 }
 
 /**

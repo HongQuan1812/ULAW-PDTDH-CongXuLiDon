@@ -105,7 +105,7 @@ export function TableAnswer({
    * Xóa một dòng.
    * @param rowIndex  thứ tự dòng cần xóa
    */
-  const removeRow = (rowIndex: number) => onAnswerChange(rows.filter((_, index) => index !== rowIndex));
+  const removeRow = (rowIndex: number) => onAnswerChange(rows.filter((_, index) => index !== rowIndex), rowIndex);
 
   // Chỉ xem mà chưa có dòng nào
   if (readOnly && !rows.length) return <p className={styles.emptyValue}>Chưa có {rowName} nào.</p>;

@@ -1,10 +1,11 @@
-/* So câu trả lời với minh chứng, ba bước: ghép nhãn → so giá trị → cùng hàng (nhóm cột đi đôi).
+/* So câu trả lời với minh chứng, ba bước: ghép nhãn → so giá trị → cùng hàng (các ô của bảng gom chung một khung).
+   Key tự đặt không qua ba bước: trong khung có một trong các chữ người soạn ghi sẵn là khớp.
    Nhãn minh chứng: chữ in trên giấy, máy tìm (MachineCell.labels). Nhãn câu hỏi: list người soạn đặt (EvidencePart.labels).
    Không chắc thì không báo Khớp, vì chỗ Khớp thì cán bộ không xem lại. Kết quả không chặn gửi đơn. */
 import type { CheckKind, FileCheck, Question } from '../aux-schema/form-types--question-types';
 import type { AnswerValue, EvidenceCite, EvidenceFile, MachineCell } from '../aux-schema/forms--answers';
 import { CITE_MATCH_LABEL, fixDigitLookalikes, normalizeCiteText, parseCiteDate, type CiteMatch } from './forms--cite-match';
-import { evidenceItems, identityItems, isBlankAnswer, isCiteOf, needsEvidence, type EvidenceApplicant, type EvidenceItem, type EvidencePart } from './forms--evidence-items';
+import { evidenceItems, isBlankAnswer, isCiteOf, needsEvidence, type EvidenceApplicant, type EvidenceItem, type EvidencePart } from './forms--evidence-items';
 
 /** Kết quả của một key: thêm Cần xem lại (máy không chắc) và Không có minh chứng (chưa nộp tệp, chưa trích). */
 export type EvidenceMatch = CiteMatch | 'review' | 'missing';
@@ -154,19 +155,21 @@ export function matchEvidenceItem(parts: readonly EvidencePart[], cite: ReadCite
   if (!normalizeCiteText([cite.machineText, ...cells.map((cell) => cell.value)].join(' '))) return parts.map(() => 'unread');
 
   // Bước 1, 2: chỉ xét box ghép được nhãn; một box đúng giá trị là đủ. Còn mảnh thừa thì chưa chắc đúng cột nên không báo Lệch
-  const compared = parts.map((part) => {
+  const compared = parts.map(({ isCell = false, ...part }): { match: EvidenceMatch; rows: number[]; isCell: boolean } => {
+    if (part.anyOf) return { match: part.anyOf.some((text) => matchValue('text', cite.machineText, text) === 'match') ? 'match' : 'review', rows: [], isCell };
     const { picked, spare } = pickCells(cells, part.labels);
     const labelled = picked.map((cell) => ({ row: cell.row, match: matchValue(part.kind, cell.value, part.value) }));
     const rows = labelled.filter(({ match }) => match === 'match').map(({ row }) => row);
     const isMismatch = labelled.length > 0 && spare === 0 && labelled.every(({ match }) => match === 'mismatch');
     const match: EvidenceMatch = rows.length ? 'match' : isMismatch ? 'mismatch' : 'review';
-    return { match, rows };
+    return { match, rows, isCell };
   });
 
-  // Bước 3: mọi giá trị đều đúng mà không có hàng nào chứa đủ thì có thể ghép nhầm dòng
-  const isSameRow = compared[0]?.rows.some((row) => compared.every(({ rows }) => rows.includes(row)));
-  const isAllMatched = compared.every(({ match }) => match === 'match');
-  return compared.map(({ match }) => (isAllMatched && !isSameRow ? 'review' : match));
+  // Bước 3: mọi ô của dòng đều đúng mà không có hàng nào chứa đủ thì có thể ghép nhầm dòng. Key thêm (vd họ tên) không nằm trong bảng nên không xét
+  const rowCells = compared.filter(({ isCell }) => isCell);
+  const isSameRow = rowCells[0]?.rows.some((row) => rowCells.every(({ rows }) => rows.includes(row))) ?? true;
+  const isWrongRow = !isSameRow && rowCells.every(({ match }) => match === 'match');
+  return compared.map(({ match, isCell }) => (isCell && isWrongRow ? 'review' : match));
 }
 
 /* ---------- Cả câu hỏi ---------- */
@@ -176,7 +179,7 @@ export interface EvidenceKeyResult {
   key: string;
   /** Tên mục trích chứa key, vd 'Dòng 2 · Môn học + Điểm' */
   itemLabel: string;
-  /** Tên câu hỏi, cột hoặc định danh */
+  /** Tên câu hỏi, cột hoặc key thêm */
   label: string;
   match: EvidenceMatch;
   /** Tệp chứa đoạn trích (thứ tự trong các tệp của câu hỏi); chưa trích, chưa nộp: null */
@@ -188,7 +191,7 @@ export interface EvidenceKeyResult {
 export interface QuestionEvidenceResult {
   /** Đã nộp ít nhất một tệp */
   hasFiles: boolean;
-  /** Kết quả từng key: định danh trên từng tệp trước, rồi tới câu trả lời; minh chứng không key: [] */
+  /** Kết quả từng key: các khung trích một lần trước, rồi tới câu trả lời; minh chứng không key: [] */
   keys: EvidenceKeyResult[];
 }
 
@@ -208,9 +211,9 @@ export function questionEvidenceResult(
 ): QuestionEvidenceResult | null {
   if (!needsEvidence(question) || isBlankAnswer(question, answer)) return null;
 
-  /** Kết quả một mục, tìm đoạn trích trong các tệp fileIndexes. */
-  const itemResults = (item: EvidenceItem, fileIndexes: readonly number[]): EvidenceKeyResult[] => {
-    const found = fileIndexes.flatMap((fileIndex) => (files[fileIndex]!.cites ?? []).filter((cite) => isCiteOf(cite, item)).map((cite) => ({ fileIndex, cite })))[0];
+  /** Kết quả một mục, đoạn trích ở tệp nào cũng được. */
+  const itemResults = (item: EvidenceItem): EvidenceKeyResult[] => {
+    const found = files.flatMap((file, fileIndex) => (file.cites ?? []).filter((cite) => isCiteOf(cite, item)).map((cite) => ({ fileIndex, cite })))[0];
     const matches = found && matchEvidenceItem(item.parts, found.cite);
     return item.parts.map((part, index) => ({
       key: part.key,
@@ -222,11 +225,18 @@ export function questionEvidenceResult(
     }));
   };
 
-  // Định danh: tệp nào cũng phải có; câu trả lời: ở tệp nào cũng được
-  const allIndexes = files.map((_, index) => index);
-  const identityResults = allIndexes.flatMap((index) => identityItems(question, applicant).flatMap((item) => itemResults(item, [index])));
-  const answerResults = evidenceItems(question, answer).flatMap((item) => itemResults(item, allIndexes));
-  return { hasFiles: files.length > 0, keys: [...identityResults, ...answerResults] };
+  return { hasFiles: files.length > 0, keys: evidenceItems(question, answer, applicant).flatMap(itemResults) };
+}
+
+/**
+ * Chữ điền sẵn cho người nộp ở một thông tin cần xác minh: chỉ giá trị của box đúng tên thông tin, vd khung 'Họ tên: Nguyễn Văn A' thì 'Nguyễn Văn A'.
+ * @param check  thông tin cần xác minh
+ * @param cite   chữ máy đọc và các box trong khung
+ * @returns      giá trị của các box được chọn; không box nào ghép được nhãn (hoặc bôi đen): cả đoạn chữ máy đọc
+ */
+export function suggestCheckText(check: Pick<FileCheck, 'label'>, cite: ReadCite): string {
+  const { picked } = pickCells(cite.cells ?? [], [check.label]);
+  return picked.length ? picked.map((cell) => cell.value).join(' ') : cite.machineText;
 }
 
 /**

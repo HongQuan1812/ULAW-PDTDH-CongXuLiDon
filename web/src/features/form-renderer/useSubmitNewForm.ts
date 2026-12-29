@@ -1,11 +1,12 @@
 /* Gửi lá đơn mới: đợi tệp vừa chọn tải lên chỗ tạm xong rồi gửi câu trả lời kèm mã tệp tạm. */
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { FormSummary, FormType, SubmitFormRequest } from '@ulaw/shared';
+import { evidenceInUse, type FormSummary, type FormType, type SubmitFormRequest } from '@ulaw/shared';
 import { ApiError } from '../../api/client';
 import { submitForm } from '../../api/form';
 import { formTypeDetailKey } from '../../api/form-types';
 import { MY_FORMS_KEY } from '../../api/forms';
 import { studentsKeyOf } from '../../api/profile';
+import type { FormContent } from './formAnswers';
 import { sendWithLocalFiles } from './localFiles';
 
 /**
@@ -15,15 +16,17 @@ import { sendWithLocalFiles } from './localFiles';
  * Không đọc được database trường (503) thì tải lại thông tin sinh viên: lần gửi sau trang biết để hỏi MSSV nhập tay.
  * @param formType     loại đơn đang nộp
  * @param applicantId  nộp thay: id người nộp đơn; bỏ trống = đơn của mình
- * @returns            kết quả useMutation; gọi mutate({ answers, committed, manualStudentId }) (manualStudentId: xem SubmitFormRequest). data = dòng tóm tắt của đơn mới (có mã đơn)
+ * @returns            kết quả useMutation; gọi mutate({ answers, evidence, committed, manualStudentId }) (manualStudentId: xem SubmitFormRequest). data = dòng tóm tắt của đơn mới (có mã đơn)
  */
 export function useSubmitNewForm(formType: FormType, applicantId?: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ answers, committed, manualStudentId }: Pick<SubmitFormRequest, 'answers' | 'committed' | 'manualStudentId'>): Promise<FormSummary> =>
-      sendWithLocalFiles(formType.sections, answers, (uploadIds) =>
-        submitForm({ formTypeId: formType.id, answers, evidence: {}, committed, applicantId, uploadIds, manualStudentId }),
-      ),
+    mutationFn: async ({ answers, evidence, committed, manualStudentId }: FormContent & Pick<SubmitFormRequest, 'committed' | 'manualStudentId'>): Promise<FormSummary> => {
+      const content: FormContent = { answers, evidence: evidenceInUse(formType.sections, answers, evidence) };
+      return sendWithLocalFiles(formType.sections, content, (uploadIds) =>
+        submitForm({ formTypeId: formType.id, ...content, committed, applicantId, uploadIds, manualStudentId }),
+      );
+    },
     onSuccess: () =>
       applicantId
         ? Promise.all([

@@ -246,18 +246,30 @@ describe('validateFormTypeDraft: minh chứng đi theo câu trả lời', () => 
   const column = { label: 'Điểm', type: 'number' };
 
   it('hợp lệ: có nhãn câu hỏi; không key thì không cần nhãn', () => {
-    expect(issuesOf({ type: 'text', evidence: { ...settings, labels: ['Câu'] } })).toEqual([]);
+    expect(issuesOf({ type: 'text', evidence: { ...settings, answerKey: { labels: ['Câu'] } } })).toEqual([]);
     expect(issuesOf({ type: 'text', evidence: { ...settings, hasKeys: false } })).toEqual([]);
     expect(issuesOf({ type: 'table', rowName: 'dòng', columns: [{ ...column, evidence: { labels: ['Điểm'] } }], evidence: settings })).toEqual([]);
   });
 
-  it('báo list nhãn trống, nhãn trống, bảng chưa chọn cột, chưa chọn định dạng tệp', () => {
-    expect(issuesOf({ type: 'text', evidence: { ...settings, labels: ['Câu', ' '], identities: [{ kind: 'studentId', labels: [] }] } })).toEqual([
-      { target: FORM_TYPE_ISSUE_TARGET.evidenceLabels('q1'), message: FORM_TYPE_DRAFT_MESSAGES.evidenceLabelsRequired(1, 1, null) },
-      { target: FORM_TYPE_ISSUE_TARGET.evidenceIdentityLabels('q1', 'studentId'), message: FORM_TYPE_DRAFT_MESSAGES.evidenceLabelsRequired(1, 1, 'MSSV') },
+  it('báo list nhãn trống, nhãn trống, chưa chọn key nào, chưa chọn định dạng tệp', () => {
+    expect(issuesOf({ type: 'text', evidence: { ...settings, answerKey: { labels: ['Câu', ' '] }, extraKeys: [{ kind: 'studentId', labels: [] }] } })).toEqual([
+      { target: FORM_TYPE_ISSUE_TARGET.evidenceKeyLabels('q1', 'answer'), message: FORM_TYPE_DRAFT_MESSAGES.evidenceLabelsRequired(1, 1, 'Câu') },
+      { target: FORM_TYPE_ISSUE_TARGET.evidenceKeyLabels('q1', 'studentId'), message: FORM_TYPE_DRAFT_MESSAGES.evidenceLabelsRequired(1, 1, 'MSSV') },
     ]);
-    expect(issuesOf({ type: 'table', rowName: 'dòng', columns: [column], evidence: settings }).map(({ target }) => target)).toEqual([FORM_TYPE_ISSUE_TARGET.evidenceColumns('q1')]);
-    expect(issuesOf({ type: 'table', rowName: 'dòng', columns: [{ ...column, evidence: { labels: [] } }], evidence: settings }).map(({ target }) => target)).toEqual([FORM_TYPE_ISSUE_TARGET.evidenceColumnLabels('q1', 0)]);
+    expect(issuesOf({ type: 'table', rowName: 'dòng', columns: [column], evidence: settings }).map(({ target }) => target)).toEqual([FORM_TYPE_ISSUE_TARGET.evidenceKeys('q1')]);
+    expect(issuesOf({ type: 'table', rowName: 'dòng', columns: [{ ...column, evidence: { labels: [] } }], evidence: settings }).map(({ target }) => target)).toEqual([FORM_TYPE_ISSUE_TARGET.evidenceKeyLabels('q1', 'column-0')]);
+    expect(issuesOf({ type: 'text', evidence: settings }).map(({ target }) => target)).toEqual([FORM_TYPE_ISSUE_TARGET.evidenceKeys('q1')]);
     expect(issuesOf({ type: 'text', evidence: { ...settings, hasKeys: false, accept: [] } }).map(({ target }) => target)).toEqual([FORM_TYPE_ISSUE_TARGET.fileFormats('q1')]);
+  });
+
+  it('key tự đặt: cần tên, không trùng tên key khác, cần chữ phải có trên giấy', () => {
+    const custom = (id: string, label: string, ...labels: string[]) => ({ kind: 'custom', id, label, labels });
+    const messages = (...extraKeys: object[]) => issuesOf({ type: 'text', evidence: { ...settings, extraKeys } }).map(({ message }) => message);
+    expect(messages(custom('a', 'Loại giấy tờ', 'Bảng điểm'))).toEqual([]);
+    expect(messages(custom('a', ' ', 'Bảng điểm'), custom('b', 'họ tên', 'x'), custom('c', 'Loại'))).toEqual([
+      FORM_TYPE_DRAFT_MESSAGES.evidenceKeyNameRequired(1, 1),
+      FORM_TYPE_DRAFT_MESSAGES.evidenceKeyNameTaken(1, 1, 'họ tên'),
+      FORM_TYPE_DRAFT_MESSAGES.evidenceTextsRequired(1, 1, 'Loại'),
+    ]);
   });
 });

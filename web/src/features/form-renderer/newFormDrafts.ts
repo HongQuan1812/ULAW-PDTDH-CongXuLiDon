@@ -1,11 +1,10 @@
 /* Bản nháp của lá đơn mới đang soạn, giữ trong bộ nhớ:
    rời trang nộp đơn (vd bấm "Xem hồ sơ ›") rồi quay lại bằng nút Quay lại / Back thì vẫn còn câu đã điền.
    Mở trang nộp đơn bằng "Nộp đơn mới" thì bắt đầu đơn trống. Tải lại trang thì mất nháp. */
-import type { FormAnswers } from '@ulaw/shared';
+import type { FormContent } from './formAnswers';
 
-/** Nháp của một lá đơn: câu trả lời và ô cam đoan. */
-export interface NewFormDraft {
-  answers: FormAnswers;
+/** Nháp của một lá đơn: câu trả lời, minh chứng và ô cam đoan. */
+export interface NewFormDraft extends FormContent {
   committed: boolean;
 }
 
@@ -24,7 +23,7 @@ export function readNewFormDraft(formTypeId: string): NewFormDraft | undefined {
 /**
  * Giữ nháp của một loại đơn (ghi đè nháp cũ).
  * @param formTypeId  mã loại đơn
- * @param draft       câu trả lời và ô cam đoan hiện tại
+ * @param draft       nội dung đơn và ô cam đoan hiện tại
  */
 export function keepNewFormDraft(formTypeId: string, draft: NewFormDraft): void {
   draftsByFormType.set(formTypeId, draft);

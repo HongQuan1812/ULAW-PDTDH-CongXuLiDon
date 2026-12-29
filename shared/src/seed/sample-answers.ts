@@ -2,7 +2,7 @@
    nội dung lấy theo mã câu hỏi / tên cột cho hợp nghĩa, thay đổi theo số thứ tự để các đơn không giống hệt nhau. */
 import type { EvidenceCite, FormAnswers, FormEvidence, FormSection, Question, TableCell, TableColumn } from '../aux-schema';
 import { plainTextToRichText } from '../aux-schema/rich-text';
-import { evidenceItems, identityItems, needsEvidence, type EvidenceApplicant, type EvidenceItem } from '../business-rules/forms--evidence-items';
+import { evidenceItems, needsEvidence, type EvidenceApplicant, type EvidenceItem } from '../business-rules/forms--evidence-items';
 
 /* Học phần mẫu: [tên học phần, số tín chỉ, học phần tương đương ở cơ sở khác, cơ sở đào tạo]. */
 export const SAMPLE_SUBJECTS: [string, number, string, string][] = [
@@ -232,10 +232,9 @@ export function sampleEvidenceFor(sections: FormSection[], answers: FormAnswers,
   const evidence: FormEvidence = {};
   for (const question of sections.flatMap((section) => section.questions)) {
     if (!needsEvidence(question) || answers[question.id] === undefined) continue;
-    const cites = [
-      ...identityItems(question, applicant).map((item, position) => sampleEvidenceCite(item, position, 0)),
-      ...evidenceItems(question, answers[question.id]).map((item, position) => sampleEvidenceCite(item, position + 2, index % 3)),
-    ];
+    // Các khung trích một lần (vd họ tên) đứng trước, luôn Khớp
+    const onceCount = evidenceItems(question, undefined).length;
+    const cites = evidenceItems(question, answers[question.id], applicant).map((item, position) => sampleEvidenceCite(item, position, position < onceCount ? 0 : index % 3));
     evidence[question.id] = [{ id: `${fileIdPrefix}${code}-${question.id}`, name: `minh-chung-${index + 1}.pdf`, sizeBytes: 120_000 + ((index * 7_919) % 800_000), ...(cites.length && { cites }) }];
   }
   return evidence;

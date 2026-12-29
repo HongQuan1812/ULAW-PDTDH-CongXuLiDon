@@ -1,10 +1,9 @@
 /* Kiểm tra bản soạn loại đơn trước khi lưu.
    Trình soạn dùng để báo lỗi và tô đỏ ô sai; backend dùng lại để kiểm tra lần cuối, nên câu báo giống nhau. */
 import { FORM_TYPE_TIME_MESSAGES, type FormTypeTimeSettings, type SaveFormTypeTimeSettingsRequest } from '../api-contract/form-types';
-import { EVIDENCE_IDENTITY_LABEL, type EvidenceIdentityKind } from '../aux-schema/form-types--question-types';
 import type { FormSection } from '../aux-schema/form-types--sections';
 import { normalizeCiteText } from '../business-rules/forms--cite-match';
-import { needsEvidence } from '../business-rules/forms--evidence-items';
+import { evidenceKeySlots, needsEvidence } from '../business-rules/forms--evidence-items';
 import { MaxProcessingDaysSchema } from '../aux-schema/forms--deadlines';
 import type { FormTypeStatus } from '../aux-schema/form-types--statuses';
 import { COMMON_EXPORT_TAGS, EXPORT_TAG_PATTERN, FORM_COUNT_TAG, FORM_NUMBER_TAG, columnTag, questionTag, rowNumberTag } from '../business-rules/exports--tags';
@@ -32,11 +31,18 @@ export const FORM_TYPE_DRAFT_MESSAGES = {
   /** Hai thông tin cần xác minh trùng tên */
   checkLabelTaken: (sectionNumber: number, questionNumber: number, checkLabel: string) =>
     `Phần ${sectionNumber}, câu ${questionNumber}: thông tin “${checkLabel}” bị trùng.`,
-  /** Minh chứng có key: list nhãn câu hỏi trống, hoặc có nhãn trống; name là tên cột / định danh, câu hỏi thì null */
-  evidenceLabelsRequired: (sectionNumber: number, questionNumber: number, name: string | null) =>
-    `Phần ${sectionNumber}, câu ${questionNumber}: ${name === null ? '' : `“${name}”, `}nhập ít nhất một nhãn câu hỏi, không để nhãn trống.`,
-  /** Bảng có minh chứng cần khớp mà chưa chọn cột nào */
-  evidenceColumnRequired: (sectionNumber: number, questionNumber: number) => `Phần ${sectionNumber}, câu ${questionNumber}: chọn ít nhất một cột cần khớp với minh chứng.`,
+  /** Minh chứng cần khớp mà chưa chọn key nào */
+  evidenceKeyRequired: (sectionNumber: number, questionNumber: number) => `Phần ${sectionNumber}, câu ${questionNumber}: chọn ít nhất một key cần khớp với minh chứng.`,
+  /** Key có list nhãn câu hỏi trống, hoặc có nhãn trống */
+  evidenceLabelsRequired: (sectionNumber: number, questionNumber: number, keyLabel: string) =>
+    `Phần ${sectionNumber}, câu ${questionNumber}: key “${keyLabel}”, nhập ít nhất một nhãn câu hỏi, không để nhãn trống.`,
+  /** Key tự đặt chưa ghi chữ nào phải có trên giấy */
+  evidenceTextsRequired: (sectionNumber: number, questionNumber: number, keyLabel: string) =>
+    `Phần ${sectionNumber}, câu ${questionNumber}: key “${keyLabel}”, nhập ít nhất một chữ phải có trên giấy.`,
+  /** Key tự đặt chưa có tên */
+  evidenceKeyNameRequired: (sectionNumber: number, questionNumber: number) => `Phần ${sectionNumber}, câu ${questionNumber}: đặt tên cho mọi key.`,
+  /** Key tự đặt trùng tên key khác */
+  evidenceKeyNameTaken: (sectionNumber: number, questionNumber: number, keyLabel: string) => `Phần ${sectionNumber}, câu ${questionNumber}: key “${keyLabel}” bị trùng.`,
   openWithoutQuestion: 'Loại đơn đang mở phải có ít nhất một câu hỏi.',
   /** Mã dùng trong file Word sai dạng */
   tagFormat: (sectionNumber: number, questionNumber: number) =>
@@ -69,12 +75,11 @@ export const FORM_TYPE_ISSUE_TARGET = {
   fileFormats: (questionId: string) => `file-formats:${questionId}`,
   /** Ô tên của một thông tin cần xác minh */
   checkLabel: (questionId: string, checkId: string) => `check-label:${questionId}:${checkId}`,
-  /** List nhãn câu hỏi của câu hỏi; của một cột; của một định danh */
-  evidenceLabels: (questionId: string) => `evidence-labels:${questionId}`,
-  evidenceColumnLabels: (questionId: string, columnIndex: number) => `evidence-column-labels:${questionId}:${columnIndex}`,
-  evidenceIdentityLabels: (questionId: string, kind: EvidenceIdentityKind) => `evidence-identity-labels:${questionId}:${kind}`,
-  /** Chỗ chọn cột cần khớp của bảng */
-  evidenceColumns: (questionId: string) => `evidence-columns:${questionId}`,
+  /** Chỗ chọn các key cần khớp */
+  evidenceKeys: (questionId: string) => `evidence-keys:${questionId}`,
+  /** List nhãn của một key; ô tên của key tự đặt (keySlotId: evidenceKeySlots) */
+  evidenceKeyLabels: (questionId: string, keySlotId: string) => `evidence-key-labels:${questionId}:${keySlotId}`,
+  evidenceKeyName: (questionId: string, keySlotId: string) => `evidence-key-name:${questionId}:${keySlotId}`,
   questionTag: (questionId: string) => `question-tag:${questionId}`,
 } as const;
 
@@ -152,15 +157,24 @@ export function validateFormTypeDraft(draft: FormTypeDraftInput, otherPrefixes: 
         });
       }
       if (needsEvidence(question) && question.evidence.hasKeys) {
-        // Mỗi câu, cột có key, định danh cần list nhãn câu hỏi không trống
-        const checkLabels = (labels: readonly string[], target: string, name: string | null) => {
-          if (!labels.length || labels.some((label) => !normalizeCiteText(label))) add(target, FORM_TYPE_DRAFT_MESSAGES.evidenceLabelsRequired(sectionNumber, questionNumber, name));
-        };
-        if (question.type === 'table') {
-          if (!question.columns.some((column) => column.evidence)) add(FORM_TYPE_ISSUE_TARGET.evidenceColumns(question.id), FORM_TYPE_DRAFT_MESSAGES.evidenceColumnRequired(sectionNumber, questionNumber));
-          question.columns.forEach((column, i) => column.evidence && checkLabels(column.evidence.labels, FORM_TYPE_ISSUE_TARGET.evidenceColumnLabels(question.id, i), column.label));
-        } else checkLabels(question.evidence.labels ?? [], FORM_TYPE_ISSUE_TARGET.evidenceLabels(question.id), null);
-        question.evidence.identities?.forEach(({ kind, labels }) => checkLabels(labels, FORM_TYPE_ISSUE_TARGET.evidenceIdentityLabels(question.id, kind), EVIDENCE_IDENTITY_LABEL[kind]));
+        const slots = evidenceKeySlots(question);
+        if (!slots.some(({ key }) => key)) add(FORM_TYPE_ISSUE_TARGET.evidenceKeys(question.id), FORM_TYPE_DRAFT_MESSAGES.evidenceKeyRequired(sectionNumber, questionNumber));
+        const seenNames = new Set<string>();
+        slots.forEach(({ id, label, extraKind, key }) => {
+          // Key tự đặt: có tên, không trùng tên key khác (so không dấu, không hoa)
+          const normalizedName = normalizeCiteText(label);
+          if (extraKind === 'custom') {
+            const target = FORM_TYPE_ISSUE_TARGET.evidenceKeyName(question.id, id);
+            if (!normalizedName) add(target, FORM_TYPE_DRAFT_MESSAGES.evidenceKeyNameRequired(sectionNumber, questionNumber));
+            else if (seenNames.has(normalizedName)) add(target, FORM_TYPE_DRAFT_MESSAGES.evidenceKeyNameTaken(sectionNumber, questionNumber, label.trim()));
+          }
+          seenNames.add(normalizedName);
+
+          // Key đã chọn: list nhãn (key tự đặt: chữ phải có) không trống
+          if (!key || (key.labels.length && key.labels.every((keyLabel) => normalizeCiteText(keyLabel)))) return;
+          const messageOf = extraKind === 'custom' ? FORM_TYPE_DRAFT_MESSAGES.evidenceTextsRequired : FORM_TYPE_DRAFT_MESSAGES.evidenceLabelsRequired;
+          add(FORM_TYPE_ISSUE_TARGET.evidenceKeyLabels(question.id, id), messageOf(sectionNumber, questionNumber, label.trim()));
+        });
       }
     });
   });
