@@ -226,6 +226,39 @@ Chạy: `SET=eye sh rounds.sh`, `sh eye.sh` (ảnh: `out/eye/sheet-<lượt>-<t�
 
 Chạy: `python final_pick.py`, `SET=final sh rounds.sh`, `python final_view.py`, ghi giá trị thật vào `out/final/truth.py`, `python final_frames.py`, `sh final.sh`. Mỗi lệnh dưới 30 giây.
 
+## Kết quả 9: khoanh riêng một phần của box dài (29/12/2026)
+
+Khoanh riêng tên trong box `Họ tên sinh viên: …` thì khung phủ chưa tới nửa box nên app bỏ box, không đọc ra chữ. So ba luật nhận box:
+
+- **Cũ**: khung phủ hơn nửa box.
+- **Nới cả hai chiều**: box dài hoặc cao hơn khung thì tính theo khung.
+- **Nới ngang**: chỉ bề ngang tính theo khung, bề cao vẫn tính theo box.
+
+Box thật của 360 trang đã đọc, khung giả do script vẽ quanh box, mỗi cạnh lệch ngẫu nhiên như kéo tay. Mỗi ô: nhận đủ box cần / dính thêm box khác.
+
+| Khoanh | Số khung | Cũ | Nới cả hai chiều | Nới ngang |
+|---|---|---|---|---|
+| Riêng phần sau dấu `:` | 1891 | 49,2% / 5,8% | 99,0% / 14,3% | **98,1% / 11,7%** |
+| Đúng một box | 10767 | 99,8% / 7,4% | 100% / 14,7% | 99,9% / 8,6% |
+| Hai box cạnh nhau | 7667 | 99,8% / 21,7% | 99,9% / 26,2% | 99,8% / 21,8% |
+| Cả hàng, hết bề ngang trang | 7610 | 93,4% / 51,1% | 96,2% / 62,1% | 93,4% / 51,1% |
+
+Chọn **nới ngang**. Nới cả hai chiều thì khoanh một dòng dính cả box rác đứng dọc ở mép giấy (chữ kí, con dấu).
+
+Đã thử nới ngang với mức cao hơn 1/2 (áp cho mọi box): nhận đủ / dính thêm. Giữ **1/2**: mất box thì không có chữ để so, dính thêm thì còn lọc theo nhãn.
+
+| Mức | Riêng phần sau dấu `:` | Đúng một box | Hai box cạnh nhau | Cả hàng |
+|---|---|---|---|---|
+| 1/2 | 98,1% / 11,7% | 99,9% / 8,6% | 99,8% / 21,8% | 93,4% / 51,1% |
+| 2/3 | 87,4% / 3,3% | 96,5% / 3,1% | 95,6% / 13,3% | 75,6% / 39,6% |
+| 3/4 | 73,2% / 1,6% | 90,4% / 1,9% | 86,7% / 10,8% | 59,8% / 33,7% |
+
+Chạy lại 146 khung ở Kết quả 8 bằng code app đã sửa: 636 / 636 chỗ giống hệt trước khi sửa.
+
+Giới hạn: chỗ bắt đầu của phần sau dấu `:` ước lượng theo số chữ; độ lệch tay do Claude đặt. Chỉ đo nhận box, không đo chữ đọc đúng hay sai. "Dính thêm" không có nghĩa là so sai, vì lúc so còn lọc theo nhãn.
+
+Chạy: `python frame_rule.py` (khoảng 15 giây), `sh final.sh`.
+
 ## Chạy lại
 
 Chép ảnh vào `out/in/`, rồi `sh pages.sh`, `sh label.sh` (Git Bash; container dev api và `ai-vietocr` đang bật). Đọc chữ lâu nhất, khoảng 20 giây mỗi trang; lần đầu 5 trang lỗi `fetch failed`, chạy lại là đọc nốt. Xem `out/view/`, `out/summary.txt`.
