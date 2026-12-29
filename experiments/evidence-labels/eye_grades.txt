@@ -1,0 +1,153 @@
+# Chấm mắt (README, Kết quả 7): trang · điểm cũ · điểm mới · tên môn cũ · tên môn mới
+# D đúng cột, thừa 0 mảnh · d đúng cột, còn mảnh thừa · T đúng cột nhưng sót hơn 1/10 số dòng · K dính thêm cột khác · N chỉ chọn cột sai · O không chọn ô nào
+# - không có điểm hệ 10 trên giấy · x không chấm: không có bảng điểm, bảng trống, hoặc trang không có header
+1 D D T T
+2 x
+3 O d D D
+4 D d D D
+5 K D D D
+6 O d O O
+7 O O O O
+8 D K D D
+9 T T T T
+10 T T O T
+11 D D D D
+12 K D D D
+13 O d D D
+14 D D D D
+15 D D D D
+16 x
+17 O N O O
+18 K D D D
+19 D d D D
+20 K D D D
+21 N N D D
+22 D D D D
+23 O O O O
+24 O d O N
+25 x
+26 D D D D
+27 D D D D
+28 D d D D
+29 O O O O
+30 K K O d
+31 D D D D
+32 T T D D
+33 O O O O
+34 K D D D
+35 D D D D
+36 x
+37 D d D K
+38 x
+39 D D D D
+40 O O O O
+41 O O D D
+42 D D D D
+43 O T O T
+44 D D D D
+45 O D T T
+46 D D D D
+47 D d D D
+48 O d D D
+49 x
+50 D d D D
+51 D d D D
+52 T T K T
+53 x
+54 O T T T
+55 D D O K
+56 - - D D
+57 T T T T
+58 x
+59 D D D D
+60 O N O d
+61 D d D D
+62 O d O d
+63 - - O O
+64 D D D D
+65 O d O d
+66 N K T K
+67 K D T T
+68 K D D D
+69 N K D d
+70 O K D D
+71 x
+72 D D D D
+73 D D D D
+74 O O O O
+75 O O D D
+76 D d D D
+77 O d D D
+78 O O O T
+79 K D D D
+80 D D T T
+81 O N D D
+82 O O O O
+83 O O O O
+84 O O O O
+85 D d D D
+86 D d D D
+87 D d D D
+88 x
+89 D D D D
+90 O O K K
+91 K D D D
+92 D d D D
+93 K D D D
+94 K K D D
+95 T T T T
+96 D d D D
+97 x
+98 O d D D
+99 K D D D
+100 O O T T
+101 K K D D
+102 K D D D
+103 O K O O
+104 D D T d
+105 O O O O
+106 O O O O
+107 x
+108 x
+109 O O O O
+110 D D D D
+111 K D D D
+112 O O O O
+113 O O O O
+114 D d D D
+115 O O O O
+116 K D D D
+117 D d D D
+118 D D T T
+119 x
+120 O O O O
+121 K D D D
+122 D D D D
+123 D d D D
+124 K D D D
+125 D D D D
+126 D D D D
+127 D D D D
+128 D D D D
+129 K D D D
+130 x
+131 T T D D
+132 O O O O
+133 K D D D
+134 D D D D
+135 D D D D
+136 K K D D
+137 K D D D
+138 x
+139 D d D D
+140 D d D D
+141 O K D D
+142 D d D D
+143 D D D D
+144 - - D D
+145 D D D D
+146 D D D D
+147 K D D D
+148 D d D D
+149 D D D D
+150 - - O O

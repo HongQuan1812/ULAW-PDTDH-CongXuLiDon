@@ -151,11 +151,39 @@ Phần còn lại là Cần xem lại.
 | Điểm: gõ số cột bên phải → Khớp nhầm | 20,1 → 11,4% | 40,2 → 0% |
 | Điểm: gõ sai → Lệch | 69,3 → 57,2% | 86,2 → 59,3% |
 
-Cách mới bớt Khớp nhầm, đổi lại nhiều trường hợp gõ sai chỉ ra Cần xem lại chứ không ra Lệch. Đây là kết quả script, chưa chấm mắt.
+Cách mới bớt Khớp nhầm, đổi lại nhiều trường hợp gõ sai chỉ ra Cần xem lại chứ không ra Lệch. Đây là kết quả script; chấm mắt ở Kết quả 7.
 
 **Khoanh dính header**: lần đo trước chỉ khoanh đúng một dòng nên không thấy lỗi này. Ô header mang nhãn là chính chữ của nó (`Điểm`), thừa 0 mảnh, nên được chọn thay cho ô điểm (`Điểm` + `Đ.10`, thừa 1): gõ đúng điểm mà ra Lệch 29,4%, tên môn 15,6%. Cho ô header không có nhãn thì khoanh dính header ra đúng như khoanh một dòng.
 
 Chạy: `sh app.sh` (118 trang cũ) · `SET=unseen sh rounds.sh`, rồi `sh app.sh unseen` (cột điểm chỉ tay: `out/unseen/truth.txt`). Mỗi lệnh dưới 30 giây.
+
+## Kết quả 7: chấm mắt cách cũ và cách mới, 5 lượt × 30 ảnh (29/12/2026)
+
+**Phạm vi: chỉ cột điểm hệ 10 và tên môn trong bảng.** 150 ảnh bốc ngẫu nhiên (seed 20261231), chưa dùng ở lần nào, 5 lượt không trùng nhau. Khoanh từng dòng, tô màu các box máy chọn, cách cũ (commit `24d5e1e`) và cách mới (code app) cạnh nhau. Claude nhìn từng trang và chấm một lần, biết bên nào là cũ, bên nào là mới; chưa có người chấm lại. List nhãn như Kết quả 5.
+
+Đúng: chỉ chọn đúng cột đó, sót không quá khoảng 1/10 số dòng. Bỏ các trang không có bảng điểm hoặc không có header; cột điểm bỏ thêm trang không có điểm hệ 10.
+
+| Trang đúng | Lượt 1 | Lượt 2 | Lượt 3 | Lượt 4 | Lượt 5 | Tổng |
+|---|---|---|---|---|---|---|
+| Điểm, cách cũ | 11/27 | 12/24 | 10/27 | 7/26 | 16/26 | 56/130 (43%) |
+| Điểm, cách mới | 18/27 | 15/24 | 16/27 | 14/26 | 22/26 | **85/130 (65%)** |
+| Tên môn, cách cũ | 17/27 | 16/25 | 16/28 | 14/26 | 26/28 | 89/134 (66%) |
+| Tên môn, cách mới | 18/27 | 16/25 | 18/28 | 15/26 | 26/28 | **93/134 (69%)** |
+| Đúng cả hai cột | | | | | | 51 → 76/130 (39 → 58%) |
+
+Các trang còn lại:
+
+| | Dính thêm cột khác | Chỉ chọn cột sai | Đúng cột, sót dòng | Không chọn ô nào |
+|---|---|---|---|---|
+| Điểm: cũ → mới | 24 → 10 | 3 → 4 | 7 → 9 | 40 → 22 |
+| Tên môn: cũ → mới | 2 → 4 | 0 → 1 | 12 → 14 | 31 → 22 |
+
+- Điểm: 30 trang sai thành đúng, 1 trang đúng thành sai (#8: dòng đầu bị tính vào header, `Điểm 10` + `Miễn` thừa 1 mảnh, ngang với `Điểm` + `4`).
+- Tên môn: 5 trang sai thành đúng, 1 trang đúng thành sai (#37: tên mục nằm chung header, `Mã` + `học phần` cũng thừa 1 mảnh như cột tên môn).
+- 30 trong 85 trang điểm đúng còn mảnh thừa: gõ sai chỉ ra Cần xem lại, không ra Lệch.
+- Không so được với 72% ở Kết quả 2: ở đó chấm chữ của nhãn, ở đây chấm ô được chọn theo list tên.
+
+Chạy: `SET=eye sh rounds.sh`, `sh eye.sh` (ảnh: `out/eye/sheet-<lượt>-<tấm>.jpg`), `python eye_count.py`. Điểm từng trang: `eye_grades.txt`.
 
 ## Chạy lại
 
