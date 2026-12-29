@@ -449,7 +449,7 @@ Lỗi của cách đang chạy: `translate` của VietOCR đọc cả lô tới 
 - Ảnh rớt theo cách mới (126, một ảnh có thể rớt nhiều số): độ tự tin 117, từ đúng 40, độ phủ 35.
 - Chọn 79: ảnh mẫu giấy ám xanh (muốn loại) được 78, ảnh mẫu rõ mà Tesseract từng chấm rớt được 87. Trong 30 ảnh bốc ngẫu nhiên, 79 nhận 20 ảnh, 80 nhận 18; hai ảnh thêm đều rõ. Vẫn loại oan khoảng 5 ảnh rõ, bốn ảnh trong đó được 77–78, cách tính mới không cứu được ảnh nào trong bốn ảnh này.
 
-Phần sửa (thay cho cách tính ở cuối `translate`; vòng lặp đọc giữ nguyên, nhớ `model.eval()`):
+Phần sửa, đã đưa vào ai-service (`services/vietocr/app/decode.py`):
 
 ```python
 # sentence, probs: mỗi hàng một ô, mỗi cột một kí tự; eos = 2; mã > 3 là chữ thật
@@ -457,7 +457,7 @@ is_text = (sentence > 3) & (np.cumsum(sentence == eos, axis=1) == 0)
 confidence = (probs * is_text).sum(-1) / is_text.sum(-1)  # ô không có chữ: NaN, dịch vụ đổi thành 0
 ```
 
-Thời gian: chưa có số. Đang đo thì dừng; vòng lặp đọc không đổi và ít ô phải lật đọc lại hơn, nên dự đoán không lâu hơn, cần đo lại trước khi sửa ai-service.
+Đo lại bằng code thật trong ai-service (29/12/2026, 24 ảnh, 6.198 ô, 4 ảnh cùng lúc): chữ và điểm giống hệt bảng trên ở mọi ô; một trang 13,2 giây, cách cũ 13,7 giây (nhanh hơn 3,8%, 18 / 24 ảnh nhanh hơn).
 
 ## Code
 

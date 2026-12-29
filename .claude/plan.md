@@ -140,7 +140,7 @@ Mỗi bước xong thì báo cậu xem, cậu cho phép mới commit, rồi mớ
 | # | Bước | Gồm | |
 |---|---|---|---|
 | 1 | Luật dùng chung | `shared`: schema `evidence` ở câu hỏi, cột, lá đơn · hàm sinh key (kèm nhãn, kiểu, giá trị) · bỏ / đánh số lại đoạn trích khi xóa dòng, bỏ tick · nhóm cột · so khớp ba bước (ghép nhãn, so giá trị, cùng hàng) · định danh · kiểm đủ minh chứng, đủ key lúc gửi · dữ liệu mẫu: đơn Xét miễn học phần chuyển key từ câu Tải tệp sang bảng môn · test | ✓ |
-| 2 | Sửa độ tự tin trong ai-service | repo `ai-service`, Cổng xử lí đơn không phải sửa gì; gồm những gì xem **Chi tiết bước 2** ngay dưới bảng | |
+| 2 | Sửa độ tự tin trong ai-service | repo `ai-service`, Cổng xử lí đơn không phải sửa gì; gồm những gì xem **Chi tiết bước 2** ngay dưới bảng | ✓ |
 | 3 | Đọc cả trang lúc tải lên | `api/src/ocr`: tải tệp thì VietOCR đọc cả trang một lượt, lưu kết quả theo tệp, xóa ảnh sạch ngay · kéo khung chỉ tra kết quả đã lưu · test | |
 | 4 | Bỏ Tesseract | ba số đo tính từ kết quả VietOCR, ngưỡng thành 79 / 80 / 85 · xóa Tesseract (code, Dockerfile, tài liệu) · test | |
 | 5 | Nhãn minh chứng | vùng bảng, header, nhãn của từng box: chuyển từ `experiments/evidence-labels/labels.ts`, chạy cùng lượt đọc lúc tải lên, lưu chung kết quả · kéo khung: ra chữ kèm nhãn · test | |
@@ -169,10 +169,10 @@ Mỗi bước xong thì báo cậu xem, cậu cho phép mới commit, rồi mớ
 - **Test**: `services/vietocr/tests/`: ô ngắn nằm chung lô với ô dài thì điểm không đổi · ô không có chữ ra 0 · thêm vào job Kiểm thử của CI
 - **Đo lại**: bằng code thật, chạy ở container thử, dịch vụ đang chạy để yên: 24 ảnh trong 546, chữ và điểm phải giống kết quả đã đo của cách mới · thời gian đọc cũ / mới trên cùng 24 ảnh · nếu chậm hơn rõ (quá 5%) thì dừng, báo cậu
 - **Tài liệu**: ai-service `docs/05-vietocr.md`: cách tính `prob`, thời gian đo được · bên này: ghi thời gian vào Kết quả 3j
-- **Đưa lên**: cậu xem rồi cho phép mới commit, merge `main`, push (CI chỉ build lại image VietOCR) · máy dev: `git pull`, `docker compose build vietocr-cpu && docker compose up -d vietocr-cpu` (ai-service chỉ deploy lên `psc05`, lúc nào máy đó cần VietOCR thì cài)
+- **Đưa lên**: cậu xem rồi cho phép mới commit, merge `main`, push (CI chỉ build lại image VietOCR) · máy dev: `git pull`, `docker restart ai-vietocr` (ai-service chỉ deploy lên `psc05`, lúc nào máy đó cần VietOCR thì cài)
 - **Kiểm sau khi bật bản mới**: `/v1/health` chạy · gửi lại 1 ảnh có ô `E9`, phải ra `63`
 
-Hỏng thì quay về bản cũ: `git revert`, push, build lại trên máy dev.
+Hỏng thì quay về bản cũ: `git revert`, push, `docker restart ai-vietocr` trên máy dev.
 
 ### Để sau
 
