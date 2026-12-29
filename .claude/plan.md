@@ -114,11 +114,11 @@ Khớp chỉ nói câu trả lời giống giấy đã nộp, không nói giấy
 | Box ở đâu | Nhãn |
 |---|---|
 | Trong bảng, dưới header | Từ box dóng thẳng lên theo bề ngang cột của nó, lấy chữ nằm trong header. Mỗi mảnh chữ là một nhãn riêng, xếp theo thứ tự đọc, không nối sẵn; header nhiều tầng thì lấy đủ từ trên xuống: `ĐIỂM`, `LT`. Bỏ ô tên bảng gộp hết các cột |
-| Trong bảng, ngay trong header | Chính chữ của nó |
+| Trong bảng, ngay trong header | Không có nhãn. Nếu lấy chính chữ của nó thì khoanh dính header, ô `Điểm` thừa 0 mảnh giành chỗ của ô điểm: gõ đúng vẫn ra Lệch (đo: 29% số dòng, bỏ nhãn thì hết) |
 | Ngoài bảng, box có `:` và **hai bên đều có chữ** | Cắt ở dấu `:` đầu tiên: trước là nhãn, sau là giá trị (`Họ tên: Nguyễn Văn A`) |
 | Ngoài bảng, còn lại (không có `:`, hoặc `:` thiếu chữ một bên như `Họ tên:`, `: 6.68`) | Cả box là giá trị. Nhãn lấy **cả hai** hướng: box gần nhất bên trái cùng dòng, và box gần nhất bên trên thẳng cột. Không có box nào ở gần thì để trống |
 
-- **Box nào trong khung cũng là một giá trị**, kể cả box là header hay nhãn: máy không lọc, không đoán box nào là nhãn. Nhãn tìm như nhau dù nằm trong hay ngoài khung.
+- **Box nào trong khung cũng là một giá trị**, trừ box header của bảng (không có nhãn nên không được chọn để so): máy không đoán box nào là nhãn. Nhãn tìm như nhau dù nằm trong hay ngoài khung.
 - Chỉ xét dấu `:`, không xét dấu khác, không có ngoại lệ (giờ `08:30` bị cắt thì chấp nhận). Dấu `:` thừa ở đầu, cuối box thì bỏ qua lúc so.
 - Người nộp vẫn thấy đủ chữ trong khung như hiện nay (các box cách nhau bằng `___`); tách nhãn, giá trị chỉ chạy ngầm.
 - Dóng lên theo **vị trí chữ**, không đòi ô header phải kín: ô `Môn học` hở cạnh trên vẫn lấy được. Không ra khỏi vùng bảng.
@@ -168,7 +168,7 @@ Mỗi bước xong thì báo cậu xem, cậu cho phép mới commit, rồi mớ
 | 5 | Nhãn minh chứng | vùng bảng, header, nhãn của từng box: chuyển từ `experiments/evidence-labels/labels.ts`, chạy cùng lượt đọc lúc tải lên, lưu chung kết quả · kéo khung: ra chữ kèm nhãn · test | ✓ |
 | 6 | Máy chủ | migration cột `evidence` · nộp, sửa đơn nhận, kiểm, đọc lại chữ máy cho minh chứng · lưu, xóa, tải tệp tính cả minh chứng · test | ✓ |
 | 7 | Trình soạn loại đơn | bộ tùy chọn minh chứng dùng chung cho mọi loại câu · list nhãn câu hỏi · bảng: tick cột có key, gom nhóm cột đi đôi · chọn định danh (Họ tên, MSSV) | ✓ |
-| 7b | So khớp bằng BFS | `label-cells.ts`: giữ từng mảnh tên cột, thôi nối chữ cùng ô header; ghi thêm box nằm trong hay ngoài bảng · `forms--evidence-match.ts`: trong bảng BFS, ngoài bảng so từng nhãn, đếm mảnh thừa; thừa từ 1 mảnh mà khác giá trị thì Cần xem lại · kết quả đọc đã lưu theo cách cũ (tệp thử trên máy dev) phải đọc lại · test · đo lại trên 30 ảnh chưa dùng. Số đo thử: `experiments/evidence-labels/README.md`, Kết quả 4 và 5 | |
+| 7b | So khớp bằng BFS | `label-cells.ts`: giữ từng mảnh tên cột, thôi nối chữ cùng ô header; ghi thêm box nằm trong hay ngoài bảng · `forms--evidence-match.ts`: trong bảng BFS, ngoài bảng so từng nhãn, đếm mảnh thừa; thừa từ 1 mảnh mà khác giá trị thì Cần xem lại · kết quả đọc đã lưu theo cách cũ (tệp thử trên máy dev) phải đọc lại · test · đo lại trên 30 ảnh chưa dùng. Số đo thử: `experiments/evidence-labels/README.md`, Kết quả 4 tới 6 | ✓ |
 | 8 | Nộp đơn, sửa đơn | khối Minh chứng dưới câu trả lời, tách từ phần tệp + danh sách trích của câu Tải tệp để dùng chung · trình xem: ghi rõ mục đang trích gồm những gì · nhãn kết quả ngay lúc nộp, sửa đơn (cả câu Tải tệp) · lỗi thiếu minh chứng · nháp, Hoàn tác, tệp hết hạn · tab Xem trước của trình soạn · 390 / 360 / desktop | |
 | 9 | Xem, xử lí đơn | nhãn Khớp / Lệch / Cần xem lại / Không đọc được / Không có minh chứng cạnh câu trả lời, trong ô của bảng; bấm thì mở đúng chỗ trích · 390 / 360 / desktop | |
 | 10 | Đo thử | chạy trên hồ sơ đã duyệt tay (cần cậu đưa bộ hồ sơ): bao nhiêu chỗ Khớp nhầm, bao nhiêu chỗ còn phải coi · có số này mới bỏ qua chỗ Khớp khi duyệt thật | |
