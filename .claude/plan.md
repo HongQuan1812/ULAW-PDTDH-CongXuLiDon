@@ -213,6 +213,27 @@ Các học phần xin miễn *
 - Lúc nộp, sửa, xem đơn, trong trình xem tệp, câu Tải tệp: chung một cách hiện (`CiteParts`).
 - **Chưa xác định**: chỉ hiện khi còn key chưa tìm ra giá trị, gom các chữ dư trong khung để người xem tự tìm. Tìm ra đủ các key thì bỏ chữ dư (vd số tín chỉ nằm giữa môn và điểm).
 - Trình xem không còn ô xám Máy đọc được, vì chữ đó đã hiện ở dòng Máy đọc.
+- Không hiện tên tệp, số trang ở từng mục: bấm vào mục là trình xem mở đúng tệp, đúng chỗ.
+
+### Sửa Nhập tay ngay trong trình xem
+
+```
+Tên người học
+  Nhập tay   [ Phạm Gia Hân      ]
+  Máy đọc    Phạm Gia Hân   (Khớp)
+Ngày sinh
+  Nhập tay   [ 07/05/2003        ]
+  Máy đọc    06/05/2003     (Lệch)
+               [Xoá đoạn trích] [Bỏ] [Lưu]
+```
+
+- Bấm vào mục nào thì dòng **Nhập tay** của mục đó thành ô điền, bỏ các ô rời bên dưới.
+- Key của câu trả lời: ô cùng loại với câu đó. Trả lời ngắn: ô chữ · Số: ô số · Ngày: ô ngày · Chọn một, Danh sách chọn, Chọn nhiều: ô chọn (Chọn nhiều: mỗi lựa chọn đã tick một ô, lựa chọn đã tick thì không chọn trùng) · Đoạn văn: ô kiểu Notion · Bảng: theo loại của cột.
+- Key tự đặt, câu Tải tệp: ô chữ thường, máy điền sẵn, người nộp sửa.
+- Họ tên, MSSV: lấy từ hồ sơ, chỉ là chữ, không sửa.
+- **Lưu**: câu trả lời bên ngoài đổi theo. **Bỏ**: về như cũ. Mục đã trích thì sửa chữ rồi Lưu được luôn, không phải trích lại.
+- Cán bộ xem đơn: chỉ là chữ.
+- Luật so giữ nguyên.
 
 ### Dữ liệu
 
@@ -239,7 +260,7 @@ Mỗi bước xong thì báo cậu xem, cậu cho phép mới commit, rồi mớ
 | 7d | Câu Tải tệp dùng chung danh sách key | trình soạn: bỏ khối Thông tin cần xác minh riêng, dùng danh sách key chung (thêm key, gom key, nhiều nhãn); key nào cũng có ô tick và ô tên, tên có sẵn thì ô xám khóa, tên tự gõ thì ô trắng; bỏ tick key tự thêm thì giữ lại tên, nhãn · key gom chung một khung thì trích một lần, mỗi key một ô chữ máy điền sẵn · loại đơn cũ chưa có list nhãn thì lấy tên key làm nhãn · test · 390 / 360 / desktop | ✓ |
 | 8 | Nộp đơn, sửa đơn | khối Minh chứng dưới câu trả lời, tách từ phần tệp + danh sách trích của câu Tải tệp để dùng chung · trình xem: ghi rõ mục đang trích gồm những gì · nhãn kết quả ngay lúc nộp, sửa đơn (cả câu Tải tệp) · lỗi thiếu minh chứng · nháp, Hoàn tác, tệp hết hạn · tab Xem trước của trình soạn · 390 / 360 / desktop | ✓ |
 | 9 | Xem, xử lí đơn | câu có minh chứng: danh sách kết quả từng mục dưới câu trả lời, nút Xem mở đúng chỗ trích, y như câu Tải tệp đang có · nhãn kết quả cả đơn: cột **Kết quả khớp** ở mọi bảng đơn (lọc, sắp xếp được), dòng Kết quả khớp ở khung Thông tin đơn; máy chủ tính lúc trả đơn (`formMatchOf`), không lưu · 390 / 360 / desktop | ✓ |
-| 9b | Một luật so cho mọi key | giao diện: gom Nhập tay / Máy đọc / Chưa xác định theo từng key (đã code, chưa commit) · so giá trị theo mục **Thế nào là giống**, bỏ các luật cũ: chứa một phần, sót dấu chấm, dấu ngàn, ô nhiều số, sửa chữ O thành số 0 · key tự đặt: điền sẵn, người nộp sửa, lưu chữ đó, so như mọi key; bỏ luật chỉ cần có chữ trong khung · gửi đơn: key tự đặt chưa ghi chữ thì báo lỗi · test · 390 / 360 / desktop · làm xong chụp hình đủ từng loại cho cậu xem (danh sách ngay dưới bảng), cậu duyệt giao diện rồi mới commit | |
+| 9b | Một luật so cho mọi key | giao diện: gom Nhập tay / Máy đọc / Chưa xác định theo từng key (đã code, chưa commit) · so giá trị theo mục **Thế nào là giống**, bỏ các luật cũ: chứa một phần, sót dấu chấm, dấu ngàn, ô nhiều số, sửa chữ O thành số 0 · key tự đặt: điền sẵn, người nộp sửa, lưu chữ đó, so như mọi key; bỏ luật chỉ cần có chữ trong khung · gửi đơn: key tự đặt chưa ghi chữ thì báo lỗi · sửa Nhập tay ngay trong trình xem (mục **Sửa Nhập tay ngay trong trình xem**) · test · 390 / 360 / desktop · làm xong chụp hình đủ từng loại cho cậu xem (danh sách ngay dưới bảng), cậu duyệt giao diện rồi mới commit | |
 | 10 | Đo thử | chạy trên hồ sơ đã duyệt tay (cần cậu đưa bộ hồ sơ): bao nhiêu chỗ Khớp nhầm, bao nhiêu chỗ còn phải coi · có số này mới bỏ qua chỗ Khớp khi duyệt thật | |
 | 11 | Tài liệu | `docs/business-rules.md` theo luật mới, sửa câu nói kết quả chỉ để người xử lí đơn xem, sửa câu nói đọc khung có lọc kí tự rác (VietOCR không lọc) · chú thích ở `api/src/ocr/frame/cells-in-frame.ts` đang trỏ tới mục đã xóa của tệp này | |
 
