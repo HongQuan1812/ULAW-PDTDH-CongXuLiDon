@@ -64,6 +64,7 @@ Khớp chỉ nói câu trả lời giống giấy đã nộp, không nói giấy
   Ghép nhãn chặn lấy nhầm cột (số tín chỉ thành điểm), cùng hàng chặn lấy nhầm dòng (điểm môn khác).
   Vd khung trùm hai dòng `Triết học ___ 3 ___ 8.4` và `Tin học ___ 2 ___ 7.0`: gõ Tin học, 7.0 → Khớp · gõ Tin học, 9.5 → Lệch ở Điểm · gõ Tin học, 8.4 → Cần xem lại. Khoanh Môn học và Tín chỉ `3`, gõ điểm `3` → Cần xem lại.
   Mọi kết quả không chặn gửi đơn.
+- **Người nộp thấy kết quả y như cán bộ** (Khớp / Lệch / Cần xem lại / Không đọc được / Không có minh chứng), ở mọi lúc: nộp, sửa đơn, đơn đã khóa. Chỉ hiện nhãn, không kèm câu giải thích. Câu Tải tệp cũng vậy.
 - **Định danh trên giấy**: người soạn bật cho từng câu có key: **Họ tên**, **MSSV**, hoặc cả hai. Người nộp trích thêm trên **mỗi tệp**; máy so với hồ sơ của đơn, người nộp không gõ. Ghép nhãn rồi so giá trị như mọi câu; mỗi định danh có list nhãn riêng, app điền sẵn (Họ tên: `Họ tên`, `Họ và tên` · MSSV: `MSSV`, `Mã số sinh viên`, `Mã sinh viên`), người soạn thêm, xóa được. Họ tên phải đúng cả cụm. Đơn không dùng thông tin sinh viên thì không có MSSV để so: Cần xem lại.
   MSSV trên giấy của trường khác không phải MSSV của trường mình: loại đơn đó chỉ bật Họ tên.
 - **Tệp**: mỗi câu có chỗ tải riêng, tải được nhiều tệp, tệp của câu nào chỉ dùng cho câu đó. Đuôi tệp, dung lượng tối đa do người soạn đặt như câu Tải tệp.
@@ -71,7 +72,7 @@ Khớp chỉ nói câu trả lời giống giấy đã nộp, không nói giấy
 
 ### Nhãn minh chứng
 
-Để biết giá trị trong khung là gì (điểm hay số tiết), mỗi box chữ trong khung người nộp kéo được gắn **nhãn minh chứng** lấy từ chính tờ giấy. Phần này chỉ xét tờ giấy; ghép với nhãn câu hỏi ở mục So khớp. App chưa có, đã thử trên 42 ảnh thật: `experiments/evidence-labels/README.md`.
+Để biết giá trị trong khung là gì (điểm hay số tiết), mỗi box chữ trong khung người nộp kéo được gắn **nhãn minh chứng** lấy từ chính tờ giấy. Phần này chỉ xét tờ giấy; ghép với nhãn câu hỏi ở mục So khớp. Code: `api/src/ocr/labels/`; đã thử trên 42 ảnh thật: `experiments/evidence-labels/README.md`.
 
 **Lúc tải tệp lên, chạy một lượt từ đầu tới cuối cho mỗi trang**: làm sạch → tách ô → VietOCR đọc cả trang → phân vùng, header, nhãn minh chứng → tính metric từ chính kết quả đó.
 
@@ -143,13 +144,13 @@ Mỗi bước xong thì báo cậu xem, cậu cho phép mới commit, rồi mớ
 | 2 | Sửa độ tự tin trong ai-service | repo `ai-service`, Cổng xử lí đơn không phải sửa gì; gồm những gì xem **Chi tiết bước 2** ngay dưới bảng | ✓ |
 | 3 | Đọc cả trang lúc tải lên | `api/src/ocr`: tải tệp thì VietOCR đọc cả trang một lượt, lưu kết quả theo tệp, xóa ảnh sạch ngay · kéo khung chỉ tra kết quả đã lưu · test | ✓ |
 | 4 | Bỏ Tesseract | ba số đo tính từ kết quả VietOCR, ngưỡng thành 79 / 80 / 85 · xóa Tesseract (code, Dockerfile, tài liệu) · test | ✓ |
-| 5 | Nhãn minh chứng | vùng bảng, header, nhãn của từng box: chuyển từ `experiments/evidence-labels/labels.ts`, chạy cùng lượt đọc lúc tải lên, lưu chung kết quả · kéo khung: ra chữ kèm nhãn · test | |
+| 5 | Nhãn minh chứng | vùng bảng, header, nhãn của từng box: chuyển từ `experiments/evidence-labels/labels.ts`, chạy cùng lượt đọc lúc tải lên, lưu chung kết quả · kéo khung: ra chữ kèm nhãn · test | ✓ |
 | 6 | Máy chủ | migration cột `evidence` · nộp, sửa đơn nhận, kiểm, đọc lại chữ máy cho minh chứng · lưu, xóa, tải tệp tính cả minh chứng · test | |
 | 7 | Trình soạn loại đơn | bộ tùy chọn minh chứng dùng chung cho mọi loại câu · list nhãn câu hỏi · bảng: tick cột có key, gom nhóm cột đi đôi · chọn định danh (Họ tên, MSSV) · xem thử đơn | |
-| 8 | Nộp đơn, sửa đơn | khối Minh chứng dưới câu trả lời, tách từ phần tệp + danh sách trích của câu Tải tệp để dùng chung · trình xem: ghi rõ mục đang trích gồm những gì · lỗi thiếu minh chứng · nháp, Hoàn tác, tệp hết hạn · 390 / 360 / desktop | |
+| 8 | Nộp đơn, sửa đơn | khối Minh chứng dưới câu trả lời, tách từ phần tệp + danh sách trích của câu Tải tệp để dùng chung · trình xem: ghi rõ mục đang trích gồm những gì · nhãn kết quả ngay lúc nộp, sửa đơn (cả câu Tải tệp) · lỗi thiếu minh chứng · nháp, Hoàn tác, tệp hết hạn · 390 / 360 / desktop | |
 | 9 | Xem, xử lí đơn | nhãn Khớp / Lệch / Cần xem lại / Không đọc được / Không có minh chứng cạnh câu trả lời, trong ô của bảng; bấm thì mở đúng chỗ trích · 390 / 360 / desktop | |
 | 10 | Đo thử | chạy trên hồ sơ đã duyệt tay (cần cậu đưa bộ hồ sơ): bao nhiêu chỗ Khớp nhầm, bao nhiêu chỗ còn phải coi · có số này mới bỏ qua chỗ Khớp khi duyệt thật | |
-| 11 | Tài liệu | `docs/business-rules.md` theo luật mới, sửa câu nói đọc khung có lọc kí tự rác (VietOCR không lọc) · chú thích ở `api/src/ocr/frame/cells-in-frame.ts` đang trỏ tới mục đã xóa của tệp này | |
+| 11 | Tài liệu | `docs/business-rules.md` theo luật mới, sửa câu nói kết quả chỉ để người xử lí đơn xem, sửa câu nói đọc khung có lọc kí tự rác (VietOCR không lọc) · chú thích ở `api/src/ocr/frame/cells-in-frame.ts` đang trỏ tới mục đã xóa của tệp này | |
 
 ### Chi tiết bước 2: sửa độ tự tin trong ai-service
 
