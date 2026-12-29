@@ -48,13 +48,34 @@ Khớp chỉ nói câu trả lời giống giấy đã nộp, không nói giấy
   - **Nhãn minh chứng**: chữ in trên giấy, máy tự tìm (mục Nhãn minh chứng bên dưới). Vd `ĐIỂM THI`.
   - **Nhãn câu hỏi**: mỗi câu, mỗi cột có key có **một list**, app điền sẵn tên câu hỏi / tên cột, người soạn thêm, xóa tùy ý. Vd cột Điểm: `Điểm`, `Điểm thi`, `Mark`.
 
-  1. **Ghép nhãn**: nhãn minh chứng trùng **một** nhãn trong list là ghép được. Trùng là giống nhau cả nhãn sau khi chuẩn hóa hai bên: chữ thường, bỏ dấu tiếng Việt, bỏ dấu câu, bỏ khoảng trắng thừa. Không tính chứa một phần (`Điểm rèn luyện` không trùng `Điểm`), không đoán gần giống. Box có nhiều nhãn minh chứng (`ĐIỂM › LT`, hoặc bên trái và bên trên) thì một nhãn trùng là được.
+  1. **Ghép nhãn**: nhãn minh chứng trùng **một** nhãn trong list là ghép được. Trùng là giống nhau cả nhãn sau khi chuẩn hóa hai bên: chữ thường, bỏ dấu tiếng Việt, bỏ dấu câu, bỏ khoảng trắng thừa. Không tính chứa một phần (`Điểm rèn luyện` không trùng `Điểm`), không đoán gần giống.
+     Chỉ xét các box **trong khung**. Box trong bảng và ngoài bảng so khác nhau:
+
+     | Box | Cách so |
+     |---|---|
+     | Ngoài bảng | So từng nhãn riêng (bên trái, bên trên), không ghép; trùng một nhãn là đủ, coi như thừa 0 mảnh |
+     | Trong bảng | **BFS**: các **mảnh** tên cột để rời, tới lúc so mới ghép |
+
+     BFS cho box trong bảng:
+     1. **Ghép mảnh**: mỗi box một cây, thử từng mảnh và mọi cách ghép các mảnh theo thứ tự đọc. Không cách nào trùng nhãn câu hỏi thì bỏ box đó.
+     2. **Đếm mảnh thừa**: mảnh không nằm trong cách ghép nào trùng nhãn câu hỏi là mảnh thừa. Nhiều box cùng trùng thì lấy box thừa ít nhất; bằng nhau thì lấy hết.
+
+     Vd list có `Điểm`, `Đ.10`: box `8.2` (`Điểm` + `Đ.10`) thừa 0, box `3.0` (`Điểm` + `Đ.4`) thừa 1 (`Đ.4`) → lấy `8.2`.
+     Chạy lần lượt từng box, chỉ so chữ trong bộ nhớ, không gọi máy đọc. Các box cùng tên cột chỉ tính một lần. Tên cột trên 10 mảnh (thường do đọc hỏng header) thì chỉ thử từng mảnh, vì số cách ghép gấp đôi theo mỗi mảnh.
+
+     **Vì sao chọn vậy** (số đo: `experiments/evidence-labels/README.md`, Kết quả 3 tới 5):
+     - *Trong bảng phải ghép*: tên cột hay xuống hàng, header gộp nhiều tầng, nên một tên bị cắt thành nhiều mảnh.
+     - *Ghép lúc so, không nối sẵn lúc gắn nhãn*: nối sẵn thì dính luôn chữ rác, tên cột bên cạnh, không trùng được nữa. Đổi sang ghép lúc so: gõ đúng điểm ra Khớp từ 70% lên 81%, tên môn 74% lên 80%.
+     - *Đếm mảnh thừa*: để biết lấy box nào khi nhiều box cùng trùng. Vd ở trên, cả `8.2` và `3.0` đều có mảnh `Điểm`; không đếm thì lấy cả hai, người nộp gõ nhầm `3.0` (điểm hệ 4) vẫn ra Khớp. Đếm thì chỉ lấy `8.2`, gõ `3.0` ra Lệch. Đo: cứ 100 lần gõ nhầm số cột bên cạnh, báo Khớp sai từ 23 lần còn 10; còn lại chủ yếu do hai cột in cùng tên, hoặc tên cột đúng không có trong list.
+     - *Thừa từ 1 mảnh mà khác giá trị thì Cần xem lại*: chưa chắc đúng cột, báo Lệch thì oan người gõ đúng (78 dòng còn 4 trên 2877). Đổi lại, gõ sai điểm ra Lệch từ 70% còn 58%, phần giảm thành Cần xem lại.
+     - *Ngoài bảng không ghép*: `Họ tên`, `MSSV` ngắn, nằm gọn một dòng; bên trái và bên trên là hai chữ không liên quan, ghép không ra tên nào. Đã thử BFS cho cả ngoài bảng: gõ đúng ra Khớp không tăng (họ tên 94%, mã số 92%, ngày sinh 95%), mà gõ sai ra Lệch tụt còn 55%, 61%, 48%, vì chữ bên trên (vd `BẢNG ĐIỂM`) bị tính là mảnh thừa.
   2. **So giá trị** với các box trong khung:
 
      | Trong khung | Kết quả |
      |---|---|
-     | Có box ghép được nhãn, đúng giá trị | Khớp |
-     | Có box ghép được nhãn, không box nào đúng giá trị | Lệch |
+     | Box được lấy có đúng giá trị | Khớp |
+     | Không đúng giá trị, box thừa 0 mảnh | Lệch |
+     | Không đúng giá trị, box thừa từ 1 mảnh (chưa chắc đúng cột) | Cần xem lại |
      | Không box nào ghép được nhãn | Cần xem lại |
 
      - Chữ: có đúng cụm từ đó, không cắt giữa từ (bỏ dấu, chữ hoa thường như hiện nay). Ngày: có ngày đó.
@@ -92,7 +113,7 @@ Khớp chỉ nói câu trả lời giống giấy đã nộp, không nói giấy
 
 | Box ở đâu | Nhãn |
 |---|---|
-| Trong bảng, dưới header | Từ box dóng thẳng lên theo bề ngang cột của nó, lấy chữ nằm trong header. Header nhiều tầng thì gom đủ từ trên xuống: `ĐIỂM › LT`. Bỏ ô tên bảng gộp hết các cột |
+| Trong bảng, dưới header | Từ box dóng thẳng lên theo bề ngang cột của nó, lấy chữ nằm trong header. Mỗi mảnh chữ là một nhãn riêng, xếp theo thứ tự đọc, không nối sẵn; header nhiều tầng thì lấy đủ từ trên xuống: `ĐIỂM`, `LT`. Bỏ ô tên bảng gộp hết các cột |
 | Trong bảng, ngay trong header | Chính chữ của nó |
 | Ngoài bảng, box có `:` và **hai bên đều có chữ** | Cắt ở dấu `:` đầu tiên: trước là nhãn, sau là giá trị (`Họ tên: Nguyễn Văn A`) |
 | Ngoài bảng, còn lại (không có `:`, hoặc `:` thiếu chữ một bên như `Họ tên:`, `: 6.68`) | Cả box là giá trị. Nhãn lấy **cả hai** hướng: box gần nhất bên trái cùng dòng, và box gần nhất bên trên thẳng cột. Không có box nào ở gần thì để trống |
@@ -147,6 +168,7 @@ Mỗi bước xong thì báo cậu xem, cậu cho phép mới commit, rồi mớ
 | 5 | Nhãn minh chứng | vùng bảng, header, nhãn của từng box: chuyển từ `experiments/evidence-labels/labels.ts`, chạy cùng lượt đọc lúc tải lên, lưu chung kết quả · kéo khung: ra chữ kèm nhãn · test | ✓ |
 | 6 | Máy chủ | migration cột `evidence` · nộp, sửa đơn nhận, kiểm, đọc lại chữ máy cho minh chứng · lưu, xóa, tải tệp tính cả minh chứng · test | ✓ |
 | 7 | Trình soạn loại đơn | bộ tùy chọn minh chứng dùng chung cho mọi loại câu · list nhãn câu hỏi · bảng: tick cột có key, gom nhóm cột đi đôi · chọn định danh (Họ tên, MSSV) | ✓ |
+| 7b | So khớp bằng BFS | `label-cells.ts`: giữ từng mảnh tên cột, thôi nối chữ cùng ô header; ghi thêm box nằm trong hay ngoài bảng · `forms--evidence-match.ts`: trong bảng BFS, ngoài bảng so từng nhãn, đếm mảnh thừa; thừa từ 1 mảnh mà khác giá trị thì Cần xem lại · kết quả đọc đã lưu theo cách cũ (tệp thử trên máy dev) phải đọc lại · test · đo lại trên 30 ảnh chưa dùng. Số đo thử: `experiments/evidence-labels/README.md`, Kết quả 4 và 5 | |
 | 8 | Nộp đơn, sửa đơn | khối Minh chứng dưới câu trả lời, tách từ phần tệp + danh sách trích của câu Tải tệp để dùng chung · trình xem: ghi rõ mục đang trích gồm những gì · nhãn kết quả ngay lúc nộp, sửa đơn (cả câu Tải tệp) · lỗi thiếu minh chứng · nháp, Hoàn tác, tệp hết hạn · tab Xem trước của trình soạn · 390 / 360 / desktop | |
 | 9 | Xem, xử lí đơn | nhãn Khớp / Lệch / Cần xem lại / Không đọc được / Không có minh chứng cạnh câu trả lời, trong ô của bảng; bấm thì mở đúng chỗ trích · 390 / 360 / desktop | |
 | 10 | Đo thử | chạy trên hồ sơ đã duyệt tay (cần cậu đưa bộ hồ sơ): bao nhiêu chỗ Khớp nhầm, bao nhiêu chỗ còn phải coi · có số này mới bỏ qua chỗ Khớp khi duyệt thật | |
