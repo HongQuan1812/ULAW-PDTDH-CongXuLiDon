@@ -185,6 +185,47 @@ Các trang còn lại:
 
 Chạy: `SET=eye sh rounds.sh`, `sh eye.sh` (ảnh: `out/eye/sheet-<lượt>-<tấm>.jpg`), `python eye_count.py`. Điểm từng trang: `eye_grades.txt`.
 
+## Kết quả 8: đo thử trước khi dùng thật, tính cả lỗi đọc chữ (29/12/2026)
+
+30 ảnh bốc ngẫu nhiên (seed 20270101) trong 70 ảnh chưa dùng, 146 khung. Claude đọc giá trị thật bằng mắt trên ảnh gốc, giả làm người nộp gõ đúng rồi cố ý gõ sai, cho chạy qua code app (`readEvidenceItem`). Khác các kết quả trước: đáp án là chữ trên giấy, không phải chữ máy đọc, nên lỗi VietOCR cũng tính vào; đo thêm họ tên, MSSV, ngày sinh.
+
+**Gõ đúng** (cần ra Khớp):
+
+| | Khớp | Lệch (oan) | Cần xem lại | Không đọc được |
+|---|---|---|---|---|
+| Điểm | 42 | 6 | 32 | 0 |
+| Tên môn | 43 | 9 | 29 | 0 |
+| Họ tên | 9 | 0 | 13 | 1 |
+| MSSV | 12 | 0 | 9 | 1 |
+| Ngày sinh | 16 | 2 | 2 | 0 |
+| **Tổng 226** | **122 (54%)** | **17 (7,5%)** | 85 | 2 |
+
+**Gõ sai** (không được ra Khớp):
+
+| | Khớp (nhầm) | Lệch | Cần xem lại | Không đọc được |
+|---|---|---|---|---|
+| Điểm lệch 1 | 0 | 44 | 36 | 0 |
+| Gõ số tín chỉ vào điểm | 0 | 43 | 36 | 0 |
+| Gõ điểm hệ 4 vào điểm hệ 10 | **3** | 22 | 16 | 0 |
+| Tên môn khác | 0 | 60 | 20 | 0 |
+| Họ tên người khác, họ tên sai một chữ | 0 | 18 | 26 | 2 |
+| MSSV sai (2 kiểu) | 0 | 24 | 18 | 2 |
+| Ngày sinh sai (2 kiểu) | 0 | 36 | 4 | 0 |
+| **Tổng 410** | **3 (0,7%)** | 247 | 156 | 4 |
+
+**3 chỗ Khớp nhầm** đều là gõ điểm hệ 4: trang 13 (2 dòng) máy chỉ nhận ra cột hệ 4 là cột điểm, trang 20 (1 dòng) máy lấy cả cột hệ 10 lẫn hệ 4.
+
+**Vì sao gõ đúng mà không ra Khớp**:
+
+- Giấy chụp nghiêng, một dòng bị tính thành hai hàng: môn và điểm đều đúng mà ra Cần xem lại. 12 dòng trong 80.
+- Không ghép được nhãn cột: bảng không kẻ đường, trang không có header, header đọc hỏng.
+- Nhãn định danh trên giấy không có trong list app điền sẵn: `Sinh viên`, `Họ và tên SV`, `Họ và tên sinh viên`, `Họ và tên/Full Name`, `Mã SV`, `MSSV/Roll No`; 3 trang in họ tên không kèm nhãn.
+- Lệch oan: VietOCR đọc sai chữ, số · tên môn xuống dòng hoặc bị tách thành nhiều box · chú thích `(1)` dính vào tên môn · cột `ĐIỂM SỐ` thật ra là hệ 4.
+
+**Giới hạn**: mẫu nhỏ, chỉ gồm ảnh đã qua ngưỡng 79 / 80 / 85. Khung do Claude đặt, không phải người nộp kéo. Dòng chọn trong các dòng máy đã nhận ra, nên có thể đẹp hơn thực tế. Giá trị thật đọc một lần, chưa ai soát lại; 1 điểm quá mờ nên bỏ. 0 Khớp nhầm ở một loại không có nghĩa là không bao giờ xảy ra.
+
+Chạy: `python final_pick.py`, `SET=final sh rounds.sh`, `python final_view.py`, ghi giá trị thật vào `out/final/truth.py`, `python final_frames.py`, `sh final.sh`. Mỗi lệnh dưới 30 giây.
+
 ## Chạy lại
 
 Chép ảnh vào `out/in/`, rồi `sh pages.sh`, `sh label.sh` (Git Bash; container dev api và `ai-vietocr` đang bật). Đọc chữ lâu nhất, khoảng 20 giây mỗi trang; lần đầu 5 trang lỗi `fetch failed`, chạy lại là đọc nốt. Xem `out/view/`, `out/summary.txt`.
