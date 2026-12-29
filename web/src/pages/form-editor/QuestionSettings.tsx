@@ -17,7 +17,8 @@ import { useDraftIssues } from './draftIssues';
 import { IconButton } from '../../components/IconButton';
 import { FileChecksEditor } from './FileChecksEditor';
 import { OptionsEditor } from './OptionsEditor';
-import { DEFAULT_MAX_MB, FILE_FORMAT_GROUPS, MAX_MB_LIMIT, removeTableColumn, replaceAt } from './formTypeDraft';
+import { FileRules } from './FileRules';
+import { removeTableColumn, renameColumn, replaceAt } from './formTypeDraft';
 import styles from './FormTypeEditor.module.css';
 
 /** Tiêu đề khối cài đặt theo loại câu hỏi. */
@@ -148,7 +149,7 @@ function TableSettings({ question, onChange }: { question: QuestionOf<'table'>; 
             placeholder="Tên cột"
             aria-label={`Tên cột ${i + 1}`}
             aria-invalid={invalidTargets.has(FORM_TYPE_ISSUE_TARGET.column(question.id, i)) || undefined}
-            onValueChange={(label) => changeColumn(i, { label })}
+            onValueChange={(label) => setColumns(replaceAt(question.columns, i, renameColumn(column, label)))}
           />
           <code className={styles.columnCode} title="Mã của cột trong file Word">{`{${columnTag(question, column)}}`}</code>
           <GrowingTextarea value={column.sub ?? ''} placeholder="Làm rõ nội dung cột" aria-label={`Mô tả ngắn cột ${i + 1}`} onValueChange={(sub) => changeColumn(i, { sub })} />
@@ -259,52 +260,15 @@ function LimitGroupPicker({
 }
 
 /**
- * Cài đặt tải tệp: các nhóm định dạng cho phép (ô đánh dấu), dung lượng tối đa mỗi tệp (1–50 MB), thông tin cần xác minh trên tệp.
+ * Cài đặt tải tệp: định dạng, dung lượng (dùng chung với minh chứng) và thông tin cần xác minh trên tệp.
  * @param question  câu hỏi Tải tệp
  * @param onChange  gọi với câu hỏi đã sửa
  * @returns         hai cột: Định dạng cho phép | Tối đa mỗi tệp (MB); dưới cùng, trải hết chiều ngang: Thông tin cần xác minh
  */
 function FileSettings({ question, onChange }: { question: QuestionOf<'file'>; onChange: (nextQuestion: Question) => void }) {
-  /** Đánh dấu / bỏ một nhóm định dạng; giữ thứ tự đuôi tệp theo thứ tự các nhóm. */
-  const toggleFormats = (extensions: readonly string[], checked: boolean) => {
-    const accepted = new Set(question.accept);
-    extensions.forEach((extension) => (checked ? accepted.add(extension) : accepted.delete(extension)));
-    const ordered = FILE_FORMAT_GROUPS.flatMap(([groupExtensions]) => groupExtensions).filter((extension) => accepted.has(extension));
-    onChange({ ...question, accept: ordered });
-  };
-  const formatsInvalid = useDraftIssues().has(FORM_TYPE_ISSUE_TARGET.fileFormats(question.id));
-
   return (
     <div className={styles.fileSettings}>
-      <div className={styles.fileColumn}>
-        <span className={styles.subLabel}>
-          Định dạng cho phép
-          <RequiredMark />
-        </span>
-        <div className={`${styles.formats} ${formatsInvalid ? styles.formatsInvalid : ''}`}>
-          {FILE_FORMAT_GROUPS.map(([extensions, label]) => (
-            <label key={label} className={styles.check}>
-              <input
-                type="checkbox"
-                checked={extensions.every((extension) => question.accept.includes(extension))}
-                aria-invalid={formatsInvalid || undefined}
-                onChange={(event) => toggleFormats(extensions, event.target.checked)}
-              />
-              <span>{label}</span>
-            </label>
-          ))}
-        </div>
-      </div>
-      <label className={`${styles.fileColumn} ${styles.subLabel}`}>
-        Tối đa mỗi tệp (MB)
-        <input
-          type="number"
-          min={1}
-          max={MAX_MB_LIMIT}
-          value={question.maxMB}
-          onChange={(event) => onChange({ ...question, maxMB: Math.min(MAX_MB_LIMIT, Math.max(1, Number(event.target.value) || DEFAULT_MAX_MB)) })}
-        />
-      </label>
+      <FileRules questionId={question.id} accept={question.accept} maxMB={question.maxMB} onChange={(rules) => onChange({ ...question, ...rules })} />
       <FileChecksEditor question={question} onChange={onChange} />
     </div>
   );

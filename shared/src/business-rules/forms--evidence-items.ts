@@ -8,6 +8,7 @@ import {
   type EvidenceSettings,
   type Question,
   type QuestionOf,
+  type TableColumn,
 } from '../aux-schema/form-types--question-types';
 import type { FormSection } from '../aux-schema/form-types--sections';
 import type { AnswerValue, EvidenceCite, EvidenceFile, FormAnswers, FormEvidence, TableCell } from '../aux-schema/forms--answers';
@@ -78,21 +79,30 @@ export function isBlankAnswer(question: EvidenceQuestion, answer: AnswerValue | 
 }
 
 /**
+ * Các khung phải trích ở mỗi dòng của bảng: cột cùng nhóm chung một khung, đứng ở chỗ cột đầu của nhóm.
+ * @param columns  các cột của bảng
+ * @returns        mỗi khung là vị trí các cột trong khung; cột không cần khớp thì không có
+ */
+export function evidenceColumnGroups(columns: readonly TableColumn[]): number[][] {
+  const columnGroups: number[][] = [];
+  columns.forEach((column, index) => {
+    if (!column.evidence) return;
+    const { group } = column.evidence;
+    const sameGroup = group === undefined ? undefined : columnGroups.find((indexes) => columns[indexes[0]!]!.evidence!.group === group);
+    if (sameGroup) sameGroup.push(index);
+    else columnGroups.push([index]);
+  });
+  return columnGroups;
+}
+
+/**
  * Các mục trích của bảng: mỗi dòng, mỗi cột có key một mục; các cột cùng nhóm gộp thành một mục, đứng ở chỗ cột đầu của nhóm.
  * @param question  câu Bảng
  * @param rows      các dòng của câu trả lời
  * @returns         các mục, theo dòng rồi theo cột
  */
 function tableItems(question: QuestionOf<'table'>, rows: readonly TableCell[][]): EvidenceItem[] {
-  // Gom cột có key theo nhóm
-  const columnGroups: number[][] = [];
-  question.columns.forEach((column, index) => {
-    if (!column.evidence) return;
-    const { group } = column.evidence;
-    const sameGroup = group === undefined ? undefined : columnGroups.find((indexes) => question.columns[indexes[0]!]!.evidence!.group === group);
-    if (sameGroup) sameGroup.push(index);
-    else columnGroups.push([index]);
-  });
+  const columnGroups = evidenceColumnGroups(question.columns);
 
   // Mỗi dòng một bộ mục
   return rows.flatMap((row, rowIndex) =>

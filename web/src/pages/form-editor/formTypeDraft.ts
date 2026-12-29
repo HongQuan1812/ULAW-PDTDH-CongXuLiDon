@@ -1,5 +1,27 @@
 /* Bản đang soạn của một loại đơn và các phép sửa trên đó. Mọi hàm đều thuần: nhận bản cũ, trả bản mới, không sửa bản cũ. */
-import { EMPTY_RICH_TEXT_DOC, FORM_TYPE_PREFIX_MAX, PLACEHOLDER_QUESTION_TYPES, type FileCheck, type FormSection, type OptionLimits, type TableColumn, FormTypeStatus, FormTypeVersion, Question, QuestionType } from '@ulaw/shared';
+import {
+  DEFAULT_IDENTITY_LABELS,
+  EMPTY_RICH_TEXT_DOC,
+  EVIDENCE_IDENTITY_KINDS,
+  FORM_TYPE_PREFIX_MAX,
+  PLACEHOLDER_QUESTION_TYPES,
+  defaultEvidenceLabels,
+  needsEvidence,
+  normalizeCiteText,
+  type AnswerableQuestion,
+  type EvidenceIdentity,
+  type EvidenceIdentityKind,
+  type EvidenceQuestion,
+  type EvidenceSettings,
+  type FileCheck,
+  type FormSection,
+  type FormTypeStatus,
+  type FormTypeVersion,
+  type OptionLimits,
+  type Question,
+  type QuestionType,
+  type TableColumn,
+} from '@ulaw/shared';
 
 /** Phần thông tin chung và nội dung của loại đơn mà trình soạn sửa được. */
 export interface FormTypeDraft {
@@ -24,6 +46,9 @@ export const FILE_FORMAT_GROUPS: readonly [readonly string[], string][] = [
 /** Dung lượng tối đa mỗi tệp (MB) khi tạo câu hỏi tải tệp, và giới hạn người soạn đặt được. */
 export const DEFAULT_MAX_MB = 10;
 export const MAX_MB_LIMIT = 50;
+
+/** Đuôi tệp chọn sẵn của câu Tải tệp mới, minh chứng mới bật. */
+const DEFAULT_ACCEPT: readonly string[] = ['pdf', 'jpg', 'png'];
 
 /**
  * Id mới cho phần, câu hỏi, thông tin cần xác minh: tiền tố và 8 kí tự ngẫu nhiên, vd 'q-1a2b3c4d'.
@@ -121,9 +146,19 @@ export function draftFromVersion(prefix: string, version: FormTypeVersion): Form
  * Lựa chọn, cột bảng, định dạng tệp đang có thì giữ lại khi loại mới cũng dùng.
  * @param question  câu hỏi đang soạn
  * @param type      loại mới
+ * Tùy chọn minh chứng cũng giữ (câu Tải tệp, khối thông báo không có).
  * @returns         câu hỏi mới; khối thông báo thì không còn "Bắt buộc"
  */
 export function changeQuestionType(question: Question, type: QuestionType): Question {
+  const changed = withQuestionType(question, type);
+  if (changed.type === question.type || changed.type === 'info' || changed.type === 'file' || !needsEvidence(question)) return changed;
+  // Bảng có list nhãn theo từng cột, loại khác một list chung: đổi qua lại thì lấy nhãn mặc định
+  const { labels, ...evidence } = question.evidence;
+  return setEvidenceHasKeys({ ...changed, evidence: changed.type === 'table' ? evidence : { ...evidence, labels } }, evidence.hasKeys);
+}
+
+/** Phần đổi loại của changeQuestionType, chưa tính minh chứng. */
+function withQuestionType(question: Question, type: QuestionType): Question {
   // Khối thông báo: chỉ có nội dung, không cần trả lời (đổi sang loại khác thì không mang nội dung theo)
   if (type === 'info') return question.type === 'info' ? question : { id: question.id, type, content: EMPTY_RICH_TEXT_DOC };
   const base = { id: question.id, label: 'label' in question ? question.label : '', help: 'help' in question ? (question.help ?? '') : '' };
@@ -142,11 +177,136 @@ export function changeQuestionType(question: Question, type: QuestionType): Ques
       : { ...base, required, type, rowName: 'dòng', columns: [{ label: 'Cột 1', type: 'text' }] };
   }
   if (type === 'file') {
-    return question.type === 'file' ? { ...question } : { ...base, required, type, accept: ['pdf', 'jpg', 'png'], maxMB: DEFAULT_MAX_MB };
+    return question.type === 'file' ? { ...question } : { ...base, required, type, accept: [...DEFAULT_ACCEPT], maxMB: DEFAULT_MAX_MB };
   }
   // Trả lời ngắn, Đoạn văn, Số: giữ chữ gợi ý đang có; câu Ngày không có chữ gợi ý
   const placeholder = 'placeholder' in question && (PLACEHOLDER_QUESTION_TYPES as readonly string[]).includes(type) ? question.placeholder : undefined;
   return placeholder ? { ...base, required, type, placeholder } : { ...base, required, type };
+}
+
+/* ---------- Minh chứng đi theo câu trả lời ---------- */
+
+/**
+ * Bật / tắt "Cần minh chứng". Mới bật: bắt buộc nộp, chỉ tải tệp (chưa cần khớp với câu trả lời).
+ * @param question  câu hỏi bật được minh chứng
+ * @param isOn      true: bật
+ * @returns         câu hỏi mới; tắt thì bỏ hết tùy chọn minh chứng, kể cả ở các cột
+ */
+export function setNeedsEvidence(question: EvidenceQuestion, isOn: boolean): EvidenceQuestion {
+  if (isOn) return { ...question, evidence: { required: true, hasKeys: false, accept: [...DEFAULT_ACCEPT], maxMB: DEFAULT_MAX_MB } };
+  const { evidence: _evidence, ...withoutEvidence } = question;
+  if (withoutEvidence.type !== 'table') return withoutEvidence;
+  return { ...withoutEvidence, columns: withoutEvidence.columns.map(({ evidence: _columnEvidence, ...column }) => column) };
+}
+
+/**
+ * Bật / tắt "Cần khớp với câu trả lời". Bật mà chưa có nhãn câu hỏi thì điền sẵn tên câu hỏi (bảng: nhãn nằm ở từng cột).
+ * Tắt thì giữ nhãn, cột đã chọn để bật lại không phải nhập lại.
+ * @param question  câu hỏi đang bật minh chứng
+ * @param hasKeys   true: cần khớp
+ * @returns         câu hỏi mới
+ */
+export function setEvidenceHasKeys(question: EvidenceQuestion & { evidence: EvidenceSettings }, hasKeys: boolean): EvidenceQuestion {
+  const evidence = { ...question.evidence, hasKeys };
+  if (hasKeys && question.type !== 'table' && !evidence.labels?.length) evidence.labels = defaultEvidenceLabels(question.label);
+  return { ...question, evidence };
+}
+
+/**
+ * Chọn / bỏ một cột cần khớp. Mới chọn thì nhãn điền sẵn tên cột, trích khung riêng.
+ * @param column  cột của bảng
+ * @param isOn    true: chọn
+ * @returns       cột mới
+ */
+export function setColumnEvidence(column: TableColumn, isOn: boolean): TableColumn {
+  const { evidence: _evidence, ...withoutEvidence } = column;
+  return isOn ? { ...withoutEvidence, evidence: { labels: defaultEvidenceLabels(column.label) } } : withoutEvidence;
+}
+
+/**
+ * Gom các cột vào chung một khung trích, hoặc tách ra mỗi cột một khung.
+ * @param columns     các cột của bảng
+ * @param indexes     các cột cần gom / tách (đều đã chọn cần khớp)
+ * @param isTogether  true: gom chung một khung; false: tách ra
+ * @returns           các cột mới
+ */
+export function setColumnsTogether(columns: readonly TableColumn[], indexes: readonly number[], isTogether: boolean): TableColumn[] {
+  // Số nhóm chưa cột nào dùng
+  const newGroup = Math.max(0, ...columns.map((column) => column.evidence?.group ?? 0)) + 1;
+  return columns.map((column, i) => {
+    if (!column.evidence || !indexes.includes(i)) return column;
+    const { labels } = column.evidence;
+    return { ...column, evidence: isTogether ? { labels, group: newGroup } : { labels } };
+  });
+}
+
+/**
+ * Bật / tắt một định danh cần trích trên mỗi tệp; mới bật thì có sẵn các nhãn thường gặp.
+ * @param identities  các định danh đang bật
+ * @param kind        định danh
+ * @param isOn        true: bật
+ * @returns           các định danh mới, theo thứ tự Họ tên, MSSV; không còn cái nào thì undefined
+ */
+export function setEvidenceIdentity(identities: readonly EvidenceIdentity[] | undefined, kind: EvidenceIdentityKind, isOn: boolean): EvidenceIdentity[] | undefined {
+  const others = (identities ?? []).filter((identity) => identity.kind !== kind);
+  const next = isOn ? [...others, { kind, labels: [...DEFAULT_IDENTITY_LABELS[kind]] }] : others;
+  return next.length ? next.sort((a, b) => EVIDENCE_IDENTITY_KINDS.indexOf(a.kind) - EVIDENCE_IDENTITY_KINDS.indexOf(b.kind)) : undefined;
+}
+
+/**
+ * Thêm nhãn câu hỏi: bỏ nhãn trống và nhãn đã có. So như lúc máy ghép nhãn: không dấu, không hoa thường, không dấu câu.
+ * @param labels  các nhãn đang có
+ * @param typed   chữ gõ hoặc dán vào; mỗi dòng một nhãn
+ * @returns       các nhãn mới
+ */
+export function addEvidenceLabels(labels: readonly string[], typed: string): string[] {
+  const next = [...labels];
+  for (const line of typed.split(/\r?\n/)) {
+    const label = line.trim();
+    const normalized = normalizeCiteText(label);
+    if (normalized && !next.some((existing) => normalizeCiteText(existing) === normalized)) next.push(label);
+  }
+  return next;
+}
+
+/**
+ * Nhãn câu hỏi sau khi đổi tên câu hỏi / cột: nhãn điền sẵn theo tên cũ đổi theo tên mới, nhãn người soạn tự thêm giữ nguyên.
+ * @param labels   các nhãn đang có
+ * @param oldName  tên cũ
+ * @param newName  tên mới
+ * @returns        các nhãn mới; người soạn đã bỏ nhãn theo tên cũ thì không đổi
+ */
+export function evidenceLabelsAfterRename(labels: readonly string[], oldName: string, newName: string): string[] {
+  const [oldLabel] = defaultEvidenceLabels(oldName);
+  const [newLabel] = defaultEvidenceLabels(newName);
+  if (oldLabel !== undefined && !labels.includes(oldLabel)) return [...labels];
+  const others = labels.filter((label) => label !== oldLabel && label !== newLabel);
+  if (newLabel === undefined) return others;
+  // Giữ nguyên chỗ của nhãn cũ; tên cũ trống (chưa có nhãn) thì đứng đầu
+  const index = oldLabel === undefined ? 0 : labels.indexOf(oldLabel);
+  return [...others.slice(0, index), newLabel, ...others.slice(index)];
+}
+
+/**
+ * Đổi nội dung câu hỏi, kèm nhãn câu hỏi điền sẵn theo nó.
+ * @param question  câu hỏi
+ * @param label     nội dung mới
+ * @returns         câu hỏi mới
+ */
+export function renameQuestion(question: AnswerableQuestion, label: string): AnswerableQuestion {
+  if (!needsEvidence(question) || !question.evidence.labels) return { ...question, label };
+  return { ...question, label, evidence: { ...question.evidence, labels: evidenceLabelsAfterRename(question.evidence.labels, question.label, label) } };
+}
+
+/**
+ * Đổi tên cột, kèm nhãn câu hỏi điền sẵn theo nó.
+ * @param column  cột của bảng
+ * @param label   tên mới
+ * @returns       cột mới
+ */
+export function renameColumn(column: TableColumn, label: string): TableColumn {
+  if (!column.evidence) return { ...column, label };
+  return { ...column, label, evidence: { ...column.evidence, labels: evidenceLabelsAfterRename(column.evidence.labels, column.label, label) } };
 }
 
 /**

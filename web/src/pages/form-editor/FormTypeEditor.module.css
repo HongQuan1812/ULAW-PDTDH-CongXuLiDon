@@ -149,6 +149,31 @@
 .checkRow>select{height:43px}
 .checkButtons{display:flex;gap:4px;margin-top:4.5px}
 
+/* minh chứng: các công tắc, tệp, cột cần khớp, định danh; đang tắt thì chỉ có công tắc, không khung */
+.evidence{display:grid;gap:14px;min-width:0}
+.evidenceBlock{display:grid;gap:8px;padding-top:12px;border-top:1px dashed var(--line);min-width:0}
+.evidenceBlock>.formats{min-height:0}
+/* mỗi cột cần khớp, mỗi định danh: ô đánh dấu, dưới là các nhãn thụt vào */
+.evidenceRow{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;min-width:0}
+.evidenceRow>.check{justify-self:start;min-height:28px;overflow-wrap:anywhere}
+.evidenceRow>.labels{margin-left:24px}
+/* mỗi khung người nộp phải kéo là một ô viền; các cột đã gom nằm chung một ô */
+.frame{display:grid;gap:8px;min-width:0;padding:6px 12px 12px;border:1px solid var(--accent);border-radius:var(--r)}
+.frameHead{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:28px;font-size:12.5px;font-weight:500;color:var(--muted)}
+/* hộp thoại Gom cột: mỗi khung một ô đánh dấu */
+.mergeColumns{display:grid;gap:4px;justify-items:start}
+.mergeColumns>.check{min-height:36px;overflow-wrap:anywhere}
+/* list nhãn câu hỏi: mỗi nhãn một thẻ có nút bỏ, ô thêm nhãn nằm tiếp sau, chung một khung như ô nhập */
+.labels{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-width:0;min-height:42px;padding:5px 6px;border:1px solid var(--line-2);border-radius:var(--r);background:var(--surface);cursor:text}
+.labels:focus-within{border-color:var(--accent)}
+.labelsInvalid{border-color:var(--danger);box-shadow:0 0 0 4px color-mix(in srgb,var(--danger) 12%,transparent)}
+.label{display:inline-flex;align-items:center;max-width:100%;min-height:30px;padding-left:10px;border-radius:999px;background:var(--accent-soft);color:var(--accent-ink);font-size:13px}
+.label>span{min-width:0;overflow-wrap:anywhere}
+.label>button{display:grid;place-items:center;flex:none;width:30px;height:30px;border:0;border-radius:50%;background:none;color:inherit;cursor:pointer}
+.label>button:hover{color:var(--danger)}
+.label>button:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.editor .labels>input,.editor .labels>input[aria-invalid="true"]{flex:1 1 110px;width:110px;min-width:0;min-height:30px;padding:2px 6px;border:0;background:none;box-shadow:none;outline:0}
+
 /* hàng nút cuối trình soạn: Xóa, Bỏ thay đổi, Lưu nằm bên phải; dính đáy màn hình khi cuộn (máy tính) */
 .bottom{position:sticky;bottom:0;z-index:20;display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:color-mix(in srgb,var(--surface) 94%,transparent);backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:999px;padding:10px;margin-bottom:calc(env(safe-area-inset-bottom,0px) + 12px);box-shadow:var(--shadow)}
 .spacer{flex:1}

@@ -1,6 +1,6 @@
 /* Một câu hỏi trong trình soạn: khung riêng có thanh tiêu đề
    (số thứ tự · loại câu hỏi · Bắt buộc · nút đưa lên / xuống / nhân bản / xóa), các ô có nhãn,
-   khối cài đặt riêng theo loại câu hỏi, công tắc Bắt buộc trả lời và ô "Mã dùng trong file Word".
+   khối cài đặt riêng theo loại câu hỏi, tùy chọn minh chứng (mọi loại câu dùng chung), công tắc Bắt buộc trả lời và ô "Mã dùng trong file Word".
    Khối thông báo chỉ có nội dung (soạn như Notion) và màu nền. */
 import { useRef } from 'react';
 import {
@@ -23,7 +23,8 @@ import { GrowingTextarea } from '../../features/form-renderer/GrowingTextarea';
 import { useDraftIssues } from './draftIssues';
 import { IconButton } from '../../components/IconButton';
 import { FLASH_CLASS, useFlashing } from '../../lib/flash';
-import { changeQuestionType, questionFlashKey } from './formTypeDraft';
+import { EvidenceEditor } from './EvidenceEditor';
+import { changeQuestionType, questionFlashKey, renameQuestion } from './formTypeDraft';
 import { QuestionSettings } from './QuestionSettings';
 import styles from './FormTypeEditor.module.css';
 
@@ -93,7 +94,7 @@ export function QuestionEditor({ question, index, canMoveUp, canMoveDown, autoFo
                 aria-invalid={invalidTargets.has(FORM_TYPE_ISSUE_TARGET.questionLabel(question.id)) || undefined}
                 placeholder="VD: Lí do xin miễn"
                 autoFocus={autoFocus}
-                onValueChange={(label) => onChange({ ...question, label })}
+                onValueChange={(label) => onChange(renameQuestion(question, label))}
               />
             </Field>
           )}
@@ -136,6 +137,7 @@ export function QuestionEditor({ question, index, canMoveUp, canMoveDown, autoFo
         )}
 
         <QuestionSettings question={question} onChange={onChange} />
+        {question.type !== 'info' && question.type !== 'file' && <EvidenceEditor question={question} onChange={onChange} />}
 
         {!isInfo && (
           <div className={styles.questionFoot}>

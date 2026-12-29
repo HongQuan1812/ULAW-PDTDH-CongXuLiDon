@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { EMPTY_RICH_TEXT_DOC, QuestionSchema, type Question } from '@ulaw/shared';
+import { EMPTY_RICH_TEXT_DOC, QuestionSchema, evidenceColumnGroups, type EvidenceQuestion, type EvidenceSettings, type Question, type QuestionOf } from '@ulaw/shared';
 import {
+  addEvidenceLabels,
   changeQuestionType,
   cleanPrefix,
   copyFormTypeDraft,
   duplicateQuestion,
+  evidenceLabelsAfterRename,
   insertEmptyOption,
   moveItem,
   moveQuestion,
@@ -16,6 +18,13 @@ import {
   parseOptionLimit,
   pasteOptions,
   removeTableColumn,
+  renameColumn,
+  renameQuestion,
+  setColumnEvidence,
+  setColumnsTogether,
+  setEvidenceHasKeys,
+  setEvidenceIdentity,
+  setNeedsEvidence,
 } from './formTypeDraft';
 
 describe('bản soạn loại đơn', () => {
@@ -173,5 +182,60 @@ describe('thông tin cần xác minh của câu Tải tệp', () => {
     const file: Question = { id: 'q1', type: 'file', label: 'CCCD', help: '', required: true, accept: ['jpg'], maxMB: 10, checks: [newFileCheck()] };
     expect(QuestionSchema.parse(file)).toBeTruthy();
     expect(changeQuestionType(changeQuestionType(file, 'text'), 'file')).not.toHaveProperty('checks');
+  });
+});
+
+describe('minh chứng đi theo câu trả lời', () => {
+  /** Câu Số tên Điểm đã bật minh chứng cần khớp. */
+  const score = () => {
+    const question = setNeedsEvidence({ ...newQuestion('number'), label: 'Điểm' } as EvidenceQuestion, true);
+    return setEvidenceHasKeys(question as EvidenceQuestion & { evidence: EvidenceSettings }, true);
+  };
+
+  it('bật: nhãn điền sẵn theo tên câu hỏi, đúng schema; tắt: bỏ hết, kể cả ở cột', () => {
+    expect(score().evidence).toEqual({ required: true, hasKeys: true, accept: ['pdf', 'jpg', 'png'], maxMB: 10, labels: ['Điểm'] });
+    expect(QuestionSchema.safeParse(score()).success).toBe(true);
+    const table = setNeedsEvidence(newQuestion('table') as QuestionOf<'table'>, true) as QuestionOf<'table'>;
+    const chosen = { ...table, columns: table.columns.map((column) => setColumnEvidence(column, true)) };
+    expect(chosen.columns[0]!.evidence).toEqual({ labels: ['Cột 1'] });
+    expect(setNeedsEvidence(chosen, false)).toEqual({ ...table, evidence: undefined });
+  });
+
+  it('đổi loại câu hỏi: giữ tùy chọn; sang bảng thì nhãn theo cột; Tải tệp, khối thông báo thì bỏ', () => {
+    expect(changeQuestionType(score(), 'text')).toMatchObject({ evidence: { hasKeys: true, labels: ['Điểm'] } });
+    const table = changeQuestionType(score(), 'table') as QuestionOf<'table'>;
+    expect(table.evidence).toMatchObject({ hasKeys: true });
+    expect(table.evidence).not.toHaveProperty('labels');
+    expect(changeQuestionType(table, 'number')).toMatchObject({ evidence: { labels: ['Điểm'] } });
+    expect(changeQuestionType(score(), 'file')).not.toHaveProperty('evidence');
+    expect(changeQuestionType(score(), 'info')).not.toHaveProperty('evidence');
+  });
+
+  it('đổi tên câu hỏi, cột: chỉ nhãn điền sẵn đổi theo', () => {
+    expect(renameQuestion(score(), 'Điểm thi')).toMatchObject({ label: 'Điểm thi', evidence: { labels: ['Điểm thi'] } });
+    expect(renameColumn({ label: 'Điểm', type: 'number', evidence: { labels: ['Mark', 'Điểm'], group: 1 } }, 'Điểm thi').evidence).toEqual({ labels: ['Mark', 'Điểm thi'], group: 1 });
+    // Đã bỏ nhãn theo tên cũ thì không thêm lại; xóa trắng rồi gõ tên mới thì có lại
+    expect(evidenceLabelsAfterRename(['Mark'], 'Điểm', 'Điểm thi')).toEqual(['Mark']);
+    expect(evidenceLabelsAfterRename(evidenceLabelsAfterRename(['Điểm', 'Mark'], 'Điểm', ''), '', 'Số')).toEqual(['Số', 'Mark']);
+  });
+
+  it('thêm nhãn: mỗi dòng một nhãn, bỏ nhãn trống, nhãn trùng (không dấu, không hoa thường)', () => {
+    expect(addEvidenceLabels(['Điểm'], ' Điểm thi \n\nĐIỂM:\n...\nMark')).toEqual(['Điểm', 'Điểm thi', 'Mark']);
+  });
+
+  it('gom cột: chung một nhóm mới; gom thêm vào nhóm cũ; tách ra thì mỗi cột một khung', () => {
+    const columns = ['Môn', 'Tín chỉ', 'Điểm', 'Ghi chú'].map((label, i) => setColumnEvidence({ label, type: 'text' }, i < 3));
+    const pair = setColumnsTogether(columns, [0, 2], true);
+    expect(evidenceColumnGroups(pair)).toEqual([[0, 2], [1]]);
+    const all = setColumnsTogether(pair, [0, 2, 1], true);
+    expect(evidenceColumnGroups(all)).toEqual([[0, 1, 2]]);
+    expect(setColumnsTogether(all, [0, 1, 2], false)).toEqual(columns);
+  });
+
+  it('định danh: có nhãn sẵn, đúng thứ tự, bỏ hết thì undefined', () => {
+    const both = setEvidenceIdentity(setEvidenceIdentity(undefined, 'studentId', true), 'name', true);
+    expect(both?.map(({ kind }) => kind)).toEqual(['name', 'studentId']);
+    expect(both?.[0]!.labels).toContain('Họ tên');
+    expect(setEvidenceIdentity(setEvidenceIdentity(both, 'name', false), 'studentId', false)).toBeUndefined();
   });
 });
