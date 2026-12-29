@@ -2,7 +2,7 @@
 
 Các giai đoạn, việc đã xong (✓) đã bỏ khỏi đây; chi tiết xem git log và code.
 
-## Minh chứng đi theo câu trả lời (chờ cậu duyệt, chưa code)
+## Minh chứng đi theo câu trả lời (đang làm)
 
 Hiện nay key chỉ khai được ở câu Tải tệp, tách khỏi câu trả lời. Danh sách do người nộp tự thêm dòng (vd các môn xin miễn) thì người soạn không thể khai key trước.
 Cách mới: câu hỏi nào cũng bật được minh chứng, key tự sinh theo câu trả lời. Phần trích dẫn đang có (đo chất lượng, trình xem, VietOCR) dùng lại; luật hiện hành ở `docs/business-rules.md`, mục Đoạn trích minh chứng.
@@ -139,19 +139,44 @@ Mỗi bước xong thì báo cậu xem, cậu cho phép mới commit, rồi mớ
 
 | # | Bước | Gồm | |
 |---|---|---|---|
-| 1 | Luật dùng chung | `shared`: schema `evidence` ở câu hỏi, cột, lá đơn · hàm sinh key (kèm nhãn, kiểu, giá trị) · bỏ / đánh số lại đoạn trích khi xóa dòng, bỏ tick · nhóm cột · so khớp ba bước (ghép nhãn, so giá trị, cùng hàng) · định danh · kiểm đủ minh chứng, đủ key lúc gửi · dữ liệu mẫu: đơn Xét miễn học phần chuyển key từ câu Tải tệp sang bảng môn · test | |
-| 2 | Đọc cả trang, nhãn minh chứng | `api/src/ocr`: đổi ngưỡng thành 79 / 80 / 85 (đã đo xong) · luồng tải tệp chạy một lượt, lưu kết quả theo tệp, xóa ảnh sạch ngay · xóa Tesseract (code, Dockerfile, tài liệu) · vùng bảng, header, nhãn của từng box: chuyển từ `experiments/evidence-labels/labels.ts` · kéo khung: tra box kèm nhãn trong kết quả đã lưu · test | |
-| 3 | Máy chủ | migration cột `evidence` · nộp, sửa đơn nhận, kiểm, đọc lại chữ máy cho minh chứng · lưu, xóa, tải tệp tính cả minh chứng · test | |
-| 4 | Trình soạn loại đơn | bộ tùy chọn minh chứng dùng chung cho mọi loại câu · list nhãn câu hỏi · bảng: tick cột có key, gom nhóm cột đi đôi · chọn định danh (Họ tên, MSSV) · xem thử đơn | |
-| 5 | Nộp đơn, sửa đơn | khối Minh chứng dưới câu trả lời, tách từ phần tệp + danh sách trích của câu Tải tệp để dùng chung · trình xem: ghi rõ mục đang trích gồm những gì · lỗi thiếu minh chứng · nháp, Hoàn tác, tệp hết hạn · 390 / 360 / desktop | |
-| 6 | Xem, xử lí đơn | nhãn Khớp / Lệch / Cần xem lại / Không đọc được / Không có minh chứng cạnh câu trả lời, trong ô của bảng; bấm thì mở đúng chỗ trích · 390 / 360 / desktop | |
-| 7 | Đo thử | chạy trên hồ sơ đã duyệt tay (cần cậu đưa bộ hồ sơ): bao nhiêu chỗ Khớp nhầm, bao nhiêu chỗ còn phải coi · có số này mới bỏ qua chỗ Khớp khi duyệt thật | |
-| 8 | Tài liệu | `docs/business-rules.md` theo luật mới, sửa câu nói đọc khung có lọc kí tự rác (VietOCR không lọc) · chú thích ở `api/src/ocr/frame/cells-in-frame.ts` đang trỏ tới mục đã xóa của tệp này | |
+| 1 | Luật dùng chung | `shared`: schema `evidence` ở câu hỏi, cột, lá đơn · hàm sinh key (kèm nhãn, kiểu, giá trị) · bỏ / đánh số lại đoạn trích khi xóa dòng, bỏ tick · nhóm cột · so khớp ba bước (ghép nhãn, so giá trị, cùng hàng) · định danh · kiểm đủ minh chứng, đủ key lúc gửi · dữ liệu mẫu: đơn Xét miễn học phần chuyển key từ câu Tải tệp sang bảng môn · test | ✓ |
+| 2 | Sửa độ tự tin trong ai-service | repo `ai-service`, Cổng xử lí đơn không phải sửa gì; gồm những gì xem **Chi tiết bước 2** ngay dưới bảng | |
+| 3 | Đọc cả trang lúc tải lên | `api/src/ocr`: tải tệp thì VietOCR đọc cả trang một lượt, lưu kết quả theo tệp, xóa ảnh sạch ngay · kéo khung chỉ tra kết quả đã lưu · test | |
+| 4 | Bỏ Tesseract | ba số đo tính từ kết quả VietOCR, ngưỡng thành 79 / 80 / 85 · xóa Tesseract (code, Dockerfile, tài liệu) · test | |
+| 5 | Nhãn minh chứng | vùng bảng, header, nhãn của từng box: chuyển từ `experiments/evidence-labels/labels.ts`, chạy cùng lượt đọc lúc tải lên, lưu chung kết quả · kéo khung: ra chữ kèm nhãn · test | |
+| 6 | Máy chủ | migration cột `evidence` · nộp, sửa đơn nhận, kiểm, đọc lại chữ máy cho minh chứng · lưu, xóa, tải tệp tính cả minh chứng · test | |
+| 7 | Trình soạn loại đơn | bộ tùy chọn minh chứng dùng chung cho mọi loại câu · list nhãn câu hỏi · bảng: tick cột có key, gom nhóm cột đi đôi · chọn định danh (Họ tên, MSSV) · xem thử đơn | |
+| 8 | Nộp đơn, sửa đơn | khối Minh chứng dưới câu trả lời, tách từ phần tệp + danh sách trích của câu Tải tệp để dùng chung · trình xem: ghi rõ mục đang trích gồm những gì · lỗi thiếu minh chứng · nháp, Hoàn tác, tệp hết hạn · 390 / 360 / desktop | |
+| 9 | Xem, xử lí đơn | nhãn Khớp / Lệch / Cần xem lại / Không đọc được / Không có minh chứng cạnh câu trả lời, trong ô của bảng; bấm thì mở đúng chỗ trích · 390 / 360 / desktop | |
+| 10 | Đo thử | chạy trên hồ sơ đã duyệt tay (cần cậu đưa bộ hồ sơ): bao nhiêu chỗ Khớp nhầm, bao nhiêu chỗ còn phải coi · có số này mới bỏ qua chỗ Khớp khi duyệt thật | |
+| 11 | Tài liệu | `docs/business-rules.md` theo luật mới, sửa câu nói đọc khung có lọc kí tự rác (VietOCR không lọc) · chú thích ở `api/src/ocr/frame/cells-in-frame.ts` đang trỏ tới mục đã xóa của tệp này | |
+
+### Chi tiết bước 2: sửa độ tự tin trong ai-service
+
+**Lỗi**: đọc nhiều ô một lượt thì ô ngắn phải chờ ô dài, máy viết thêm kí tự thừa sau khi ô ngắn đã hết chữ, rồi tính luôn điểm của các kí tự thừa đó. Ô ngắn bị điểm thấp oan, dưới 0,5 thì bị lật 180° đọc lại: `63` thành `E9`.
+
+**Cách mới (đã chốt)**: chỉ tính điểm các kí tự trước dấu hết chữ. Đã thử trên 546 ảnh (`experiments/vietocr/README.md`, Kết quả 3j):
+
+| | Đang chạy | Cách mới |
+|---|---|---|
+| Độ tự tin / từ đúng cấu tạo / độ phủ chữ | 80,6 / 91,3 / 95,1 | 81,0 / 91,5 / 95,2 |
+| Ảnh nhận ở 79 / 80 / 85 | 417 | 420 |
+
+**Không đổi**: cách tách ô, cách đọc theo lô, mức 0,5 để lật đọc lại, API `/v1/split`, `/v1/read`, ngưỡng 79 / 80 / 85. Cổng xử lí đơn không phải sửa gì.
+
+- **Lấy code**: đã clone `ai-service` về ngang hàng thư mục `ULAW PDTDH`, dịch vụ trên máy này chạy từ đó · tạo nhánh `do-tu-tin-vietocr`
+- **Sửa**: tệp mới `services/vietocr/app/decode.py`: hàm `translate` của mình, vòng lặp đọc giống thư viện, chỉ khác phần tính điểm · `models.py`: `load()` thay `translate` của thư viện bằng hàm này (không sửa vào thư viện) · ô không có chữ: vẫn trả 0
+- **Test**: `services/vietocr/tests/`: ô ngắn nằm chung lô với ô dài thì điểm không đổi · ô không có chữ ra 0 · thêm vào job Kiểm thử của CI
+- **Đo lại**: bằng code thật, chạy ở container thử, dịch vụ đang chạy để yên: 24 ảnh trong 546, chữ và điểm phải giống kết quả đã đo của cách mới · thời gian đọc cũ / mới trên cùng 24 ảnh · nếu chậm hơn rõ (quá 5%) thì dừng, báo cậu
+- **Tài liệu**: ai-service `docs/05-vietocr.md`: cách tính `prob`, thời gian đo được · bên này: ghi thời gian vào Kết quả 3j
+- **Đưa lên**: cậu xem rồi cho phép mới commit, merge `main`, push (CI chỉ build lại image VietOCR) · máy dev: `git pull`, `docker compose build vietocr-cpu && docker compose up -d vietocr-cpu` (ai-service chỉ deploy lên `psc05`, lúc nào máy đó cần VietOCR thì cài)
+- **Kiểm sau khi bật bản mới**: `/v1/health` chạy · gửi lại 1 ảnh có ô `E9`, phải ra `63`
+
+Hỏng thì quay về bản cũ: `git revert`, push, build lại trên máy dev.
 
 ### Để sau
 
 - Nhãn minh chứng cho PDF chữ, Word: người nộp bôi đen, không kéo khung, nên chưa có nhãn. Chưa làm thì các đoạn trích này ra Cần xem lại.
-- Lỗi `ai-vietocr` (repo ai-service): đọc theo lô làm sai độ tự tin của ô ngắn, `6.3` bị lật 180° đọc lại thành `E9`. Đã thử cách tính mới (chỉ tính tới dấu hết chữ) trên 546 ảnh: ba số đo tăng nhẹ (81,0 / 91,5 / 95,2), nhận 420 ảnh thay vì 417, ngưỡng giữ nguyên. **Đã chốt lấy cách mới**, còn phải sửa trong ai-service (`services/vietocr/app/models.py`) rồi deploy. Thời gian đọc: tính theo số ô thì gần như bằng cách cũ (ít hơn khoảng 0,4% lượt đọc), chưa đo bằng đồng hồ, đo lại lúc sửa. Mã thử và số đo: `experiments/vietocr/README.md`, Kết quả 3j.
 - Xuất Excel để lọc (chưa bàn): có kết quả của từng câu hỏi. Không tính kết quả chung cho cả đơn. Xuất Word: không làm.
 - Tệp minh chứng dùng chung cho cả đơn (tải một lần, nhiều câu trích).
 - Bản thật ở `psc05`: chạy thêm `ai-vietocr` (khoảng 900 MB RAM), thêm `VIETOCR_URL` vào `.env.prod`; bỏ Tesseract rồi thì chưa có nó là không nhận được tệp cần trích.
