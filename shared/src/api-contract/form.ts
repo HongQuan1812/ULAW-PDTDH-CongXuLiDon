@@ -4,7 +4,7 @@
    Quy ước tên: form = lá đơn sinh viên nộp · form type = loại đơn (mẫu do cán bộ soạn). */
 import { z } from 'zod';
 import { FormSectionSchema } from '../aux-schema/form-types--sections';
-import { FormAnswersSchema } from '../aux-schema/forms--answers';
+import { FormAnswersSchema, FormEvidenceSchema } from '../aux-schema/forms--answers';
 import { FormDeadlineSchema } from '../aux-schema/forms--deadlines';
 import { FORM_EVENT_ACTIONS, type FormEventAction } from '../aux-schema/forms--events';
 import { OptionUsageSchema } from '../aux-schema/forms--option-usage';
@@ -16,7 +16,7 @@ import { UploadIdsSchema } from './uploads';
 
 export const FORM_ENDPOINTS = {
   /** POST SubmitFormRequest → FormSummary (201): nộp đơn mới. Tệp đã tải lên chỗ tạm từ trước (POST /uploads, ngay lúc chọn), ở đây chỉ gửi mã tệp tạm (uploadIds).
-      Cần quyền submit; nộp thay (có applicantId) cần quyền submitForApplicant. Máy chủ kiểm tra hết (câu trả lời, ô cam đoan, từng tệp); sai một chỗ thì trả lỗi và KHÔNG lưu gì (tệp tạm vẫn còn, gửi lại được).
+      Cần quyền submit; nộp thay (có applicantId) cần quyền submitForApplicant. Máy chủ kiểm tra hết (câu trả lời, minh chứng, ô cam đoan, từng tệp); sai một chỗ thì trả lỗi và KHÔNG lưu gì (tệp tạm vẫn còn, gửi lại được).
       Tệp tạm không có, của người khác, đã gắn hoặc quá hạn: 422 UPLOAD_MESSAGES.gone.
       Lựa chọn đã đủ số lượng tối đa (business-rules/forms--option-limits.ts) thì 409 với ANSWER_MESSAGES.optionFull.
       Lá đơn ghi MSSV đang dùng của người nộp đơn; không đọc được database trường thì ghi manualStudentId (MSSV nhập tay hoặc null = không kèm MSSV),
@@ -28,7 +28,7 @@ export const FORM_ENDPOINTS = {
   detail: '/forms/:code',
   /** PUT UpdateFormRequest → FormDetail: sửa nội dung đơn (tệp mới gửi như POST /forms).
       Được sửa khi canEditForm. Tệp giữ lại mang id ở máy chủ, tệp mới mang id tạm, kèm mã tệp tạm ở uploadIds.
-      Tệp đã lưu mà không còn trong câu trả lời là tệp bị gỡ: máy chủ XÓA HẲN (cả nội dung trên ổ đĩa), sau khi đơn lưu xong.
+      Tệp đã lưu mà không còn trong câu trả lời, minh chứng là tệp bị gỡ: máy chủ XÓA HẲN (cả nội dung trên ổ đĩa), sau khi đơn lưu xong.
       Sai một chỗ thì không lưu gì; lựa chọn đã đủ số lượng tối đa thì 409 như khi nộp. Đơn Cần bổ sung sau khi lưu chuyển sang Đã bổ sung */
   update: '/forms/:code',
   /** POST (không có body) → FormDetail: Tiếp nhận đơn. Được tiếp nhận khi canReceiveForm (quyền receive, đơn Đã nộp / Đã bổ sung).
@@ -151,6 +151,8 @@ export const FormDetailSchema = FormSummarySchema.extend({
   /** Lí do Phòng Đào tạo ghi khi Yêu cầu bổ sung / Từ chối; "" = không có */
   note: z.string(),
   applicant: ApplicantRefSchema,
+  /** MSSV ghi trong đơn lúc nộp (so với định danh trên minh chứng); null = đơn không có MSSV */
+  studentId: z.string().nullable(),
   /** Cán bộ đã bấm "Tiếp nhận" và lúc tiếp nhận; null = chưa tiếp nhận */
   receiver: StaffRefSchema.nullable(),
   receivedAt: z.string().nullable(),
@@ -165,6 +167,8 @@ export const FormDetailSchema = FormSummarySchema.extend({
   sections: z.array(FormSectionSchema),
   /** Câu trả lời theo id câu hỏi */
   answers: FormAnswersSchema,
+  /** Minh chứng theo id câu hỏi; không có: {} */
+  evidence: FormEvidenceSchema,
   /** Số chỗ các đơn KHÁC cùng phiên bản loại đơn đã dùng của các lựa chọn có giới hạn số lượng (không tính chính đơn này), để khóa lựa chọn đã đủ khi sửa đơn */
   optionUsage: OptionUsageSchema,
   /** Lịch sử của đơn, cũ nhất trước */
@@ -183,11 +187,13 @@ export const SubmitFormRequestSchema = z.object({
   formTypeId: z.string().min(1),
   /** Câu trả lời theo id câu hỏi */
   answers: FormAnswersSchema,
+  /** Minh chứng theo id câu hỏi (câu hỏi có bật minh chứng); tệp mới mang id tạm như ở câu trả lời. Không có: {} */
+  evidence: FormEvidenceSchema.default({}),
   /** Người nộp đã đánh dấu ô cam đoan "các thông tin và minh chứng trên là đúng sự thật" */
   committed: z.boolean(),
   /** Nộp thay: id người nộp đơn mà đơn thuộc về (cần quyền submitForApplicant). Bỏ trống = đơn của chính mình (quyền submit) */
   applicantId: z.string().min(1).optional(),
-  /** Mã tệp tạm (POST /uploads) theo id tạm của tệp mới trong câu trả lời. Không có tệp mới: {} */
+  /** Mã tệp tạm (POST /uploads) theo id tạm của tệp mới trong câu trả lời, minh chứng. Không có tệp mới: {} */
   uploadIds: UploadIdsSchema,
   /** MSSV của đơn khi không đọc được database trường: MSSV nhập tay (13 chữ số), hoặc null = không kèm MSSV.
       Bỏ trống = MSSV đang dùng của người nộp đơn (database trường lỗi thì 503). Đọc được database trường thì bỏ qua trường này */
@@ -195,7 +201,7 @@ export const SubmitFormRequestSchema = z.object({
 });
 export type SubmitFormRequest = z.infer<typeof SubmitFormRequestSchema>;
 
-/** Body của PUT /forms/:code: câu trả lời mới, ô cam đoan, mã tệp tạm của tệp mới. */
+/** Body của PUT /forms/:code: câu trả lời, minh chứng mới (bỏ trống minh chứng = gỡ hết), ô cam đoan, mã tệp tạm của tệp mới. */
 export const UpdateFormRequestSchema = SubmitFormRequestSchema.omit({ formTypeId: true, applicantId: true, manualStudentId: true });
 export type UpdateFormRequest = z.infer<typeof UpdateFormRequestSchema>;
 

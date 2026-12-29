@@ -301,4 +301,16 @@ describe('validateEvidence', () => {
     expect(validateAnswers(sections, { d: 8 }, {})).toEqual({ questionErrors: {}, evidenceErrors: { d: ANSWER_MESSAGES.evidenceRequired }, sectionErrors: ['Kiểm tra lại phần “Điểm số”.'], invalidSectionTitles: ['Điểm số'] });
     expect(validateAnswers(sections, { d: 8 }).evidenceErrors).toEqual({});
   });
+
+  it('validateSentFiles: tệp minh chứng theo đuôi, dung lượng của minh chứng; một tệp không dùng cho hai chỗ, tệp thừa bị báo', () => {
+    const sections = [FormSectionSchema.parse({ id: 's', title: 'Điểm số', questions: [score] })];
+    const sent = (name: string) => new Map([['a.pdf', { name, sizeBytes: 4 }]]);
+    const evidence = { d: [file('a.pdf', 'ho_ten', 'diem')] };
+    expect(validateSentFiles(sections, { d: 8 }, sent('a.pdf'), new Set(), evidence)).toBe('');
+    expect(validateSentFiles(sections, { d: 8 }, sent('a.exe'), new Set(), evidence)).toContain('a.exe');
+    expect(validateSentFiles(sections, { d: 8 }, new Map(), new Set(), evidence)).toBe(ANSWER_MESSAGES.fileMissing('a.pdf'));
+    expect(validateSentFiles(sections, { d: 8 }, new Map(), new Set(['a.pdf']), evidence)).toBe('');
+    expect(validateSentFiles(sections, { d: 8 }, sent('a.pdf'), new Set(), { d: [...evidence.d, ...evidence.d] })).toBe(ANSWER_MESSAGES.fileMissing('a.pdf'));
+    expect(validateSentFiles(sections, { d: 8 }, sent('a.pdf'))).toBe(ANSWER_MESSAGES.unexpectedFiles);
+  });
 });

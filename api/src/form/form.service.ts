@@ -9,6 +9,7 @@ import {
   canDeleteForm,
   canEditForm,
   editEventAction,
+  evidenceInUse,
   formDeadline,
   formatFormCode,
   isEditable,
@@ -16,10 +17,10 @@ import {
   isUnreceived,
   validateAnswers,
   validateSentFiles,
-  type FileRef,
   type FormAnswers,
   type FormDetail,
   type FormEvent,
+  type FormEvidence,
   type FormSection,
   type FormSummary,
   type FormType,
@@ -42,7 +43,7 @@ import type { Prisma, Form, FormEvent as FormEventRow, TempUpload, User } from '
 import { assertOptionSlotsFree, countOptionUsage, type FormTypeVersionRef } from '../form-types/option-usage';
 import { CiteReaderService } from '../ocr/cite-reader.service';
 import { deleteFormRows } from './delete-forms';
-import { fileRefsIn, mergeAnswers, withMachineTexts } from './form-answers';
+import { formFilesIn, mergeContent, withMachineTexts, type FormContent, type StoredFile } from './form-answers';
 
 /** Một dòng lịch sử kèm người làm và cán bộ nhận (chuyển giao). */
 type FormEventWithPeople = FormEventRow & { actor: User; toStaff: User | null };
@@ -56,11 +57,17 @@ const WITH_PEOPLE = {
   events: { include: { actor: true, toStaff: true }, orderBy: [{ at: 'asc' }, { id: 'asc' }] },
 } as const satisfies Prisma.FormInclude;
 
-/** Tệp mới của đơn, lấy từ tệp tạm: FileRef theo id tạm (để ghi vào câu trả lời) và dòng tạm cần nhận. */
+/** Tệp mới của đơn, lấy từ tệp tạm: thông tin tệp theo id tạm (để ghi vào câu trả lời, minh chứng) và dòng tạm cần nhận. */
 interface NewFormFiles {
-  refs: Map<string, FileRef>;
+  refs: Map<string, StoredFile>;
   rows: { temp: TempUpload; file: Prisma.FileObjectCreateWithoutFormInput }[];
 }
+
+/** Nội dung của đơn chưa lưu lần nào. */
+const EMPTY_CONTENT: FormContent = { answers: {}, evidence: {} };
+
+/** Câu trả lời, minh chứng đang lưu của một lá đơn. */
+const contentOf = (form: Form): FormContent => ({ answers: form.answers as unknown as FormAnswers, evidence: form.evidence as unknown as FormEvidence });
 
 /** Cách đọc body của request (controller đưa vào, để kiểm tra quyền trước khi đọc body). */
 export type ReadSubmission<Body> = () => Body;
@@ -119,6 +126,7 @@ export class FormService {
       updatedAt: toVietnamTime(form.updatedAt),
       note: form.note,
       applicant: { id: form.owner.id, name: form.owner.name, email: form.owner.email },
+      studentId: form.studentId,
       receiver: toStaff(form.receiver),
       receivedAt: form.receivedAt ? toVietnamTime(form.receivedAt) : null,
       handler: toStaff(form.handler),
@@ -127,7 +135,7 @@ export class FormService {
       // Đơn nộp trước khi có hạn xử lí thì bản chụp không có mục này: coi như không giới hạn
       deadline: formDeadline(snapshot.maxProcessingDays ?? null, history, now, holidayDates),
       sections: snapshot.sections,
-      answers: form.answers as unknown as FormAnswers,
+      ...contentOf(form),
       optionUsage,
       history,
     };
@@ -170,36 +178,36 @@ export class FormService {
   }
 
   /**
-   * Kiểm tra câu trả lời, ô cam đoan và các tệp gửi kèm theo cấu trúc loại đơn.
+   * Kiểm tra câu trả lời, minh chứng, ô cam đoan và các tệp gửi kèm theo cấu trúc loại đơn.
    * @param sections      các phần của loại đơn
-   * @param answers       câu trả lời; tệp mới mang id tạm
+   * @param content       câu trả lời, minh chứng; tệp mới mang id tạm
    * @param committed     đã đánh dấu ô cam đoan chưa
    * @param temps         tệp tạm theo id tạm
    * @param savedFileIds  id các tệp đơn đang có (sửa đơn); nộp mới thì rỗng
-   * @throws              422 câu trả lời sai, chưa cam đoan, hoặc tệp thiếu / sai / thừa
+   * @throws              422 câu trả lời sai, thiếu minh chứng, chưa cam đoan, hoặc tệp thiếu / sai / thừa
    */
-  private assertAnswersValid(
+  private assertContentValid(
     sections: readonly FormSection[],
-    answers: FormAnswers,
+    { answers, evidence }: FormContent,
     committed: boolean,
     temps: ReadonlyMap<string, TempUpload>,
     savedFileIds: ReadonlySet<string>,
   ): void {
-    const { invalidSectionTitles } = validateAnswers(sections, answers);
+    const { invalidSectionTitles } = validateAnswers(sections, answers, evidence);
     if (invalidSectionTitles.length) throw new ApiException(422, ANSWER_MESSAGES.sectionsToCheck(invalidSectionTitles));
     if (!committed) throw new ApiException(422, ANSWER_MESSAGES.commitmentRequired);
     const sentFiles = new Map<string, SentFileInfo>([...temps].map(([tempId, temp]) => [tempId, { name: temp.name, sizeBytes: temp.sizeBytes }]));
-    const fileError = validateSentFiles(sections, answers, sentFiles, savedFileIds);
+    const fileError = validateSentFiles(sections, answers, sentFiles, savedFileIds, evidence);
     if (fileError) throw new ApiException(422, fileError);
   }
 
   /**
    * Dựng tệp mới của đơn từ tệp tạm, đặt id mới cho từng tệp (tệp trên ổ đĩa giữ nguyên chỗ).
    * @param temps  tệp tạm theo id tạm
-   * @returns      refs: FileRef (id, tên, dung lượng) theo id tạm · rows: dòng tạm cần nhận và dữ liệu tạo FileObject
+   * @returns      refs: id, tên, dung lượng theo id tạm · rows: dòng tạm cần nhận và dữ liệu tạo FileObject
    */
   private newFormFiles(temps: ReadonlyMap<string, TempUpload>): NewFormFiles {
-    const refs = new Map<string, FileRef>();
+    const refs = new Map<string, StoredFile>();
     const rows: NewFormFiles['rows'] = [];
     for (const [tempId, temp] of temps) {
       const ref = { id: `file-${randomUUID()}`, name: temp.name, sizeBytes: temp.sizeBytes };
@@ -212,20 +220,20 @@ export class FormService {
   /**
    * Lấy lại chữ máy của mọi đoạn trích từ tệp thật trên ổ đĩa (không tin chữ trình duyệt gửi lên). Chạy trước transaction vì đọc chữ có thể lâu.
    * @param sections      các phần của loại đơn
-   * @param answers       câu trả lời đã kiểm tra; tệp mới mang id tạm
-   * @param oldAnswers    câu trả lời đang lưu ({} khi nộp đơn mới)
+   * @param content       câu trả lời, minh chứng đã kiểm tra; tệp mới mang id tạm
+   * @param oldContent    bản đang lưu (nộp đơn mới: trống)
    * @param storagePaths  đường dẫn trên ổ đĩa theo id tệp (tệp mới: id tạm; tệp đã lưu: id ở máy chủ)
-   * @returns             câu trả lời, đoạn trích mang chữ máy của máy chủ
+   * @returns             nội dung đơn, đoạn trích mang chữ máy của máy chủ
    */
   private readCites(
     sections: readonly FormSection[],
-    answers: FormAnswers,
-    oldAnswers: FormAnswers,
+    content: FormContent,
+    oldContent: FormContent,
     storagePaths: ReadonlyMap<string, string>,
-  ): Promise<FormAnswers> {
-    return withMachineTexts(sections, answers, oldAnswers, async (file, cite) => {
-      const storagePath = storagePaths.get(file.id);
-      return storagePath ? this.citeReader.machineText(storagePath, cite) : '';
+  ): Promise<FormContent> {
+    return withMachineTexts(sections, content, oldContent, async (fileId, cite) => {
+      const storagePath = storagePaths.get(fileId);
+      return storagePath ? this.citeReader.readCite(storagePath, cite) : { text: '' };
     });
   }
 
@@ -284,12 +292,14 @@ export class FormService {
       throw error instanceof ApiException ? new ApiException(404, FORM_MESSAGES.formTypeClosed) : error;
     });
     const temps = await this.tempUploads.take(submitter.id, request.uploadIds);
-    this.assertAnswersValid(formType.sections, request.answers, request.committed, temps, new Set());
+    const sent: FormContent = { answers: request.answers, evidence: evidenceInUse(formType.sections, request.answers, request.evidence) };
+    this.assertContentValid(formType.sections, sent, request.committed, temps, new Set());
 
     // Đúng hết: lấy chữ máy của đoạn trích, lưu đơn, gắn tệp tạm thành tệp của đơn
     const storagePaths = new Map([...temps].map(([tempId, temp]) => [tempId, temp.storagePath]));
-    const answers = await this.readCites(formType.sections, request.answers, {}, storagePaths);
+    const checked = await this.readCites(formType.sections, sent, EMPTY_CONTENT, storagePaths);
     const { refs, rows } = this.newFormFiles(temps);
+    const content = mergeContent(formType.sections, checked, EMPTY_CONTENT, refs);
     const studentId = await this.studentOfNewForm(owner, request.manualStudentId);
     const summary = await this.prisma.$transaction(async (transaction) => {
       // Lựa chọn có giới hạn còn chỗ (khóa theo phiên bản, đếm lại trong transaction); rồi mới cấp mã đơn
@@ -306,7 +316,8 @@ export class FormService {
           status: 'nop',
           submittedAt,
           updatedAt: submittedAt,
-          answers: mergeAnswers(formType.sections, answers, {}, refs) as unknown as Prisma.InputJsonValue,
+          answers: content.answers as unknown as Prisma.InputJsonValue,
+          evidence: content.evidence as unknown as Prisma.InputJsonValue,
           formTypeSnapshot: formType as unknown as Prisma.InputJsonValue,
           files: { create: await this.claimFiles(transaction, rows, submittedAt) },
           events: { create: { action: 'submit', status: 'nop', actorId: submitter.id, at: submittedAt } },
@@ -360,10 +371,11 @@ export class FormService {
     // Đọc body (sai thì 422), kiểm tra theo cấu trúc loại đơn lúc nộp
     const request = readSubmission();
     const sections = (form.formTypeSnapshot as unknown as FormType).sections;
-    const oldAnswers = form.answers as unknown as FormAnswers;
-    const oldFiles = fileRefsIn(sections, oldAnswers);
+    const oldContent = contentOf(form);
+    const oldFiles = formFilesIn(sections, oldContent);
     const temps = await this.tempUploads.take(editor.id, request.uploadIds);
-    this.assertAnswersValid(sections, request.answers, request.committed, temps, new Set(oldFiles.map((file) => file.id)));
+    const sent: FormContent = { answers: request.answers, evidence: evidenceInUse(sections, request.answers, request.evidence) };
+    this.assertContentValid(sections, sent, request.committed, temps, new Set(oldFiles.map((file) => file.id)));
 
     // Lấy chữ máy của đoạn trích (tệp mới ở chỗ tạm, tệp cũ của đơn); lưu đơn, gắn tệp tạm thành tệp của đơn
     const savedPaths = await this.prisma.fileObject.findMany({ where: { formCode: code }, select: { id: true, storagePath: true } });
@@ -371,16 +383,16 @@ export class FormService {
       ...savedPaths.flatMap((file) => (file.storagePath ? [[file.id, file.storagePath] as const] : [])),
       ...[...temps].map(([tempId, temp]) => [tempId, temp.storagePath] as const),
     ]);
-    const answers = await this.readCites(sections, request.answers, oldAnswers, storagePaths);
+    const checked = await this.readCites(sections, sent, oldContent, storagePaths);
     const { refs, rows } = this.newFormFiles(temps);
-    const newAnswers = mergeAnswers(sections, answers, oldAnswers, refs);
-    const keptIds = new Set(fileRefsIn(sections, newAnswers).map((file) => file.id));
+    const content = mergeContent(sections, checked, oldContent, refs);
+    const keptIds = new Set(formFilesIn(sections, content).map((file) => file.id));
     const removedIds = oldFiles.map((file) => file.id).filter((id) => !keptIds.has(id));
     const nextStatus = form.status === 'bs' ? 'bsg' : form.status;
     const removedPaths: string[] = [];
     await this.prisma.$transaction(async (transaction) => {
       // Lựa chọn có giới hạn còn chỗ (không tính câu trả lời cũ của chính đơn này)
-      await assertOptionSlotsFree(transaction, this.versionOf(form), newAnswers, code);
+      await assertOptionSlotsFree(transaction, this.versionOf(form), content.answers, code);
       const updatedAt = new Date();
       const removedRows = await transaction.fileObject.findMany({ where: { id: { in: removedIds }, formCode: code } });
       removedPaths.push(...removedRows.flatMap((row) => (row.storagePath ? [row.storagePath] : [])));
@@ -388,7 +400,8 @@ export class FormService {
       await transaction.form.update({
         where: { code },
         data: {
-          answers: newAnswers as unknown as Prisma.InputJsonValue,
+          answers: content.answers as unknown as Prisma.InputJsonValue,
+          evidence: content.evidence as unknown as Prisma.InputJsonValue,
           status: nextStatus,
           updatedAt,
           files: { create: await this.claimFiles(transaction, rows, updatedAt) },

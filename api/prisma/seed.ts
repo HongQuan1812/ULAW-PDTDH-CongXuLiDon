@@ -172,6 +172,7 @@ async function seedAll(prisma: PrismaClient): Promise<void> {
       handlerId: form.handlerId,
       handlerSince: form.handlerSince ? toDate(form.handlerSince) : null,
       answers: form.answers as unknown as Prisma.InputJsonValue,
+      evidence: form.evidence as unknown as Prisma.InputJsonValue,
       formTypeSnapshot: form.formTypeSnapshot as unknown as Prisma.InputJsonValue,
       ...seedRemindedFor(form),
     })),
@@ -194,8 +195,8 @@ async function seedAll(prisma: PrismaClient): Promise<void> {
 
   await prisma.fileObject.createMany({
     data: forms.flatMap((form) =>
-      // Mọi tệp mẫu trong câu trả lời (câu hỏi tải tệp có id tùy loại đơn): mảng gồm các đối tượng có id bắt đầu bằng tiền tố tệp mẫu
-      Object.values(form.answers)
+      // Mọi tệp mẫu trong câu trả lời, minh chứng (câu hỏi tải tệp có id tùy loại đơn): mảng gồm các đối tượng có id bắt đầu bằng tiền tố tệp mẫu
+      [...Object.values(form.answers), ...Object.values(form.evidence)]
         .flatMap((answer) => (Array.isArray(answer) ? answer : []))
         .filter((file): file is { id: string; name: string; sizeBytes: number } => typeof file === 'object' && file !== null && !Array.isArray(file) && 'sizeBytes' in file)
         .filter((file) => file.id.startsWith(SEED_FILE_ID_PREFIX))

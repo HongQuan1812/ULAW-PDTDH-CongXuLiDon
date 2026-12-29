@@ -182,6 +182,8 @@ model Form {
   handlerSince     DateTime?  @db.Timestamptz(3)
   // Câu trả lời theo id câu hỏi (FormAnswers)
   answers          Json
+  // Minh chứng theo id câu hỏi: các tệp kèm đoạn trích (FormEvidence)
+  evidence         Json       @default("{}")
   // Bản chụp cấu trúc loại đơn lúc nộp, để sửa loại đơn sau này không làm hỏng đơn cũ
   formTypeSnapshot Json
   // Hạn xử lí đã gửi thư nhắc Sắp tới hạn / Quá hạn (null: chưa nhắc). Hạn lùi vì bổ sung thì khác giá trị này, nhắc lại theo hạn mới

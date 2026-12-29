@@ -22,7 +22,7 @@ export function useSubmitNewForm(formType: FormType, applicantId?: string) {
   return useMutation({
     mutationFn: async ({ answers, committed, manualStudentId }: Pick<SubmitFormRequest, 'answers' | 'committed' | 'manualStudentId'>): Promise<FormSummary> =>
       sendWithLocalFiles(formType.sections, answers, (uploadIds) =>
-        submitForm({ formTypeId: formType.id, answers, committed, applicantId, uploadIds, manualStudentId }),
+        submitForm({ formTypeId: formType.id, answers, evidence: {}, committed, applicantId, uploadIds, manualStudentId }),
       ),
     onSuccess: () =>
       applicantId
