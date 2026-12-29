@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cellsInFrame, frameInReading, joinRows, type CellBox, type ReadCell } from './cells-in-frame';
+import { cellsInFrame, frameInReading, joinRows, machineCells, type CellBox, type ReadCell } from './cells-in-frame';
 
 /** Ô đã đọc, chữ và hàng đặt được. */
 const cell = (box: CellBox, text = 'chữ', row = 0): ReadCell => ({ row, box, text, prob: 0.9 });
@@ -53,5 +53,17 @@ describe('joinRows', () => {
 
   it('không ô nào có chữ: chuỗi rỗng', () => {
     expect(joinRows([])).toBe('');
+  });
+});
+
+describe('machineCells', () => {
+  it('hàng đếm lại từ 0 trong khung, bỏ ô không có chữ, giữ giá trị và nhãn', () => {
+    const labelled = (row: number, text: string, value: string, labels: string[]) => ({ ...cell([0, 0, 10, 10], text, row), value, labels });
+    const cells = [labelled(7, ' ', ' ', ['TC']), labelled(9, '8.4', '8.4', ['ĐIỂM', 'LT']), labelled(8, 'Tên: An', 'An', ['Tên']), labelled(9, 'Tin', 'Tin', [])];
+    expect(machineCells(cells)).toEqual([
+      { row: 1, value: '8.4', labels: ['ĐIỂM', 'LT'] },
+      { row: 0, value: 'An', labels: ['Tên'] },
+      { row: 1, value: 'Tin', labels: [] },
+    ]);
   });
 });

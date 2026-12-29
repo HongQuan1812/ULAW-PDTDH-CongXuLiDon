@@ -2,11 +2,11 @@
    Trình duyệt chỉ gửi mã tệp (tệp tạm đã tải lên, hoặc tệp của đơn đang sửa), không gửi lại nội dung tệp. Máy chủ đọc cả trang một lần lúc tải lên rồi lưu kết quả theo tệp.
    Chỉ dùng cho câu tải tệp có thông tin cần xác minh (needsOcr); câu không có thì như cũ, không đọc.
    - Lúc chọn tệp: đọc chữ cả trang rồi đo chất lượng từng trang (ảnh: 1 trang), trang nào dưới ngưỡng (OCR_MIN) thì không nhận tệp, yêu cầu tải lại.
-   - Lúc kéo khung: tra chữ trong khung từ kết quả đã lưu, điền sẵn cho người nộp.
+   - Lúc kéo khung: tra chữ (kèm nhãn minh chứng của từng ô) trong khung từ kết quả đã lưu, điền sẵn cho người nộp.
    Frontend và backend cùng theo file này. */
 import { z } from 'zod';
 import type { QuestionOf } from '../aux-schema/form-types--question-types';
-import { CiteBoxSchema, CiteTurnSchema } from '../aux-schema/forms--answers';
+import { CiteBoxSchema, CiteTurnSchema, MachineCellSchema } from '../aux-schema/forms--answers';
 import { fileExtension } from '../validators/files';
 
 /** Đuôi tệp cần đo chất lượng: ảnh, PDF. */
@@ -84,6 +84,8 @@ export type OcrRegionRequest = z.infer<typeof OcrRegionRequestSchema>;
 export const OcrRegionResultSchema = z.object({
   /** Chữ đọc được trong khung, mỗi hàng trên ảnh một dòng; không đọc được chữ nào: '' */
   text: z.string(),
+  /** Các ô chữ trong khung kèm nhãn minh chứng; không có ô nào: [] */
+  cells: z.array(MachineCellSchema),
 });
 export type OcrRegionResult = z.infer<typeof OcrRegionResultSchema>;
 

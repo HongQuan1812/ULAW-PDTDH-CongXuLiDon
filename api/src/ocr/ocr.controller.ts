@@ -54,6 +54,6 @@ export class OcrController {
     @CurrentUser() user: User,
     @Body(new ZodValidationPipe(OcrRegionRequestSchema, OCR_MESSAGES[422])) { source, ...region }: OcrRegionRequest,
   ): Promise<OcrRegionResult> {
-    return { text: await this.ocrFiles.readRegion(user, source, region) };
+    return this.ocrFiles.readRegion(user, source, region);
   }
 }

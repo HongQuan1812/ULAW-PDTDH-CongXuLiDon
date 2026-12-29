@@ -1,8 +1,10 @@
 /* Chọn các ô (đã đọc sẵn lúc tải lên) nằm trong khung người nộp kéo, rồi ghép chữ theo hàng.
+   Mỗi ô kèm giá trị và nhãn minh chứng (labels/label-cells.ts) để so với câu trả lời.
    Luật (docs/business-rules.md, mục Đoạn trích minh chứng): ô có hơn nửa diện tích nằm trong khung thì lấy trọn chữ của ô, không thì bỏ.
    Trang dọc (đã xoay lúc tách) thì xét theo hướng chữ. */
-import type { CiteBox } from '@ulaw/shared';
+import type { CiteBox, MachineCell } from '@ulaw/shared';
 import { boxToPixels } from '../clean/clean-page';
+import type { CellLabels } from '../labels/label-cells';
 
 /** Một ô: [x0, y0, x1, y1] (px, x1, y1 không tính). */
 export type CellBox = [number, number, number, number];
@@ -13,6 +15,8 @@ export interface PageCells {
   turned: boolean;
   /** [rộng, cao] theo hướng đọc */
   size: [number, number];
+  /** Cỡ chữ của trang (px) */
+  letterSize: number;
   /** Các ô, row: hàng (đếm từ trên xuống, trên cả trang) */
   cells: { row: number; box: CellBox }[];
 }
@@ -27,9 +31,12 @@ export interface CellText {
 /** Một ô đã đọc. */
 export type ReadCell = PageCells['cells'][number] & CellText;
 
+/** Một ô đã đọc, đã gắn nhãn minh chứng. */
+export type LabelledCell = ReadCell & CellLabels;
+
 /** Kết quả đọc cả trang, lưu theo tệp (PageReadsService). */
 export interface PageRead extends PageCells {
-  cells: ReadCell[];
+  cells: LabelledCell[];
 }
 
 /** Ô có hơn chừng này diện tích nằm trong khung thì lấy. */
@@ -55,7 +62,7 @@ export function frameInReading(box: CiteBox, { size: [readWidth, readHeight], tu
  * @param frame  khung theo hướng đọc (frameInReading)
  * @returns      các ô lấy được, thứ tự như cells
  */
-export function cellsInFrame(cells: readonly ReadCell[], [left, top, right, bottom]: CellBox): ReadCell[] {
+export function cellsInFrame<T extends Pick<ReadCell, 'box'>>(cells: readonly T[], [left, top, right, bottom]: CellBox): T[] {
   return cells.filter(({ box: [x0, y0, x1, y1] }) => {
     const insideWidth = Math.max(0, Math.min(x1, right) - Math.max(x0, left));
     const insideHeight = Math.max(0, Math.min(y1, bottom) - Math.max(y0, top));
@@ -80,4 +87,15 @@ export function joinRows(cells: readonly ReadCell[]): string {
     .sort(([rowA], [rowB]) => rowA - rowB)
     .map(([, parts]) => parts.sort((a, b) => a.left - b.left).map((part) => part.text).join(CELL_SEPARATOR))
     .join('\n');
+}
+
+/**
+ * Các ô đã chọn, dạng lưu trong đoạn trích: giá trị, nhãn minh chứng, hàng đếm lại từ 0 trong khung.
+ * @param cells  các ô đã chọn (cellsInFrame)
+ * @returns      các ô có chữ, thứ tự như cells
+ */
+export function machineCells(cells: readonly LabelledCell[]): MachineCell[] {
+  const written = cells.filter(({ text }) => text.trim());
+  const rows = [...new Set(written.map(({ row }) => row))].sort((a, b) => a - b);
+  return written.map(({ row, value, labels }) => ({ row: rows.indexOf(row), value: value.trim(), labels }));
 }

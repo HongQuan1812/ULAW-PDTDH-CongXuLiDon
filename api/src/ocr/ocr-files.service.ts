@@ -1,6 +1,6 @@
 /* Đo chất lượng, đọc cả trang, tra chữ trong khung theo mã tệp: kiểm quyền dùng tệp, tính lại hạn của tệp tạm, rồi giao cho OcrService. */
 import { Injectable } from '@nestjs/common';
-import { FILE_MESSAGES, ocrFileIssue, type OcrCheckResult, type OcrFileSource, type OcrRegion } from '@ulaw/shared';
+import { FILE_MESSAGES, ocrFileIssue, type OcrCheckResult, type OcrFileSource, type OcrRegion, type OcrRegionResult } from '@ulaw/shared';
 import { ApiException } from '../common/api-exception';
 import { FilesService } from '../files/files.service';
 import { TempUploadsService } from '../files/temp-uploads.service';
@@ -39,10 +39,10 @@ export class OcrFilesService {
    * @param user    người đang đăng nhập
    * @param source  tệp chứa khung
    * @param region  trang, khung, góc xoay
-   * @returns       chữ trong khung; không đọc được chữ nào: ''
+   * @returns       chữ, các ô trong khung; không đọc được chữ nào: '', []
    * @throws        422 tệp tạm không có, hết hạn, của người khác · 404 tệp của đơn không có, không sửa được đơn · như OcrService.readRegion
    */
-  async readRegion(user: User, source: OcrFileSource, region: OcrRegion): Promise<string> {
+  async readRegion(user: User, source: OcrFileSource, region: OcrRegion): Promise<OcrRegionResult> {
     if ('uploadId' in source) return this.ocr.readRegion(await this.tempUploadPath(user, source.uploadId), region);
     const storagePath = await this.files.findEditablePath(source.fileId, user);
     if (!storagePath) throw new ApiException(404, FILE_MESSAGES.notFound);

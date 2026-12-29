@@ -1,5 +1,5 @@
 /* Test nhóm API đọc chữ theo mã tệp: quyền dùng tệp, đọc cả trang một lần lúc tải lên, kéo khung chỉ tra kết quả đã lưu, kết quả đi theo tệp gốc, hạn tính từ lần dùng cuối.
-   Cần database đã migrate và seed. ai-vietocr (tách ô, đọc chữ) thay bằng bản giả, đếm số lần đọc; bước làm sạch ảnh có test riêng nên bỏ qua. */
+   Cần database đã migrate và seed. ai-vietocr (tách ô, đọc chữ) thay bằng bản giả, đếm số lần đọc; bước làm sạch ảnh có test riêng nên bỏ qua, coi như trang không có đường kẻ. */
 import { access, mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -19,7 +19,7 @@ const fakeOcr = vi.hoisted(() => ({ confidence: 95, reads: 0, vietocrFails: fals
 vi.mock('../src/ocr/frame/ai-vietocr-client.service', () => ({
   AiVietocrClientService: class {
     async split() {
-      return { turned: false, size: [400, 200], cells: [{ row: 0, box: [40, 40, 220, 100] }, { row: 1, box: [40, 150, 220, 190] }] };
+      return { turned: false, size: [400, 200], letterSize: 30, cells: [{ row: 0, box: [40, 40, 220, 100] }, { row: 1, box: [40, 150, 220, 190] }] };
     }
     async read(_clean: Buffer, _turned: boolean, boxes: unknown[]) {
       if (fakeOcr.vietocrFails) throw new Error('ai-vietocr giả lỗi');
@@ -33,7 +33,7 @@ vi.mock('../src/ocr/clean/clean-page', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../src/ocr/clean/clean-page')>();
   return {
     ...actual,
-    prepareImage: async (normalized: Buffer) => ({ clean: normalized, grid: normalized }),
+    prepareImage: async (normalized: Buffer) => ({ clean: normalized, grid: await sharp(normalized).linear(0).png().toBuffer() }),
   };
 });
 
@@ -118,11 +118,17 @@ describe('ocr theo mã tệp', () => {
     await check(applicantCookie, uploadId).expect(200);
     expect(await readdir(join(uploadDir, PAGE_READS_FOLDER, storagePath))).toEqual(['1.json']);
 
-    // Dịch vụ tắt vẫn tra được: khung trên chỉ ra ô trên, khung cả trang ra đủ hai hàng
+    // Dịch vụ tắt vẫn tra được: khung trên chỉ ra ô trên, khung cả trang ra đủ hai hàng, ô dưới mang nhãn là ô ngay trên
     fakeOcr.vietocrFails = true;
-    expect((await readRegion(applicantCookie, { uploadId }).expect(200)).body).toEqual({ text: 'trường' });
+    expect((await readRegion(applicantCookie, { uploadId }).expect(200)).body).toEqual({ text: 'trường', cells: [{ row: 0, value: 'trường', labels: [] }] });
     const wholePage = await request(server()).post(`/api${OCR_ENDPOINTS.region}`).set('Cookie', applicantCookie).send({ source: { uploadId }, ...REGION, box: [0, 0, 100, 100] }).expect(200);
-    expect(wholePage.body).toEqual({ text: 'trường\nluật' });
+    expect(wholePage.body).toEqual({
+      text: 'trường\nluật',
+      cells: [
+        { row: 0, value: 'trường', labels: [] },
+        { row: 1, value: 'luật', labels: ['trường'] },
+      ],
+    });
     expect(fakeOcr.reads).toBe(1);
   });
 

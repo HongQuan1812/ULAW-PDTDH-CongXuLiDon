@@ -31,7 +31,7 @@ export class CiteReaderService {
    */
   async machineText(storagePath: string, cite: FileCite): Promise<string> {
     try {
-      const text = cite.kind === 'box' ? await this.ocr.readRegion(storagePath, cite) : await this.quoteIfFound(storagePath, cite);
+      const text = cite.kind === 'box' ? (await this.ocr.readRegion(storagePath, cite)).text : await this.quoteIfFound(storagePath, cite);
       return text.slice(0, MACHINE_TEXT_MAX);
     } catch (error) {
       this.logger.warn(`Không lấy được chữ máy của đoạn trích: ${String(error)}`);

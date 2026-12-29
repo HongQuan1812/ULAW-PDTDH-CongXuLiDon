@@ -13,6 +13,7 @@ const READ_TIMEOUT_MS = 180_000;
 interface SplitResponse {
   turned: boolean;
   size: [number, number];
+  letter: number;
   cells: { row: number; box: CellBox }[];
 }
 
@@ -30,7 +31,7 @@ export class AiVietocrClientService {
    * Tách cả trang thành ô (kiểu cắt, bản 9), không đọc; trang dọc thì dịch vụ xoay trái 90° rồi mới tách.
    * @param clean  ảnh sạch PNG
    * @param grid   mặt nạ đường kẻ PNG, cùng cỡ
-   * @returns      trang có xoay không, cỡ và các ô theo hướng đọc
+   * @returns      trang có xoay không, cỡ trang, cỡ chữ và các ô theo hướng đọc
    * @throws       Error chưa bật, dịch vụ tắt, lỗi, quá lâu
    */
   async split(clean: Buffer, grid: Buffer): Promise<PageCells> {
@@ -38,7 +39,7 @@ export class AiVietocrClientService {
     form.append('image', new Blob([new Uint8Array(clean)], { type: 'image/png' }), 'clean.png');
     form.append('grid', new Blob([new Uint8Array(grid)], { type: 'image/png' }), 'grid.png');
     const split = await this.post<SplitResponse>('/v1/split', form, SPLIT_TIMEOUT_MS);
-    return { turned: split.turned, size: split.size, cells: split.cells };
+    return { turned: split.turned, size: split.size, letterSize: split.letter, cells: split.cells };
   }
 
   /**
