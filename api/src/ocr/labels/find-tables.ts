@@ -1,4 +1,4 @@
-/* Tìm các vùng bảng và header của một trang từ mặt nạ đường kẻ (.claude/plan.md, mục Nhãn minh chứng).
+/* Tìm các vùng bảng và header của một trang từ mặt nạ đường kẻ (docs/business-rules.md, mục Nhãn minh chứng).
    Vùng bảng: cụm đường kẻ chạm nhau, có từ 2 hàng × 2 cột ô kín. Không tự nối đường kẻ bị sót.
    Trang chụp nghiêng: mọi so sánh hàng, cột tính theo (u, v) là (x, y) đã xoay theo độ nghiêng của bảng. */
 import type { Plane } from '../clean/erase-table-lines/pixel-ops';

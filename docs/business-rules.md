@@ -338,8 +338,9 @@ Luật tính hạn: `shared/src/business-rules/forms--deadlines.ts` (hàm thuầ
   - Mọi thời điểm trong database lưu theo giờ chuẩn UTC (phiên kết nối đặt múi giờ UTC, `api/src/common/database-adapter.ts`); API và giao diện dùng giờ Việt Nam.
 - Mỗi phần có công tắc **Nội dung chính**: chỉ các phần này hiện ở xem nhanh (dòng xổ ra trong các bảng đơn).
 - **Các loại câu hỏi** (`shared/src/aux-schema/form-types--question-types.ts`): trả lời ngắn, đoạn văn, số, ngày, chọn một, chọn nhiều,
-  danh sách thả xuống, tải tệp (đuôi tệp, dung lượng tối đa, có thể kèm thông tin cần xác minh: mục Đoạn trích minh chứng), bảng nhiều dòng (các cột kiểu chữ / số / ngày / chọn, cột số có thể tính tổng, cột ngày xuất file dạng dd/mm/yyyy), khối thông báo.
+  danh sách thả xuống, tải tệp (đuôi tệp, dung lượng tối đa, có thể kèm các key phải trích: mục Đoạn trích minh chứng), bảng nhiều dòng (các cột kiểu chữ / số / ngày / chọn, cột số có thể tính tổng, cột ngày xuất file dạng dd/mm/yyyy), khối thông báo.
   Câu trả lời ngắn, đoạn văn, số và cột chữ, cột số của bảng có **chữ gợi ý** (chữ mờ trong ô, vd "VD: 2026 - 2027"): ví dụ để ở đây, không để ở mô tả, nên đơn đã nộp không còn dòng ví dụ thừa.
+  Mọi loại câu, trừ tải tệp và khối thông báo, bật được **Cần minh chứng**: mục Đoạn trích minh chứng.
   Câu trả lời lưu theo **id câu hỏi**; kiểm tra câu trả lời ở `shared/src/validators/forms--answers.ts`.
 - **Số lượng tối đa của lựa chọn** (`shared/src/business-rules/forms--option-limits.ts`): câu chọn một, chọn nhiều, danh sách thả xuống và cột chọn của bảng
   có ô **Tối đa** cạnh từng lựa chọn (để trống = không giới hạn). Lưu theo chữ của lựa chọn, trong phiên bản loại đơn.
@@ -394,7 +395,7 @@ Form nộp đơn
 Một cách làm cho **mọi tệp đi kèm form**: tệp của đơn (nộp, sửa đơn), mẫu Word / Excel ở trình soạn loại đơn (`shared/src/api-contract/uploads.ts`, `web/src/features/uploads/tempUploads.ts`).
 
 ```
-Chọn tệp            tải lên chỗ tạm ngay (câu có thông tin cần xác minh: đo chất lượng, không đạt thì xóa, báo tải lại)
+Chọn tệp            tải lên chỗ tạm ngay (chỗ phải trích: đo chất lượng, không đạt thì xóa, báo tải lại)
 [Nộp đơn] / [Lưu]   chờ 10 giây, không gửi lại tệp
   Hoàn tác          giữ nguyên tệp tạm, đoạn trích; bấm gửi lại thì không phải tải lại
   hết 10 giây       đợi tệp tải xong, gửi nội dung kèm mã tệp tạm; máy chủ gắn tệp tạm vào đơn, không chép tệp
@@ -410,10 +411,42 @@ Chọn tệp            tải lên chỗ tạm ngay (câu có thông tin cần x
 
 ## Đoạn trích minh chứng
 
-Người soạn loại đơn nói trước **cần xác minh thông tin nào**; người nộp chỉ chỗ có thông tin đó trên tệp; máy đọc đúng chỗ đó để so với chữ người nộp ghi.
+Người soạn loại đơn chọn câu nào cần minh chứng, cần trích những gì; người nộp chỉ chỗ có thông tin đó trên tệp; máy đọc đúng chỗ đó rồi so.
+Mục đích: chỗ Khớp thì cán bộ không phải coi kĩ, nên **không chắc thì không báo Khớp**. Khớp chỉ nói giấy ghi giống đơn, không nói giấy là thật.
 
-- **Thông tin cần xác minh** thuộc câu Tải tệp (khai báo ở trình soạn loại đơn): tên (bắt buộc, không trùng nhau trong một câu) và **kiểu** Chữ / Số / Ngày. Câu không có thông tin nào thì tải tệp tự do: không đo chất lượng, không trích.
-- **Mỗi thông tin đúng một đoạn trích**, ở tệp nào của câu đó cũng được. Đã có tệp mà thiếu đoạn trích, hoặc đoạn trích chưa ghi chữ, thì không gửi được đơn. Câu không bắt buộc mà không có tệp thì không cần trích.
+### Câu nào cần minh chứng
+
+Mọi loại câu hỏi dùng chung một bộ tùy chọn (`EvidenceSettings`), trừ câu Tải tệp và Khối thông báo:
+
+| Người soạn chọn | Người nộp | Máy |
+|---|---|---|
+| Không bật | chỉ trả lời | |
+| Cần minh chứng, không key | tải tệp ngay dưới câu trả lời | không đo, không so; cán bộ tự xem tệp |
+| Cần minh chứng, có key | tải tệp và trích đủ mọi key | đo chất lượng tệp, so khớp |
+
+- **Đã bật Cần minh chứng là bắt buộc nộp**: đã trả lời mà chưa có tệp thì không gửi được đơn. Câu không bắt buộc mà để trống thì không đòi minh chứng.
+- Mỗi câu có chỗ tải riêng, nhận nhiều tệp; đuôi tệp, dung lượng tối đa do người soạn đặt. Tệp của câu nào chỉ dùng cho câu đó.
+- Minh chứng lưu riêng theo id câu hỏi (`Form.evidence`), không nằm trong câu trả lời.
+
+### Key
+
+**Key** là một giá trị phải tìm thấy trên giấy (`shared/src/business-rules/forms--evidence-items.ts`). Mỗi câu một danh sách, người soạn tick key nào thì dùng key đó, cần ít nhất một key:
+
+| Key | So với |
+|---|---|
+| Câu trả lời (Chọn nhiều: mỗi lựa chọn đã tick; Bảng: từng cột, mỗi dòng một lần) | câu trả lời đã nhập |
+| Họ tên, MSSV | hồ sơ của đơn; đơn không có MSSV thì ra Cần xem lại |
+| Key tự đặt, vd `Số quyết định` | chữ người nộp nhập lúc trích, máy điền sẵn |
+
+- **Nhãn câu hỏi**: mỗi key một list tên có thể gặp trên giấy, vd `Điểm`, `Điểm thi`. App điền sẵn, người soạn thêm, xóa được.
+- **Gom key**: các key gom chung là một mục trích, một khung phải chứa đủ, vd `Môn học + Điểm`, để không trích tên môn này với điểm môn khác. Key không gom thì mỗi key một mục.
+- **Số lần trích**: mục có key của câu trả lời thì trích ở mỗi dòng của bảng, mỗi lựa chọn đã tick; mục chỉ có key thêm (Họ tên, MSSV, key tự đặt) thì trích một lần cho cả câu.
+- **Câu Tải tệp** dùng chung danh sách key, cách gom, cách so; khác ở chỗ không có key sẵn, chỉ có key tự đặt. Không có key nào thì tải tệp tự do: không đo, không trích.
+- **Xóa dòng, bỏ tick lựa chọn** thì mất đoạn trích của nó, các dòng khác giữ nguyên. **Sửa câu trả lời** thì đoạn trích giữ nguyên, chỉ so lại.
+
+### Trích
+
+- **Mỗi mục đúng một đoạn trích**, ở tệp nào của câu đó cũng được. Thiếu đoạn trích, hoặc key tự đặt chưa ghi chữ, thì không gửi được đơn.
 - **Cách trích** tùy chỗ đó có sẵn chữ hay không, không theo đuôi tệp:
 
   | Chỗ trích | Cách trích | Chữ máy đọc |
@@ -421,25 +454,70 @@ Người soạn loại đơn nói trước **cần xác minh thông tin nào**; 
   | Trang chữ của PDF, Word `.docx` | bôi đen chữ | chính đoạn bôi đen, nếu đoạn đó có thật ở trang đó (PDF) / trong tệp (Word) |
   | Ảnh JPG, PNG, trang scan của PDF | kéo khung (xoay ảnh trước nếu chữ nằm ngang, ngược) | chữ của các ô nằm trong khung, VietOCR đã đọc sẵn lúc tải lên |
 
-  VietOCR (dịch vụ `ai-vietocr` của ai-service, biến `VIETOCR_URL`) chỉ đọc được từng ô một dòng, nên lúc tải lên máy chủ tách cả trang thành ô chữ (trang chụp dọc thì tự xoay) rồi đọc hết một lượt, lưu kết quả theo tệp; đọc xong mới trích được. Chưa bật VietOCR hoặc dịch vụ lỗi thì không nhận tệp. Lúc kéo khung chỉ tra kết quả đã lưu: ô có hơn nửa nằm trong khung thì lấy trọn chữ của ô, không thì bỏ. Chữ ghép theo hàng (mỗi hàng một dòng), trái sang phải, các ô trong hàng cách nhau bằng ` ___ ` (vd `Phương pháp nghiên cứu khoa học ___ 2 ___ 8.3 ___ B ___ 3.0`); lúc so khớp dấu này bị bỏ như mọi kí tự không phải chữ, số.
+  VietOCR (dịch vụ `ai-vietocr` của ai-service, biến `VIETOCR_URL`) chỉ đọc được từng ô một dòng, nên lúc tải lên máy chủ tách cả trang thành ô chữ (trang chụp dọc thì tự xoay) rồi đọc hết một lượt, lưu kết quả theo tệp; đọc xong mới trích được. Chưa bật VietOCR hoặc dịch vụ lỗi thì không nhận tệp. Lúc kéo khung chỉ tra kết quả đã lưu: ô có hơn nửa nằm trong khung thì lấy trọn chữ của ô, không thì bỏ. Chữ ghép theo hàng (mỗi hàng một dòng), trái sang phải, các ô trong hàng cách nhau bằng ` ___ ` (vd `Phương pháp nghiên cứu khoa học ___ 2 ___ 8.3 ___ B ___ 3.0`). Dấu này chỉ để nhìn, so khớp xét từng ô.
 
   Trang PDF có từ 10 chữ, số trong lớp chữ trở lên là trang chữ, ít hơn là trang scan. Tệp khác (vd Word `.doc` cũ) tải lên được nhưng không trích được.
-- **Chữ người nộp ghi** được điền sẵn bằng chữ máy đọc, sửa được. Ô chữ máy đọc màu xám, có khóa, không sửa được.
+- **Ô Nhập tay** trong trình xem: key của câu trả lời thì là ô cùng loại với câu đó (ô ngày, ô chọn…), Lưu thì câu trả lời bên ngoài đổi theo; key tự đặt là ô chữ, máy điền sẵn, sửa được; Họ tên, MSSV lấy từ hồ sơ, không sửa. Đã trích rồi thì sửa chữ và Lưu được luôn, không phải trích lại.
+- **Nút Sửa** ở danh sách: vẽ lại đoạn trích.
 - **Lúc gửi, sửa đơn, máy chủ tự lấy lại chữ máy đọc** từ tệp thật, không tin chữ trình duyệt gửi lên. Sửa đơn mà đoạn trích trên tệp đã lưu không đổi chỗ thì giữ chữ máy cũ. Máy đọc lỗi thì để trống, không chặn gửi đơn.
-- **So khớp** (`shared/src/business-rules/forms--cite-match.ts`): chuẩn hóa cả hai bản rồi so bằng nhau.
-  - Chữ: bỏ dấu (cả `đ` → `d`), chữ thường, bỏ kí tự không phải chữ, số, gộp khoảng trắng.
-  - Số: chỉ giữ chữ số. Riêng bản máy đọc đổi trước các chữ hay đọc nhầm (O → 0, l → 1, S → 5…) trong cụm đã có chữ số.
-  - Ngày: đọc ngày, tháng, năm với mọi dấu ngăn, kể cả "ngày … tháng … năm …"; không ra ngày thì so như Số.
-- **Kết quả** chỉ để người xử lí đơn xem, không chặn gửi đơn: **Khớp** · **Lệch** · **Không đọc được** (máy không đọc ra chữ nào; chỉ hiện chữ người nộp ghi).
-- **Lúc xem đơn**: dưới ô tệp, mỗi thông tin có nhãn, chữ người nộp ghi, chữ máy đọc và nút Xem. Bấm Xem thì trình xem mở đúng tệp, cuộn tới chỗ đã trích và tô đậm; chọn thông tin khác ở bảng trong trình xem thì nhảy sang chỗ đó, kể cả ở tệp khác.
-  Người nộp lúc còn sửa được đơn thì thấy danh sách để trích thay cho kết quả này.
 - **Nút Đoạn trích** ở thanh trên của trình xem ẩn / hiện cả bảng lẫn khung tô trên tệp; đang ẩn thì không trích được, phần đang trích dở vẫn còn khi hiện lại (đóng trình xem thì mất).
   - Đang trích (nộp, sửa đơn): mở tệp là luôn hiện, số trên nút là đã trích / tổng (vd `0/3`).
-  - Chỉ xem đơn: theo lựa chọn lần trước trên máy đó (lần đầu: hiện); bấm Xem ở một thông tin thì luôn hiện. Số trên nút là tổng số thông tin.
+  - Chỉ xem đơn: theo lựa chọn lần trước trên máy đó (lần đầu: hiện); bấm Xem ở một mục thì luôn hiện. Số trên nút là tổng số mục.
+
+### So khớp
+
+Một luật cho mọi key, mọi loại câu (`shared/src/business-rules/forms--evidence-match.ts`):
+
+| Trong khung | Kết quả |
+|---|---|
+| Không đọc ra chữ nào | Không đọc được |
+| Không thấy nhãn của key | Cần xem lại |
+| Thấy nhãn, giá trị giống | Khớp |
+| Thấy nhãn, giá trị khác | Lệch |
+| Nhãn chỉ trúng một phần (thừa mảnh), giá trị khác | Cần xem lại |
+| Các cột gom chung đều đúng nhưng khác hàng | Cần xem lại |
+| Chưa nộp tệp, chưa trích | Không có minh chứng |
+
+1. **Ghép nhãn**: nhãn trên giấy (mục Nhãn minh chứng) trùng một nhãn trong list của key. Trùng là giống cả nhãn, không xét hoa thường, dấu tiếng Việt, dấu câu, khoảng trắng thừa; không tính chứa một phần (`Điểm rèn luyện` không trùng `Điểm`).
+   - Ngoài bảng: so từng nhãn, trùng một nhãn là đủ.
+   - Trong bảng: tên cột hay bị cắt thành nhiều mảnh nên thử từng mảnh và mọi cách ghép theo thứ tự đọc. Mảnh không nằm trong cách ghép nào trùng là **mảnh thừa**; nhiều ô cùng trùng thì lấy ô thừa ít nhất, bằng nhau thì lấy hết. Vd list có `Điểm`, `Đ.10`: cột `Điểm` + `Đ.10` thừa 0, cột `Điểm` + `Đ.4` thừa 1, nên lấy cột trước. Tên cột trên 10 mảnh thì chỉ thử từng mảnh.
+2. **So giá trị**: giống nguyên cả ô, chuẩn hóa như nhãn, không tính chứa một phần. Cả hai bên đều là một con số thì so theo số (dấu phẩy như dấu chấm, bỏ số 0 thừa cuối phần thập phân, giữ số 0 ở đầu); đều là một ngày thì so theo ngày.
+
+   | Giấy | So với | Kết quả |
+   |---|---|---|
+   | `TRIẾT HỌC` | Triết học | Khớp |
+   | `Triết học Mác` | Triết học | Lệch |
+   | `7.0` | 7 | Khớp |
+   | `8,40` | 8.4 | Khớp |
+   | `6/5/1993` | 06/05/1993 | Khớp |
+   | `84` | 8.4 | Lệch |
+   | `3.2/4` | 3.2 | Lệch |
+   | `079` | 79 | Lệch |
+
+3. **Cùng hàng**: chỉ xét các cột của bảng gom chung một mục; không hàng nào chứa đủ các giá trị thì có thể đã ghép nhầm dòng.
+
+Đoạn bôi đen (PDF chữ, Word) chưa có nhãn nên ra Cần xem lại.
+
+### Kết quả
+
+- **Không chặn gửi đơn.** Người nộp thấy y như cán bộ, ở mọi lúc: nộp, sửa đơn, đơn đã khóa. Chỉ hiện tên kết quả, không kèm giải thích.
+- **Màu**: Khớp xanh lá · Lệch đỏ · Cần xem lại vàng · Không đọc được tím · Không có minh chứng xám, chỉ có viền.
+- **Từng mục** hiện các dòng Nhập tay (hoặc Hồ sơ), Máy đọc kèm kết quả. **Chưa xác định**: chỉ hiện khi còn key máy chưa tìm ra giá trị, gồm các chữ còn lại trong khung.
+- **Lúc xem đơn**: bấm Xem thì trình xem mở đúng tệp, cuộn tới chỗ đã trích và tô đậm; chọn mục khác ở bảng trong trình xem thì nhảy sang chỗ đó, kể cả ở tệp khác.
+- **Kết quả cả đơn**: lấy chỗ xấu nhất, tính cả câu Tải tệp có key. Hiện ở cột **Kết quả khớp** của các bảng đơn (lọc, sắp xếp được) và khung Thông tin đơn. Máy chủ tính lúc trả đơn (`formMatchOf`), không lưu; để biết nên xem đơn nào trước, không dùng để tự duyệt.
+
+  | Trong đơn có | Kết quả cả đơn |
+  |---|---|
+  | Ít nhất một chỗ Lệch | Lệch |
+  | Không Lệch, có chỗ Cần xem lại, Không đọc được hoặc Không có minh chứng | Cần xem lại |
+  | Tất cả đều Khớp | Khớp |
+  | Không chỗ nào cần so | không hiện |
+
+- **Đo thử trên 30 bảng điểm lạ** (`experiments/evidence-labels/README.md`, Kết quả 8): gõ sai 410 lần thì 3 lần Khớp nhầm, đều là gõ điểm hệ 4 vào điểm hệ 10; gõ đúng 226 lần thì 54% Khớp, 7,5% Lệch oan, còn lại phải coi.
 
 ### Đo chất lượng tệp
 
-Lúc vừa chọn ảnh, PDF ở câu có thông tin cần xác minh (`shared/src/api-contract/ocr.ts`), đo từ chính chữ VietOCR vừa đọc cả trang. Word có sẵn chữ nên không đo.
+Lúc vừa chọn ảnh, PDF ở chỗ phải trích (câu Tải tệp có key, minh chứng có key; `shared/src/api-contract/ocr.ts`), đo từ chính chữ VietOCR vừa đọc cả trang. Word có sẵn chữ nên không đo.
 
 - Ảnh đo một trang. PDF đo từng trang: trang chữ đạt sẵn, trang scan đổi thành ảnh (300 DPI) rồi đo như ảnh; gặp trang không đạt thì dừng, báo số trang.
 - Mọi trang phải đạt cả ba mới nhận tệp, không thì xóa tệp tạm, yêu cầu tải lại:
@@ -457,7 +535,7 @@ Lúc vừa chọn ảnh, PDF ở câu có thông tin cần xác minh (`shared/sr
 - **Ngoài bảng**: ô có `:` và chữ hai bên thì trước là nhãn, sau là giá trị; còn lại nhãn là ô gần nhất bên trái và ô gần nhất bên trên.
 - **Không chắc thì để trống**: không rõ cột, ô nằm dưới nhiều cột, header không có chữ.
 
-Kéo khung thì máy chủ trả chữ kèm giá trị, nhãn của từng ô, ô nằm trong hay ngoài bảng. Người nộp vẫn chỉ thấy chữ; chưa dùng để so khớp ở câu Tải tệp.
+Kéo khung thì máy chủ trả chữ kèm giá trị, nhãn của từng ô, ô nằm trong hay ngoài bảng. Nhãn dùng để so khớp, chạy ngầm: người nộp chỉ thấy chữ.
 
 ### Ảnh sạch, kết quả đọc
 

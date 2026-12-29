@@ -1,4 +1,4 @@
-/* Gắn nhãn minh chứng cho từng ô chữ, chỉ dựa vào tờ giấy (.claude/plan.md, mục Nhãn minh chứng): chữ in cho biết giá trị trong ô là gì.
+/* Gắn nhãn minh chứng cho từng ô chữ, chỉ dựa vào tờ giấy (docs/business-rules.md, mục Nhãn minh chứng): chữ in cho biết giá trị trong ô là gì.
    Trong bảng: leo lên header lấy tên cột; ô header thì để trống. Ngoài bảng: cắt ở dấu ":", không cắt được thì lấy ô bên trái và ô bên trên.
    Không chắc thì để trống nhãn, không đoán. */
 import type { Plane } from '../clean/erase-table-lines/pixel-ops';
