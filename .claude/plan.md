@@ -25,7 +25,7 @@ Khớp chỉ nói câu trả lời giống giấy đã nộp, không nói giấy
   |---|---|---|
   | Không bật | chỉ trả lời | |
   | Cần minh chứng, không key | tải tệp | không đo, không so; cán bộ tự xem tệp |
-  | Cần minh chứng, có key | tải tệp và trích | đo chất lượng (79 / 80 / 85), so với câu trả lời |
+  | Cần minh chứng, có key | tải tệp và trích | đo chất lượng (mục Lọc ảnh lúc tải lên theo cách chụp), so với câu trả lời |
 
 - **Đã tick Cần minh chứng là bắt buộc nộp**, không có công tắc riêng: đã trả lời mà chưa có tệp thì không gửi được đơn. Câu không bắt buộc trả lời mà người nộp bỏ trống thì không đòi minh chứng.
 - **Đã nộp tệp ở câu có key thì phải trích đủ mọi key**, như luật hiện nay của câu Tải tệp.
@@ -151,7 +151,7 @@ Khớp chỉ nói câu trả lời giống giấy đã nộp, không nói giấy
 
 **Lúc tải tệp lên, chạy một lượt từ đầu tới cuối cho mỗi trang**: làm sạch → tách ô → VietOCR đọc cả trang → phân vùng, header, nhãn minh chứng → tính metric từ chính kết quả đó.
 
-- **Bỏ hẳn Tesseract**: ba metric (độ tự tin, từ đúng cấu tạo, độ phủ chữ) tính từ kết quả VietOCR. Ngưỡng **79 / 80 / 85** (đã chốt, đo bằng VietOCR trên 546 ảnh: nhận 417; `experiments/vietocr/README.md`, Kết quả 3j).
+- **Bỏ hẳn Tesseract**: ba metric (độ tự tin, từ đúng cấu tạo, độ phủ chữ) tính từ kết quả VietOCR. Ngưỡng nay là **60 / 65 / 65** cộng các mục đo cách chụp (mục Lọc ảnh lúc tải lên theo cách chụp); trước đó là 79 / 80 / 85 (đo bằng VietOCR trên 546 ảnh: nhận 417; `experiments/vietocr/README.md`, Kết quả 3j).
 - **Xóa ảnh sạch ngay khi chạy xong**, chỉ giữ kết quả (khung ô, chữ, nhãn minh chứng, metric) theo tệp. Kết quả là tạm như tệp tạm: gửi đơn thì thành chính thức, không gửi thì xóa theo quy tắc hiện nay của tệp tạm.
 - **Kéo khung** (lúc nộp, lúc sửa đơn) chỉ tra kết quả đã lưu, không đọc lại. Chạy xong mới cho trích.
 
@@ -300,7 +300,7 @@ Mỗi bước xong thì báo cậu xem, cậu cho phép mới commit, rồi mớ
 
 Hỏng thì quay về bản cũ: `git revert`, push, `docker restart ai-vietocr` trên máy dev.
 
-### Lọc ảnh lúc tải lên theo cách chụp (chưa làm)
+### Lọc ảnh lúc tải lên theo cách chụp (đã xong)
 
 **Vì sao:** ba số OCR 79 / 80 / 85 loại oan nhiều, và không nói được ảnh bị gì để sinh viên chụp lại. Hạ ngưỡng OCR, thêm mục đo cách chụp.
 
@@ -323,7 +323,7 @@ Hỏng thì quay về bản cũ: `git revert`, push, `docker restart ai-vietocr`
 
 | | Tốt, cho qua | Xấu, bị loại | Tốt, bị loại (oan) | Xấu, cho qua (lọt) |
 |---|---|---|---|---|
-| Hiện tại 79 / 80 / 85 | 105 | 33 | 20 | 19 |
+| Ba số OCR cũ 79 / 80 / 85 | 105 | 33 | 20 | 19 |
 | Bộ mới, kiểm chéo theo sinh viên | 123 | 25 | 2 | 27 |
 
 Chấp nhận lọt thêm 8 ảnh xấu để bớt oan 18 ảnh tốt.
@@ -383,8 +383,8 @@ Mọi trang đều đạt mà có trang mờ, tối thì cảnh báo, liệt kê
 - [x] Chốt ngưỡng cảnh báo nét, tối
 - [x] `api`: đo trên ảnh gốc trước khi đọc, ngưỡng OCR 60 / 65 / 65, trả lí do loại và cảnh báo từng trang, PDF dừng ở trang bị loại đầu tiên · test
 - [x] `web`: câu báo loại, câu cảnh báo, hai nút, PDF ghi số trang · 390 / 360 / desktop
-- [ ] Chấm lại trên 177 ảnh bằng code thật, phải khớp bảng trên
-- [ ] `docs/business-rules.md` và các chỗ ghi 79 / 80 / 85
+- [x] Chấm lại trên 177 ảnh bằng code thật: 124 / 25 / 1 / 27, khớp bản đo thử khi chấm thẳng, không chia kiểm chéo (chạy lại phần đo cách chụp, dùng lại kết quả OCR đã lưu)
+- [x] `docs/business-rules.md` và các chỗ ghi 79 / 80 / 85
 
 ### Để sau
 
