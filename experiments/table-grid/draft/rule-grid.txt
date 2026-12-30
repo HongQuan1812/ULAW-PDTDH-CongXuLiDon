@@ -1,0 +1,541 @@
+/* Lưới bảng: chỉ xóa đoạn kẻ có hai đầu nằm trên đường kẻ vuông góc (cạnh của một ô bảng) và đậm đều suốt đoạn.
+   Nét chữ thẳng (chữ in hoa, gạch chân) không nằm giữa hai đường kẻ, hoặc đậm nhạt nhấp nhô, nên không bị xóa. */
+import { median } from './number-stats';
+import { transpose, type Plane } from './pixel-ops';
+import { centerAt, type RuleBar } from './rule-bars';
+
+/** Thanh kẻ kèm số liệu để xét từng đoạn. */
+export interface GridBar extends RuleBar {
+  /** Thanh dài: khung bảng; thanh ngắn: phải neo vào khung */
+  long: boolean;
+  /** Độ đậm dọc theo tim */
+  darkness: Float64Array;
+  /** Phần nằm trong vùng chữ dọc theo tim (0–1) */
+  letters: Float64Array;
+  /** Các đoạn sẽ xóa [đầu, cuối] */
+  spans: [number, number][];
+}
+
+/** Điểm nhấp nhô cao nhất vẫn coi là đường kẻ; điểm của đoạn nằm trong vùng chữ; điểm của đoạn không xét được. */
+const MAX_WAVE = 0.9;
+const LETTER_WAVE = 3;
+const UNKNOWN_WAVE = 99;
+
+/** Bộ lọc đo nhấp nhô: đạo hàm của Gaussian (cửa sổ 7, độ nhòe 1,2), chạy dọc theo tim thanh. */
+const WAVE_FILTER = (() => {
+  const bell = Array.from({ length: 7 }, (_, at) => Math.exp(-((at - 3) ** 2) / (2 * 1.2 ** 2)));
+  const total = bell.reduce((sum, weight) => sum + weight, 0);
+  return Array.from({ length: 9 }, (_, at) => ((bell[at] ?? 0) - (bell[at - 2] ?? 0)) / 2 / total);
+})();
+
+/**
+ * Đo độ nhấp nhô đậm nhạt của một đoạn thanh: đường kẻ thì đều, nét chữ cắt ngang thì nhấp nhô.
+ * @param bar         thanh
+ * @param start       đầu đoạn (px)
+ * @param end         cuối đoạn (px)
+ * @param letterSize  cỡ chữ (px)
+ * @returns           điểm nhấp nhô, càng nhỏ càng giống đường kẻ
+ */
+function waveScore(bar: GridBar, start: number, end: number, letterSize: number): number {
+  if ((globalThis as any).NO_WAVE) {
+    // Kẻ có chạy hết khúc không, có nằm trên chữ không; không so đậm nhạt
+    if (Math.min(end, bar.to) - Math.max(start, bar.from) < 0.75 * (end - start)) return UNKNOWN_WAVE;
+    const part = bar.letters.subarray(Math.trunc(Math.max(0, start - bar.from)), Math.trunc(Math.max(0, end - bar.from)) + 1);
+    return part.reduce((sum, letter) => sum + letter, 0) / part.length > 0.5 ? LETTER_WAVE : 0;
+  }
+  const first = Math.round(Math.max(start, bar.from) - bar.from);
+  const last = Math.round(Math.min(end, bar.to) - bar.from);
+  const whole = bar.darkness.subarray(first, Math.max(first, last + 1));
+  if (whole.length < 9 || whole.length < 0.75 * (end - start)) return UNKNOWN_WAVE;
+
+  // Bỏ hai đầu (dính đường kẻ vuông góc); chữ đen cắt qua kẻ mờ không bị tính là nhấp nhô mạnh
+  const trim = Math.min(4, Math.floor(whole.length / 6));
+  const levels = whole.slice(trim, whole.length - trim);
+  const typical = median(levels);
+  if (typical < 5) return UNKNOWN_WAVE;
+  const capped = levels.map((level) => Math.min(level, typical * 1.2));
+
+  let total = 0;
+  for (let at = 0; at < capped.length; at++) {
+    let change = 0;
+    for (let tap = 0; tap < WAVE_FILTER.length; tap++) {
+      change += WAVE_FILTER[tap]! * capped[Math.min(capped.length - 1, Math.max(0, at + tap - 4))]!;
+    }
+    total += Math.abs(change);
+  }
+  const score = ((total / capped.length) * letterSize) / typical;
+
+  // Đoạn nằm phần lớn trong vùng chữ là nét chữ, trừ thanh dài đậm rất đều
+  const inLetters = bar.letters.subarray(Math.trunc(Math.max(0, start - bar.from)), Math.trunc(Math.max(0, end - bar.from)) + 1);
+  const letterPart = inLetters.reduce((sum, part) => sum + part, 0) / inLetters.length;
+  return letterPart > 0.5 && (!bar.long || score > 0.4) ? Math.max(score, LETTER_WAVE) : score;
+}
+
+/**
+ * Chỗ hai thanh vuông góc cắt nhau.
+ * @param bar    thanh đang xét
+ * @param other  thanh vuông góc
+ * @returns      along: vị trí trên thanh đang xét; across: vị trí trên thanh vuông góc
+ */
+function crossing(bar: GridBar, other: GridBar): { along: number; across: number } {
+  let onOther = (other.from + other.to) / 2;
+  let across = onOther;
+  for (let round = 0; round < 3; round++) {
+    across = centerAt(bar, centerAt(other, onOther));
+    onOther = Math.min(other.to, Math.max(other.from, across));
+  }
+  return { along: centerAt(other, onOther), across };
+}
+
+/**
+ * Tìm các đoạn cần xóa trên một thanh, ghi vào bar.spans.
+ * @param bar         thanh đang xét
+ * @param frame       các thanh vuông góc đang được coi là khung
+ * @param needSpans   true: chỉ neo vào chỗ thanh vuông góc cũng bị xóa; false: neo vào cả thanh
+ * @param pageLength  bề dài ảnh theo chiều của thanh (px)
+ * @param letterSize  cỡ chữ (px)
+ */
+function markSpans(bar: GridBar, frame: GridBar[], needSpans: boolean, pageLength: number, letterSize: number): void {
+  const tolerance = 1.5 * letterSize;
+  const crossings: { along: number; other: GridBar }[] = [];
+  for (const other of frame) {
+    const { along, across } = crossing(bar, other);
+    if (along < bar.from - tolerance || along > bar.to + tolerance || across < other.from - tolerance || across > other.to + tolerance) continue;
+    if (needSpans && !other.spans.some(([start, end]) => start - tolerance <= across && across <= end + tolerance)) continue;
+    crossings.push({ along, other });
+  }
+  crossings.sort((a, b) => a.along - b.along);
+
+  // Hai đường kẻ sát nhau (kẻ đôi) tính là một chỗ cắt
+  const corners: typeof crossings = [];
+  for (const corner of crossings) if (!corners.length || corner.along - corners.at(-1)!.along > 0.8 * letterSize) corners.push(corner);
+  bar.spans = [];
+  if (!corners.length) return;
+
+  // Từng cạnh ô, xóa lấn hết bề dày hai đường kẻ ở hai đầu
+  const candidates = corners.slice(1).map((right, index) => {
+    const left = corners[index]!;
+    return { start: left.along - left.other.above, end: right.along + right.other.below, scoreStart: left.along, scoreEnd: right.along };
+  });
+  // Đầu thừa của thanh dài: chỉ xét khi bảng bị cắt ở mép ảnh
+  if (bar.long) {
+    const [first, last] = [corners[0]!.along, corners.at(-1)!.along];
+    if (bar.from < 2 * letterSize && first - bar.from > tolerance) candidates.push({ start: bar.from, end: first, scoreStart: bar.from, scoreEnd: first });
+    if (bar.to > pageLength - 2 * letterSize && bar.to - last > tolerance) candidates.push({ start: last, end: bar.to, scoreStart: last, scoreEnd: bar.to });
+  }
+  for (const { start, end, scoreStart, scoreEnd } of candidates) {
+    if (waveScore(bar, scoreStart, scoreEnd, letterSize) <= MAX_WAVE) bar.spans.push([start, end]);
+  }
+}
+
+/** Bước 5 mới (theo cỡ chữ): coi là chạm khi cách không quá; đầu gạch chân lệch đầu chữ không quá. */
+const TOUCH = 0.25;
+const TEXT_END = 1.5;
+
+/**
+ * Khoảng hở vẫn coi là chạm một thanh: TOUCH chữ, ít nhất là hết bề dày của thanh đó.
+ * @param rule        thanh được chạm
+ * @param letterSize  cỡ chữ (px)
+ * @returns           khoảng hở tính từ tim thanh (px)
+ */
+function slackTo(rule: GridBar, letterSize: number): number {
+  return Math.max(TOUCH * letterSize, Math.max(rule.above, rule.below) + 1);
+}
+
+/**
+ * Một đoạn của thanh có đè lên chữ không.
+ * @param bar    thanh
+ * @param start  đầu đoạn (px)
+ * @param end    cuối đoạn (px)
+ * @returns      true: đè chữ, dù chỉ một chút
+ */
+function isOverText(bar: GridBar, start: number, end: number): boolean {
+  const part = bar.letters.subarray(Math.max(0, Math.round(start - bar.from)), Math.max(0, Math.round(end - bar.from)) + 1);
+  return part.some((letter) => letter > 0);
+}
+
+/**
+ * Các chỗ thanh chạm những thanh vuông góc, từ đầu tới cuối.
+ * @param bar         thanh đang xét
+ * @param others      các thanh vuông góc
+ * @param letterSize  cỡ chữ (px)
+ * @returns           vị trí chạm trên thanh, kèm thanh vuông góc
+ */
+function touches(bar: GridBar, others: GridBar[], letterSize: number): { along: number; other: GridBar }[] {
+  return others
+    .map((other) => ({ ...crossing(bar, other), other }))
+    .filter(({ along, across, other }) => along >= bar.from - slackTo(other, letterSize) && along <= bar.to + slackTo(other, letterSize) && across >= other.from - slackTo(bar, letterSize) && across <= other.to + slackTo(bar, letterSize))
+    .sort((a, b) => a.along - b.along);
+}
+
+/**
+ * Thanh ngang có phải gạch chân: chữ nằm sát ngay trên, dài gần bằng dòng chữ đó.
+ * @param bar         thanh ngang (đã biết là không chạm kẻ dọc nào)
+ * @param letters     vùng chữ
+ * @param letterSize  cỡ chữ (px)
+ * @returns           true: gạch chân
+ */
+function isUnderline(bar: GridBar, letters: Plane, letterSize: number): boolean {
+  const margin = Math.round(4 * letterSize);
+  const [first, last] = [Math.max(0, bar.from - margin), Math.min(letters.width - 1, bar.to + margin)];
+  const hasText = (x: number) => {
+    const bottom = Math.round(centerAt(bar, x) - bar.above - 1);
+    for (let y = Math.max(0, Math.round(bottom - 0.8 * letterSize)); y <= bottom; y++) if (letters.pixels[y * letters.width + x]) return true;
+    return false;
+  };
+  // Dòng chữ: các chỗ có chữ cách nhau không quá TEXT_END, lấy dòng phủ lên thanh nhiều nhất
+  const lines: { from: number; to: number; count: number }[] = [];
+  for (let x = first; x <= last; x++) {
+    if (!hasText(x)) continue;
+    const inside = x >= bar.from && x <= bar.to ? 1 : 0;
+    const line = lines.at(-1);
+    if (line && x - line.to <= TEXT_END * letterSize) [line.to, line.count] = [x, line.count + inside];
+    else lines.push({ from: x, to: x, count: inside });
+  }
+  const text = lines.sort((a, b) => b.count - a.count)[0];
+  if (!text || text.count < 0.6 * (bar.to - bar.from + 1)) return false;
+  return Math.abs(text.from - bar.from) <= TEXT_END * letterSize && Math.abs(text.to - bar.to) <= TEXT_END * letterSize;
+}
+
+/**
+ * Thanh nằm quá nửa trên vùng chữ (nét chữ).
+ * @param bar  thanh
+ * @returns    true: nét chữ
+ */
+function onLetters(bar: GridBar): boolean {
+  return bar.letters.reduce((sum, letter) => sum + letter, 0) > 0.5 * bar.letters.length;
+}
+
+/**
+ * Hai đầu thanh đều chạm một thanh vuông góc.
+ * @param bar         thanh ngắn
+ * @param others      các thanh vuông góc
+ * @param letterSize  cỡ chữ (px)
+ * @returns           true: cả hai đầu đều chạm
+ */
+function reachesBoth(bar: GridBar, others: GridBar[], letterSize: number): boolean {
+  const at = touches(bar, others, letterSize);
+  return at.length > 1 && at[0]!.along <= bar.from + letterSize && at.at(-1)!.along >= bar.to - letterSize;
+}
+
+/** Hai kẻ ngang thẳng đầu: cách nhau từ 1 chữ, mỗi đầu lệch không quá 1,5 chữ, cộng thêm phần bảng chụp nghiêng (tính tới 10 chữ). */
+const STACK_NEAR = 1;
+const STACK_FAR = 10;
+const END_SHIFT = 1.5;
+const LEAN = 0.06;
+
+/**
+ * Hai thanh ngang có xếp chồng và thẳng hai đầu không (hai hàng của một bảng).
+ * @param a           thanh thứ nhất
+ * @param b           thanh thứ hai
+ * @param letterSize  cỡ chữ (px)
+ * @returns           true: thẳng cả hai đầu
+ */
+function isStacked(a: GridBar, b: GridBar, letterSize: number): boolean {
+  const middle = (Math.max(a.from, b.from) + Math.min(a.to, b.to)) / 2;
+  const apart = Math.abs(centerAt(a, middle) - centerAt(b, middle));
+  if (apart < STACK_NEAR * letterSize) return false;
+  const shift = END_SHIFT * letterSize + LEAN * Math.min(apart, STACK_FAR * letterSize);
+  return Math.abs(a.from - b.from) <= shift && Math.abs(a.to - b.to) <= shift;
+}
+
+/**
+ * Thanh ngang có cách đều các kẻ của bảng ngay sát nó không: khoảng tới kẻ gần nhất bằng khoảng giữa hai kẻ kế tiếp cùng phía.
+ * @param bar         thanh đang xét
+ * @param rows        các kẻ ngang của bảng
+ * @param letterSize  cỡ chữ (px)
+ * @returns           true: cách đều
+ */
+function isEvenlySpaced(bar: GridBar, rows: GridBar[], letterSize: number): boolean {
+  const middle = (bar.from + bar.to) / 2;
+  const slack = END_SHIFT * letterSize;
+  const gaps = rows
+    .filter((row) => row !== bar && row.from <= bar.from + slack && row.to >= bar.to - slack)
+    .map((row) => centerAt(row, middle) - centerAt(bar, middle));
+  return [gaps.filter((gap) => gap < 0).map((gap) => -gap), gaps.filter((gap) => gap > 0)].some((side) => {
+    const [near, next] = side.sort((a, b) => a - b);
+    return near !== undefined && next !== undefined && near >= STACK_NEAR * letterSize && Math.abs(next - 2 * near) <= Math.max(0.15 * near, 0.3 * letterSize);
+  });
+}
+
+/** Khung có chia cột: ít nhất chừng này kẻ dọc cùng cắt cả hai kẻ ngang (khung mộc chỉ có 2). */
+const FRAME_COLUMNS = 3;
+
+/**
+ * Hai kẻ ngang có cùng bị ít nhất 3 kẻ dọc cắt qua không (bảng ít kẻ ngang).
+ * @param a           kẻ ngang thứ nhất
+ * @param b           kẻ ngang thứ hai
+ * @param down        các thanh dọc dài
+ * @param letterSize  cỡ chữ (px)
+ * @returns           true: là hai kẻ ngang của một bảng
+ */
+function isFrame(a: GridBar, b: GridBar, down: GridBar[], letterSize: number): boolean {
+  const onB = touches(b, down, letterSize).map(({ other }) => other);
+  let count = 0;
+  let last = -Infinity;
+  for (const { along, other } of touches(a, down, letterSize)) {
+    const [low, high] = [centerAt(a, along), centerAt(b, crossing(b, other).along)];
+    // Hai thanh dọc sát nhau (kẻ đôi, một kẻ đứt khúc) chỉ tính một; hai kẻ ngang phải cách nhau
+    if (!onB.includes(other) || Math.abs(low - high) < STACK_NEAR * letterSize || along - last < STACK_NEAR * letterSize) continue;
+    [count, last] = [count + 1, along];
+  }
+  return count >= FRAME_COLUMNS;
+}
+
+/**
+ * Kẻ chính thuộc bảng: kẻ ngang thẳng đầu với ít nhất 2 kẻ ngang khác, hoặc cùng một kẻ ngang khác bị 3 kẻ dọc cắt qua, hoặc chạm 2 kẻ dọc của bảng, hoặc cách đều các kẻ của bảng sát nó; kẻ dọc chạm ít nhất 2 kẻ ngang của bảng.
+ * @param across      các thanh ngang dài
+ * @param down        các thanh dọc dài
+ * @param shortDown   các thanh dọc ngắn không nằm trên chữ
+ * @param letterSize  cỡ chữ (px)
+ * @returns           các thanh thuộc bảng
+ */
+function pickTable(across: GridBar[], down: GridBar[], shortDown: GridBar[], letterSize: number): { across: GridBar[]; down: GridBar[] } {
+  const rows = new Set(across.filter((bar) => across.filter((other) => other !== bar && isStacked(bar, other, letterSize)).length >= 2 || across.some((other) => other !== bar && isFrame(bar, other, down, letterSize))));
+  const columns = new Set<GridBar>();
+  const edges = new Set<GridBar>();
+  for (let before = -1; before !== rows.size + columns.size + edges.size; ) {
+    before = rows.size + columns.size + edges.size;
+    for (const bar of shortDown) if (reachesBoth(bar, [...rows], letterSize)) edges.add(bar);
+    for (const bar of down) if (touches(bar, [...rows], letterSize).length >= 2) columns.add(bar);
+    for (const bar of across) if (touches(bar, [...columns, ...edges], letterSize).length >= 2 || isEvenlySpaced(bar, [...rows], letterSize)) rows.add(bar);
+  }
+  return { across: [...rows], down: [...columns] };
+}
+
+/** Một thanh khi gọt: phần chắc chắn (giữa chỗ cắt đầu và cuối) và hai phần thò ra. */
+interface Trimmed {
+  bar: GridBar;
+  /** Phần chắc chắn; thanh không cắt ai thì là cả thanh */
+  sure: [number, number];
+  /** Bề dày thanh vuông góc ở hai đầu, để góc khít */
+  pad: [number, number];
+  /** Phần thò ra ở hai đầu (px) */
+  tail: [number, number];
+  /** Kết quả */
+  ends: [number, number];
+  /** Đầu nào không dừng ở chỗ cắt thì phải gọt theo nhóm */
+  free: [boolean, boolean];
+}
+
+/**
+ * Hai đầu chuẩn tại vị trí một thanh, theo các thanh gần nó trong nhóm (đường thẳng qua các đầu, để ảnh nghiêng không cắt vào kẻ thật).
+ * @param item   thanh đang xét
+ * @param group  cả nhóm
+ * @param side   0: đầu trước, 1: đầu sau
+ * @returns      vị trí chuẩn; nhóm dưới 3 thanh: null
+ */
+function standardEnd(item: Trimmed, group: Trimmed[], side: 0 | 1): number | null {
+  const at = ({ bar }: Trimmed) => bar.center[bar.center.length >> 1]!;
+  const near = group.filter((other) => other !== item).sort((a, b) => Math.abs(at(a) - at(item)) - Math.abs(at(b) - at(item))).slice(0, 8);
+  if (near.length < 2) return null;
+  const slopes = near.flatMap((a, index) => near.slice(index + 1).filter((b) => at(a) !== at(b)).map((b) => (a.ends[side] - b.ends[side]) / (at(a) - at(b))));
+  const slope = slopes.length ? median(slopes) : 0;
+  return median(near.map((other) => other.ends[side] + slope * (at(item) - at(other))));
+}
+
+/**
+ * Gọt các thanh cùng chiều cho vuông: nhóm theo phần chắc chắn, phần thò ra chỉ giữ khi hơn nửa các thanh khác trong nhóm cũng có. Ghi vào bar.spans.
+ * @param bars        các thanh giữ lại
+ * @param others      các thanh vuông góc giữ lại
+ * @param edges       hai mép ảnh theo chiều của thanh, đã bỏ viền trơn (px)
+ * @param letterSize  cỡ chữ (px)
+ */
+function squareUp(bars: GridBar[], others: GridBar[], edges: [number, number], letterSize: number): void {
+  const slack = END_SHIFT * letterSize;
+  const items = bars.map((bar): Trimmed => {
+    const at = touches(bar, others, letterSize);
+    const [head, last] = [at[0], at.at(-1)];
+    if (!head || !last || at.length < 2) return { bar, sure: [bar.from, bar.to], pad: [0, 0], tail: [0, 0], ends: [bar.from, bar.to], free: [true, true] };
+    return {
+      bar, sure: [head.along, last.along], pad: [head.other.above, last.other.below], tail: [Math.max(0, head.along - bar.from), Math.max(0, bar.to - last.along)],
+      ends: [head.along - head.other.above, last.along + last.other.below], free: [false, false],
+    };
+  });
+  // Nhóm: phần chắc chắn gần bằng nhau, cùng một khoảng (nối dần qua thanh gần)
+  const isAlike = (a: Trimmed, b: Trimmed) => {
+    const apart = Math.abs(a.bar.center[a.bar.center.length >> 1]! - b.bar.center[b.bar.center.length >> 1]!);
+    const shift = slack + LEAN * Math.min(apart, STACK_FAR * letterSize);
+    return Math.abs(a.sure[0] - b.sure[0]) <= shift && Math.abs(a.sure[1] - b.sure[1]) <= shift;
+  };
+  const left = new Set(items);
+  for (const first of items) {
+    if (!left.delete(first)) continue;
+    const group = [first];
+    for (const item of group) for (const other of left) if (isAlike(item, other)) { left.delete(other); group.push(other); }
+
+    for (const side of [0, 1] as const) {
+      for (const item of group) {
+        if (item.tail[side] <= item.pad[side] + 0.5 * letterSize) continue;
+        const overText = side ? isOverText(item.bar, item.sure[1], item.bar.to) : isOverText(item.bar, item.bar.from, item.sure[0]);
+        const same = overText ? [] : group.filter((other) => other !== item && other.tail[side] > other.pad[side] + 0.5 * letterSize && Math.abs(other.tail[side] - item.tail[side]) <= slack);
+        if (!same.length || same.length * 2 < group.length - 1) {
+          // Sắp bị gọt: chỉ giữ khi thanh chạy tới mép ảnh (bảng bị cắt ở đó)
+          const [end, toEdge] = side ? [item.bar.to, edges[1] - item.bar.to] : [item.bar.from, item.bar.from - edges[0]];
+          if (!overText && toEdge <= letterSize) item.ends[side] = end;
+          continue;
+        }
+        item.ends[side] = side ? item.bar.to : item.bar.from;
+        item.free[side] = true;
+      }
+      const wanted = group.map((item) => (item.free[side] ? standardEnd(item, group, side) : null));
+      group.forEach((item, index) => {
+        const end = wanted[index];
+        if (end === null || end === undefined) return;
+        const missing = side ? end - item.ends[1] : item.ends[0] - end;
+        // Dài hơn chuẩn thì gọt; thiếu không quá 1 chữ thì kéo cho khít
+        if (missing <= letterSize) item.ends[side] = end;
+      });
+    }
+  }
+  for (const { bar, ends } of items) bar.spans = [ends];
+}
+
+/**
+ * Kẻ dọc lạc loài: chỉ dài một hàng của bảng nhiều hàng, cùng hàng không có kẻ dọc nào khác, trên dưới đúng vị trí đó cũng không.
+ * @param bar         kẻ dọc đang xét
+ * @param down        các kẻ dọc của bảng
+ * @param across      các kẻ ngang của bảng
+ * @param letterSize  cỡ chữ (px)
+ * @returns           true: lạc loài
+ */
+function isStray(bar: GridBar, down: GridBar[], across: GridBar[], letterSize: number): boolean {
+  const at = touches(bar, across, letterSize);
+  const [top, bottom] = [at[0], at.at(-1)];
+  if (!top || !bottom || at.length > 2) return false;
+  const middle = (top.along + bottom.along) / 2;
+  const place = centerAt(bar, middle);
+  // Bảng chỉ có một hàng ở chỗ này thì kẻ dọc một hàng là bình thường
+  if (across.filter((row) => row.from <= place && row.to >= place).length <= 2) return false;
+  const [left, right] = [Math.max(top.other.from, bottom.other.from) - letterSize, Math.min(top.other.to, bottom.other.to) + letterSize];
+  return !down.some((other) => {
+    if (other === bar) return false;
+    const beside = other.from <= middle && other.to >= middle && centerAt(other, middle) >= left && centerAt(other, middle) <= right;
+    const gap = Math.max(0, other.from - middle, middle - other.to);
+    const inLine = gap > 0 && Math.abs(centerAt(other, middle) - place) <= letterSize + LEAN * Math.min(gap, STACK_FAR * letterSize);
+    return beside || inLine;
+  });
+}
+
+/** Nét chữ chạm kẻ: mực chữ liền từ mép kẻ ra ít nhất chừng này cỡ chữ. */
+const STROKE_DEPTH = 0.15;
+
+/** Chỗ hở có mực kẻ: đậm từ chừng này lần độ đậm của cả đường (ít nhất MIN_RULE_INK mức xám); tỉ lệ có mực từ nửa tỉ lệ của cả đường (kẻ chấm thì cả đường cũng thưa). */
+const RULE_INK = 0.35;
+const MIN_RULE_INK = 6;
+
+/**
+ * Việc chót của bước 5: xóa khúc kẻ (từ chỗ cắt này tới chỗ cắt kế) chạm nét chữ mà chỗ hở trên khúc không có mực kẻ. Ghi vào bar.spans; khúc đã xóa ghi vào bar.over, khúc chạm chữ mà là kẻ thật ghi vào bar.real.
+ * @param bar         thanh đã gọt xong
+ * @param others      các thanh vuông góc giữ lại
+ * @param strokes     nét chữ chưa loang, cùng trục với thanh
+ * @param letterSize  cỡ chữ (px)
+ */
+function dropOverText(bar: GridBar, others: GridBar[], strokes: Plane, letterSize: number): void {
+  const depth = Math.max(3, Math.round(STROKE_DEPTH * letterSize));
+  const steps = Array.from({ length: depth }, (_, step) => step + 1);
+  const isInk = (x: number, y: number) => y >= 0 && y < strokes.height && strokes.pixels[y * strokes.width + x]! > 0;
+  const touched = Array.from(bar.center, (center, at) => {
+    const [top, bottom] = [Math.round(center - bar.above), Math.round(center + bar.below)];
+    return steps.every((step) => isInk(bar.from + at, top - step)) || steps.every((step) => isInk(bar.from + at, bottom + step));
+  });
+  const near = Math.max(2, Math.round(0.1 * letterSize));
+  const isFree = (at: number) => !touched.slice(Math.max(0, at - near), at + near + 1).some(Boolean);
+  const free = touched.map((_, at) => isFree(at));
+  const levels = Array.from(bar.darkness).filter((_, at) => free[at]).sort((a, b) => a - b);
+  const inkLevel = Math.max(MIN_RULE_INK, RULE_INK * (levels[Math.floor(levels.length * 0.75)] ?? 0));
+  const inkPart = levels.filter((level) => level >= inkLevel).length / Math.max(1, levels.length);
+
+  const crossings = touches(bar, others, letterSize);
+  const spans: [number, number][] = [];
+  const over: [number, number][] = [];
+  const real: [number, number][] = [];
+  for (const [start, end] of bar.spans) {
+    const inside = crossings.filter(({ along }) => along > start + 0.5 * letterSize && along < end - 0.5 * letterSize);
+    const head = crossings.find(({ along }) => Math.abs(along - start) <= 0.5 * letterSize);
+    const tail = crossings.findLast(({ along }) => Math.abs(along - end) <= 0.5 * letterSize);
+    // Khúc tính từ hết bề dày kẻ vuông góc này tới đầu bề dày kẻ kế
+    const stops = [...(head ? [head] : []), ...inside, ...(tail ? [tail] : [])];
+    const froms = [...(head ? [] : [start]), ...stops.map(({ along, other }) => along + other.below + 1)];
+    const tos = [...stops.slice(head ? 1 : 0).map(({ along, other }) => along - other.above - 1), ...(tail ? [] : [end])];
+    let open = start;
+    tos.forEach((to, index) => {
+      const from = froms[index]!;
+      const [first, last] = [Math.max(0, Math.round(from - bar.from)), Math.min(bar.center.length - 1, Math.round(to - bar.from))];
+      let [hits, clear, inked] = [0, 0, 0];
+      for (let at = first; at <= last; at++) {
+        if (touched[at]) hits++;
+        if (free[at] && at > first + 2 && at < last - 2) { clear++; if (bar.darkness[at]! >= inkLevel) inked++; }
+      }
+      if (hits < 2) return;
+      // Chữ phủ kín, không còn chỗ hở để nhìn: giữ
+      if (clear < 4 || inked / clear >= 0.5 * inkPart) { real.push([from, to]); return; }
+      over.push([from, to]);
+      if (from - 1 > open) spans.push([open, from - 1]);
+      open = to + 1;
+    });
+    if (open < end) spans.push([open, end]);
+  }
+  bar.spans = spans;
+  Object.assign(bar, { over, real });
+}
+
+/**
+ * Bước 5 mới: bỏ đường không phải kẻ chính, cắt đoạn thò ra ngắn. Một lượt.
+ * @param horizontal  các thanh ngang
+ * @param vertical    các thanh dọc (theo trục đã đổi)
+ * @param letters     vùng chữ (trục ảnh gốc)
+ * @param letterSize  cỡ chữ (px)
+ * @returns           các thanh giữ lại, spans là phần giữ
+ */
+function refineBars(horizontal: GridBar[], vertical: GridBar[], letters: Plane, letterSize: number) {
+  const mark = (bar: GridBar, why: string) => { (bar as any).why = why; return false; };
+  const allDown = vertical.filter((bar) => bar.long);
+  const allAcross = horizontal.filter((bar) => bar.long).filter((bar) => touches(bar, allDown, letterSize).length > 0 || !isUnderline(bar, letters, letterSize) || mark(bar, 'gachchan'));
+  const { across: longAcross, down: longDown } = pickTable(allAcross, allDown, vertical.filter((bar) => !bar.long && !onLetters(bar)), letterSize);
+  for (const bar of allAcross) if (!longAcross.includes(bar)) mark(bar, 'ngoai');
+  for (const bar of allDown) if (!longDown.includes(bar)) mark(bar, 'ngoai');
+  // Thanh ngắn: không nằm trên chữ, hai đầu đều phải chạm kẻ chính
+  const isEdge = (bar: GridBar, others: GridBar[]) => (onLetters(bar) ? mark(bar, 'chu') : reachesBoth(bar, others, letterSize) || mark(bar, 'ngan'));
+  const across = [...longAcross, ...horizontal.filter((bar) => !bar.long && isEdge(bar, longDown))];
+  const allColumns = [...longDown, ...vertical.filter((bar) => !bar.long && isEdge(bar, longAcross))];
+  const down = allColumns.filter((bar) => !isStray(bar, allColumns, across, letterSize) || mark(bar, 'lacloai'));
+  const blank = (globalThis as any).BLANK as { left: number; right: number; top: number; bottom: number };
+  squareUp(across, down, [blank.left, letters.width - 1 - blank.right], letterSize);
+  squareUp(down, across, [blank.top, letters.height - 1 - blank.bottom], letterSize);
+  const strokes = (globalThis as any).STROKES as Plane;
+  const turned = transpose(strokes);
+  for (const bar of across) dropOverText(bar, down, strokes, letterSize);
+  for (const bar of down) dropOverText(bar, across, turned, letterSize);
+  return { horizontal: across, vertical: down };
+}
+
+/**
+ * Chọn các đoạn kẻ của lưới bảng. Ba lượt: lượt đầu neo vào thanh dài, các lượt sau neo vào thanh đã nhận ở lượt trước.
+ * @param horizontal  các thanh ngang
+ * @param vertical    các thanh dọc (theo trục đã đổi)
+ * @param width       bề ngang ảnh (px)
+ * @param height      bề cao ảnh (px)
+ * @param letterSize  cỡ chữ (px)
+ * @returns           các thanh có đoạn cần xóa (spans)
+ */
+export function selectGrid(
+  horizontal: GridBar[],
+  vertical: GridBar[],
+  width: number,
+  height: number,
+  letterSize: number,
+): { horizontal: GridBar[]; vertical: GridBar[] } {
+  if ((globalThis as any).REFINE) {
+    (globalThis as any).BARS = { horizontal, vertical };
+    return refineBars(horizontal, vertical, transpose((globalThis as any).LETTERS), letterSize);
+  }
+  let frame = { horizontal: horizontal.filter((bar) => bar.long), vertical: vertical.filter((bar) => bar.long) };
+  for (let round = 0; round < 3; round++) {
+    for (const bar of horizontal) markSpans(bar, frame.vertical, round > 0, width, letterSize);
+    if ((globalThis as any).IN_STEP && round > 0) frame = { ...frame, horizontal: horizontal.filter((bar) => bar.spans.length) };
+    for (const bar of vertical) markSpans(bar, frame.horizontal, round > 0, height, letterSize);
+    frame = { horizontal: horizontal.filter((bar) => bar.spans.length), vertical: vertical.filter((bar) => bar.spans.length) };
+  }
+  return frame;
+}

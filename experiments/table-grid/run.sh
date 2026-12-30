@@ -1,6 +1,7 @@
 #!/bin/sh
 # Chạy một tệp trong container (Git Bash), không gọi OCR: sh run.sh <tệp .mts | .py>
 # Biến (đường dẫn kiểu D:/...): IMAGES ảnh gốc · LABELS đáp án (chỉ lấy tên ảnh) · PAGES kết quả đọc của app (photo-quality/out/pages/app) · MASKS mask app đang ra (<ảnh>.grid.png) · OUT chỗ ghi
+# DRAFT=1: thay các tệp mask của app bằng bản nháp trong draft/ (cờ bật từng bước đặt ở grid.mts)
 # ONLY: chỉ chạy ảnh có tên chứa chữ này (cách nhau bằng dấu phẩy). Mã app chép vào container thử, mã của app không đổi.
 set -e
 cd "$(dirname "$0")"; HERE=$(pwd -W 2>/dev/null || pwd); export MSYS_NO_PATHCONV=1
@@ -15,10 +16,17 @@ case $SCRIPT in
 *)
   API=ulaw-cong-xu-li-don-dev-api
   docker run --rm --cpus 14 --memory 4500m -u 0 --volumes-from $API:ro -v "$HERE:/code:ro" -v "$OUT:/out" -v "$IMAGES:/images:ro" -v "$LABELS:/labels:ro" \
-    -e SCRIPT="$SCRIPT" -e ONLY="$ONLY" --entrypoint sh "$(docker inspect -f '{{.Config.Image}}' $API)" -c '
+    -e SCRIPT="$SCRIPT" -e DRAFT="$DRAFT" -e ONLY="$ONLY" --entrypoint sh "$(docker inspect -f '{{.Config.Image}}' $API)" -c '
     mkdir -p /w/src && cd /w && ln -s /app/api/node_modules node_modules && cp /app/api/package.json /app/api/tsconfig.json .
     cp -r /app/api/src/ocr /app/api/src/common src/ && cp /code/*.mts src/
     CLEAN=src/ocr/clean; RULES=$CLEAN/erase-table-lines
+    if [ "$DRAFT" = 1 ]; then
+      for name in rule-bars rule-grid letter-zones; do cp /code/draft/$name.txt $RULES/$name.ts; done
+      for name in letter-size clean-page; do cp /code/draft/$name.txt $CLEAN/$name.ts; done
+      sed -i "s/^  const longBars = findBars/  (globalThis as any).LETTERS = (globalThis as any).USE_LETTERS ? letters : undefined;\n  const longBars = findBars/" $RULES/erase-table-lines.ts
+      sed -i "s/ink: inkOnTraces(both,/ink: inkOnTraces((globalThis as any).LONG_ONLY ? long : both,/" $RULES/erase-table-lines.ts
+      [ "$(grep -c USE_LETTERS $RULES/erase-table-lines.ts)$(grep -c LONG_ONLY $RULES/erase-table-lines.ts)" = 11 ] || { echo "Code app đã đổi, sửa lại phần bản nháp trong run.sh"; exit 1; }
+    fi
     # Mở các hàm app không export
     sed -i "s/^async function \(grayPixels\|flattenBackground\)/export async function \1/" $CLEAN/clean-page.ts
     sed -i "s/^function \(traceDirection\|findGridBars\)/export function \1/" $RULES/erase-table-lines.ts

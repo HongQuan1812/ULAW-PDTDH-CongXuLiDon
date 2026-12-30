@@ -1,0 +1,10 @@
+/* Đo cỡ chữ cách mới: bỏ cụm đặc, cỡ tạm theo lượng mực, rồi cụm đứng giữa trong 0,4–2 lần cỡ tạm (như letter_size.py). blobs: [rộng, cao, số điểm mực] */
+const middle = (list: number[]) => { const s = [...list].sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2; };
+export function letterSizeByInk(blobs: number[][]): number | null {
+  const open = blobs.filter(([w, h, area]) => area! / (w! * h!) < 0.7).map(([w, h, area]) => ({ size: Math.max(w!, h!), area: area! })).sort((a, b) => a.size - b.size);
+  if (!open.length) return null;
+  const half = open.reduce((sum, blob) => sum + blob.area, 0) / 2;
+  let [passed, rough] = [0, 0];
+  for (const blob of open) { passed += blob.area; if (passed >= half) { rough = blob.size; break; } }
+  return middle(open.map((blob) => blob.size).filter((size) => size > 0.4 * rough && size < 2 * rough));
+}
