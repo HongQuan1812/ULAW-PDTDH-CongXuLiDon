@@ -10,6 +10,7 @@ Các thực nghiệm làm thẳng trên app (pipeline, OSD, xoá đường kẻ�
 | [evidence-labels](evidence-labels/) | Tự tìm nhãn cho từng box chữ từ grid mask và vị trí chữ (trong bảng dóng lên header, ngoài bảng xét trái và trên) | 22 trang có bảng, ảnh đúng chiều: đúng 15, một phần 4, hỏng 3 (mất đường kẻ header, kẻ nét đứt); ngoài bảng ra tốt. Đo thử cả luồng trên 30 ảnh lạ (Kết quả 8): gõ đúng ra Khớp 54%, Lệch oan 7,5%; gõ sai ra Khớp nhầm 3 / 410 |
 | [ground-truth](ground-truth/) | Làm đáp án (box, giá trị, nhãn của mọi chữ trên giấy) để chấm pipeline | Đang làm: 177 / 546 ảnh (30/12/2026) |
 | [photo-quality](photo-quality/) | Chấm pipeline trên 177 ảnh có đáp án; lọc ảnh lúc tải lên bằng ba số OCR hay thêm các mục đo cách chụp (nghiêng, chữ nhỏ, nét, sáng tối…) | Pipeline đúng cả khung, chữ, nhãn 65,9%, yếu nhất là nhãn; lọc bằng OCR 60 / 65 / 65 + nghiêng + chữ nhỏ: loại oan 2 ảnh thay vì 20, lọt 27 thay vì 19 |
+| [table-grid](table-grid/) | Vì sao grid mask sót kẻ, rớt ở bước nào; bốn cách đo cỡ chữ | Đang làm: 10 / 11 ảnh hỏng qua được bước tìm vệt, phần lớn rớt ở bước chọn cạnh ô; cách đo cỡ chữ mới lệch nặng 2 ảnh thay vì 18, nhưng riêng nó chưa làm mask tốt lên, chưa đưa vào app |
 
 | Bộ mẫu | Có gì |
 |---|---|

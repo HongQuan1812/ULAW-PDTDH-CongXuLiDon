@@ -1,0 +1,30 @@
+#!/bin/sh
+# Chạy một tệp trong container (Git Bash), không gọi OCR: sh run.sh <tệp .mts | .py>
+# Biến (đường dẫn kiểu D:/...): IMAGES ảnh gốc · LABELS đáp án (chỉ lấy tên ảnh) · PAGES kết quả đọc của app (photo-quality/out/pages/app) · MASKS mask app đang ra (<ảnh>.grid.png) · OUT chỗ ghi
+# ONLY: chỉ chạy ảnh có tên chứa chữ này (cách nhau bằng dấu phẩy). Mã app chép vào container thử, mã của app không đổi.
+set -e
+cd "$(dirname "$0")"; HERE=$(pwd -W 2>/dev/null || pwd); export MSYS_NO_PATHCONV=1
+IMAGES=${IMAGES:-$HERE/../samples/vb2-2026-batch1-transcripts}; LABELS=${LABELS:-$HERE/../ground-truth/out}; OUT=${OUT:-$HERE/out}
+PAGES=${PAGES:-$HERE/../photo-quality/out/pages/app}; MASKS=${MASKS:-$HERE/../vietocr/out/do-tu-tin/clean}
+SCRIPT=$1; mkdir -p "$OUT"
+
+case $SCRIPT in
+*.py)
+  docker run --rm --cpus 6 --memory 2500m -v "$HERE:/code:ro" -v "$OUT:/out" -v "$IMAGES:/images:ro" -v "$PAGES:/pages:ro" -v "$MASKS:/masks:ro" \
+    -e ONLY="$ONLY" -e PYTHONDONTWRITEBYTECODE=1 --entrypoint python ai-vietocr:cpu "/code/$SCRIPT" ;;
+*)
+  API=ulaw-cong-xu-li-don-dev-api
+  docker run --rm --cpus 14 --memory 4500m -u 0 --volumes-from $API:ro -v "$HERE:/code:ro" -v "$OUT:/out" -v "$IMAGES:/images:ro" -v "$LABELS:/labels:ro" \
+    -e SCRIPT="$SCRIPT" -e ONLY="$ONLY" --entrypoint sh "$(docker inspect -f '{{.Config.Image}}' $API)" -c '
+    mkdir -p /w/src && cd /w && ln -s /app/api/node_modules node_modules && cp /app/api/package.json /app/api/tsconfig.json .
+    cp -r /app/api/src/ocr /app/api/src/common src/ && cp /code/*.mts src/
+    CLEAN=src/ocr/clean; RULES=$CLEAN/erase-table-lines
+    # Mở các hàm app không export
+    sed -i "s/^async function \(grayPixels\|flattenBackground\)/export async function \1/" $CLEAN/clean-page.ts
+    sed -i "s/^function \(traceDirection\|findGridBars\)/export function \1/" $RULES/erase-table-lines.ts
+    # Cho đặt cỡ chữ từ ngoài (masks.mts), và ghi lại điểm nhấp nhô từng đoạn (trace.mts)
+    sed -i "s/letterSize: letterSides.length ? median(letterSides) : DEFAULT_LETTER/letterSize: (globalThis as any).LETTER_SIZE ?? (letterSides.length ? median(letterSides) : DEFAULT_LETTER)/" $RULES/letter-zones.ts
+    sed -i "s/if (waveScore(bar, scoreStart, scoreEnd, letterSize) <= MAX_WAVE)/const wave = waveScore(bar, scoreStart, scoreEnd, letterSize); (globalThis as any).WAVES?.push({ bar, start: scoreStart, end: scoreEnd, wave }); if (wave <= MAX_WAVE)/" $RULES/rule-grid.ts
+    [ "$(grep -c LETTER_SIZE $RULES/letter-zones.ts)$(grep -c WAVES $RULES/rule-grid.ts)" = 11 ] || { echo "Code app đã đổi, sửa lại các dòng sed trong run.sh"; exit 1; }
+    for part in 0 1 2 3 4 5 6; do PART=$part node_modules/.bin/tsx "src/$SCRIPT" & done; wait' ;;
+esac
