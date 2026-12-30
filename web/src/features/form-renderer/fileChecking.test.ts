@@ -29,6 +29,16 @@ describe('fileChecking', () => {
     expect(isCheckingFiles()).toBe(false);
   });
 
+  test('không nhận thì bỏ tệp tạm; chỉ cảnh báo thì giữ', async () => {
+    const page = { page: 1, kind: 'image', issues: [], warnings: [] };
+    checkFileText.mockResolvedValue({ pages: [{ ...page, warnings: ['blurry'] }] });
+    expect(await checkFile(file)).toMatchObject({ tone: 'warning' });
+    expect(cancelUploads).not.toHaveBeenCalled();
+    checkFileText.mockResolvedValue({ pages: [{ ...page, issues: ['tilted'] }] });
+    expect(await checkFile(file)).toMatchObject({ tone: 'rejected' });
+    expect(cancelUploads).toHaveBeenCalledWith([file]);
+  });
+
   test('đo lỗi: bỏ tệp tạm, ném lỗi của máy chủ', async () => {
     checkFileText.mockRejectedValue(new Error('máy chủ lỗi'));
     await expect(checkFile(file)).rejects.toThrow('máy chủ lỗi');

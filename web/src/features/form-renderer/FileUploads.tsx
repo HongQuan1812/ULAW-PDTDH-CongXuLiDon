@@ -3,10 +3,10 @@
    Nơi phải trích: ảnh / PDF đo chất lượng chữ lúc chọn (đạt mới nhận); dưới danh sách tệp là các mục cần trích (CiteChecklist),
    trình xem tệp mở kèm bảng trích. Lúc xem đơn: dưới danh sách tệp là kết quả so các mục đó (CiteResults). */
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { acceptedExtensions, acceptedExtensionsText, fileExtLabel, formatFileSize, needsOcr, OCR_MESSAGES, validateFile, type FileRules } from '@ulaw/shared';
+import { acceptedExtensions, acceptedExtensionsText, fileExtLabel, formatFileSize, needsOcr, OCR_MESSAGES, validateFile, type FileRules, type OcrNotice } from '@ulaw/shared';
 import { ApiError } from '../../api/client';
 import { CloseIcon } from '../../components/CloseIcon';
-import { FileDropZone } from '../../components/FileDropZone';
+import { FileDropZone, type FileDropZoneHandle } from '../../components/FileDropZone';
 import { FilePreview } from '../file-preview/FilePreview';
 import type { CiteEditing } from '../file-preview/citeTargets';
 import { UploadState } from '../uploads/UploadState';
@@ -14,6 +14,7 @@ import type { AnswerProps } from './answerProps';
 import { CiteChecklist } from './CiteChecklist';
 import { CiteResults } from './CiteResults';
 import { cancelCheck, checkFile } from './fileChecking';
+import { FileNotice } from './FileNotice';
 import { keepLocalFile, readLocalFile, type UploadedFile } from './localFiles';
 import styles from './FormRenderer.module.css';
 
@@ -67,6 +68,14 @@ function FileRow({
   );
 }
 
+/** Khung báo của một tệp đã kiểm. */
+interface CheckedNotice {
+  fileName: string;
+  notice: OcrNotice;
+  /** Id tệp đã nhận kèm cảnh báo; tệp không được nhận: null */
+  fileId: string | null;
+}
+
 interface FileUploadsProps<File extends UploadedFile> extends Pick<AnswerProps<'file'>, 'readOnly' | 'invalid' | 'labelId' | 'describedBy'> {
   /** Đuôi tệp, dung lượng được nhận */
   rules: FileRules;
@@ -81,7 +90,7 @@ interface FileUploadsProps<File extends UploadedFile> extends Pick<AnswerProps<'
 
 /**
  * Tải tệp: bấm hoặc kéo thả vào khung để chọn; tệp sai định dạng hoặc quá dung lượng bị bỏ và báo ngay.
- * Ảnh / PDF ở nơi phải trích (needsOcr) được đo chất lượng chữ trước: mọi trang đạt ngưỡng mới nhận, không đạt thì yêu cầu tải lại.
+ * Ảnh / PDF ở nơi phải trích (needsOcr) được đo chất lượng chữ trước: mọi trang đạt ngưỡng mới nhận, không đạt thì yêu cầu tải lại; mờ, tối thì nhận kèm cảnh báo.
  * Tệp đang đo đã có dòng riêng (chưa xem trước, chưa trích được), gỡ thì dừng tải, dừng đo.
  * Nơi phải trích: dưới danh sách tệp là các mục, bấm Trích để mở trình xem ở chế độ trích. Chỉ xem: danh sách tệp, kết quả so các mục.
  * Tệp vừa chọn giữ trong trình duyệt (localFiles.ts), trang chứa đơn tải lên chỗ tạm ngay (useFormUploads).
@@ -90,6 +99,10 @@ interface FileUploadsProps<File extends UploadedFile> extends Pick<AnswerProps<'
 export function FileUploads<File extends UploadedFile>({ rules, needsCites, files, onFilesChange, citing, readOnly, invalid, labelId, describedBy }: FileUploadsProps<File>) {
   const rejectedId = useId();
   const [rejectedMessages, setRejectedMessages] = useState<string[]>([]);
+  // Khung báo không nhận / cảnh báo; tệp bị cảnh báo mà đã gỡ thì khung của nó cũng ẩn
+  const [notices, setNotices] = useState<CheckedNotice[]>([]);
+  const shownNotices = notices.filter(({ fileId }) => fileId === null || files.some((file) => file.id === fileId));
+  const dropZoneRef = useRef<FileDropZoneHandle>(null);
   // Tệp đang xem: vị trí trong danh sách; đóng: null. Trình xem có dải tab để chuyển sang các tệp khác của câu trả lời
   const [previewedIndex, setPreviewedIndex] = useState<number | null>(null);
   // Mở trình xem từ nút Trích / Xem: mục cần trích / cần tới
@@ -112,12 +125,15 @@ export function FileUploads<File extends UploadedFile>({ rules, needsCites, file
   /**
    * Thêm một tệp vào danh sách; trùng tên tệp đã có thì bỏ qua.
    * @param file  tệp đã kiểm tra
+   * @returns     id tệp trong danh sách; trùng tên: null
    */
   const addFile = (file: globalThis.File) => {
     const latest = latestRef.current;
-    if (latest.files.some((existing) => existing.name === file.name)) return;
-    latest.files = [...latest.files, keepLocalFile(file) as File];
+    if (latest.files.some((existing) => existing.name === file.name)) return null;
+    const added = keepLocalFile(file) as File;
+    latest.files = [...latest.files, added];
     latest.onFilesChange([...latest.files]);
+    return added.id;
   };
 
   /**
@@ -128,9 +144,9 @@ export function FileUploads<File extends UploadedFile>({ rules, needsCites, file
     checkingRef.current.add(file);
     setCheckingFiles([...checkingRef.current]);
     try {
-      const issue = await checkFile(file);
-      if (!issue) addFile(file);
-      else setRejectedMessages((messages) => [...messages, OCR_MESSAGES.rejected(file.name, issue)]);
+      const notice = await checkFile(file);
+      const fileId = notice?.tone === 'rejected' ? null : addFile(file);
+      if (notice) setNotices((current) => [...current, { fileName: file.name, notice, fileId }]);
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') return;
       const reason = error instanceof ApiError ? error.message : OCR_MESSAGES[503];
@@ -143,6 +159,7 @@ export function FileUploads<File extends UploadedFile>({ rules, needsCites, file
 
   /**
    * Thêm các tệp vừa chọn: bỏ tệp sai định dạng / quá dung lượng (ghi lí do), bỏ tệp trùng tên đã có; ảnh / PDF cần đo thì đo trước.
+   * Khung báo tệp không được nhận của lần chọn trước thì bỏ, cảnh báo của tệp đang có thì giữ.
    * @param chosenFiles  tệp từ hộp chọn tệp hoặc kéo thả
    */
   const addFiles = (chosenFiles: FileList) => {
@@ -156,7 +173,23 @@ export function FileUploads<File extends UploadedFile>({ rules, needsCites, file
       else addFile(file);
     });
     setRejectedMessages(messages);
+    setNotices((current) => current.filter(({ fileId }) => fileId !== null));
   };
+
+  /**
+   * Chụp lại: mở hộp chọn tệp. Chọn được tệp hợp lệ mới bỏ tệp cũ, nên đóng hộp thì tệp cũ còn nguyên.
+   * @param fileId  tệp cũ đã nhận kèm cảnh báo; tệp cũ không được nhận: null
+   */
+  const retakeFile = (fileId: string | null) =>
+    dropZoneRef.current?.openPicker((chosenFiles) => {
+      const latest = latestRef.current;
+      const hasValidFile = Array.from(chosenFiles).some((file) => !validateFile(rules, file.name, file.size));
+      if (fileId && hasValidFile) {
+        latest.files = latest.files.filter((file) => file.id !== fileId);
+        latest.onFilesChange([...latest.files]);
+      }
+      addFiles(chosenFiles);
+    });
 
   /**
    * Gỡ một tệp, kèm các đoạn trích trên tệp đó.
@@ -184,6 +217,7 @@ export function FileUploads<File extends UploadedFile>({ rules, needsCites, file
     <>
       {!readOnly && (
         <FileDropZone
+          ref={dropZoneRef}
           accept={acceptAttribute}
           hint={`${acceptedExtensionsText(rules)} — tối đa ${rules.maxMB} MB/tệp`}
           invalid={invalid}
@@ -230,6 +264,17 @@ export function FileUploads<File extends UploadedFile>({ rules, needsCites, file
       ) : (
         <p className={styles.emptyValue}>Chưa có tệp nào.</p>
       )}
+
+      {!readOnly &&
+        shownNotices.map((checked) => (
+          <FileNotice
+            key={`${checked.fileId}-${checked.fileName}`}
+            fileName={checked.fileName}
+            notice={checked.notice}
+            onKeep={checked.fileId ? () => setNotices((current) => current.filter((other) => other !== checked)) : undefined}
+            onRetake={() => retakeFile(checked.fileId)}
+          />
+        ))}
 
       {citing && !readOnly && citing.targets.length > 0 && <CiteChecklist citing={citing} rules={rules} onOpen={openPreview} />}
       {citing && readOnly && files.length > 0 && <CiteResults citing={citing} onOpen={openPreview} />}

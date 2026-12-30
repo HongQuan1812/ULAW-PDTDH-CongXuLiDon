@@ -132,7 +132,7 @@ export function ocrFileIssue(result: OcrCheckResult): OcrFileIssue | null {
 
 /* ---------- Câu thông báo ---------- */
 
-/** Câu báo theo lí do không nhận. */
+/** Câu báo theo lí do không nhận một ảnh. */
 const OCR_ISSUE_TEXT: Record<OcrIssue, string> = {
   tilted: 'ảnh bị nghiêng. Chụp lại thẳng tờ giấy rồi tải lên lại.',
   tinyText: 'chữ quá nhỏ. Chụp gần hơn rồi tải lên lại.',
@@ -141,15 +141,85 @@ const OCR_ISSUE_TEXT: Record<OcrIssue, string> = {
   unclear: 'chữ chưa đủ rõ. Chụp lại rõ nét, thẳng tờ giấy rồi tải lên lại.',
 };
 
+/** Trang PDF bị gì, ghi sau số trang. */
+const PAGE_ISSUE_TEXT: Record<OcrIssue, string> = {
+  tilted: 'bị nghiêng',
+  tinyText: 'có chữ quá nhỏ',
+  noText: 'không thấy chữ nào',
+  missingText: 'có phần chữ không đọc được',
+  unclear: 'có chữ chưa đủ rõ',
+};
+
+/** Ảnh, trang bị cảnh báo gì. */
+const OCR_WARNING_TEXT: Record<OcrWarning, string> = { blurry: 'hơi mờ', dark: 'hơi tối' };
+
+/** Khung báo sau khi kiểm một tệp. */
+export interface OcrNotice {
+  /** 'rejected' tệp không được nhận · 'warning' đã nhận nhưng máy có thể đọc sai */
+  tone: 'rejected' | 'warning';
+  /** Câu in đậm đứng đầu */
+  title: string;
+  /** Các trang chưa rõ của PDF, vd 'Trang 3: hơi mờ'; ảnh, tệp không nhận: [] */
+  pageLines: string[];
+  /** Bị gì, phải làm gì */
+  detail: string;
+  /** Chữ của hai nút; nút giữ tệp chỉ dùng khi 'warning' */
+  keepLabel: string;
+  retakeLabel: string;
+}
+
+/**
+ * Khung báo cho người nộp theo kết quả kiểm tệp. PDF ghi số trang.
+ * @param result  kết quả kiểm các trang
+ * @returns       khung báo; mọi trang đạt, không cảnh báo: null
+ */
+export function ocrNotice(result: OcrCheckResult): OcrNotice | null {
+  const isImage = result.pages[0]?.kind === 'image';
+  const labels = isImage ? { keepLabel: 'Vẫn dùng ảnh này', retakeLabel: 'Chụp lại' } : { keepLabel: 'Vẫn dùng tệp này', retakeLabel: 'Tải tệp khác' };
+
+  // Có trang không đạt: chỉ báo trang đó
+  const fileIssue = ocrFileIssue(result);
+  if (fileIssue) {
+    const { page, issue } = fileIssue;
+    return {
+      tone: 'rejected',
+      title: isImage ? 'Ảnh chưa nhận được:' : 'Tệp chưa nhận được:',
+      pageLines: [],
+      detail: isImage ? OCR_ISSUE_TEXT[issue] : `trang ${page} ${PAGE_ISSUE_TEXT[issue]}. Scan hoặc chụp lại trang này rồi tải tệp lên lại.`,
+      ...labels,
+    };
+  }
+
+  // Đạt hết mà có trang mờ, tối: liệt kê đủ các trang đó
+  const warnedPages = result.pages.filter(({ warnings }) => warnings.length > 0);
+  if (!warnedPages.length) return null;
+  const describe = (warnings: OcrWarning[]) => warnings.map((warning) => OCR_WARNING_TEXT[warning]).join(' và ');
+  if (!isImage) {
+    return {
+      tone: 'warning',
+      title: 'Tệp đã nhận, nhưng có trang chưa rõ:',
+      pageLines: warnedPages.map(({ page, warnings }) => `Trang ${page}: ${describe(warnings)}`),
+      detail: 'Bạn vẫn nộp được, nhưng máy có thể đọc sai một số chỗ ở các trang này. Nếu được, hãy scan hoặc chụp lại cho rõ hơn.',
+      ...labels,
+    };
+  }
+  const { warnings } = warnedPages[0]!;
+  const retakeTip = [warnings.includes('blurry') ? 'giữ chắc máy, ' : '', 'chụp lại', warnings.includes('dark') ? ' ở chỗ đủ sáng' : '', warnings.includes('blurry') ? ' cho rõ hơn' : ''].join('');
+  return {
+    tone: 'warning',
+    title: `Ảnh đã nhận, nhưng ${describe(warnings)}.`,
+    pageLines: [],
+    detail: `Bạn vẫn nộp được, nhưng máy có thể đọc sai một số chỗ. Nếu được, hãy ${retakeTip}.`,
+    ...labels,
+  };
+}
+
 export const OCR_MESSAGES = {
   401: 'Bạn chưa đăng nhập.',
   /** Nội dung không phải JPG / PNG / PDF, tệp hỏng, vị trí khung sai (422). Tệp tạm hết hạn: UPLOAD_MESSAGES.gone (422) · tệp của đơn không có, không sửa được: FILE_MESSAGES.notFound (404) */
   422: 'Không đọc được tệp. Hãy dùng ảnh JPG, PNG hoặc tệp PDF khác.',
   /** ai-vietocr chưa bật, tắt hoặc lỗi, máy chủ chưa cài poppler, đọc quá lâu (503) */
   503: 'Chưa đọc được chữ trong tệp. Thử tải lại sau ít phút.',
-  /** Tệp dưới ngưỡng, không nhận; PDF ghi số trang, vd "a.pdf, trang 2: chữ chưa đủ rõ…" */
-  rejected: (fileName: string, fileIssue: OcrFileIssue) =>
-    `${fileName}${fileIssue.kind === 'image' ? '' : `, trang ${fileIssue.page}`}: ${OCR_ISSUE_TEXT[fileIssue.issue]}`,
   /** Đọc lỗi, không nhận */
   failed: (fileName: string, reason: string) => `${fileName}: ${reason}`,
   /** Dòng tệp đã tải lên, đang đo */

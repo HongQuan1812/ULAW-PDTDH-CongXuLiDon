@@ -102,6 +102,11 @@
 .fileName:hover{color:var(--accent);text-decoration:underline}
 .fileName:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:4px}
 .fileSize{font-size:12.5px;color:var(--muted);white-space:nowrap}
+/* khung báo tệp không được nhận / hơi mờ, tối (FileNotice), nền màu của infoBlock */
+.fileNotice{display:grid;gap:6px;font-size:13.5px;line-height:1.5}
+.fileNotice ul{margin:0;padding-left:20px}
+.fileNoticeName{font-size:12.5px;color:var(--muted);overflow-wrap:anywhere}
+.fileNoticeActions{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
 /* khối Minh chứng dưới câu trả lời (EvidenceBlock) */
 .evidence{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin-top:4px;padding:12px 14px 14px;border:1px solid var(--line);border-radius:var(--r)}
 .evidenceTitle{font-size:14px;font-weight:600}
@@ -131,4 +136,6 @@
 @media (max-width:640px){
   .section{padding:20px}
   .evidence{padding:12px}
+  /* nút của khung báo: một hàng thì chia đều, không vừa thì mỗi nút một hàng, rộng bằng nhau */
+  .fileNoticeActions>button{flex:1 1 auto}
 }

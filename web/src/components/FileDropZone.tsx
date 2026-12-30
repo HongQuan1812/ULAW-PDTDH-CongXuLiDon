@@ -1,10 +1,18 @@
 /* Khung chọn tệp dùng chung: bấm, Enter / phím cách, hoặc kéo thả tệp vào.
    Chỉ đưa tệp vừa chọn cho nơi dùng; giữ tệp, kiểm tra định dạng, tải lên là việc của nơi dùng.
    Dùng ở câu hỏi tải tệp của lá đơn và khung Mẫu xuất file của trình soạn. */
-import { useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { useImperativeHandle, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import styles from './FileDropZone.module.css';
 
+/** Việc chỗ khác gọi được trên khung chọn tệp. */
+export interface FileDropZoneHandle {
+  /** Mở hộp chọn tệp; tệp chọn lần này đưa cho onPicked thay vì onFiles. Đóng hộp mà không chọn thì không gọi gì */
+  openPicker: (onPicked: (chosenFiles: FileList) => void) => void;
+}
+
 interface FileDropZoneProps {
+  /** Để nút ở chỗ khác mở hộp chọn tệp (vd Chụp lại) */
+  ref?: Ref<FileDropZoneHandle>;
   /** Thuộc tính accept của hộp chọn tệp, vd '.pdf,application/pdf' */
   accept: string;
   /** Câu hướng dẫn nhỏ dưới dòng chính, vd 'PDF, ảnh — tối đa 10 MB/tệp' */
@@ -26,9 +34,17 @@ interface FileDropZoneProps {
  * @param props  xem FileDropZoneProps
  * @returns      khung bấm / kéo thả và hộp chọn tệp ẩn
  */
-export function FileDropZone({ accept, hint, onFiles, multiple = true, invalid, labelledBy, describedBy }: FileDropZoneProps) {
+export function FileDropZone({ ref, accept, hint, onFiles, multiple = true, invalid, labelledBy, describedBy }: FileDropZoneProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [draggingOver, setDraggingOver] = useState(false);
+
+  // Mở hộp chọn tệp: nơi nhận tệp là của lần mở này
+  const receiveRef = useRef(onFiles);
+  const openPicker = (receive: (chosenFiles: FileList) => void) => {
+    receiveRef.current = receive;
+    inputRef.current?.click();
+  };
+  useImperativeHandle(ref, () => ({ openPicker }), []);
 
   // Kéo tệp vào / ra khỏi khung
   const onDragOver = (event: DragEvent<HTMLDivElement>) => {
@@ -48,7 +64,7 @@ export function FileDropZone({ accept, hint, onFiles, multiple = true, invalid, 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== 'Enter' && event.key !== ' ') return;
     event.preventDefault();
-    inputRef.current?.click();
+    openPicker(onFiles);
   };
 
   return (
@@ -60,7 +76,7 @@ export function FileDropZone({ accept, hint, onFiles, multiple = true, invalid, 
         aria-labelledby={labelledBy}
         aria-describedby={describedBy}
         aria-invalid={invalid || undefined}
-        onClick={() => inputRef.current?.click()}
+        onClick={() => openPicker(onFiles)}
         onKeyDown={onKeyDown}
         onDragEnter={onDragOver}
         onDragOver={onDragOver}
@@ -83,7 +99,7 @@ export function FileDropZone({ accept, hint, onFiles, multiple = true, invalid, 
         hidden
         accept={accept}
         onChange={(event) => {
-          if (event.target.files?.length) onFiles(event.target.files);
+          if (event.target.files?.length) receiveRef.current(event.target.files);
           event.target.value = '';
         }}
       />
