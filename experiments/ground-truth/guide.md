@@ -14,7 +14,7 @@ Thư mục làm việc: `/home/hongquan/WorkingSpace/Projects/ULAW-PDTDH/CongXuL
 |---|---|
 | Chữ của một ô trong bảng | một box, kể cả ô nhiều dòng (tên môn xuống dòng: một box ôm cả các dòng) |
 | `Họ và tên: Nguyễn Văn A` (nhãn và giá trị **liền nhau**, cách bình thường như giữa hai chữ) | **một box** ôm cả dòng |
-| `Ngày sinh:` ⎵⎵⎵⎵ `01/01/2000` (có `:` nhưng **cách xa**, rộng hơn khoảng 2 chữ) | **hai box**: `Ngày sinh:` là `#nhan`, `01/01/2000` có nhãn `Ngày sinh` |
+| `Ngày sinh:` ⎵⎵⎵⎵ `01/01/2000` (có `:` nhưng **cách xa**, khoảng trắng sau `:` rộng hơn khoảng 2 ký tự; từ 2 ký tự trở xuống thì một box) | **hai box**: `Ngày sinh:` là `#nhan`, `01/01/2000` có nhãn `Ngày sinh` |
 | `Họ tên` │ `Nguyễn Văn A` (không có `:`, hai cụm chữ tách nhau) | **hai box** |
 | Một ô header, kể cả nhiều dòng (`Thang` / `10`) | một box |
 | Câu, đoạn chú thích nhiều dòng | một box mỗi dòng |
@@ -46,6 +46,31 @@ Box **không có nhãn giấy** thì chọn đúng một nhãn đặc biệt:
 `[]` chỉ dùng cho **giá trị thật mà giấy không in nhãn**: bảng không có header (trang sau, học kỳ sau).
 
 **Không có box**: ghim bấm, lỗ đục, chữ ký tay, chữ trong con dấu, hình mờ, chữ trong logo, chữ hằn từ mặt sau, chữ viết tay ngoài ô, giao diện điện thoại, mép tờ giấy khác lọt vào ảnh, nền ngoài tờ giấy.
+
+## Trường hợp hay gặp
+
+**Dấu `:`**
+
+| Trên giấy | Cách ghi |
+|---|---|
+| Hàng gộp chia bảng dạng `Học kỳ: HK01` | theo luật dấu `:`, nhãn `["Học kỳ"]` |
+| Chân trang `SĐT: …`, `Email: …`, `Website: …` | theo luật dấu `:`, nhãn `["SĐT"]`…; dòng địa chỉ không có `:` gắn `#khac` |
+| Tên mục kết thúc bằng `:` (`b. Thông tin về …:`) | `#tieu-de` |
+| Tên mục có `:`, ngay sau nó cùng dòng có giá trị (`3.1. Hình thức đào tạo:   Chính quy`) | nó là nhãn: `#nhan` |
+| Nhãn in sẵn, giá trị để trống (`Ngày nhập học:`) | `#nhan` |
+
+**Chép giá trị**
+
+- Chữ in sai chính tả chép đúng như in; không chuẩn hoá cho giống hàng khác (in `3,0` thì ghi `3,0`).
+- Một từ bị ngắt dọc thành nhiều dòng thì nối liền: header `S/T/T` → `STT`, `ĐV/HT` → `ĐVHT`.
+- Dòng in liền nối bằng ` - ` (chân trang `Tên SV - MSSV - Lớp`) là một box.
+- Giá trị dài xuống dòng (ngoài bảng): dòng thứ hai gắn nhãn của dòng đầu.
+
+**Chọn nhãn, chọn chữ**
+
+- Ô tên nhóm môn (`KIẾN THỨC GIÁO DỤC ĐẠI CƯƠNG …`) gắn `#tieu-de`, kể cả khi nằm trong cột riêng không header; không để `[]`.
+- Chức danh, tên người ký đóng mực đỏ (không phải con dấu tròn) vẫn giữ, gắn `#khac`.
+- Trang bên kia của cùng cuốn sổ, cùng văn bản lọt vào ảnh: chữ đọc được vẫn gán như thường, chữ bị mép ảnh cắt mất phần lớn thì bỏ. Chỉ bỏ hẳn khi đó là tờ giấy khác không liên quan.
 
 ## Tệp ra
 
