@@ -88,13 +88,13 @@ describe('form-types', () => {
     }
   });
 
-  it('GET /form-types trả mỗi loại đơn một dòng, phiên bản cũ nằm trong olderVersions', async () => {
+  it('GET /form-types trả mỗi loại đơn một dòng, các phiên bản khác nằm trong otherVersions', async () => {
     const cookie = await loginAs('nguoiXuLiDon');
     const { formTypes } = FormTypesResponseSchema.parse((await request(server()).get('/api/form-types').set('Cookie', cookie).expect(200)).body);
     const xmr = formTypes.find((formType) => formType.id === 'xmr')!;
     expect(xmr.prefix).toBe('XMR');
     expect(xmr.formCount).toBeGreaterThan(0);
-    expect(formTypes.some((formType) => formType.olderVersions.length > 0)).toBe(true);
+    expect(formTypes.some((formType) => formType.otherVersions.length > 0)).toBe(true);
     expect(new Set(formTypes.map((formType) => formType.id)).size).toBe(formTypes.length);
   });
 
@@ -126,6 +126,12 @@ describe('form-types', () => {
   it('vòng đời phiên bản: Nháp → mở → khóa → phiên bản mới → mở / đóng → xóa Nháp', async () => {
     const cookie = await loginAs('nguoiXuLiDon');
     const call = (method: 'post' | 'put' | 'delete', path: string) => request(server())[method](`/api/form-types${path}`).set('Cookie', cookie);
+    /** Dòng của loại đơn đang thử trong bảng Quản lí loại đơn: phiên bản chính và các phiên bản khác. */
+    const rowInTable = async () => {
+      const { formTypes } = FormTypesResponseSchema.parse((await request(server()).get('/api/form-types').set('Cookie', cookie).expect(200)).body);
+      const { name, version, status, otherVersions } = formTypes.find((formType) => formType.id === 'ztt')!;
+      return { name, version, status, others: otherVersions.map((other) => [other.version, other.status]) };
+    };
 
     // Tạo (Nháp), sửa Nháp, đổi mã đơn khi chưa khóa được
     const created = ManagedFormTypeSchema.parse((await call('post', '').send(draftOf('ZTT')).expect(201)).body);
@@ -158,6 +164,8 @@ describe('form-types', () => {
     const withDraft = ManagedFormTypeSchema.parse((await call('post', `/${id}/versions`).send(draftOf('ZTT', { name: 'Bản hai' })).expect(201)).body);
     expect(withDraft.versions.map((version) => [version.version, version.status])).toEqual([[2, 'draft'], [1, 'open']]);
     expect((await call('post', `/${id}/versions`).send(draftOf('ZTT')).expect(409)).body.message).toBe(FORM_TYPE_MESSAGES.draftExists(2));
+    // Bảng Quản lí loại đơn: dòng chính là phiên bản đang mở, bản Nháp mới hơn nằm trong các phiên bản khác
+    expect(await rowInTable()).toEqual({ name: draftOf('ZTT').name, version: 1, status: 'open', others: [[2, 'draft']] });
 
     // Mở phiên bản 2 thì phiên bản 1 tự đóng; mở lại phiên bản 1 thì phiên bản 2 đóng
     const second = ManagedFormTypeSchema.parse((await call('put', `/${id}/versions/2`).send(draftOf('ZTT', { name: 'Bản hai', status: 'open' })).expect(200)).body);
@@ -166,6 +174,8 @@ describe('form-types', () => {
     expect(reopened.versions.map((version) => [version.version, version.status])).toEqual([[2, 'closed'], [1, 'open']]);
     const closed = ManagedFormTypeSchema.parse((await call('put', `/${id}/versions/1/status`).send({ status: 'closed' }).expect(200)).body);
     expect(closed.versions.every((version) => version.status === 'closed')).toBe(true);
+    // Không có phiên bản nào mở thì dòng chính là phiên bản mới nhất
+    expect(await rowInTable()).toEqual({ name: 'Bản hai', version: 2, status: 'closed', others: [[1, 'closed']] });
     await request(server()).get(`/api/form-types/${id}`).set('Cookie', cookie).expect(404);
 
     // Thêm phiên bản 3 (Nháp) rồi xóa: loại đơn còn nguyên các phiên bản trước

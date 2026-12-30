@@ -29,7 +29,7 @@ import { ALL_FORMS_KEY, FORM_STATS_KEY, HANDLED_FORMS_KEY, MY_FORMS_KEY } from '
 export const FORM_TYPES_KEY = ['formTypes', 'all'] as const;
 
 /**
- * Mọi loại đơn, mỗi loại một dòng theo phiên bản mới nhất, cho trang Quản lí loại đơn. Cần quyền manageFormTypes.
+ * Mọi loại đơn, mỗi loại một dòng theo phiên bản đang mở (không có thì bản mới nhất), cho trang Quản lí loại đơn. Cần quyền manageFormTypes.
  * @returns  kết quả useQuery; data = mảng loại đơn (FormTypeSummary[])
  */
 export function useFormTypes() {

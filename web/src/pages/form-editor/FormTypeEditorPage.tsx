@@ -9,7 +9,7 @@
    Cấu hình thời gian (thời gian xử lí, giờ tự mở / đóng) và mẫu xuất file (đơn và danh sách đơn) thuộc loại đơn (mọi phiên bản), mỗi thứ một ô trong nút menu nổi
    ở góc phải dưới, mở một khung nổi: sửa cũng là thay đổi chưa lưu, bấm Lưu thì gửi lên sau khi lưu loại đơn (kể cả khi đang xem phiên bản đã khóa).
    Thay đổi chưa lưu được giữ lại khi đi trang khác (formTypeDrafts.ts). */
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import {
   DRAFT_SAVE_STATUSES,
@@ -254,9 +254,14 @@ function FormTypeEditor({ managed, requestedVersion }: FormTypeEditorProps) {
   // Đã bấm Lưu mà còn lỗi: từ đó kiểm tra lại mỗi lần sửa, sửa hết lỗi thì khung báo lỗi tự ẩn
   const [showIssues, setShowIssues] = useState(false);
 
-  // Mở trình soạn ở phiên bản khác qua đường dẫn (vd bấm dòng phiên bản cũ trong bảng)
+  // Mở trình soạn ở phiên bản khác qua đường dẫn (vd bấm dòng phiên bản khác trong bảng). Mỗi đường dẫn chỉ áp dụng một lần:
+  // lưu ra phiên bản mới thì danh sách phiên bản đổi, không được nhảy về phiên bản trên đường dẫn
+  const appliedRequestRef = useRef<number | null>(null);
   useEffect(() => {
-    if (requestedVersion && versions.some((version) => version.version === requestedVersion)) setSelectedVersion(requestedVersion);
+    if (!requestedVersion || appliedRequestRef.current === requestedVersion) return;
+    if (!versions.some((version) => version.version === requestedVersion)) return;
+    appliedRequestRef.current = requestedVersion;
+    setSelectedVersion(requestedVersion);
   }, [requestedVersion, versions]);
 
   // Giữ thay đổi chưa lưu để đi trang khác rồi quay lại vẫn còn. Sửa tay về đúng như lúc bắt đầu thì coi như không còn thay đổi:

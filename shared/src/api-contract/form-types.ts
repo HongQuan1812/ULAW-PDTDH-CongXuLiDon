@@ -19,7 +19,7 @@ import { StaffRefSchema } from './form';
 /* ---------- Đường dẫn (phần sau /api) ---------- */
 
 export const FORM_TYPE_ENDPOINTS = {
-  /** GET: mọi loại đơn, mỗi loại một dòng theo phiên bản mới nhất → FormTypesResponse (bảng Quản lí loại đơn). Cần quyền manageFormTypes */
+  /** GET: mọi loại đơn, mỗi loại một dòng theo phiên bản đang mở, không có thì bản mới nhất → FormTypesResponse (bảng Quản lí loại đơn). Cần quyền manageFormTypes */
   list: '/form-types',
   /** POST: tạo loại đơn với phiên bản 1, body SaveFormTypeVersionRequest → ManagedFormType (201).
       Máy chủ đặt mã loại đơn theo mã đơn. Cần quyền manageFormTypes */
@@ -186,21 +186,21 @@ export const ManagedFormTypeSchema = z.object({
 });
 export type ManagedFormType = z.infer<typeof ManagedFormTypeSchema>;
 
-/** Tóm tắt một phiên bản cũ trong bảng Quản lí loại đơn (dòng xổ ra khi bấm ›). */
+/** Tóm tắt một phiên bản khác trong bảng Quản lí loại đơn (dòng xổ ra khi bấm ›). */
 export const FormTypeVersionSummarySchema = FormTypeVersionSchema.omit({ sections: true, description: true });
 export type FormTypeVersionSummary = z.infer<typeof FormTypeVersionSummarySchema>;
 
-/** Một dòng trong bảng Quản lí loại đơn: mã đơn, thông tin của phiên bản mới nhất, các phiên bản cũ hơn. */
+/** Một dòng trong bảng Quản lí loại đơn: mã đơn, thông tin của phiên bản chính, các phiên bản khác. */
 export const FormTypeSummarySchema = OpenFormTypeSchema.extend({
-  /** Phiên bản mới nhất (tên, mô tả, trạng thái, lần lưu ở dòng này đều của phiên bản đó) */
+  /** Phiên bản chính: phiên bản đang mở, không có thì phiên bản mới nhất (tên, mô tả, trạng thái, lần lưu ở dòng này đều của phiên bản đó) */
   version: z.number().int().positive(),
   status: z.enum(FORM_TYPE_STATUSES),
   updatedAt: z.string(),
   updatedBy: StaffRefSchema,
   /** Số đơn đã nộp theo loại này (mọi phiên bản) */
   formCount: z.number().int().nonnegative(),
-  /** Các phiên bản cũ hơn, mới trước; chỉ có một phiên bản thì [] */
-  olderVersions: z.array(FormTypeVersionSummarySchema),
+  /** Các phiên bản khác (kể cả bản Nháp mới hơn), mới trước; chỉ có một phiên bản thì [] */
+  otherVersions: z.array(FormTypeVersionSummarySchema),
 });
 export type FormTypeSummary = z.infer<typeof FormTypeSummarySchema>;
 

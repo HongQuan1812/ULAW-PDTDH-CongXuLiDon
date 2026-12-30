@@ -231,7 +231,7 @@ export class FormTypesService {
   }
 
   /**
-   * Mọi loại đơn cho bảng Quản lí loại đơn: mỗi loại một dòng theo phiên bản mới nhất, kèm các phiên bản cũ hơn.
+   * Mọi loại đơn cho bảng Quản lí loại đơn: mỗi loại một dòng theo phiên bản đang mở (không có thì phiên bản mới nhất), kèm các phiên bản khác.
    * @returns  theo FormTypesResponseSchema
    */
   async findSummaries(): Promise<FormTypesResponse> {
@@ -239,8 +239,10 @@ export class FormTypesService {
     const formCountGroups = await this.prisma.form.groupBy({ by: ['formTypeId'], _count: { _all: true } });
     const formCounts = new Map(formCountGroups.map((group) => [group.formTypeId, group._count._all]));
     const formTypes = rows.map((row): FormTypeSummary => {
-      const [latest, ...olderVersions] = row.versions.map((version) => this.toVersion(version));
-      const { version, status, name, description, updatedAt, updatedBy } = latest!;
+      // Phiên bản chính của dòng: đang mở, không có thì mới nhất (row.versions xếp mới nhất trước)
+      const versions = row.versions.map((version) => this.toVersion(version));
+      const mainVersion = versions.find((version) => version.status === 'open') ?? versions[0]!;
+      const { version, status, name, description, updatedAt, updatedBy } = mainVersion;
       return {
         id: row.id,
         prefix: row.prefix,
@@ -251,7 +253,9 @@ export class FormTypesService {
         updatedAt,
         updatedBy,
         formCount: formCounts.get(row.id) ?? 0,
-        olderVersions: olderVersions.map(({ sections: _sections, description: _description, ...summary }) => summary),
+        otherVersions: versions
+          .filter((candidate) => candidate !== mainVersion)
+          .map(({ sections: _sections, description: _description, ...summary }) => summary),
       };
     });
     return { formTypes };

@@ -1,6 +1,6 @@
 /* Trang Quản lí loại đơn (#/quan-li-loai-don).
-   Bảng mọi loại đơn, mỗi mã đơn một dòng theo phiên bản mới nhất: tên, mã đơn, phiên bản, trạng thái, lần lưu gần nhất;
-   tìm kiếm / Sắp xếp / Lọc / phân trang dùng chung với các bảng khác. Nút › đầu dòng xổ ra các phiên bản cũ hơn.
+   Bảng mọi loại đơn, mỗi mã đơn một dòng theo phiên bản đang mở (không có thì bản mới nhất): tên, mã đơn, phiên bản, trạng thái, lần lưu gần nhất;
+   tìm kiếm / Sắp xếp / Lọc / phân trang dùng chung với các bảng khác. Nút › đầu dòng xổ ra các phiên bản khác.
    Mặc định xếp theo trạng thái (Đang mở → Nháp → Đã đóng) rồi theo tên. Bấm một dòng để mở trình soạn ở phiên bản đó;
    "+ Tạo loại đơn" mở trình soạn trống.
    Trên bảng: khung "Theo loại đơn" (số đơn của từng loại, như trang Quản lí đơn); bấm một loại đơn thì lọc bảng theo Mã đơn của loại đó, bấm lại để bỏ lọc. */
@@ -95,11 +95,11 @@ export function FormTypesPage() {
     if (prefix) setFilters(toggleEqualsFilter(filters, 'prefix', prefix));
   };
 
-  // Các loại đơn đang xổ ra phiên bản cũ
+  // Các loại đơn đang xổ ra phiên bản khác
   const [expandedIds, setExpandedIds] = useState<ReadonlySet<string>>(new Set());
 
   /**
-   * Xổ ra / thu lại các phiên bản cũ của một loại đơn.
+   * Xổ ra / thu lại các phiên bản khác của một loại đơn.
    * @param formTypeId  mã loại đơn
    */
   const toggleExpanded = (formTypeId: string) =>
@@ -109,10 +109,10 @@ export function FormTypesPage() {
       return next;
     });
 
-  // Nút ở đầu bảng: xổ ra / thu lại mọi loại đơn có phiên bản cũ trong trang đang xem (như nút mở xem nhanh tất cả của bảng đơn)
-  const expandableIds = pageRows.filter(({ original: formType }) => formType.olderVersions.length > 0).map(({ original: formType }) => formType.id);
+  // Nút ở đầu bảng: xổ ra / thu lại mọi loại đơn có phiên bản khác trong trang đang xem (như nút mở xem nhanh tất cả của bảng đơn)
+  const expandableIds = pageRows.filter(({ original: formType }) => formType.otherVersions.length > 0).map(({ original: formType }) => formType.id);
   const allExpanded = expandableIds.length > 0 && expandableIds.every((formTypeId) => expandedIds.has(formTypeId));
-  /** Xổ ra hết các loại đơn có phiên bản cũ của trang đang xem; đang xổ hết thì thu lại hết. */
+  /** Xổ ra hết các loại đơn có phiên bản khác của trang đang xem; đang xổ hết thì thu lại hết. */
   const toggleAllExpanded = () =>
     setExpandedIds((current) => {
       const next = new Set(current);
@@ -176,7 +176,7 @@ export function FormTypesPage() {
                     type="button"
                     className={`${quickStyles.expand} ${allExpanded ? quickStyles.open : ''}`}
                     aria-expanded={allExpanded}
-                    aria-label={allExpanded ? 'Thu lại phiên bản cũ của tất cả loại đơn' : 'Xem phiên bản cũ của tất cả loại đơn'}
+                    aria-label={allExpanded ? 'Thu lại phiên bản khác của tất cả loại đơn' : 'Xem phiên bản khác của tất cả loại đơn'}
                     title="Mở / đóng tất cả"
                     disabled={expandableIds.length === 0}
                     onClick={toggleAllExpanded}
@@ -212,18 +212,20 @@ export function FormTypesPage() {
               ) : (
                 pageRows.map(({ original: formType }) => {
                   const isExpanded = expandedIds.has(formType.id);
-                  const olderCount = formType.olderVersions.length;
+                  const otherCount = formType.otherVersions.length;
+                  // Không có phiên bản đang mở thì để trình soạn tự chọn: bản đang sửa dở, không có thì bản mới nhất
+                  const versionToOpen = formType.status === 'open' ? formType.version : undefined;
                   return (
                     <Fragment key={formType.id}>
-                      <tr {...rowLinkProps(() => openEditor(formType.id))}>
+                      <tr {...rowLinkProps(() => openEditor(formType.id, versionToOpen))}>
                         <td className={quickStyles.expandCell}>
                           <button
                             type="button"
                             className={`${quickStyles.expand} ${isExpanded ? quickStyles.open : ''}`}
                             aria-expanded={isExpanded}
-                            aria-label={olderCount ? `Xem ${olderCount} phiên bản cũ của ${formType.name}` : `${formType.name} chưa có phiên bản cũ`}
-                            title={olderCount ? `${olderCount} phiên bản cũ` : 'Chưa có phiên bản cũ'}
-                            disabled={!olderCount}
+                            aria-label={otherCount ? `Xem ${otherCount} phiên bản khác của ${formType.name}` : `${formType.name} chưa có phiên bản khác`}
+                            title={otherCount ? `${otherCount} phiên bản khác` : 'Chưa có phiên bản khác'}
+                            disabled={!otherCount}
                             onClick={(event) => {
                               event.stopPropagation();
                               toggleExpanded(formType.id);
@@ -240,12 +242,12 @@ export function FormTypesPage() {
                         </td>
                       </tr>
 
-                      {/* Các phiên bản cũ, mới trước: cùng các cột, nền nhạt; bấm để mở trình soạn ở phiên bản đó */}
+                      {/* Các phiên bản khác (kể cả bản Nháp mới hơn), mới trước: cùng các cột, nền nhạt; bấm để mở trình soạn ở phiên bản đó */}
                       {isExpanded &&
-                        formType.olderVersions.map((olderVersion) => {
-                          const versionRow: FormTypeSummary = { ...formType, ...olderVersion, olderVersions: [] };
+                        formType.otherVersions.map((otherVersion) => {
+                          const versionRow: FormTypeSummary = { ...formType, ...otherVersion, otherVersions: [] };
                           return (
-                            <tr key={olderVersion.version} {...rowLinkProps(() => openEditor(formType.id, olderVersion.version), styles.olderRow)}>
+                            <tr key={otherVersion.version} {...rowLinkProps(() => openEditor(formType.id, otherVersion.version), styles.otherRow)}>
                               <td className={quickStyles.expandCell} />
                               {FORM_TYPE_FIELDS.map((field) => (
                                 <FormTypeCell key={field.key} field={field} formType={versionRow} query={query} showUnsavedNote={false} />
@@ -280,7 +282,7 @@ export function FormTypesPage() {
 /**
  * Một ô của bảng loại đơn: tên in đậm, mã đơn kiểu mã, trạng thái là nhãn màu, còn lại là chữ; ô trống ghi "—".
  * @param field            cột
- * @param formType         loại đơn của dòng (dòng phiên bản cũ: thông tin của phiên bản đó)
+ * @param formType         loại đơn của dòng (dòng phiên bản khác: thông tin của phiên bản đó)
  * @param query            chữ đang tìm, để tô sáng
  * @param showUnsavedNote  true: ghi "Có thay đổi chưa lưu" cạnh tên khi trình soạn đang có thay đổi chưa lưu
  * @returns                thẻ <td>

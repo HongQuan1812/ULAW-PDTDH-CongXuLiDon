@@ -60,7 +60,7 @@ export class FormTypesController {
   /** @param formTypesService  đọc, ghi loại đơn trong database */
   constructor(private readonly formTypesService: FormTypesService) {}
 
-  /** @returns  mọi loại đơn, mỗi loại một dòng theo phiên bản mới nhất */
+  /** @returns  mọi loại đơn, mỗi loại một dòng theo phiên bản đang mở, không có thì bản mới nhất */
   @Get(FORM_TYPE_ENDPOINTS.list)
   @RequirePermission('manageFormTypes', FORM_TYPE_MESSAGES[403])
   @ApiOkResponse({ schema: openApiSchemaOf(FormTypesResponseSchema) })
