@@ -90,8 +90,9 @@ export type ManagedFormsResponse = z.infer<typeof ManagedFormsResponseSchema>;
 /** Số đơn của một loại đơn (kể cả loại chưa có đơn nào, đếm 0). */
 export const FormTypeCountSchema = z.object({
   formTypeId: z.string(),
+  /** Tên theo phiên bản đang mở, không có thì phiên bản mới nhất (mainVersionOf) */
   formTypeName: z.string(),
-  /** Đang mở nếu có phiên bản nào đang mở; không thì theo phiên bản mới nhất (formTypeStatusOf). Biểu đồ tô đậm loại còn nhận đơn */
+  /** Trạng thái của cùng phiên bản đó. Biểu đồ tô đậm loại còn nhận đơn */
   formTypeStatus: z.enum(FORM_TYPE_STATUSES),
   count: z.number().int().min(0),
 });

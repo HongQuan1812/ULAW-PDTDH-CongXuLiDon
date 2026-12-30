@@ -12,6 +12,7 @@ import {
   graduationStats,
   learningStatsTab,
   learningUnitStatsTab,
+  mainVersionOf,
   scaleMajorStatsTab,
   scaleStatsTab,
   schoolStatsFilters,
@@ -159,7 +160,7 @@ export class StatsService {
    * @returns     bốn thẻ, vành khuyên Theo loại đơn, thanh Theo tình trạng hạn
    */
   private async findFormsTab(year: string): Promise<StatsTabResponse> {
-    const [forms, latestVersions, holidayDates] = await Promise.all([
+    const [forms, formTypes, holidayDates] = await Promise.all([
       this.prisma.form.findMany({
         select: {
           submittedAt: true,
@@ -168,7 +169,7 @@ export class StatsService {
           events: { select: { action: true, at: true, status: true }, orderBy: [{ at: 'asc' }, { id: 'asc' }] },
         },
       }),
-      this.prisma.formTypeVersion.findMany({ select: { formTypeId: true, name: true }, orderBy: { version: 'desc' }, distinct: ['formTypeId'] }),
+      this.prisma.formType.findMany({ select: { id: true, versions: { select: { version: true, status: true, name: true } } } }),
       this.holidays.holidayDates(),
     ]);
 
@@ -179,7 +180,7 @@ export class StatsService {
       maxDays: (form.formTypeSnapshot as unknown as Partial<FormType>).maxProcessingDays ?? null,
       history: form.events.map((event) => ({ action: event.action, at: toVietnamTime(event.at), status: event.status })),
     }));
-    const formTypeNames = new Map(latestVersions.map((version) => [version.formTypeId, version.name]));
+    const formTypeNames = new Map(formTypes.filter(({ versions }) => versions.length > 0).map(({ id, versions }) => [id, mainVersionOf(versions).name]));
     return formsStatsTab(statsForms, formTypeNames, year, toVietnamTime(new Date()), holidayDates);
   }
 }

@@ -7,6 +7,7 @@ import {
   FORM_TYPE_DRAFT_MESSAGES,
   FORM_TYPE_MESSAGES,
   FORM_STATUSES,
+  FormStatsSchema,
   FormTypeAnswerStatsSchema,
   FormTypeSchema,
   FormTypesResponseSchema,
@@ -166,6 +167,9 @@ describe('form-types', () => {
     expect((await call('post', `/${id}/versions`).send(draftOf('ZTT')).expect(409)).body.message).toBe(FORM_TYPE_MESSAGES.draftExists(2));
     // Bảng Quản lí loại đơn: dòng chính là phiên bản đang mở, bản Nháp mới hơn nằm trong các phiên bản khác
     expect(await rowInTable()).toEqual({ name: draftOf('ZTT').name, version: 1, status: 'open', others: [[2, 'draft']] });
+    // Biểu đồ Theo loại đơn: tên cũng theo phiên bản đang mở, không theo bản Nháp
+    const { byType } = FormStatsSchema.parse((await request(server()).get('/api/forms/stats').set('Cookie', cookie).expect(200)).body);
+    expect(byType.find((row) => row.formTypeId === 'ztt')).toMatchObject({ formTypeName: draftOf('ZTT').name, formTypeStatus: 'open' });
 
     // Mở phiên bản 2 thì phiên bản 1 tự đóng; mở lại phiên bản 1 thì phiên bản 2 đóng
     const second = ManagedFormTypeSchema.parse((await call('put', `/${id}/versions/2`).send(draftOf('ZTT', { name: 'Bản hai', status: 'open' })).expect(200)).body);

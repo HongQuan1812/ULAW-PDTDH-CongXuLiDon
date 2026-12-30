@@ -91,7 +91,7 @@ function yearFigures(forms: readonly StatsForm[], deadlineStates: readonly Deadl
 /**
  * Các phần của vành khuyên Theo loại đơn.
  * @param forms          đơn nộp trong năm học đang chọn
- * @param formTypeNames  tên loại đơn (phiên bản mới nhất) theo mã loại đơn
+ * @param formTypeNames  tên loại đơn (phiên bản đang mở, không có thì mới nhất) theo mã loại đơn
  * @returns              mỗi loại đơn có đơn một phần, nhiều trước, bằng nhau thì theo tên
  */
 function formTypeItems(forms: readonly StatsForm[], formTypeNames: ReadonlyMap<string, string>): StatDonutItem[] {
@@ -105,7 +105,7 @@ function formTypeItems(forms: readonly StatsForm[], formTypeNames: ReadonlyMap<s
 /**
  * Số liệu tab Đơn từ.
  * @param forms          mọi đơn của cổng
- * @param formTypeNames  tên loại đơn (phiên bản mới nhất) theo mã loại đơn
+ * @param formTypeNames  tên loại đơn (phiên bản đang mở, không có thì mới nhất) theo mã loại đơn
  * @param year           năm học đang chọn, vd '2025-2026'
  * @param now            bây giờ, giờ Việt Nam 'YYYY-MM-DDTHH:mm', để tính tình trạng hạn đơn chưa xong
  * @param holidays       các ngày nghỉ

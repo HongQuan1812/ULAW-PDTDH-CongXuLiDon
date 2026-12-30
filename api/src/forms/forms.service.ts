@@ -26,7 +26,7 @@ import {
   type ManagedFormSummary,
   type ManagedFormsResponse,
   type MyFormsResponse,
-  formTypeStatusOf,
+  mainVersionOf,
   toVietnamTime,
 } from '@ulaw/shared';
 import { ApiException } from '../common/api-exception';
@@ -229,14 +229,14 @@ export class FormsService {
   /**
    * Đếm đơn theo trạng thái, theo loại đơn và theo tình trạng hạn, trên tất cả đơn.
    * @returns  tổng số đơn, số đơn mỗi trạng thái (đủ 6 trạng thái), số đơn mỗi loại đơn
-   *           (nhiều nhất trước, bằng nhau thì theo tên; tên và trạng thái theo phiên bản mới nhất),
+   *           (nhiều nhất trước, bằng nhau thì theo tên; tên và trạng thái theo phiên bản đang mở, không có thì phiên bản mới nhất),
    *           số đơn mỗi tình trạng hạn
    */
   async getStats(): Promise<FormStats> {
     const [statusGroups, typeGroups, formTypes, formsWithEvents, holidayDates] = await Promise.all([
       this.prisma.form.groupBy({ by: ['status'], _count: { _all: true } }),
       this.prisma.form.groupBy({ by: ['formTypeId'], _count: { _all: true } }),
-      this.prisma.formType.findMany({ include: { versions: { orderBy: { version: 'asc' } } } }),
+      this.prisma.formType.findMany({ include: { versions: true } }),
       this.prisma.form.findMany({ include: DEADLINE_EVENTS }),
       this.holidays.holidayDates(),
     ]);
@@ -247,11 +247,10 @@ export class FormsService {
 
     const byType = formTypes
       .flatMap((formType) => {
-        // Tên theo phiên bản mới nhất; trạng thái: có phiên bản nào đang mở thì cả loại đơn là Đang mở
-        const latest = formType.versions[formType.versions.length - 1];
-        if (!latest) return [];
-        const formTypeStatus = formTypeStatusOf(formType.versions.map((version) => version.status));
-        return [{ formTypeId: formType.id, formTypeName: latest.name, formTypeStatus, count: countByType.get(formType.id) ?? 0 }];
+        // Tên, trạng thái theo phiên bản chính, như bảng Quản lí loại đơn
+        if (formType.versions.length === 0) return [];
+        const { name, status } = mainVersionOf(formType.versions);
+        return [{ formTypeId: formType.id, formTypeName: name, formTypeStatus: status, count: countByType.get(formType.id) ?? 0 }];
       })
       .sort((a, b) => b.count - a.count || a.formTypeName.localeCompare(b.formTypeName, 'vi'));
 

@@ -11,6 +11,7 @@ import {
   computeFormTypeAnswerStats,
   dueScheduleSteps,
   issueMessages,
+  mainVersionOf,
   markScheduleStepDone,
   pendingCloseAt,
   scheduledStatusChangeOf,
@@ -239,9 +240,8 @@ export class FormTypesService {
     const formCountGroups = await this.prisma.form.groupBy({ by: ['formTypeId'], _count: { _all: true } });
     const formCounts = new Map(formCountGroups.map((group) => [group.formTypeId, group._count._all]));
     const formTypes = rows.map((row): FormTypeSummary => {
-      // Phiên bản chính của dòng: đang mở, không có thì mới nhất (row.versions xếp mới nhất trước)
       const versions = row.versions.map((version) => this.toVersion(version));
-      const mainVersion = versions.find((version) => version.status === 'open') ?? versions[0]!;
+      const mainVersion = mainVersionOf(versions);
       const { version, status, name, description, updatedAt, updatedBy } = mainVersion;
       return {
         id: row.id,
