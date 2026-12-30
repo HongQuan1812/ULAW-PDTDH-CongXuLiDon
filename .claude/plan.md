@@ -363,13 +363,26 @@ Chấp nhận lọt thêm 8 ảnh xấu để bớt oan 18 ảnh tốt.
 
 Dính cả hai thì gộp một câu ("hơi mờ và hơi tối"), không hiện hai cảnh báo chồng nhau.
 
+**Tệp PDF: báo rõ trang nào bị lỗi nào.** Trang scan được đổi thành ảnh 300 dpi rồi đo như ảnh chụp, cùng ngưỡng; trang chữ không đo. Gặp trang bị loại đầu tiên thì dừng cho nhanh, báo số trang đó.
+
+Bị loại (màu đỏ, nút **Tải tệp khác**), không hiện thêm cảnh báo của các trang trước:
+
+> **Tệp chưa nhận được:** trang 2 bị nghiêng. Scan hoặc chụp lại trang này rồi tải tệp lên lại.
+
+Mọi trang đều đạt mà có trang mờ, tối thì cảnh báo, liệt kê đủ các trang đó (màu vàng, nút **Vẫn dùng tệp này** và **Tải tệp khác**):
+
+> **Tệp đã nhận, nhưng có trang chưa rõ:**
+> - Trang 3: hơi mờ
+> - Trang 4: hơi mờ và hơi tối
+>
+> Bạn vẫn nộp được, nhưng máy có thể đọc sai một số chỗ ở các trang này. Nếu được, hãy scan hoặc chụp lại cho rõ hơn.
+
 **Các bước:**
 
 - [x] Chép code đo thử vào `experiments/photo-quality/`, không kèm ảnh, nhãn, kết quả có thông tin sinh viên
 - [x] Chốt ngưỡng cảnh báo nét, tối
-- [ ] Thử trên trang PDF scan (177 nhãn chỉ có ảnh); trang PDF chữ không đo
-- [ ] `api`: đo trên ảnh gốc trước khi đọc, ngưỡng OCR 60 / 65 / 65, trả lí do loại và cảnh báo · test
-- [ ] `web`: câu báo loại, câu cảnh báo, hai nút · 390 / 360 / desktop
+- [x] `api`: đo trên ảnh gốc trước khi đọc, ngưỡng OCR 60 / 65 / 65, trả lí do loại và cảnh báo từng trang, PDF dừng ở trang bị loại đầu tiên · test
+- [ ] `web`: câu báo loại, câu cảnh báo, hai nút, PDF ghi số trang · 390 / 360 / desktop
 - [ ] Chấm lại trên 177 ảnh bằng code thật, phải khớp bảng trên
 - [ ] `docs/business-rules.md` và các chỗ ghi 79 / 80 / 85
 
