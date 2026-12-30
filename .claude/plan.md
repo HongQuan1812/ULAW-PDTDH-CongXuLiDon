@@ -300,6 +300,79 @@ Mỗi bước xong thì báo cậu xem, cậu cho phép mới commit, rồi mớ
 
 Hỏng thì quay về bản cũ: `git revert`, push, `docker restart ai-vietocr` trên máy dev.
 
+### Lọc ảnh lúc tải lên theo cách chụp (chưa làm)
+
+**Vì sao:** ba số OCR 79 / 80 / 85 loại oan nhiều, và không nói được ảnh bị gì để sinh viên chụp lại. Hạ ngưỡng OCR, thêm mục đo cách chụp.
+
+**Thứ tự lọc:**
+
+1. Làm sạch ảnh, cắt ô như đang làm.
+2. Đo **nghiêng, chữ nhỏ** trên **ảnh gốc** (ảnh làm sạch rồi thì không còn thấy lỗi chụp). Dính thì loại luôn, không chạy OCR.
+3. OCR đọc trên ảnh đã xử lí. Dưới ngưỡng thì loại.
+4. Còn lại thì nhận. Bị mờ hoặc tối thì kèm cảnh báo, vẫn nộp được.
+
+| Mục | Dính khi | Xử lí |
+|---|---|---|
+| Nghiêng | đường kẻ, dòng chữ lệch quá 4° so với ngang / dọc (chụp xoay ngang hẳn 90° không tính) | Loại |
+| Chữ nhỏ | chữ thấp hơn 12 px trên ảnh gốc | Loại |
+| OCR | độ tự tin, từ đúng cấu tạo, độ phủ chữ dưới **60 / 65 / 65** | Loại |
+| Nét | từ 15% số chữ bị mờ. Một chữ là mờ khi mép nhòe rộng hơn 1/4 chiều cao chữ và trên 3,5 px, đo trên ảnh gốc | Cảnh báo |
+| Tối | độ sáng nền dưới 155 (thang 255), đo trên ảnh gốc | Cảnh báo |
+
+**Đo trên 177 ảnh có nhãn** (30/12/2026). Một ô là đọc được khi khung máy chồng khung đáp án từ 50% và chữ giống nguyên ô theo luật so của app. Ảnh **tốt**: đọc được từ 80% số ô (125 ảnh); còn lại là **xấu** (52 ảnh).
+
+| | Tốt, cho qua | Xấu, bị loại | Tốt, bị loại (oan) | Xấu, cho qua (lọt) |
+|---|---|---|---|---|
+| Hiện tại 79 / 80 / 85 | 105 | 33 | 20 | 19 |
+| Bộ mới, kiểm chéo theo sinh viên | 123 | 25 | 2 | 27 |
+
+Chấp nhận lọt thêm 8 ảnh xấu để bớt oan 18 ảnh tốt.
+
+**Ngưỡng cảnh báo** (cậu đã duyệt):
+
+- **Nét 15%**: bộ ảnh hầu như không có ảnh mờ thật nên làm mờ giả 28 ảnh rõ (lệch nét, rung tay) rồi cho OCR đọc lại. Mờ tới mức đọc sai trên 10% số ô: bắt được 161 / 186 lần; còn đọc tốt (từ 97%) mà báo nhầm: 6 / 146 lần. Trên 177 ảnh thật: 6 ảnh dính, phần lớn đã bị loại vì chữ nhỏ.
+- **Tối 155**: đặt bằng mắt. 10 ảnh dính, khoảng 8 ảnh nhìn tối thật.
+
+**Đã thử và bỏ:**
+
+- **Bị cắt**: gần như không giúp lọc, hay báo nhầm sổ mở đôi bị xén trang bên cạnh.
+- **Loại theo nét, sáng tối**: tăng oan nhiều hơn phần bắt thêm, nên chỉ cảnh báo.
+- **Lóa**: 18 ảnh bị chấm lóa nhất chỉ khoảng 2 ảnh lóa thật, không có ngưỡng nào đúng.
+- **Sáng không đều, chữ nhạt**: hay chê nhầm bìa màu, nền bàn tối.
+- **Độ xéo (không trực diện)**: thêm vào không lọc tốt hơn; cách đo còn thô, không thấy giấy cong.
+- **Gộp các mục thành một điểm**: không hơn xét từng mục, lại khó nói ảnh bị gì.
+- **OCR đọc ảnh chưa làm sạch**: tự cắt ô thì chỉ đọc đúng 65,5% số ô (đã xử lí: 85,6%); mượn vị trí ô của ảnh đã xử lí thì gần như nhau (85,0%) mà phải chạy OCR hai lần.
+
+**Câu báo khi loại** (màu đỏ, chỉ có nút **Chụp lại**):
+
+| Lỗi | Câu |
+|---|---|
+| Nghiêng | **Ảnh chưa nhận được:** ảnh bị nghiêng. Chụp lại thẳng tờ giấy rồi tải lên lại. |
+| Chữ nhỏ | **Ảnh chưa nhận được:** chữ quá nhỏ. Chụp gần hơn rồi tải lên lại. |
+| OCR | giữ câu đang có |
+
+**Câu cảnh báo** (màu vàng, hai nút **Vẫn dùng ảnh này** và **Chụp lại**). Phải nói rõ ảnh nộp được, ảnh bị gì, máy có thể đọc sai:
+
+> **Ảnh đã nhận, nhưng hơi mờ.**
+> Bạn vẫn nộp được, nhưng máy có thể đọc sai một số chỗ. Nếu được, hãy giữ chắc máy, chụp lại cho rõ hơn.
+
+| Lỗi | Dòng đầu | Cách chụp lại |
+|---|---|---|
+| Nét | Ảnh đã nhận, nhưng hơi mờ. | giữ chắc máy, chụp lại cho rõ hơn |
+| Tối | Ảnh đã nhận, nhưng hơi tối. | chụp lại ở chỗ đủ sáng |
+
+Dính cả hai thì gộp một câu ("hơi mờ và hơi tối"), không hiện hai cảnh báo chồng nhau.
+
+**Các bước:**
+
+- [ ] Chép code đo thử vào `experiments/` (đang ở thư mục tạm), không kèm ảnh, nhãn, kết quả có thông tin sinh viên
+- [x] Chốt ngưỡng cảnh báo nét, tối
+- [ ] Thử trên trang PDF scan (177 nhãn chỉ có ảnh); trang PDF chữ không đo
+- [ ] `api`: đo trên ảnh gốc trước khi đọc, ngưỡng OCR 60 / 65 / 65, trả lí do loại và cảnh báo · test
+- [ ] `web`: câu báo loại, câu cảnh báo, hai nút · 390 / 360 / desktop
+- [ ] Chấm lại trên 177 ảnh bằng code thật, phải khớp bảng trên
+- [ ] `docs/business-rules.md` và các chỗ ghi 79 / 80 / 85
+
 ### Để sau
 
 - Nhãn minh chứng cho PDF chữ, Word: người nộp bôi đen, không kéo khung, nên chưa có nhãn. Chưa làm thì các đoạn trích này ra Cần xem lại.
@@ -365,6 +438,20 @@ Workflow đã đổi (commit `aa00be2`): push vào `main` thì máy dev nào đa
 - [ ] Docker tự bật khi mở máy (Docker Desktop → Settings → General → Start Docker Desktop when you sign in)
 - [ ] Runner tự bật: Linux / WSL thì `sudo ./svc.sh install && sudo ./svc.sh start`; Windows thì chạy `run.cmd` bằng tài khoản đang mở Docker Desktop (README: không cài thành service)
 - [ ] Thử: Actions → CI/CD → Run workflow → chọn `dev-machine-1`
+
+### Việc còn lại: api tự khởi động lại khi đơ, dọn bản deploy cũ (chưa làm)
+
+**Vì sao:** 20:09 ngày 29/12/2026 api trên `psc05` bị đơ: tiến trình còn chạy nhưng không gọi được Google, không nối được database, nên không ai đăng nhập được tới 08:01 ngày 30/12 (khởi động lại container api thì hết). Docker đã ghi `unhealthy` nhưng không tự khởi động lại: `restart: unless-stopped` chỉ bật lại khi tiến trình chính tắt hẳn. RAM còn 13/15 GB, ổ đĩa còn 26/48 GB nên không phải do cạn máy. Nguyên nhân gốc chưa rõ (nghi glibc 2.36 trong image, chưa chứng minh).
+
+Ổ đĩa `psc05`: image của các lần deploy cũ chiếm khoảng 12 GB sau 4 tuần (69 image, chỉ dùng 4). `docker image prune -f` trong `docker/deploy.sh` chỉ xóa image không còn tên nên không dọn được bản cũ.
+
+Làm ở máy dev trước, **không sửa thẳng trên máy chủ**. Nhánh riêng tách từ `main`, không chung với nhánh minh chứng.
+
+- [ ] Thêm container `autoheal` vào `docker-compose.prod.yml`: ghim một phiên bản, chỉ canh `api` (theo nhãn), thấy `unhealthy` thì khởi động lại. Nó cần quyền điều khiển Docker (gần như toàn quyền trên máy)
+- [ ] `docker/deploy.sh`: deploy xong thì chỉ giữ 3 bản (bản đang chạy và 2 bản trước), xóa image cũ hơn của cổng; không đụng image của app khác, không đụng volume
+- [ ] Thử trên máy dev: cố tình làm api đơ, xem có tự khởi động lại · deploy vài lần, xem còn đúng 3 bản
+- [ ] Cậu xem ổn → merge vào `main` → Run workflow `prod-machine`
+- [ ] Sau khi deploy: kiểm `/api/health`, đăng nhập Google, đủ container, dung lượng ổ đĩa
 
 ### Lưu ý khi triển khai
 
