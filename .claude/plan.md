@@ -365,7 +365,7 @@ Dính cả hai thì gộp một câu ("hơi mờ và hơi tối"), không hiện
 
 **Các bước:**
 
-- [ ] Chép code đo thử vào `experiments/` (đang ở thư mục tạm), không kèm ảnh, nhãn, kết quả có thông tin sinh viên
+- [x] Chép code đo thử vào `experiments/photo-quality/`, không kèm ảnh, nhãn, kết quả có thông tin sinh viên
 - [x] Chốt ngưỡng cảnh báo nét, tối
 - [ ] Thử trên trang PDF scan (177 nhãn chỉ có ảnh); trang PDF chữ không đo
 - [ ] `api`: đo trên ảnh gốc trước khi đọc, ngưỡng OCR 60 / 65 / 65, trả lí do loại và cảnh báo · test
