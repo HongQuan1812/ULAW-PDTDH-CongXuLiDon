@@ -1,7 +1,7 @@
 /* HỢP ĐỒNG nhóm API đọc chữ trong tệp (OCR trên máy chủ: VietOCR đọc lúc tải lên, đo chất lượng từ chính chữ đó) cho đoạn trích minh chứng.
    Trình duyệt chỉ gửi mã tệp (tệp tạm đã tải lên, hoặc tệp của đơn đang sửa), không gửi lại nội dung tệp. Máy chủ đọc cả trang một lần lúc tải lên rồi lưu kết quả theo tệp.
    Chỉ dùng cho nơi phải trích (needsOcr): câu tải tệp có thông tin cần xác minh, minh chứng có key; còn lại không đọc.
-   - Lúc chọn tệp: đọc chữ cả trang rồi đo chất lượng từng trang (ảnh: 1 trang), trang nào dưới ngưỡng (OCR_MIN) thì không nhận tệp, yêu cầu tải lại.
+   - Lúc chọn tệp: đo cách chụp, đọc chữ cả trang rồi đo chất lượng từng trang (ảnh: 1 trang), có trang không đạt thì không nhận tệp, yêu cầu tải lại; trang mờ, tối thì nhận kèm cảnh báo.
    - Lúc kéo khung: tra chữ (kèm nhãn minh chứng của từng ô) trong khung từ kết quả đã lưu, điền sẵn cho người nộp.
    Frontend và backend cùng theo file này. */
 import { z } from 'zod';
@@ -14,7 +14,7 @@ const OCR_EXTENSIONS = ['jpg', 'jpeg', 'png', 'pdf'];
 /* ---------- Đường dẫn (phần sau /api) ---------- */
 
 export const OCR_ENDPOINTS = {
-  /** POST OcrCheckRequest (tệp tạm là ảnh JPG / PNG hoặc PDF) → OcrCheckResult. Dưới ngưỡng thì máy chủ xóa luôn tệp tạm */
+  /** POST OcrCheckRequest (tệp tạm là ảnh JPG / PNG hoặc PDF) → OcrCheckResult. Có trang không đạt thì máy chủ xóa luôn tệp tạm */
   check: '/ocr',
   /** POST OcrRegionRequest (mã tệp, vị trí khung) → OcrRegionResult */
   region: '/ocr/region',
@@ -22,31 +22,29 @@ export const OCR_ENDPOINTS = {
 
 /* ---------- Schema ---------- */
 
-/** Ngưỡng thấp nhất (0–100) để nhận một trang, phải đạt cả ba. */
-export const OCR_MIN = { confidence: 79, realWords: 80, coverage: 85 } as const;
-
-/** Một số đo: 0–100, làm tròn xuống. */
-const ScoreSchema = z.number().int().min(0).max(100);
-
 /** Loại trang: ảnh (tệp ảnh) · trang chữ (PDF có lớp chữ, đạt sẵn) · trang scan (PDF chỉ có hình, đo như ảnh). */
 export const OCR_PAGE_KINDS = ['image', 'text', 'scan'] as const;
 export type OcrPageKind = (typeof OCR_PAGE_KINDS)[number];
 
-/** Số đo một trang. */
-export const OcrPageScoresSchema = z.object({
+/** Vì sao trang không được nhận: tờ giấy nghiêng · chữ quá nhỏ · không có chữ · bỏ sót chữ · chữ nát, không chắc. */
+export const OCR_ISSUES = ['tilted', 'tinyText', 'noText', 'missingText', 'unclear'] as const;
+export type OcrIssue = (typeof OCR_ISSUES)[number];
+
+/** Trang vẫn nhận nhưng máy có thể đọc sai: chữ mờ · ảnh tối. */
+export const OCR_WARNINGS = ['blurry', 'dark'] as const;
+export type OcrWarning = (typeof OCR_WARNINGS)[number];
+
+/** Kết quả kiểm một trang. */
+export const OcrPageResultSchema = z.object({
   /** Trang, đếm từ 1; ảnh: 1 */
   page: z.number().int().min(1),
   kind: z.enum(OCR_PAGE_KINDS),
-  /** Có chữ không; trang chữ: true */
-  hasText: z.boolean(),
-  /** Độ tự tin của VietOCR, trung bình các từ, từ dài nặng hơn; trang chữ: 100 */
-  confidence: ScoreSchema,
-  /** Phần từ đọc ra là từ có thật (âm tiết tiếng Việt, từ tiếng Anh); không tính số, mã, viết tắt. Thấp: chữ nát; trang chữ: 100 */
-  realWords: ScoreSchema,
-  /** Phần nét chữ trên ảnh đã được đọc ra. Thấp: bỏ sót chữ; trang chữ: 100 */
-  coverage: ScoreSchema,
+  /** Lí do không nhận; đạt: [] */
+  issues: z.array(z.enum(OCR_ISSUES)),
+  /** Cảnh báo, chỉ có ở trang đạt */
+  warnings: z.array(z.enum(OCR_WARNINGS)),
 });
-export type OcrPageScores = z.infer<typeof OcrPageScoresSchema>;
+export type OcrPageResult = z.infer<typeof OcrPageResultSchema>;
 
 /** POST /ocr: tệp tạm cần đo. */
 export const OcrCheckRequestSchema = z.object({
@@ -57,7 +55,8 @@ export type OcrCheckRequest = z.infer<typeof OcrCheckRequestSchema>;
 
 /** Trả về từ POST /ocr. */
 export const OcrCheckResultSchema = z.object({
-  pages: z.array(OcrPageScoresSchema).min(1),
+  /** Các trang đã kiểm; gặp trang không đạt thì dừng nên trang đó đứng cuối */
+  pages: z.array(OcrPageResultSchema).min(1),
 });
 export type OcrCheckResult = z.infer<typeof OcrCheckResultSchema>;
 
@@ -112,20 +111,6 @@ export function isPdfTextPage(pageText: string): boolean {
   return (pageText.match(/[\p{L}\p{N}]/gu)?.length ?? 0) >= PDF_TEXT_PAGE_MIN_CHARS;
 }
 
-/** Vì sao trang không đạt: không có chữ · bỏ sót chữ · chữ nát, không chắc. */
-export type OcrIssue = 'noText' | 'missingText' | 'unclear';
-
-/**
- * Một trang có đủ đọc được không.
- * @param scores  số đo trang
- * @returns       lí do không nhận; đạt cả ba ngưỡng: null
- */
-export function ocrIssue(scores: OcrPageScores): OcrIssue | null {
-  if (!scores.hasText) return 'noText';
-  if (scores.confidence < OCR_MIN.confidence || scores.realWords < OCR_MIN.realWords) return 'unclear';
-  return scores.coverage < OCR_MIN.coverage ? 'missingText' : null;
-}
-
 /** Trang đầu tiên không đạt của một tệp. */
 export interface OcrFileIssue {
   page: number;
@@ -135,13 +120,12 @@ export interface OcrFileIssue {
 
 /**
  * Tệp có nhận được không: mọi trang phải đạt.
- * @param result  số đo các trang
+ * @param result  kết quả kiểm các trang
  * @returns       trang đầu tiên không đạt; mọi trang đạt: null
  */
 export function ocrFileIssue(result: OcrCheckResult): OcrFileIssue | null {
-  for (const scores of result.pages) {
-    const issue = ocrIssue(scores);
-    if (issue) return { page: scores.page, kind: scores.kind, issue };
+  for (const { page, kind, issues } of result.pages) {
+    if (issues[0]) return { page, kind, issue: issues[0] };
   }
   return null;
 }
@@ -150,6 +134,8 @@ export function ocrFileIssue(result: OcrCheckResult): OcrFileIssue | null {
 
 /** Câu báo theo lí do không nhận. */
 const OCR_ISSUE_TEXT: Record<OcrIssue, string> = {
+  tilted: 'ảnh bị nghiêng. Chụp lại thẳng tờ giấy rồi tải lên lại.',
+  tinyText: 'chữ quá nhỏ. Chụp gần hơn rồi tải lên lại.',
   noText: 'không thấy chữ nào. Chụp lại giấy tờ rồi tải lên lại.',
   missingText: 'có phần chữ không đọc được. Chụp lại đủ sáng, thấy hết tờ giấy rồi tải lên lại.',
   unclear: 'chữ chưa đủ rõ. Chụp lại rõ nét, thẳng tờ giấy rồi tải lên lại.',

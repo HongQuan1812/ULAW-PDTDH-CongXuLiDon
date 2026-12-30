@@ -21,10 +21,10 @@ export class OcrFilesService {
   ) {}
 
   /**
-   * Đo chất lượng rồi đọc cả trang một tệp tạm; dưới ngưỡng thì xóa luôn tệp tạm và kết quả đọc.
+   * Đo chất lượng rồi đọc cả trang một tệp tạm; có trang không đạt thì xóa luôn tệp tạm và kết quả đọc.
    * @param user      người đang đăng nhập
    * @param uploadId  mã tệp tạm
-   * @returns         số đo các trang đã đo
+   * @returns         lí do không nhận, cảnh báo của các trang đã đo
    * @throws          422 tệp tạm không có, hết hạn, của người khác · như OcrService.check
    */
   async check(user: User, uploadId: string): Promise<OcrCheckResult> {

@@ -1,13 +1,21 @@
-/* Đo chất lượng chữ đọc được, không cần đáp án: độ tự tin, tỉ lệ từ đúng cấu tạo, độ phủ chữ (ý nghĩa từng số: OcrPageScoresSchema). */
-import type { OcrPageScores } from '@ulaw/shared';
+/* Đo chất lượng chữ đọc được, không cần đáp án: độ tự tin, tỉ lệ từ đúng cấu tạo, độ phủ chữ. Ngưỡng ở page-verdict.ts. */
 import sharp from 'sharp';
 import type { PageRead } from '../frame/cells-in-frame';
 import { textCoverage } from './text-coverage';
 import { isRealWord } from './vietnamese-syllable';
 import { wordsInCells } from './words-in-cells';
 
-/** Số đo một trang, chưa kèm số trang và loại trang. */
-export type PageMeasure = Omit<OcrPageScores, 'page' | 'kind'>;
+/** Số đo chữ đọc được của một trang; các số 0–100, làm tròn xuống. */
+export interface PageMeasure {
+  /** Có chữ không */
+  hasText: boolean;
+  /** Độ tự tin của VietOCR, trung bình các từ, từ dài nặng hơn */
+  confidence: number;
+  /** Phần từ đọc ra là từ có thật (âm tiết tiếng Việt, từ tiếng Anh); không tính số, mã, viết tắt. Thấp: chữ nát */
+  realWords: number;
+  /** Phần nét chữ trên ảnh đã được đọc ra. Thấp: bỏ sót chữ */
+  coverage: number;
+}
 
 /**
  * Đo một trang đã đọc.

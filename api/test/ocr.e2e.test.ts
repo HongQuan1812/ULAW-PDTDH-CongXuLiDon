@@ -37,6 +37,31 @@ vi.mock('../src/ocr/clean/clean-page', async (importOriginal) => {
   };
 });
 
+/**
+ * Tệp PDF scan: mỗi trang chỉ có một ảnh, đổi ra 300 dpi thì đúng cỡ ảnh gốc.
+ * @param pictures  ảnh từng trang, 400 × 200 px
+ * @returns         nội dung tệp
+ */
+async function scannedPdf(pictures: Buffer[]): Promise<Buffer> {
+  const [width, height] = [(400 * 72) / 300, (200 * 72) / 300];
+  const objects: Buffer[] = [
+    Buffer.from('<</Type/Catalog/Pages 2 0 R>>'),
+    Buffer.from(`<</Type/Pages/Count ${pictures.length}/Kids[${pictures.map((_, index) => `${3 + index * 3} 0 R`).join(' ')}]>>`),
+  ];
+  const draw = `${width} 0 0 ${height} 0 0 cm /Im Do`;
+  for (const [index, picture] of pictures.entries()) {
+    const jpeg = await sharp(picture).jpeg({ quality: 100 }).toBuffer();
+    const first = 3 + index * 3;
+    objects.push(
+      Buffer.from(`<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${width} ${height}]/Contents ${first + 1} 0 R/Resources<</XObject<</Im ${first + 2} 0 R>>>>>>`),
+      Buffer.from(`<</Length ${draw.length}>>stream\n${draw}\nendstream`),
+      Buffer.concat([Buffer.from(`<</Type/XObject/Subtype/Image/Width 400/Height 200/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${jpeg.length}>>stream\n`), jpeg, Buffer.from('\nendstream')]),
+    );
+  }
+  // Không ghi bảng vị trí (xref): poppler tự dò lại
+  return Buffer.concat([Buffer.from('%PDF-1.4\n'), ...objects.flatMap((object, index) => [Buffer.from(`${index + 1} 0 obj\n`), object, Buffer.from('\nendobj\n')]), Buffer.from('trailer<</Root 1 0 R>>\n%%EOF')]);
+}
+
 const REGION = { page: 1, box: [10, 10, 50, 50], turn: 0 };
 
 describe('ocr theo mã tệp', () => {
@@ -62,6 +87,15 @@ describe('ocr theo mã tệp', () => {
     return { uploadId, storagePath: (await prisma.tempUpload.findUniqueOrThrow({ where: { id: uploadId } })).storagePath };
   }
 
+  /** Ảnh trắng có vài ô đen cỡ chữ, cao letterHeight px. */
+  async function drawPicture(letterHeight: number): Promise<Buffer> {
+    const letter = await sharp({ create: { width: 20, height: letterHeight, channels: 3, background: '#000' } }).png().toBuffer();
+    return sharp({ create: { width: 400, height: 200, channels: 3, background: '#fff' } })
+      .composite([60, 100, 140, 180].map((left) => ({ input: letter, left, top: 60 })))
+      .png()
+      .toBuffer();
+  }
+
   /** Gọi đo chất lượng / đọc khung. */
   const check = (cookie: string, uploadId: string) => request(server()).post(`/api${OCR_ENDPOINTS.check}`).set('Cookie', cookie).send({ uploadId });
   const readRegion = (cookie: string, source: object) => request(server()).post(`/api${OCR_ENDPOINTS.region}`).set('Cookie', cookie).send({ source, ...REGION });
@@ -79,12 +113,7 @@ describe('ocr theo mã tệp', () => {
     applicantCookie = await loginAs('nguoiNopDon');
     staffCookie = await loginAs('nguoiXuLiDon');
 
-    // Ảnh trắng có vài ô đen cỡ chữ
-    const letter = await sharp({ create: { width: 20, height: 30, channels: 3, background: '#000' } }).png().toBuffer();
-    picture = await sharp({ create: { width: 400, height: 200, channels: 3, background: '#fff' } })
-      .composite([60, 100, 140, 180].map((left) => ({ input: letter, left, top: 60 })))
-      .png()
-      .toBuffer();
+    picture = await drawPicture(30);
   });
 
   beforeEach(() => {
@@ -159,9 +188,26 @@ describe('ocr theo mã tệp', () => {
   it('không đạt chất lượng: không lưu kết quả đọc, xóa luôn tệp tạm', async () => {
     fakeOcr.confidence = 10;
     const { uploadId, storagePath } = await uploadPicture();
-    await check(applicantCookie, uploadId).expect(200);
+    expect((await check(applicantCookie, uploadId).expect(200)).body.pages[0].issues).toEqual(['unclear']);
     expect(await prisma.tempUpload.findUnique({ where: { id: uploadId } })).toBeNull();
     expect([await exists(storagePath), await hasPageRead(storagePath)]).toEqual([false, false]);
+  });
+
+  it('chữ quá nhỏ: báo lí do, không đọc chữ', async () => {
+    const uploadId = (await uploadTempFiles(app, applicantCookie, { 'local-1': ['anh.png', await drawPicture(8)] }))['local-1']!;
+    expect((await check(applicantCookie, uploadId).expect(200)).body).toEqual({ pages: [{ page: 1, kind: 'image', issues: ['tinyText'], warnings: [] }] });
+    expect(fakeOcr.reads).toBe(0);
+  });
+
+  it('PDF scan: dừng ở trang lỗi đầu tiên, báo đúng số trang', async () => {
+    const tiny = await drawPicture(8);
+    const uploadId = (await uploadTempFiles(app, applicantCookie, { 'local-1': ['scan.pdf', await scannedPdf([picture, tiny, picture])] }))['local-1']!;
+    expect((await check(applicantCookie, uploadId).expect(200)).body.pages).toEqual([
+      { page: 1, kind: 'scan', issues: [], warnings: [] },
+      { page: 2, kind: 'scan', issues: ['tinyText'], warnings: [] },
+    ]);
+    expect(fakeOcr.reads).toBe(1);
+    expect(await prisma.tempUpload.findUnique({ where: { id: uploadId } })).toBeNull();
   });
 
   it('gỡ tệp: kết quả đọc mất theo tệp gốc, kể cả gỡ trong lúc đang đọc', async () => {

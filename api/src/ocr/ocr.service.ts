@@ -1,14 +1,16 @@
 /* Đọc chữ trong tệp cho đoạn trích minh chứng.
-   Tải lên (processUploadedPage), mỗi trang một lượt: 1 làm sạch (clean/) · 2 ai-vietocr tách ô, đọc cả trang · 3 gắn nhãn minh chứng cho từng ô (labels/) · 4 đo chất lượng từ chính chữ vừa đọc (quality/) · đạt thì lưu kết quả theo tệp (PageReadsService).
+   Tải lên (processUploadedPage), mỗi trang một lượt: 1 làm sạch (clean/), ai-vietocr tách ô · 2 đo cách chụp trên ảnh gốc (photo/), nghiêng hay chữ quá nhỏ thì dừng, khỏi đọc · 3 ai-vietocr đọc cả trang, gắn nhãn minh chứng cho từng ô (labels/) · 4 đo chất lượng từ chính chữ vừa đọc (quality/) · đạt thì lưu kết quả theo tệp (PageReadsService), kèm cảnh báo nếu mờ, tối.
    Ảnh sạch chỉ nằm trong bộ nhớ lúc chạy, không lưu. Kéo khung (readRegion): tra kết quả đã lưu, không đọc lại; tệp chưa có kết quả thì đọc cả trang từ tệp gốc một lần rồi lưu.
    PDF: poppler (pdf/, cài trong image, xem api/Dockerfile). */
 import { Injectable, Logger } from '@nestjs/common';
-import { OCR_MESSAGES, isPdfTextPage, ocrIssue, type OcrCheckResult, type OcrPageScores, type OcrRegion, type OcrRegionResult } from '@ulaw/shared';
+import { OCR_MESSAGES, isPdfTextPage, type OcrCheckResult, type OcrPageResult, type OcrRegion, type OcrRegionResult } from '@ulaw/shared';
 import sharp from 'sharp';
 import { ApiException } from '../common/api-exception';
 import { FileStorageService } from '../files/file-storage.service';
 import { PageReadsService } from '../files/page-reads.service';
-import { measurePage, type PageMeasure } from './quality/page-quality';
+import { measurePhoto } from './photo/measure-photo';
+import { measurePage } from './quality/page-quality';
+import { photoIssues, photoWarnings, readingIssue } from './quality/page-verdict';
 import { pdfPageTexts, renderPdfPage, withPdfFile } from './pdf/pdf-pages';
 import { normalizeImage, prepareImage, type PreparedPage } from './clean/clean-page';
 import { cellsInFrame, frameInReading, joinRows, machineCells, type PageCells, type PageRead, type ReadCell } from './frame/cells-in-frame';
@@ -25,8 +27,8 @@ const PAGE_DPI = 300;
 const IMAGE_SIGNATURES = [Buffer.from([0xff, 0xd8, 0xff]), Buffer.from([0x89, 0x50, 0x4e, 0x47])];
 const PDF_SIGNATURE = Buffer.from('%PDF-');
 
-/** Điểm số của trang chữ PDF: có lớp chữ thì đạt sẵn. */
-const TEXT_PAGE_MEASURE: PageMeasure = { hasText: true, confidence: 100, realWords: 100, coverage: 100 };
+/** Kết quả kiểm một trang, chưa kèm số trang và loại trang. */
+type PageVerdict = Pick<OcrPageResult, 'issues' | 'warnings'>;
 
 /**
  * Loại tệp theo nội dung (không tin đuôi tệp).
@@ -38,6 +40,11 @@ export function ocrFileKind(content: Buffer | null): 'image' | 'pdf' | null {
   const startsWith = (signature: Buffer) => content.subarray(0, signature.length).equals(signature);
   if (IMAGE_SIGNATURES.some(startsWith)) return 'image';
   return startsWith(PDF_SIGNATURE) ? 'pdf' : null;
+}
+
+/** Trang đã làm sạch, đã tách ô, chưa đọc. */
+interface SplitPage extends PreparedPage {
+  page: PageCells;
 }
 
 @Injectable()
@@ -65,7 +72,7 @@ export class OcrService {
    * Gặp trang không đạt thì dừng, không đo các trang sau (tệp đã không nhận).
    * @param storagePath     chỗ lưu tệp
    * @param onPageMeasured  gọi sau mỗi trang phải đo (tệp nhiều trang đo lâu: tính lại hạn của tệp tạm)
-   * @returns               số đo các trang đã đo
+   * @returns               lí do không nhận, cảnh báo của các trang đã đo
    * @throws        ApiException 422 không phải JPG / PNG / PDF, tệp hỏng · 503 ai-vietocr chưa bật, tắt hoặc lỗi, chưa cài poppler, đọc quá lâu
    */
   async check(storagePath: string, onPageMeasured: () => Promise<unknown>): Promise<OcrCheckResult> {
@@ -74,18 +81,17 @@ export class OcrService {
 
     return withPdfFile(content, async (pdfPath) => {
       const pageTexts = await pdfPageTexts(pdfPath);
-      const pages: OcrPageScores[] = [];
+      const pages: OcrPageResult[] = [];
       for (const [index, pageText] of pageTexts.entries()) {
         const page = index + 1;
         if (isPdfTextPage(pageText)) {
-          pages.push({ page, kind: 'text', ...TEXT_PAGE_MEASURE });
+          pages.push({ page, kind: 'text', issues: [], warnings: [] });
           continue;
         }
-        const measure = await this.inQueue(async () => this.processUploadedPage(storagePath, page, await renderPdfPage(pdfPath, page, PAGE_DPI)));
-        const scores: OcrPageScores = { page, kind: 'scan', ...measure };
-        pages.push(scores);
+        const verdict = await this.inQueue(async () => this.processUploadedPage(storagePath, page, await renderPdfPage(pdfPath, page, PAGE_DPI)));
+        pages.push({ page, kind: 'scan', ...verdict });
         await onPageMeasured();
-        if (ocrIssue(scores)) break;
+        if (verdict.issues.length) break;
       }
       if (!pages.length) throw new ApiException(422, OCR_MESSAGES[422]);
       return { pages };
@@ -124,7 +130,7 @@ export class OcrService {
       if (kept) return kept;
       return this.inQueue(async () => {
         const normalized = await this.normalizedPage(await this.pageImage(storagePath, page));
-        const pageRead = await this.readWholePage(await prepareImage(normalized));
+        const pageRead = await this.readWholePage(await this.splitPage(await prepareImage(normalized)));
         await this.savePageRead(storagePath, page, pageRead);
         return pageRead;
       });
@@ -203,19 +209,25 @@ export class OcrService {
   }
 
   /**
-   * Xử lí một trang lúc tải lên: làm sạch · đọc cả trang, gắn nhãn · đo chất lượng từ chữ vừa đọc · đạt thì lưu kết quả đọc.
+   * Xử lí một trang lúc tải lên: làm sạch, tách ô · đo cách chụp trên ảnh gốc · đọc cả trang, gắn nhãn · đo chất lượng từ chữ vừa đọc · đạt thì lưu kết quả đọc.
    * @param storagePath  chỗ lưu tệp gốc
    * @param page         trang, đếm từ 1; ảnh: 1
    * @param pageImage    ảnh JPG / PNG của trang
-   * @returns            số đo chất lượng
+   * @returns            lí do không nhận, cảnh báo
    * @throws             như check
    */
-  private async processUploadedPage(storagePath: string, page: number, pageImage: Buffer): Promise<PageMeasure> {
+  private async processUploadedPage(storagePath: string, page: number, pageImage: Buffer): Promise<PageVerdict> {
     const prepared = await prepareImage(await this.normalizedPage(pageImage));
-    const pageRead = await this.readWholePage(prepared);
-    const measure = await measurePage(pageRead, prepared.clean);
-    if (!ocrIssue({ page, kind: 'image', ...measure })) await this.savePageRead(storagePath, page, pageRead);
-    return measure;
+    const split = await this.splitPage(prepared);
+    const photo = await measurePhoto(pageImage, split.page);
+    const issues = photoIssues(photo);
+    if (issues.length) return { issues, warnings: [] };
+
+    const pageRead = await this.readWholePage(split);
+    const issue = readingIssue(await measurePage(pageRead, prepared.clean));
+    if (issue) return { issues: [issue], warnings: [] };
+    await this.savePageRead(storagePath, page, pageRead);
+    return { issues: [], warnings: photoWarnings(photo, pageRead.cells) };
   }
 
   /**
@@ -230,22 +242,36 @@ export class OcrService {
   }
 
   /**
-   * Tách ô, đọc cả trang bằng ai-vietocr, rồi gắn nhãn minh chứng cho từng ô.
+   * ai-vietocr tắt, lỗi, quá lâu: ghi nhật kí rồi báo 503.
+   * @param error  lỗi lúc gọi ai-vietocr
+   * @throws       ApiException 503
+   */
+  private cannotRead(error: unknown): never {
+    this.logger.warn(`VietOCR không đọc được trang: ${String(error)}`);
+    throw new ApiException(503, OCR_MESSAGES[503]);
+  }
+
+  /**
+   * Tách ô cả trang bằng ai-vietocr.
    * @param prepared  ảnh sạch, mặt nạ đường kẻ
-   * @returns         kết quả đọc
+   * @returns         ảnh sạch, mặt nạ, các ô chưa đọc
    * @throws          ApiException 503 chưa bật VietOCR, dịch vụ tắt, lỗi, quá lâu
    */
-  private async readWholePage({ clean, grid }: PreparedPage): Promise<PageRead> {
-    let page: PageCells;
-    let cells: ReadCell[];
-    try {
-      page = await this.aiVietocr.split(clean, grid);
-      const texts = await this.aiVietocr.read(clean, page.turned, page.cells.map((cell) => cell.box));
-      cells = page.cells.map((cell, index) => ({ ...cell, ...texts[index]! }));
-    } catch (error) {
-      this.logger.warn(`VietOCR không đọc được trang: ${String(error)}`);
-      throw new ApiException(503, OCR_MESSAGES[503]);
-    }
+  private async splitPage(prepared: PreparedPage): Promise<SplitPage> {
+    const page = await this.aiVietocr.split(prepared.clean, prepared.grid).catch((error: unknown) => this.cannotRead(error));
+    return { ...prepared, page };
+  }
+
+  /**
+   * Đọc mọi ô của trang bằng ai-vietocr, rồi gắn nhãn minh chứng cho từng ô.
+   * @param split  ảnh sạch, mặt nạ đường kẻ, các ô đã tách
+   * @returns      kết quả đọc
+   * @throws       ApiException 503 chưa bật VietOCR, dịch vụ tắt, lỗi, quá lâu
+   */
+  private async readWholePage({ clean, grid, page }: SplitPage): Promise<PageRead> {
+    const boxes = page.cells.map((cell) => cell.box);
+    const texts = await this.aiVietocr.read(clean, page.turned, boxes).catch((error: unknown) => this.cannotRead(error));
+    const cells: ReadCell[] = page.cells.map((cell, index) => ({ ...cell, ...texts[index]! }));
 
     // Trang dọc: ô theo hướng đọc nên mặt nạ cũng xoay trái 90°
     const { data, info } = await sharp(grid).rotate(page.turned ? 270 : 0).toColourspace('b-w').raw().toBuffer({ resolveWithObject: true });

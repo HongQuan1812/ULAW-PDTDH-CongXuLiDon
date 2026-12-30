@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { OCR_MESSAGES, OcrRegionRequestSchema, isPdfTextPage, needsOcr, ocrFileIssue, ocrIssue, type OcrPageScores } from './ocr';
+import { OCR_MESSAGES, OcrRegionRequestSchema, isPdfTextPage, needsOcr, ocrFileIssue, type OcrCheckResult, type OcrPageResult } from './ocr';
 
-/** Số đo một trang đạt cả ba ngưỡng. */
-const goodPage = (page = 1): OcrPageScores => ({ page, kind: 'scan', hasText: true, confidence: 79, realWords: 80, coverage: 85 });
+/** Kết quả kiểm một trang đạt. */
+const goodPage = (page = 1): OcrPageResult => ({ page, kind: 'scan', issues: [], warnings: [] });
 
 describe('needsOcr', () => {
   it('chỉ đo ảnh, PDF ở nơi phải trích; Word có sẵn chữ, không đo', () => {
@@ -16,19 +16,15 @@ describe('needsOcr', () => {
   });
 });
 
-describe('ocrIssue, ocrFileIssue', () => {
-  it('ngưỡng 79 / 80 / 85, đúng ngưỡng là đạt', () => {
-    expect(ocrIssue(goodPage())).toBeNull();
-    expect(ocrIssue({ ...goodPage(), confidence: 78 })).toBe('unclear');
-    expect(ocrIssue({ ...goodPage(), realWords: 79 })).toBe('unclear');
-    expect(ocrIssue({ ...goodPage(), coverage: 84 })).toBe('missingText');
-    expect(ocrIssue({ ...goodPage(), hasText: false })).toBe('noText');
-  });
-
+describe('ocrFileIssue', () => {
   it('tệp nhiều trang: báo trang đầu tiên không đạt', () => {
-    const result = { pages: [goodPage(1), { ...goodPage(2), confidence: 50 }, { ...goodPage(3), hasText: false }] };
+    const result: OcrCheckResult = { pages: [goodPage(1), { ...goodPage(2), issues: ['unclear'] }, { ...goodPage(3), issues: ['noText'] }] };
     expect(ocrFileIssue(result)).toEqual({ page: 2, kind: 'scan', issue: 'unclear' });
     expect(ocrFileIssue({ pages: [goodPage(1)] })).toBeNull();
+  });
+
+  it('trang chỉ bị cảnh báo thì vẫn nhận', () => {
+    expect(ocrFileIssue({ pages: [{ ...goodPage(), warnings: ['blurry', 'dark'] }] })).toBeNull();
   });
 
   it('câu báo ghi số trang với PDF, không ghi với ảnh', () => {
