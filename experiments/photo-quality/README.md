@@ -22,7 +22,7 @@
 
 ## So sánh gì
 
-- Lọc bằng ba số OCR 79 / 80 / 85 (đang dùng) với OCR hạ xuống 60 / 65 / 65 cộng các mục đo cách chụp.
+- Lọc bằng ba số OCR 79 / 80 / 85 (app dùng lúc thực nghiệm) với OCR hạ xuống 60 / 65 / 65 cộng các mục đo cách chụp.
 - OCR đọc ảnh đã làm sạch với đọc ảnh gốc.
 
 Kiểm chéo: chọn ngưỡng trên ảnh của 4/5 sinh viên, chấm trên 1/5 còn lại, lặp 10 lần lấy trung bình.
