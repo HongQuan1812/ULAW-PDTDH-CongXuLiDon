@@ -22,7 +22,7 @@ export function myPhotos(names = defaultPhotos()): string[] {
  * Bề dày viền trơn quanh ảnh: các cột / hàng sát mép có từ 95% điểm cùng màu với mép.
  * @param pixels ảnh xám @param width bề ngang @param height bề cao @returns bề dày viền bốn phía (px)
  */
-function blankBorder(pixels: Uint8Array, width: number, height: number) {
+export function blankBorder(pixels: Uint8Array, width: number, height: number) {
   const depth = (count: number, length: number, at: (line: number, along: number) => number) => {
     const edge = Array.from({ length }, (_, along) => at(0, along)).sort((a, b) => a - b)[length >> 1]!;
     for (let line = 0; line < count / 4; line++) {

@@ -16,17 +16,21 @@ case $SCRIPT in
 *)
   API=ulaw-cong-xu-li-don-dev-api
   docker run --rm --cpus 14 --memory 4500m -u 0 --volumes-from $API:ro -v "$HERE:/code:ro" -v "$OUT:/out" -v "$IMAGES:/images:ro" -v "$LABELS:/labels:ro" \
-    -e SCRIPT="$SCRIPT" -e DRAFT="$DRAFT" -e ONLY="$ONLY" --entrypoint sh "$(docker inspect -f '{{.Config.Image}}' $API)" -c '
+    -e SCRIPT="$SCRIPT" -e DRAFT="$DRAFT" -e ONLY="$ONLY" -e WAYS="${WAYS:-app,draft}" --entrypoint sh "$(docker inspect -f '{{.Config.Image}}' $API)" -c '
     mkdir -p /w/src && cd /w && ln -s /app/api/node_modules node_modules && cp /app/api/package.json /app/api/tsconfig.json .
     cp -r /app/api/src/ocr /app/api/src/common src/ && cp /code/*.mts src/
     CLEAN=src/ocr/clean; RULES=$CLEAN/erase-table-lines
     if [ "$DRAFT" = 1 ]; then
       for name in rule-bars rule-grid letter-zones; do cp /code/draft/$name.txt $RULES/$name.ts; done
-      for name in letter-size clean-page; do cp /code/draft/$name.txt $CLEAN/$name.ts; done
+      cp /code/draft/letter-size.txt $CLEAN/letter-size.ts
       sed -i "s/^  const longBars = findBars/  (globalThis as any).LETTERS = (globalThis as any).USE_LETTERS ? letters : undefined;\n  const longBars = findBars/" $RULES/erase-table-lines.ts
       sed -i "s/ink: inkOnTraces(both,/ink: inkOnTraces((globalThis as any).LONG_ONLY ? long : both,/" $RULES/erase-table-lines.ts
       [ "$(grep -c USE_LETTERS $RULES/erase-table-lines.ts)$(grep -c LONG_ONLY $RULES/erase-table-lines.ts)" = 11 ] || { echo "Code app đã đổi, sửa lại phần bản nháp trong run.sh"; exit 1; }
     fi
+    # clean-pages.mts gọi thẳng prepareImage của app: đo viền trơn trước khi làm phẳng nền; chép điểm ảnh để tìm kẻ không ghi đè ảnh gốc
+    sed -i "s/^  await flattenBackground({ pixels, raw });/  (globalThis as any).BLANK = (globalThis as any).BLANK_OF?.(new Uint8Array(pixels), raw.width, raw.height);\n  await flattenBackground({ pixels, raw });/" $CLEAN/clean-page.ts
+    sed -i "s/eraseRulesWithGrid(gray)/eraseRulesWithGrid({ ...gray, pixels: new Uint8Array(gray.pixels) })/" $RULES/erase-table-lines-in-worker.ts
+    [ "$(grep -c BLANK_OF $CLEAN/clean-page.ts)$(grep -c "new Uint8Array(gray.pixels)" $RULES/erase-table-lines-in-worker.ts)" = 11 ] || { echo "Code app đã đổi, sửa lại phần clean-pages.mts trong run.sh"; exit 1; }
     # Mở các hàm app không export
     sed -i "s/^async function \(grayPixels\|flattenBackground\)/export async function \1/" $CLEAN/clean-page.ts
     sed -i "s/^function \(traceDirection\|findGridBars\)/export function \1/" $RULES/erase-table-lines.ts

@@ -16,6 +16,7 @@ Các bước tạo mask (`api/src/ocr/clean/erase-table-lines/`): 1 tách mực,
 | [masks.mts](masks.mts), [compare.py](compare.py) | tạo mask với cỡ chữ mới, ghép ảnh gốc, mask trước, mask sau |
 | [draft/](draft/) | bản nháp cách tìm kẻ mới (mục 4): các tệp thay cho tệp cùng tên của app khi chạy với `DRAFT=1`; `letter-size.txt` là tệp mới |
 | [grid.mts](grid.mts), [score.py](score.py) | tạo mask app và mask bản nháp, chấm theo nhãn |
+| [clean-pages.mts](clean-pages.mts) | làm sạch ảnh bằng bản nháp, để đọc OCR (mục 5) |
 | [view.py](view.py), [segments.py](segments.py) | xem mask hai bên; cắt cảnh các khúc kẻ chạm chữ |
 | [page.mts](page.mts) | mở ảnh như app, dùng chung |
 
@@ -71,7 +72,7 @@ Mọi khoảng cách tính theo cỡ chữ của chính ảnh đó.
 
 | Bước | Bản nháp làm gì |
 |---|---|
-| 1 | Đo cỡ chữ cách mới (mục 2), cả lúc phóng ảnh lẫn lúc tìm kẻ. Lúc phóng ảnh chỉ xét cụm mực dưới 1/15 bề cao, nếu không khung bảng bị tưởng là chữ (từng làm 59 ảnh mất sạch bảng) |
+| 1 | Đo cỡ chữ cách mới (mục 2) chỉ để tìm kẻ. Lúc phóng ảnh vẫn đo cách của app: đo cách mới ở đó làm 110 / 546 ảnh ra cỡ khác, có ảnh bị thu còn 369×780 nên không đọc được (mục 5) |
 | 2, 3 | Vùng chữ chỉ trừ vệt dài; vệt ngắn chưa chắc là kẻ nên không trừ |
 | 4 | Đo, kiểm, nối rồi đo lại. Chỉ nối hai đoạn nối đuôi, thẳng hàng, giống nhau, hở không quá 1,5 chữ, chỗ hở không đè chữ |
 | 5 | Làm lại, xem dưới |
@@ -107,18 +108,40 @@ Tốt hơn, kém hơn: lệch từ 6 chỗ ngăn trở lên.
 - Vân gỗ, vải, hoa văn bị nhận thành kẻ: `CQB2LU260704`, `CQB2LU260538`, `CQB2LU260552`.
 - Hai bảng cạnh nhau, khe dưới 1,5 chữ thì bị nối qua khe; khe không có chữ nên chấp nhận.
 
-**Kết luận: tìm kẻ tốt hơn app, nhưng chưa đủ để đưa vào app.** Chưa thử đọc OCR với ảnh, mask mới nên chưa biết điểm đọc ra có đúng hơn không. Bản nháp làm 26 ảnh đổi cỡ, nên phải đọc lại các ảnh đó.
+Các số ở mục này đo lúc bản nháp còn phóng ảnh theo cỡ chữ mới; chưa đo lại sau khi đổi.
+
+### 5. Đọc OCR bằng bản nháp (bản 10), so với app (bản 9) (30/12/2026)
+
+546 ảnh, 177 ảnh có đáp án. "Phóng mới": phóng ảnh theo cỡ chữ mới. "Chốt": phóng ảnh như app, chỉ tìm kẻ theo cỡ chữ mới.
+
+| | Bản 9 | Bản 10, phóng mới | **Bản 10, chốt** |
+|---|---|---|---|
+| Tìm đúng khung (177 ảnh) | 95,7 | 95,7 | 95,7 |
+| Khung + chữ đúng | 87,8 | 87,9 | 87,9 |
+| Đúng cả nhãn | 65,9 | 67,5 | **67,5** |
+| Độ tự tin (546 ảnh) | 81,0 | 80,6 | **81,1** |
+| Từ đúng cấu tạo | 91,5 | 90,9 | **91,6** |
+| Độ phủ chữ | 95,2 | 94,9 | **95,3** |
+| Ảnh đạt ngưỡng 60 / 65 / 65 | 515 | 510 | **515** |
+
+- Đúng cả nhãn, bản chốt so với bản 9: 32 ảnh tốt hơn, 44 kém hơn. Mức tăng 1,6 nhờ ít ảnh tăng mạnh (`CQB2LU260538(1)`, `CQB2LU260669`, `CQB2LU260626`, `CQB2LU260599`); chọn lại ngẫu nhiên các ảnh (đo ở bản phóng mới) thì khoảng 95% là từ −2,2 tới +5,6, nên chưa chắc.
+- Phóng như app: lưới 82 / 110 ảnh gần như không đổi, `TXB2LU260570` (nộp trùng ở `VLB2LU260194`) đọc lại được. Mất `TXB2LU260451(1)`: độ tự tin 72 về lại 30 như bản 9.
+- Header hai bảng cạnh nhau (`CQB2LU260679`, `CQB2LU260564`): khe giữa hai bảng thành một ô cao suốt bảng, `findHeaderBottom` tưởng cả bảng là header nên bỏ nhãn. Thử không lấy ô như vậy để đo header (`photo-quality/relabel.mts`, trên bản phóng mới): 67,5 lên **68,8**, 3 ảnh tốt hơn, không ảnh nào kém.
+- Còn chữ header bị nhận thành kẻ dọc: `CQB2LU260707`.
+
+**Kết luận: chọn bản 10 (bản chốt).** Đọc chữ giữ được, lưới tốt hơn, nhãn nhích lên. Chưa đưa vào app.
 
 ### Giới hạn
 
 - Các mức 70%, 0,4 và 2 chọn trên chính 177 ảnh này, chưa thử trên phần còn lại của 546 ảnh.
-- Mục 3 mới xem bằng mắt, chưa chấm. Mục 4 chấm chỗ ngăn giữa các ô, chưa chấm nhãn minh chứng.
+- Mục 3 mới xem bằng mắt, chưa chấm. Mục 4 chấm chỗ ngăn giữa các ô, nhãn minh chứng chấm ở mục 5.
 - Các luật và mức ở mục 4 cũng chỉnh trên chính 177 ảnh này.
 
 ### Tiếp theo
 
-1. Đọc OCR bằng bản nháp, so với app: đọc đúng hơn thì mới đưa vào app.
-2. Tìm cột bằng cách chữ thẳng hàng, cho bảng không có kẻ.
+1. Đưa bản 10 vào app.
+2. Làm lại cách xác định header (header phức tạp, nhãn `#header`): 87,9% ô đúng khung và chữ nhưng chỉ 67,5% đúng cả nhãn.
+3. Tìm cột bằng cách chữ thẳng hàng, cho bảng không có kẻ.
 
 ## Chạy lại
 
@@ -131,6 +154,8 @@ sh run.sh masks.mts && sh run.sh compare.py                    # khoảng 1 phú
 ONLY="260168(3),260669" sh run.sh trace.mts && sh run.sh trace_view.py
 
 DRAFT=1 OUT=D:/.../out/grid sh run.sh grid.mts                 # app và bản nháp, khoảng 4 phút; WAYS=draft: chỉ bản nháp, khoảng 3 phút
+DRAFT=1 OUT=D:/.../clean sh run.sh clean-pages.mts            # ảnh sạch, lưới bản 10 cho 546 ảnh, khoảng 10 phút
+# Đọc OCR và chấm: sang ../photo-quality, CLEAN=D:/.../clean sh run.sh read-clean.mts (xem README ở đó)
 python score.py "$LABELS" D:/.../out/grid                      # khoảng 10 giây
 docker run --rm -v D:/.../out/grid:/d -v D:/.../table-grid:/c:ro --entrypoint python ai-vietocr:cpu /c/segments.py /d over xoa   # view.py gọi giống vậy
 ```

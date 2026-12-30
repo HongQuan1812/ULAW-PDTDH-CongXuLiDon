@@ -14,6 +14,9 @@
 | [run.sh](run.sh) | chạy một tệp trong container |
 | [pages.mts](pages.mts) | OCR đọc cả trang: `MODE=app` cả pipeline · `raw` tách ô, đọc trên ảnh gốc · `raw-boxes` ô của lần chạy app, đọc trên ảnh gốc |
 | [score.mts](score.mts) | chấm pipeline: khung, chữ, nhãn |
+| [read-clean.mts](read-clean.mts) | đọc OCR trên ảnh đã làm sạch sẵn (thử bộ làm sạch mới, vd table-grid) |
+| [measure-saved.mts](measure-saved.mts) | tính lại ba số đo từ chữ đã đọc |
+| [relabel.mts](relabel.mts) | gắn nhãn lại từ chữ đã đọc, không OCR |
 | [readable.mts](readable.mts) | mỗi ảnh đọc được bao nhiêu phần ô |
 | [measure.py](measure.py) | đo nghiêng, xéo, chữ nhỏ, nét, sáng tối, lóa, bị cắt trên ảnh gốc |
 | [filter.py](filter.py) | so các cách lọc: tốt cho qua, xấu bị loại, oan, lọt |
@@ -99,6 +102,11 @@ sh run.sh pages.mts                  # khoảng 25 phút, chạy tiếp được
 sh run.sh score.mts                  # điểm pipeline
 sh run.sh readable.mts && sh run.sh measure.py && sh run.sh filter.py
 sh run.sh blur.py                    # vài phút
+
+# Thử bộ làm sạch khác: ảnh sạch, lưới để sẵn ở CLEAN. PAR=8 thì khoảng 3 giây một ảnh; chạy lại tới khi hết ảnh
+CLEAN=D:/... ONLY=40 PAR=8 sh run.sh read-clean.mts && sh run.sh score.mts
+READ=D:/... CLEAN=D:/... sh run.sh measure-saved.mts
+READ=D:/.../pages/app CLEAN=D:/... FIX=1 OUT=D:/... sh run.sh relabel.mts
 ```
 
 Code đã dọn lại từ bản nháp. `score.mts`, `readable.mts`, `measure.py`, `filter.py` đã chạy lại, ra đúng số ở trên. **`pages.mts`, `blur.py` chưa chạy lại sau khi dọn**: số ở mục 4 (Mờ) là của bản nháp; `blur.py` bốc ảnh, bốc ô hơi khác nên chạy lại số có thể lệch chút.
