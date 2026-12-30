@@ -382,7 +382,7 @@ Mọi trang đều đạt mà có trang mờ, tối thì cảnh báo, liệt kê
 - [x] Chép code đo thử vào `experiments/photo-quality/`, không kèm ảnh, nhãn, kết quả có thông tin sinh viên
 - [x] Chốt ngưỡng cảnh báo nét, tối
 - [x] `api`: đo trên ảnh gốc trước khi đọc, ngưỡng OCR 60 / 65 / 65, trả lí do loại và cảnh báo từng trang, PDF dừng ở trang bị loại đầu tiên · test
-- [ ] `web`: câu báo loại, câu cảnh báo, hai nút, PDF ghi số trang · 390 / 360 / desktop
+- [x] `web`: câu báo loại, câu cảnh báo, hai nút, PDF ghi số trang · 390 / 360 / desktop
 - [ ] Chấm lại trên 177 ảnh bằng code thật, phải khớp bảng trên
 - [ ] `docs/business-rules.md` và các chỗ ghi 79 / 80 / 85
 
