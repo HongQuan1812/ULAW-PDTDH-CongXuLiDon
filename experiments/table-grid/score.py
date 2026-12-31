@@ -1,6 +1,6 @@
 """Chấm mask theo nhãn: hai ô cạnh nhau trong nhãn có kẻ ngăn không, ô nào bị kẻ cắt qua chữ. Chạy bằng python trên máy (numpy, pillow), khoảng 10 giây:
 python score.py <thư mục nhãn .json> <thư mục out của grid.mts>
-Nhãn: size [rộng, cao], xoay, o: [{box: [trái, trên, phải, dưới], nhan: [..]}] (ground-truth)."""
+Nhãn: size [rộng, cao], xoay, o: [{box: [trái, trên, phải, dưới], nhan: [..]}] (ground-truth). Toạ độ nhãn là ảnh chưa xoay theo chiều đọc, cùng chiều với mask: đừng xoay mask."""
 import json,os,sys,numpy as np
 from PIL import Image
 from concurrent.futures import ProcessPoolExecutor
@@ -13,11 +13,7 @@ def one(f):
     W,H=T['size']; W,H=(1400,round(1400*H/W))
     B=[[v*s for v,s in zip(o['box'],(W/T['size'][0],H/T['size'][1])*2)] for o in T['o'] if o['nhan'] and not o['nhan'][0].startswith('#')]
     if not B: return n,None
-    rot=[0] if T['xoay'] in(0,None) else [90,270]
-    def dark(r):
-        a=255-np.array(g.rotate(r,expand=True).resize((W,H),2)).astype(float); return sum(a[int(t):int(b)+1,int(l):int(q)+1].mean() for l,t,q,b in B if b>t and q>l)
-    r=max(rot,key=dark); res={}
-    A={w:np.array(m.rotate(r,expand=True).resize((W,H),4))>40 for w,m in M.items()}
+    A={w:np.array(m.resize((W,H),4))>40 for w,m in M.items()}
     pairs=[]
     for i,a in enumerate(B):
         dn=[(b[1],j) for j,b in enumerate(B) if j!=i and (b[1]+b[3])/2>a[3] and min(a[2],b[2])-max(a[0],b[0])>.5*min(a[2]-a[0],b[2]-b[0])]
@@ -34,15 +30,23 @@ def one(f):
     c=dict(h=[0]*4,v=[0]*4)  # cả hai, chỉ app, chỉ mới, không
     for k,i,j in pairs:
         p,q=sep(A['app'],k,i,j),sep(A['draft'],k,i,j); c[k][0 if p and q else 1 if p else 2 if q else 3]+=1
-    def strike(m):
+    k=g.width/T['size'][0]; side=T['xoay'] in(90,270); G=np.array(g); F={w:np.array(m)>40 for w,m in M.items()}
+    def strike(w):
+        """Số ô bị kẻ cắt qua chữ, tính cả ô #header: hai bên đường kẻ đều có nét chữ (ô khoanh rộng chạm vào kẻ thật thì không tính). Ảnh chụp ngang: đổi vai ngang, dọc."""
         s=0
-        for l,t,q,b in B:
-            h,w=b-t,q-l; z=m[int(t+.25*h):int(b-.25*h)+1,int(l):int(q)+1]; y=m[int(t):int(b)+1,int(l+.1*w):int(q-.1*w)+1]
-            s+=bool((z.size and z.mean(1).max()>.5) or (y.size and y.mean(0).max()>.7))
-        return s
-    return n,dict(o=len(B),**c,de_app=strike(A['app']),de_draft=strike(A['draft']))
+        for o in T['o']:
+            if not o['nhan'] or (o['nhan'][0]!='#header' and o['nhan'][0].startswith('#')): continue
+            l,t,q,b=[int(v*k) for v in o['box']]; m=F[w][t:b+1,l:q+1]; a=G[t:b+1,l:q+1]
+            if side: m,a=m.T,a.T
+            ink=(a<150)&~m; total=ink.sum()
+            if not m.any() or total<20: continue
+            across=any(min(ink[:c].sum(),ink[c+1:].sum())>=.12*total for c in np.where(m.mean(1)>.4)[0])
+            wide=m|np.roll(m,1,1)|np.roll(m,-1,1)
+            s+=across or any(min(ink[:,:c].sum(),ink[:,c+1:].sum())>=max(.04*total,15) for c in np.where(wide.mean(0)>.7)[0])
+        return int(s)
+    return n,dict(o=len(B),**c,de_app=strike('app'),de_draft=strike('draft'))
 if __name__=='__main__':
-    with ProcessPoolExecutor(10) as ex: R=dict(ex.map(one,sorted(x for x in os.listdir(f'{LABELS}') if x.endswith('.json')),chunksize=4))
+    with ProcessPoolExecutor(5) as ex: R=dict(ex.map(one,sorted(x for x in os.listdir(f'{LABELS}') if x.endswith('.json')),chunksize=4))
     json.dump(R,open(f'{OUT}/cham.json','w')); R={k:v for k,v in R.items() if v}
     tot=lambda k:[sum(v[k][i] for v in R.values()) for i in range(4)]
     print(len(R),'anh; ngang [ca hai, chi app, chi nhap, khong]',tot('h'),'doc',tot('v'),'o bi ke de: app',sum(v['de_app'] for v in R.values()),'draft',sum(v['de_draft'] for v in R.values()),'/',sum(v['o'] for v in R.values()))

@@ -71,6 +71,7 @@ export function findPageInk({ pixels, width, height }: Plane): PageInk {
   for (const level of darkness.pixels) if (level > MIN_CONTRAST) counts[level]!++;
   const inkLevel = Math.max(MIN_INK, INK_PART * splitLevel(counts));
   const ink: Plane = { pixels: maskAbove(darkness.pixels, inkLevel), width, height };
+  (globalThis as any).INK = ink;
 
   // Cỡ chữ: cạnh dài của cụm mực ở giữa, chỉ tính cụm cỡ chữ cái
   const letterSides: number[] = [];

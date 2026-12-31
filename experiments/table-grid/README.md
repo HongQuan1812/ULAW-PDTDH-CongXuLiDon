@@ -83,7 +83,7 @@ Mọi khoảng cách tính theo cỡ chữ của chính ảnh đó.
 2. Chọn kẻ của bảng. Kẻ ngang dài đạt một trong bốn: thẳng hai đầu với ít nhất 2 kẻ ngang khác; cùng một kẻ ngang khác bị ít nhất 3 kẻ dọc cắt qua; chạm ít nhất 2 kẻ dọc của bảng; cách đều các kẻ sát nó. Kẻ dọc dài phải chạm ít nhất 2 kẻ ngang của bảng. Kẻ ngắn phải chạm kẻ của bảng ở cả hai đầu. Chạm: cách không quá 1/4 chữ.
 3. Bỏ kẻ dọc lạc loài: chỉ dài một hàng trong bảng nhiều hàng, không có kẻ dọc nào cùng hàng hay cùng cột.
 4. Gọt cho vuông: phần từ chỗ cắt đầu tới chỗ cắt cuối là chắc chắn; phần thò ra chỉ giữ khi các kẻ cùng nhóm cũng thò như vậy, hoặc kẻ chạy tới mép ảnh.
-5. Kẻ chạm nét chữ: xét từng khúc, từ chỗ cắt này tới chỗ cắt kế. Chỗ hở trên khúc không có mực kẻ thì xóa cả khúc, có thì giữ cả khúc.
+5. Kẻ chạm nét chữ: xét từng khúc, từ chỗ cắt này tới chỗ cắt kế. Chỗ hở trên khúc không có mực kẻ thì xóa cả khúc, có thì giữ cả khúc. Bản 11 hỏi thêm vùng chữ đã loang, xem mục 6.
 
 **Kết quả so với app**, 170 ảnh có ô bảng trong nhãn:
 
@@ -108,7 +108,7 @@ Tốt hơn, kém hơn: lệch từ 6 chỗ ngăn trở lên.
 - Vân gỗ, vải, hoa văn bị nhận thành kẻ: `CQB2LU260704`, `CQB2LU260538`, `CQB2LU260552`.
 - Hai bảng cạnh nhau, khe dưới 1,5 chữ thì bị nối qua khe; khe không có chữ nên chấp nhận.
 
-Các số ở mục này đo lúc bản nháp còn phóng ảnh theo cỡ chữ mới; chưa đo lại sau khi đổi.
+Các số ở mục này đo lúc bản nháp còn phóng ảnh theo cỡ chữ mới, và bằng `score.py` còn lỗi xoay ảnh chụp ngang (mục 6); chưa đo lại.
 
 ### 5. Đọc OCR bằng bản nháp (bản 10), so với app (bản 9) (30/12/2026)
 
@@ -131,6 +131,41 @@ Các số ở mục này đo lúc bản nháp còn phóng ảnh theo cỡ chữ 
 
 **Kết luận: chọn bản 10 (bản chốt).** Đọc chữ giữ được, lưới tốt hơn, nhãn nhích lên. Chưa đưa vào app.
 
+### 6. Bản 11: bước 5 xóa thêm kẻ giả đè chữ (31/12/2026)
+
+Bản 11 = bản 10 chốt (mục 5), chỉ khác bước 5. Các tệp trong `draft/` giờ là bản 11; bản 10 nằm ở commit `44df813`.
+
+`TXB2LU260482`: hai kẻ dọc giả xuyên qua "Kết quả học tập" mà bước 5 không xóa. Bước 3 đã xóa mất nét chữ nằm ngay trên vệt kẻ, nên bước 5 nhìn sát kẻ không thấy chữ nào.
+
+Giờ mỗi khúc kẻ được hỏi hai cách, một cách bảo xóa là xóa:
+
+| | Cách cũ (bản 10) | Cách thêm (bản 11) |
+|---|---|---|
+| Biết khúc chạm chữ nhờ | nét chữ sát kẻ | nét chữ sát kẻ hoặc vùng chữ đã loang |
+| Mực dưới 10% | xóa | xóa |
+| Mực từ 10% tới nửa mức của cả đường | xóa | chỉ xóa khi kẻ cắt vào chữ (bên nhỏ từ 1/10 bề ngang chữ) |
+| Nhiều mực hơn | giữ | giữ |
+
+Kết quả trên 465 ảnh có nhãn (452 ảnh có bảng, 75.157 ô):
+
+| | Bản 10 | Bản 11 |
+|---|---|---|
+| Ô bị kẻ cắt qua chữ (tính cả ô header) | 301 | **274** |
+| Chỗ ngăn giữa hai ô | 119.019 | 119.008 |
+
+- Không ảnh nào lệch từ 6 chỗ ngăn trở lên.
+- Bản đầu của mục này ghi số sai (3.555 / 3.535 và 113.080 / 113.069). `score.py` khi đó xoay nhầm mask của 39 ảnh chụp ngang, và tính cả ô khoanh rộng chạm vào kẻ thật là bị đè. Đã sửa cả hai.
+- Xóa thêm 134 khúc trên 60 ảnh, xem hình từng khúc: khoảng 5 khúc là kẻ thật bị xóa nhầm (`TXB2LU260409`, `TXB2LU260409(1)`, `TXB2LU260428_Bang_diem_2`, `CQB2LU260704`, `TXB2LU260393`), phần lớn do kẻ máy vẽ lệch sang bên kẻ thật nên đo ra giấy trắng.
+- Mức 10% và 1/10 chọn trên chính các khúc này. Chưa đọc lại OCR với lưới mới.
+
+**Đã thử và bỏ:**
+
+- Chỉ hỏi vùng chữ đã loang: khoảng 32 khúc cách cũ đã xóa lại hiện ra, đa số là kẻ giả.
+- Xóa hết khúc dưới nửa mức mực, không hỏi kẻ có cắt chữ: xóa 159 khúc, khoảng 10 khúc là kẻ thật.
+- Bỏ lấp chỗ hở ở bước 2: mất nhiều kẻ chấm có thật.
+
+**Còn hỏng:** header in nền xám bằng chấm li ti (`TXB2LU260356`): hàng chấm bị nhận thành kẻ ngang xuyên qua chữ. Bước 5 so mực từng khúc với chính đường đó, mà cả đường đều là chấm, nên khúc nào cũng được giữ.
+
 ### Giới hạn
 
 - Các mức 70%, 0,4 và 2 chọn trên chính 177 ảnh này, chưa thử trên phần còn lại của 546 ảnh.
@@ -139,7 +174,7 @@ Các số ở mục này đo lúc bản nháp còn phóng ảnh theo cỡ chữ 
 
 ### Tiếp theo
 
-1. Đưa bản 10 vào app.
+1. Đưa bản mới nhất (bản 11) vào app.
 2. Làm lại cách xác định header (header phức tạp, nhãn `#header`): 87,9% ô đúng khung và chữ nhưng chỉ 67,5% đúng cả nhãn.
 3. Tìm cột bằng cách chữ thẳng hàng, cho bảng không có kẻ.
 
