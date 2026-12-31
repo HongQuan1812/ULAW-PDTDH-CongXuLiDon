@@ -4,7 +4,7 @@ import { eraseRulesWithMasks } from './ocr/clean/erase-table-lines/erase-table-l
 import { myPhotos, openPage, savePlane } from './page.mts';
 const G = globalThis as any;
 for (const name of myPhotos()) for (const way of (process.env.WAYS ?? 'app,draft').split(',')) try {
-  G.NEW_LETTER = G.LONG_ONLY = G.CHECK_FIRST = G.USE_LETTERS = G.REFINE = way === 'draft'; G.MAX_GAP = 1.5;
+  G.NEW_LETTER = G.LONG_ONLY = G.CHECK_FIRST = G.USE_LETTERS = G.REFINE = G.SMOOTH_DOTS = way === 'draft'; G.MAX_GAP = 1.5;
   const page = await openPage(name);
   const n = '/out/' + name + '.' + way;
   if (way === 'draft') await savePlane(page, 1, n + '.gray.png');

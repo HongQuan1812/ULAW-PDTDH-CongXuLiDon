@@ -25,6 +25,11 @@ case $SCRIPT in
       cp /code/draft/letter-size.txt $CLEAN/letter-size.ts
       sed -i "s/^  const longBars = findBars/  (globalThis as any).LETTERS = (globalThis as any).USE_LETTERS ? letters : undefined;\n  const longBars = findBars/" $RULES/erase-table-lines.ts
       sed -i "s/ink: inkOnTraces(both,/ink: inkOnTraces((globalThis as any).LONG_ONLY ? long : both,/" $RULES/erase-table-lines.ts
+      # Bản 12: tìm kẻ trên bản sao đã làm mịn nền chấm, xóa kẻ trên ảnh gốc
+      cp /code/draft/smooth-dots.txt $RULES/smooth-dots.ts
+      sed -i "s/^export function findInkComponents({ pixels, width, height }: Plane)/export function findInkComponents({ pixels, width, height }: Plane, corner = 1)/; s/runTo\[above\]! < from - 1/runTo[above]! < from - corner/; s/runFrom\[other\]! <= x + 1/runFrom[other]! <= x + corner/" $RULES/ink-components.ts
+      sed -i "s/^export function eraseRulesWithMasks(gray: Plane): ErasedWithMasks {/import { smoothDots } from \".\/smooth-dots\";\nexport function eraseRulesWithMasks(page: Plane): ErasedWithMasks {\n  const gray = (globalThis as any).SMOOTH_DOTS ? smoothDots(page) : page;/; s/{ \.\.\.gray, pixels: gray\.pixels\.slice() }/{ ...page, pixels: page.pixels.slice() }/" $RULES/erase-table-lines.ts
+      [ "$(grep -c corner $RULES/ink-components.ts)$(grep -c "SMOOTH_DOTS\|page.pixels.slice" $RULES/erase-table-lines.ts)" = 33 ] || { echo "Code app đã đổi, sửa lại phần làm mịn nền chấm trong run.sh"; exit 1; }
       [ "$(grep -c USE_LETTERS $RULES/erase-table-lines.ts)$(grep -c LONG_ONLY $RULES/erase-table-lines.ts)" = 11 ] || { echo "Code app đã đổi, sửa lại phần bản nháp trong run.sh"; exit 1; }
     fi
     # clean-pages.mts gọi thẳng prepareImage của app: đo viền trơn trước khi làm phẳng nền; chép điểm ảnh để tìm kẻ không ghi đè ảnh gốc

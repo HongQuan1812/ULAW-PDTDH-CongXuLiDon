@@ -14,7 +14,7 @@ Các bước tạo mask (`api/src/ocr/clean/erase-table-lines/`): 1 tách mực,
 | [trace.mts](trace.mts), [trace_view.py](trace_view.py) | xem kẻ rớt ở bước nào |
 | [letters.mts](letters.mts), [letter_size.py](letter_size.py) | so các cách đo cỡ chữ |
 | [masks.mts](masks.mts), [compare.py](compare.py) | tạo mask với cỡ chữ mới, ghép ảnh gốc, mask trước, mask sau |
-| [draft/](draft/) | bản nháp cách tìm kẻ mới (mục 4): các tệp thay cho tệp cùng tên của app khi chạy với `DRAFT=1`; `letter-size.txt` là tệp mới |
+| [draft/](draft/) | bản nháp cách tìm kẻ mới (mục 4): các tệp thay cho tệp cùng tên của app khi chạy với `DRAFT=1`; `letter-size.txt`, `smooth-dots.txt` (mục 7) là tệp mới |
 | [grid.mts](grid.mts), [score.py](score.py) | tạo mask app và mask bản nháp, chấm theo nhãn |
 | [clean-pages.mts](clean-pages.mts) | làm sạch ảnh bằng bản nháp, để đọc OCR (mục 5) |
 | [view.py](view.py), [segments.py](segments.py) | xem mask hai bên; cắt cảnh các khúc kẻ chạm chữ |
@@ -133,7 +133,7 @@ Các số ở mục này đo lúc bản nháp còn phóng ảnh theo cỡ chữ 
 
 ### 6. Bản 11: bước 5 xóa thêm kẻ giả đè chữ (31/12/2026)
 
-Bản 11 = bản 10 chốt (mục 5), chỉ khác bước 5. Các tệp trong `draft/` giờ là bản 11; bản 10 nằm ở commit `44df813`.
+Bản 11 = bản 10 chốt (mục 5), chỉ khác bước 5. Bản 10 nằm ở commit `44df813`.
 
 `TXB2LU260482`: hai kẻ dọc giả xuyên qua "Kết quả học tập" mà bước 5 không xóa. Bước 3 đã xóa mất nét chữ nằm ngay trên vệt kẻ, nên bước 5 nhìn sát kẻ không thấy chữ nào.
 
@@ -156,7 +156,7 @@ Kết quả trên 465 ảnh có nhãn (452 ảnh có bảng, 75.157 ô):
 - Không ảnh nào lệch từ 6 chỗ ngăn trở lên.
 - Bản đầu của mục này ghi số sai (3.555 / 3.535 và 113.080 / 113.069). `score.py` khi đó xoay nhầm mask của 39 ảnh chụp ngang, và tính cả ô khoanh rộng chạm vào kẻ thật là bị đè. Đã sửa cả hai.
 - Xóa thêm 134 khúc trên 60 ảnh, xem hình từng khúc: khoảng 5 khúc là kẻ thật bị xóa nhầm (`TXB2LU260409`, `TXB2LU260409(1)`, `TXB2LU260428_Bang_diem_2`, `CQB2LU260704`, `TXB2LU260393`), phần lớn do kẻ máy vẽ lệch sang bên kẻ thật nên đo ra giấy trắng.
-- Mức 10% và 1/10 chọn trên chính các khúc này. Chưa đọc lại OCR với lưới mới.
+- Mức 10% và 1/10 chọn trên chính các khúc này. Không đọc OCR riêng cho bản 11; bản 12 (mục 7) đã gồm nó.
 
 **Đã thử và bỏ:**
 
@@ -164,7 +164,56 @@ Kết quả trên 465 ảnh có nhãn (452 ảnh có bảng, 75.157 ô):
 - Xóa hết khúc dưới nửa mức mực, không hỏi kẻ có cắt chữ: xóa 159 khúc, khoảng 10 khúc là kẻ thật.
 - Bỏ lấp chỗ hở ở bước 2: mất nhiều kẻ chấm có thật.
 
-**Còn hỏng:** header in nền xám bằng chấm li ti (`TXB2LU260356`): hàng chấm bị nhận thành kẻ ngang xuyên qua chữ. Bước 5 so mực từng khúc với chính đường đó, mà cả đường đều là chấm, nên khúc nào cũng được giữ.
+**Còn hỏng:** header in nền xám bằng chấm li ti (`TXB2LU260356`): hàng chấm bị nhận thành kẻ ngang xuyên qua chữ. Bước 5 so mực từng khúc với chính đường đó, mà cả đường đều là chấm, nên khúc nào cũng được giữ. Bản 12 sửa chỗ này.
+
+### 7. Bản 12: làm mịn nền chấm, xét chỗ hở của kẻ dọc (31/12/2026)
+
+Bản 12 = bản 11 thêm hai việc. Các tệp trong `draft/` giờ là bản 12; bản 11 là commit ngay trước.
+
+**Làm mịn nền chấm** (`smooth-dots.txt`), làm trước cả 5 bước, chỉ trên bản sao dùng để tìm kẻ. Ảnh gốc và ảnh đưa đi đọc chữ giữ nguyên.
+
+1. Tìm vùng chấm rải kín: header in nền xám bằng chấm li ti, vân vải, vân giấy. Một hàng kẻ chấm đứng riêng không lọt vào.
+2. Trong vùng đó chỉ giữ nét dài từ 0,35 cỡ chữ (chữ, đường kẻ), còn lại đưa về màu nền trơn.
+
+**Xét chỗ hở ở bước 5**, chỉ cho kẻ dọc. Khúc bị chữ phủ gần kín thì không còn chỗ trống để đo mực, trước đây luôn được giữ. Giờ khúc nào có chỗ trắng dài hơn 1,5 lần chỗ hở thường gặp của chính đường đó, và hơn 0,15 chữ, thì xóa. Kẻ giả xuyên qua chữ "Điểm" ở header `TXB2LU260393` mất nhờ luật này.
+
+**Đường kẻ**, 465 ảnh có nhãn (452 ảnh có bảng, 75.157 ô):
+
+| | Bản 10 | Bản 11 | Bản 12 |
+|---|---|---|---|
+| Ô bị kẻ cắt qua chữ (tính cả ô header) | 301 | 274 | **250** |
+| Chỗ ngăn giữa hai ô | 119.019 | 119.008 | **119.057** |
+
+So với bản 10: 3 ảnh hơn từ 6 chỗ ngăn trở lên, không ảnh nào kém như vậy.
+
+**Đọc OCR**, chấm cả hai bản trên 465 nhãn (mục 5 chỉ có 177 nhãn nên số bản 10 khác đi):
+
+| | Bản 10 | Bản 12 |
+|---|---|---|
+| Tìm đúng khung (465 ảnh) | 96,5 | 96,5 |
+| Khung + chữ đúng | 87,4 | 87,5 |
+| Đúng cả nhãn | 67,6 | **69,3** |
+| Độ tự tin (546 ảnh) | 81,1 | 81,1 |
+| Từ đúng cấu tạo | 91,6 | 91,6 |
+| Độ phủ chữ | 95,3 | 95,3 |
+| Ảnh đạt ngưỡng 60 / 65 / 65 | 515 | 515 |
+
+- 366 / 546 ảnh ra lưới và ảnh sạch y hệt bản 10 nên dùng lại kết quả đọc cũ, chỉ đọc lại 180 ảnh.
+- Đúng cả nhãn: 30 ảnh tốt hơn, 10 kém hơn, còn lại như cũ. Chọn lại ngẫu nhiên các ảnh thì khoảng 95% mức tăng là từ +0,7 tới +2,9. Tăng nhiều nhất: `CQB2LU260564`, `TXB2LU260356`, `TXB2LU260545`, `VLB2LU260231`, `TXB2LU260482`. Kém nhất: `CQB2LU260810`, `CQB2LU260794`, chưa xem vì sao.
+- Các mức của hai luật chọn trên chính bộ ảnh này. Đổi 0,35 thành 0,25 hay 0,5 (thử 70 ảnh) thì điểm gần như không đổi.
+
+**Đã thử và bỏ:**
+
+- Xét chỗ hở cho cả kẻ ngang: xóa nhầm kẻ thật nhiều hơn xóa đúng.
+- Chừa hàng chấm đơn trong vùng nền chấm: vân gỗ lại lọt thành kẻ.
+
+**Còn hỏng:**
+
+- Hình chìm, con dấu đè lên bảng: `TXB2LU260507` (36 ô bị cắt), `CQB2LU260704` (19), `TXB2LU260412` (18).
+- Kẻ chấm có thật nằm sát nền chấm bị mất: `TXB2LU260393`; mất khung thật ở đầu trang: `TXB2LU260401`.
+- Thêm vài ô bị cắt: `TXB2LU260403`, `TXB2LU260527`. Vân gỗ dài vẫn còn: `CQB2LU260704(1)`.
+
+**Kết luận: chọn bản 12.** Chưa đưa vào app.
 
 ### Giới hạn
 
@@ -174,8 +223,8 @@ Kết quả trên 465 ảnh có nhãn (452 ảnh có bảng, 75.157 ô):
 
 ### Tiếp theo
 
-1. Đưa bản mới nhất (bản 11) vào app.
-2. Làm lại cách xác định header (header phức tạp, nhãn `#header`): 87,9% ô đúng khung và chữ nhưng chỉ 67,5% đúng cả nhãn.
+1. Đưa bản mới nhất (bản 12) vào app.
+2. Làm lại cách xác định header (header phức tạp, nhãn `#header`): 87,5% ô đúng khung và chữ nhưng chỉ 69,3% đúng cả nhãn.
 3. Tìm cột bằng cách chữ thẳng hàng, cho bảng không có kẻ.
 
 ## Chạy lại
@@ -189,7 +238,7 @@ sh run.sh masks.mts && sh run.sh compare.py                    # khoảng 1 phú
 ONLY="260168(3),260669" sh run.sh trace.mts && sh run.sh trace_view.py
 
 DRAFT=1 OUT=D:/.../out/grid sh run.sh grid.mts                 # app và bản nháp, khoảng 4 phút; WAYS=draft: chỉ bản nháp, khoảng 3 phút
-DRAFT=1 OUT=D:/.../clean sh run.sh clean-pages.mts            # ảnh sạch, lưới bản 10 cho 546 ảnh, khoảng 10 phút
+DRAFT=1 OUT=D:/.../clean sh run.sh clean-pages.mts            # ảnh sạch, lưới bản 12 cho 546 ảnh, khoảng 10 phút
 # Đọc OCR và chấm: sang ../photo-quality, CLEAN=D:/.../clean sh run.sh read-clean.mts (xem README ở đó)
 python score.py "$LABELS" D:/.../out/grid                      # khoảng 10 giây
 docker run --rm -v D:/.../out/grid:/d -v D:/.../table-grid:/c:ro --entrypoint python ai-vietocr:cpu /c/segments.py /d over xoa   # view.py gọi giống vậy

@@ -429,6 +429,11 @@ const MIN_RULE_INK = 6;
 const NEARLY_BLANK = 0.1;
 /** Kẻ cắt vào chữ: phần chữ ở bên nhỏ hơn còn từ chừng này bề ngang chữ. */
 const CUT_PART = 0.1;
+/** Khúc còn ít hơn chừng này điểm không vướng chữ (px) thì không đo mực được, chuyển sang xét chỗ hở. */
+const MIN_CLEAR = 4;
+/** Chỗ hở là quá dài khi hơn 1,5 lần chỗ hở thường gặp của chính đường đó, và hơn 0,15 chữ. */
+const LONG_HOLE = 1.5;
+const MIN_HOLE = 0.15;
 
 /**
  * Khúc kẻ có cắt vào chữ nào không (khác với chỉ sượt mép hoặc đi giữa hai chữ).
@@ -472,7 +477,7 @@ function cutsLetter(bar: GridBar, first: number, last: number, ink: Plane, lette
  * @param bar         thanh
  * @param touched     từng điểm dọc thanh: có chạm chữ không
  * @param letterSize  cỡ chữ (px)
- * @returns           hàm đo một khúc (đầu, cuối tính từ đầu thanh): touches là khúc có chạm chữ; ink là tỉ lệ chỗ trống có mực kẻ; blank là khúc trắng hơn hẳn cả đường (chữ phủ kín, không còn chỗ trống để đo thì không tính là trắng)
+ * @returns           hàm đo một khúc (đầu, cuối tính từ đầu thanh): touches là khúc có chạm chữ; clear là số điểm trống đo được; inkLevel là mức đậm coi là có mực; ink là tỉ lệ chỗ trống có mực kẻ; blank là khúc trắng hơn hẳn cả đường (chữ phủ kín, không còn chỗ trống để đo thì không tính là trắng)
  */
 function inkBesideText(bar: GridBar, touched: boolean[], letterSize: number) {
   const near = Math.max(2, Math.round(0.1 * letterSize));
@@ -487,22 +492,62 @@ function inkBesideText(bar: GridBar, touched: boolean[], letterSize: number) {
       if (free[at] && at > first + 2 && at < last - 2) { clear++; if (bar.darkness[at]! >= inkLevel) inked++; }
     }
     const ink = inked / Math.max(1, clear);
-    return { touches: hits >= 2, ink, blank: hits >= 2 && clear >= 4 && ink < 0.5 * inkPart };
+    return { touches: hits >= 2, clear, inkLevel, ink, blank: hits >= 2 && clear >= MIN_CLEAR && ink < 0.5 * inkPart };
   };
+}
+
+/**
+ * Độ dài các chỗ hở (không có mực) dọc theo thanh.
+ * @param bar       thanh
+ * @param first     điểm đầu, tính từ đầu thanh (px)
+ * @param last      điểm cuối
+ * @param inkLevel  mức đậm coi là có mực
+ * @param skipped   điểm nào không xét (cắt đôi chỗ hở)
+ * @returns         độ dài từng chỗ hở (px)
+ */
+function findHoles(bar: GridBar, first: number, last: number, inkLevel: number, skipped: (at: number) => boolean = () => false): number[] {
+  const holes: number[] = [];
+  let length = 0;
+  for (let at = first; at <= last + 1; at++) {
+    if (at <= last && !skipped(at) && bar.darkness[at]! < inkLevel) { length++; continue; }
+    if (length) holes.push(length);
+    length = 0;
+  }
+  return holes;
+}
+
+/**
+ * Khúc bị chữ phủ gần kín có chỗ hở dài hơn hẳn chỗ hở thường gặp của chính đường đó không. Nét chữ chỉ thêm mực, nên chỗ trắng dài là bằng chứng không có kẻ.
+ * @param bar         thanh
+ * @param touched     từng điểm dọc thanh: có chạm chữ không
+ * @param first       đầu khúc, tính từ đầu thanh (px)
+ * @param last        cuối khúc
+ * @param inkLevel    mức đậm coi là có mực
+ * @param letterSize  cỡ chữ (px)
+ * @returns           true: hở quá dài, không phải kẻ thật
+ */
+function hasLongHole(bar: GridBar, touched: boolean[], first: number, last: number, inkLevel: number, letterSize: number): boolean {
+  const kept = (at: number) => bar.spans.some(([start, end]) => bar.from + at >= start && bar.from + at <= end);
+  const usual = findHoles(bar, 0, bar.center.length - 1, inkLevel, (at) => touched[at]! || !kept(at)).sort((a, b) => a - b);
+  const usualHole = Math.max(1, usual[Math.floor(0.9 * (usual.length - 1))] ?? 0);
+  const longest = Math.max(0, ...findHoles(bar, first + 2, last - 2, inkLevel));
+  return longest > LONG_HOLE * usualHole && longest > MIN_HOLE * letterSize;
 }
 
 /**
  * Việc chót của bước 5: xóa khúc kẻ (từ chỗ cắt này tới chỗ cắt kế) đè chữ mà trên giấy không có mực kẻ. Hỏi hai cách, một cách bảo xóa là xóa:
  * - chỉ nhìn nét chữ sát kẻ: khúc trắng thì xóa;
  * - nhìn thêm vùng chữ đã loang (bước 3 xóa mất nét chữ nằm ngay trên vệt kẻ): khúc trắng hẳn thì xóa, còn mực lưng chừng thì chỉ xóa khi kẻ cắt vào chữ.
+ * Kẻ dọc bị chữ phủ gần kín, không còn chỗ trống để đo: xét chỗ hở (hasLongHole). Kẻ ngang thì không, vì xóa nhầm nhiều hơn xóa đúng.
  * Ghi vào bar.spans; khúc đã xóa ghi vào bar.over, khúc chạm chữ mà là kẻ thật ghi vào bar.real.
  * @param bar         thanh đã gọt xong
  * @param others      các thanh vuông góc giữ lại
  * @param strokes     nét chữ chưa loang, cùng trục với thanh
  * @param pageInk     mực trên ảnh, chưa trừ vệt kẻ, cùng trục với thanh
  * @param letterSize  cỡ chữ (px)
+ * @param isDown      thanh là kẻ dọc
  */
-function dropOverText(bar: GridBar, others: GridBar[], strokes: Plane, pageInk: Plane, letterSize: number): void {
+function dropOverText(bar: GridBar, others: GridBar[], strokes: Plane, pageInk: Plane, letterSize: number, isDown: boolean): void {
   const depth = Math.max(3, Math.round(STROKE_DEPTH * letterSize));
   const steps = Array.from({ length: depth }, (_, step) => step + 1);
   const isInk = (x: number, y: number) => y >= 0 && y < strokes.height && strokes.pixels[y * strokes.width + x]! > 0;
@@ -511,7 +556,8 @@ function dropOverText(bar: GridBar, others: GridBar[], strokes: Plane, pageInk: 
     return steps.every((step) => isInk(bar.from + at, top - step)) || steps.every((step) => isInk(bar.from + at, bottom + step));
   });
   const besideStrokes = inkBesideText(bar, byStrokes, letterSize);
-  const besideZones = inkBesideText(bar, byStrokes.map((touched, at) => touched || (bar.letters[at] ?? 0) > 0), letterSize);
+  const byZones = byStrokes.map((touched, at) => touched || (bar.letters[at] ?? 0) > 0);
+  const besideZones = inkBesideText(bar, byZones, letterSize);
 
   const crossings = touches(bar, others, letterSize);
   const spans: [number, number][] = [];
@@ -531,7 +577,8 @@ function dropOverText(bar: GridBar, others: GridBar[], strokes: Plane, pageInk: 
       const [first, last] = [Math.max(0, Math.round(from - bar.from)), Math.min(bar.center.length - 1, Math.round(to - bar.from))];
       const zones = besideZones(first, last);
       if (!zones.touches) return;
-      const isFalse = besideStrokes(first, last).blank || (zones.blank && (zones.ink < NEARLY_BLANK || cutsLetter(bar, first, last, pageInk, letterSize)));
+      const isHollow = isDown && zones.clear < MIN_CLEAR && hasLongHole(bar, byZones, first, last, zones.inkLevel, letterSize);
+      const isFalse = isHollow || besideStrokes(first, last).blank || (zones.blank && (zones.ink < NEARLY_BLANK || cutsLetter(bar, first, last, pageInk, letterSize)));
       if (!isFalse) { real.push([from, to]); return; }
       over.push([from, to]);
       if (from - 1 > open) spans.push([open, from - 1]);
@@ -569,8 +616,8 @@ function refineBars(horizontal: GridBar[], vertical: GridBar[], letters: Plane, 
   const strokes = (globalThis as any).STROKES as Plane;
   const pageInk = (globalThis as any).INK as Plane;
   const [turnedStrokes, turnedInk] = [transpose(strokes), transpose(pageInk)];
-  for (const bar of across) dropOverText(bar, down, strokes, pageInk, letterSize);
-  for (const bar of down) dropOverText(bar, across, turnedStrokes, turnedInk, letterSize);
+  for (const bar of across) dropOverText(bar, down, strokes, pageInk, letterSize, false);
+  for (const bar of down) dropOverText(bar, across, turnedStrokes, turnedInk, letterSize, true);
   return { horizontal: across, vertical: down };
 }
 
