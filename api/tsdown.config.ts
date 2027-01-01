@@ -11,5 +11,7 @@ export default defineConfig({
   outDir: 'dist',
   sourcemap: true,
   dts: false,
+  // Dev trên Windows: container không được báo khi tệp đổi nên tự dò mỗi giây (docker/watch-mode.sh)
+  ...(process.env['WATCH_POLLING'] === 'true' && { inputOptions: { watch: { watcher: { usePolling: true, pollInterval: 1000 } } } }),
   deps: { alwaysBundle: ['@ulaw/shared'] },
 });

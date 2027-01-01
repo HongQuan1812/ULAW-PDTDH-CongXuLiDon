@@ -25,7 +25,7 @@ pnpm dev:up
 ```
 
 - Backend: http://localhost:3000/api/docs · giao diện: https://localhost:5173
-- Mỗi lần bật / restart `api`: tạo bảng, nạp dữ liệu mẫu (xóa sạch database, tệp tải lên `UPLOAD_DIR`, bản sao lưu `BACKUP_DIR`; bản trên Google Drive giữ nguyên). Sửa code thì tự chạy lại, không seed lại.
+- Mỗi lần bật / restart `api`: tạo bảng, nạp dữ liệu mẫu (xóa sạch database, tệp tải lên `UPLOAD_DIR`, bản sao lưu `BACKUP_DIR`; bản trên Google Drive giữ nguyên). Sửa code thì tự chạy lại, không seed lại; máy Windows cũng vậy, container tự nhận ra ổ đĩa (`docker/watch-mode.sh`).
 
 | Việc | Lệnh |
 |---|---|

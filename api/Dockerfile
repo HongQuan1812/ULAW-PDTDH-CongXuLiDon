@@ -35,6 +35,10 @@ WORKDIR /app
 # Tạo sẵn các thư mục sẽ gắn volume, thuộc user node (uid 1000, trùng user trên máy), để tệp sinh ra trong
 # thư mục mã nguồn (dist/, uploads/, src/generated/) vẫn thuộc user trên máy
 FROM base AS dev
+# procps: lệnh ps, để pnpm dev tắt được backend cũ rồi mới bật bản mới khi sửa code
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends procps \
+  && rm -rf /var/lib/apt/lists/*
 RUN mkdir -p /app/node_modules /app/api/node_modules /app/shared/node_modules /home/node/.pnpm-store \
   && chown -R node:node /app /home/node/.pnpm-store
 USER node

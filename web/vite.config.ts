@@ -38,6 +38,8 @@ export default defineConfig(({ command, mode }) => {
       // Tên miền được mở ngoài localhost / IP: *.nip.io (vd https://192.168.32.93.nip.io:5173, trỏ về IP trong tên),
       // để đăng nhập Google từ máy khác trong LAN (Google không nhận IP làm redirect URI)
       allowedHosts: ['.nip.io'],
+      // Dev trên Windows: container không được báo khi tệp đổi nên tự dò mỗi giây (docker/watch-mode.sh)
+      ...(env['WATCH_POLLING'] === 'true' && { watch: { usePolling: true, interval: 1000 } }),
       // Request /api được chuyển sang backend
       proxy: { '/api': apiProxyTarget },
     },

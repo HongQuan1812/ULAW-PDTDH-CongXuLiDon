@@ -5,7 +5,7 @@
 #   Đổi .env.dev:      ... up -d api web
 #   Xem log:           ... logs -f api
 #   Dừng: ... down  ·  Xóa luôn dữ liệu, thư viện đã cài: ... down -v (pnpm dev:wipe)
-# Mã nguồn gắn từ máy vào container: sửa code thì backend, web tự chạy lại, không seed lại.
+# Mã nguồn gắn từ máy vào container: sửa code thì backend, web tự chạy lại, không seed lại (máy Windows cũng vậy: docker/watch-mode.sh).
 # Hai lớp tài khoản: superuser chung của cả instance (POSTGRES_ADMIN_*), và user riêng của dự án (APP_DB_*)
 # chỉ làm chủ database của dự án, do docker/postgres/init/ tạo ở lần khởi động đầu tiên.
 # Tên đặt theo ulaw-cong-xu-li-don-<môi trường>-<phần>, để không lẫn với docker-compose.prod.yml và dự án khác
@@ -71,7 +71,8 @@ services:
       - sh
       - -c
       - >-
-        pnpm install --frozen-lockfile --filter api... --store-dir /home/node/.pnpm-store
+        . /app/docker/watch-mode.sh
+        && pnpm install --frozen-lockfile --filter api... --store-dir /home/node/.pnpm-store
         && pnpm exec prisma migrate deploy
         && pnpm exec prisma db seed
         && pnpm dev
@@ -102,7 +103,8 @@ services:
       - sh
       - -c
       - >-
-        pnpm install --frozen-lockfile --filter web... --store-dir /home/node/.pnpm-store
+        . /app/docker/watch-mode.sh
+        && pnpm install --frozen-lockfile --filter web... --store-dir /home/node/.pnpm-store
         && pnpm dev
     depends_on:
       - api
