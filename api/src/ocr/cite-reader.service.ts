@@ -37,11 +37,12 @@ export class CiteReaderService {
    * Chữ máy của một đoạn trích; kéo khung thì kèm các ô và nhãn minh chứng. Đọc lỗi (tệp hỏng, ai-vietocr tắt, chưa cài poppler, quá lâu) thì để trống, không chặn gửi đơn: đoạn trích thành Không đọc được.
    * @param storagePath  chỗ lưu tệp
    * @param cite         đoạn trích
+   * @param besidePaths  các tệp nộp cùng chỗ, để nối bảng bị cắt
    * @returns            chữ máy, tối đa MACHINE_TEXT_MAX kí tự; không lấy được: '' (kéo khung: không có ô nào)
    */
-  async readCite(storagePath: string, cite: AnyCite): Promise<MachineRead> {
+  async readCite(storagePath: string, cite: AnyCite, besidePaths: readonly string[] = []): Promise<MachineRead> {
     try {
-      const { text, cells }: MachineRead = cite.kind === 'box' ? await this.ocr.readRegion(storagePath, cite) : { text: await this.quoteIfFound(storagePath, cite) };
+      const { text, cells }: MachineRead = cite.kind === 'box' ? await this.ocr.readRegion(storagePath, cite, besidePaths) : { text: await this.quoteIfFound(storagePath, cite) };
       return { text: text.slice(0, MACHINE_TEXT_MAX), cells };
     } catch (error) {
       this.logger.warn(`Không lấy được chữ máy của đoạn trích: ${String(error)}`);

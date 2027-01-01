@@ -1,14 +1,18 @@
 /* Xóa đường kẻ bảng khỏi ảnh xám, giữ nét chữ (kẻ dính vào chữ thì máy đọc sai). Các bước:
-   1 tách mực, đo cỡ chữ (letter-zones) · 2 lọc cạnh, giữ vệt thẳng theo hai chiều (rule-traces) · 3 tìm vùng chữ (letter-zones)
-   · 4 ghép vệt thành thanh kẻ (rule-bars) · 5 chọn đoạn là cạnh ô bảng (rule-grid) · 6 tô đoạn đó bằng màu giấy sát bên.
+   0 làm mịn nền chấm trên bản sao dùng để tìm kẻ (smooth-dots) · 1 tách mực, đo cỡ chữ (letter-zones, letter-size) · 2 lọc cạnh, giữ vệt thẳng theo hai chiều (rule-traces)
+   · 3 tìm vùng chữ (letter-zones) · 4 ghép vệt thành thanh kẻ (rule-bars) · 5 chọn đoạn là kẻ của bảng (rule-grid, rule-ends, rule-over-text) · 6 tô đoạn đó bằng màu giấy sát bên.
+   Cách này là bản 12 trong experiments/table-grid/README.md.
    Tính nặng, chiếm CPU vài giây: máy chủ gọi qua erase-table-lines-in-worker.ts, không gọi thẳng. */
+import { NO_BORDER, type PageBorder } from './blank-border';
+import type { GridBar } from './grid-bar';
 import { findInkComponents } from './ink-components';
 import { findLetterZones, findPageInk, inkOnTraces } from './letter-zones';
 import { median } from './number-stats';
 import { closeSquare, median5, subtractPaper, transpose, type Plane } from './pixel-ops';
 import { findBars, readAlong, type RuleBar } from './rule-bars';
-import { selectGrid, type GridBar } from './rule-grid';
+import { selectGrid } from './rule-grid';
 import { findLineEdges, traceLines } from './rule-traces';
+import { smoothDots } from './smooth-dots';
 
 /** Kết quả tìm vệt thẳng theo một chiều; mọi ảnh cùng trục với chiều đó. */
 interface DirectionTraces {
@@ -16,7 +20,7 @@ interface DirectionTraces {
   long: Plane;
   /** Vệt ngắn hơn: cạnh ô nhỏ, lẫn nét chữ */
   short: Plane;
-  /** Mực nằm trên cả hai loại vệt */
+  /** Mực nằm trên vệt dài: không tính là chữ. Vệt ngắn chưa chắc là kẻ nên không tính */
   ink: Plane;
 }
 
@@ -31,8 +35,7 @@ function traceDirection(gray: Plane, darkness: Plane, letterSize: number): Direc
   const edges = findLineEdges(gray, letterSize);
   const long = traceLines(edges, letterSize, { length: Math.trunc(Math.max(60, letterSize * 6)) | 1, minFill: 0.85, minRatio: 2.5 });
   const short = traceLines(edges, letterSize, { length: Math.trunc(Math.max(21, letterSize * 2)) | 1, minFill: 0.9, minRatio: 2 });
-  const both: Plane = { ...long, pixels: long.pixels.map((traced, index) => traced | short.pixels[index]!) };
-  return { long, short, ink: inkOnTraces(both, darkness, letterSize) };
+  return { long, short, ink: inkOnTraces(long, darkness, letterSize) };
 }
 
 /**
@@ -44,7 +47,7 @@ function traceDirection(gray: Plane, darkness: Plane, letterSize: number): Direc
  * @returns           các thanh; không có thanh dài (không có bảng): rỗng
  */
 function findGridBars(traces: DirectionTraces, darkness: Plane, letters: Plane, letterSize: number): GridBar[] {
-  const longBars = findBars(findInkComponents(traces.long), () => true, darkness, letterSize);
+  const longBars = findBars(findInkComponents(traces.long), () => true, darkness, letters, letterSize);
   if (!longBars.length) return [];
 
   // Vệt ngắn nằm phần lớn trên thanh dài thì đã tính rồi
@@ -72,7 +75,7 @@ function findGridBars(traces: DirectionTraces, darkness: Plane, letters: Plane, 
   // Thanh ngắn không dày hơn thanh dài thường gặp
   const maxAbove = median(longBars.map((bar) => bar.above));
   const maxBelow = median(longBars.map((bar) => bar.below));
-  const shortBars = findBars(shortTraces, isNew, darkness, letterSize * 0.6).map((bar) => ({
+  const shortBars = findBars(shortTraces, isNew, darkness, letters, letterSize * 0.6).map((bar) => ({
     ...bar,
     above: Math.min(bar.above, maxAbove),
     below: Math.min(bar.below, maxBelow),
@@ -135,64 +138,46 @@ function markBars({ pixels, width, height }: Plane, bars: GridBar[]): void {
   }
 }
 
-/** Kết quả xóa kẻ kèm hai mặt nạ (0 / 1, cùng cỡ ảnh) để dùng lại về sau. */
-export interface ErasedWithMasks {
-  erased: Plane;
-  /** Vùng chữ (findLetterZones) */
-  letters: Plane;
-  /** Đường kẻ bảng đã xóa */
-  grid: Plane;
-}
-
-/**
- * Xóa đường kẻ bảng, trả kèm mặt nạ vùng chữ và mặt nạ đường kẻ.
- * @param gray  ảnh xám đã làm phẳng nền, chữ đã về cỡ chuẩn
- * @returns     ảnh mới cùng cỡ (ảnh không có bảng thì giống hệt), hai mặt nạ
- */
-export function eraseRulesWithMasks(gray: Plane): ErasedWithMasks {
-  const { width, height } = gray;
-  const turnedGray = transpose(gray);
-
-  // Vệt thẳng theo hai chiều, vùng chữ
-  const pageInk = findPageInk(gray);
-  const { letterSize } = pageInk;
-  const across = traceDirection(gray, pageInk.darkness, letterSize);
-  const down = traceDirection(turnedGray, transpose(pageInk.darkness), letterSize);
-  const letters = findLetterZones(pageInk, across.ink, transpose(down.ink));
-
-  // Độ đậm so với nền giấy sát bên từng nét, để dò tim và bề dày thanh
-  const paper = median5(closeSquare(gray, Math.trunc(letterSize * 3) | 1));
-  const darkness: Plane = { width, height, pixels: subtractPaper(paper.pixels, gray.pixels) };
-
-  const horizontalBars = findGridBars(across, darkness, letters, letterSize);
-  const verticalBars = findGridBars(down, transpose(darkness), transpose(letters), letterSize);
-  const grid = selectGrid(horizontalBars, verticalBars, width, height, letterSize);
-  const gridMask: Plane = { width, height, pixels: new Uint8Array(width * height) };
-  if (!grid.horizontal.length && !grid.vertical.length) return { erased: { ...gray, pixels: gray.pixels.slice() }, letters, grid: gridMask };
-
-  // Tô đường ngang trên ảnh, rồi đổi trục tô đường dọc
-  const erased: Plane = { ...gray, pixels: gray.pixels.slice() };
-  paintOver(erased, grid.horizontal);
-  markBars(gridMask, grid.horizontal);
-  const turnedErased = transpose(erased);
-  paintOver(turnedErased, grid.vertical);
-  const turnedMask = transpose(gridMask);
-  markBars(turnedMask, grid.vertical);
-  return { erased: transpose(turnedErased), letters, grid: transpose(turnedMask) };
-}
-
-/** Ảnh đã xóa kẻ, kèm mặt nạ đường kẻ đã xóa (1 là kẻ): tách ô (ai-vietocr) dùng kẻ làm ranh giới vùng. */
+/** Ảnh đã xóa kẻ, kèm mặt nạ đường kẻ đã xóa (1 là kẻ): tách ô (ai-vietocr), tìm bảng dùng kẻ làm ranh giới. */
 export interface ErasedWithGrid {
   erased: Plane;
   grid: Plane;
 }
 
 /**
- * Xóa đường kẻ bảng, trả kèm mặt nạ đường kẻ (bỏ mặt nạ vùng chữ cho nhẹ khi gửi giữa hai luồng).
- * @param gray  ảnh xám đã làm phẳng nền, chữ đã về cỡ chuẩn
- * @returns     ảnh đã xóa kẻ, mặt nạ đường kẻ
+ * Xóa đường kẻ bảng, trả kèm mặt nạ đường kẻ.
+ * @param page    ảnh xám đã làm phẳng nền, chữ đã về cỡ chuẩn
+ * @param border  viền trơn quanh ảnh (blankBorder)
+ * @returns       ảnh mới cùng cỡ (ảnh không có bảng thì giống hệt), mặt nạ đường kẻ
  */
-export function eraseRulesWithGrid(gray: Plane): ErasedWithGrid {
-  const { erased, grid } = eraseRulesWithMasks(gray);
-  return { erased, grid };
+export function eraseRulesWithGrid(page: Plane, border: PageBorder = NO_BORDER): ErasedWithGrid {
+  const { width, height } = page;
+  // Chỉ tìm kẻ trên ảnh đã làm mịn nền chấm; xóa kẻ thì trên ảnh gốc
+  const gray = smoothDots(page);
+
+  // Vệt thẳng theo hai chiều, vùng chữ
+  const pageInk = findPageInk(gray);
+  const { ink, letterSize } = pageInk;
+  const across = traceDirection(gray, pageInk.darkness, letterSize);
+  const down = traceDirection(transpose(gray), transpose(pageInk.darkness), letterSize);
+  const letters = findLetterZones(pageInk, across.ink, transpose(down.ink));
+
+  // Độ đậm so với nền giấy sát bên từng nét, để dò tim và bề dày thanh
+  const paper = median5(closeSquare(gray, Math.trunc(letterSize * 3) | 1));
+  const darkness: Plane = { width, height, pixels: subtractPaper(paper.pixels, gray.pixels) };
+
+  const horizontalBars = findGridBars(across, darkness, letters.zones, letterSize);
+  const verticalBars = findGridBars(down, transpose(darkness), transpose(letters.zones), letterSize);
+  const bars = selectGrid(horizontalBars, verticalBars, { ...letters, ink, border }, letterSize);
+
+  // Tô đường ngang trên ảnh, rồi đổi trục tô đường dọc
+  const erased: Plane = { width, height, pixels: new Uint8Array(page.pixels) };
+  const grid: Plane = { width, height, pixels: new Uint8Array(width * height) };
+  if (!bars.horizontal.length && !bars.vertical.length) return { erased, grid };
+  paintOver(erased, bars.horizontal);
+  markBars(grid, bars.horizontal);
+  const [turnedErased, turnedGrid] = [transpose(erased), transpose(grid)];
+  paintOver(turnedErased, bars.vertical);
+  markBars(turnedGrid, bars.vertical);
+  return { erased: transpose(turnedErased), grid: transpose(turnedGrid) };
 }

@@ -74,8 +74,15 @@ export type OcrRegion = z.infer<typeof OcrRegionSchema>;
 export const OcrFileSourceSchema = z.union([z.object({ uploadId: z.string().min(1) }), z.object({ fileId: z.string().min(1) })]);
 export type OcrFileSource = z.infer<typeof OcrFileSourceSchema>;
 
+/** Số tệp nộp cùng chỗ gửi kèm nhiều nhất. */
+export const OCR_MAX_BESIDE = 20;
+
 /** POST /ocr/region: tệp và vị trí khung. */
-export const OcrRegionRequestSchema = OcrRegionSchema.extend({ source: OcrFileSourceSchema });
+export const OcrRegionRequestSchema = OcrRegionSchema.extend({
+  source: OcrFileSourceSchema,
+  /** Các tệp khác nộp cùng câu: bảng điểm chụp nhiều ảnh, ảnh không có header mượn tên cột ở ảnh có. Tệp nào không dùng được thì máy chủ bỏ qua */
+  beside: z.array(OcrFileSourceSchema).max(OCR_MAX_BESIDE).optional(),
+});
 export type OcrRegionRequest = z.infer<typeof OcrRegionRequestSchema>;
 
 /** Trả về từ POST /ocr/region (chỉ khung trên ảnh / trang scan; trang chữ thì bôi đen, không gọi). */

@@ -25,11 +25,11 @@ const gridRules = (xs: number[], ys: number[]): Rule[] => [
 ];
 
 /** Ô chữ rộng 60, cao 20 có tâm ở (x, y). */
-const at = (text: string, x: number, y: number, halfWidth = 30) => ({ text, box: [x - halfWidth, y - 10, x + halfWidth, y + 10] as CellBox });
+const at = (text: string, x: number, y: number, halfWidth = 30) => ({ text, prob: 0.9, box: [x - halfWidth, y - 10, x + halfWidth, y + 10] as CellBox });
 
 /** Nhãn của ô có chữ này. */
 function labelsOf(text: string, cells: ReturnType<typeof at>[], grid: Plane = pageWith([])) {
-  return labelCells(cells, grid, LETTER_SIZE)[cells.findIndex((cell) => cell.text === text)]!.labels;
+  return labelCells(cells, grid, LETTER_SIZE).cells[cells.findIndex((cell) => cell.text === text)]!.labels;
 }
 
 describe('labelCells: trong bảng', () => {
@@ -38,19 +38,19 @@ describe('labelCells: trong bảng', () => {
 
   it('nhãn là tên cột, hàng nào cũng vậy; ô header không có nhãn', () => {
     const cells = [...header, at('Triết', 200, 190), at('3', 400, 190), at('8.4', 600, 250)];
-    expect(labelCells(cells, pageWith(simple), LETTER_SIZE).map(({ labels }) => labels)).toEqual([[], [], [], ['Môn học'], ['TC'], ['Điểm']]);
+    expect(labelCells(cells, pageWith(simple), LETTER_SIZE).cells.map(({ labels }) => labels)).toEqual([[], [], [], ['Môn học'], ['TC'], ['Điểm']]);
   });
 
   it('ghi ô nằm trong hay ngoài bảng', () => {
     const cells = [...header, at('8.4', 600, 250), at('Ghi chú', 200, 400)];
-    expect(labelCells(cells, pageWith(simple), LETTER_SIZE).map(({ inTable }) => inTable)).toEqual([true, true, true, true, false]);
+    expect(labelCells(cells, pageWith(simple), LETTER_SIZE).cells.map(({ inTable }) => inTable)).toEqual([true, true, true, true, false]);
   });
 
   it('trang nghiêng vẫn đúng cột', () => {
     const slope = 0.08;
-    const tilted = [...header, at('8.4', 600, 250), at('Tin', 200, 250)].map(({ text, box }) => {
+    const tilted = [...header, at('8.4', 600, 250), at('Tin', 200, 250)].map(({ text, prob, box }) => {
       const drop = Math.round((slope * (box[0] + box[2])) / 2);
-      return { text, box: [box[0], box[1] + drop, box[2], box[3] + drop] as CellBox };
+      return { text, prob, box: [box[0], box[1] + drop, box[2], box[3] + drop] as CellBox };
     });
     expect([labelsOf('8.4', tilted, pageWith(simple, slope)), labelsOf('Tin', tilted, pageWith(simple, slope))]).toEqual([['Điểm'], ['Môn học']]);
   });
@@ -76,6 +76,20 @@ describe('labelCells: trong bảng', () => {
     expect(labelsOf('3', [header[0]!, at('3', 400, 190)], pageWith(simple))).toEqual([]);
   });
 
+  it('hàng đầu đã là dữ liệu: bảng không có header, không lấy dữ liệu làm tên cột', () => {
+    const rows = [130, 190, 250].flatMap((y, row) => [at(`Môn số ${row}`, 200, y), at('3', 400, y), at(`${row + 6}.5`, 600, y)]);
+    expect(labelCells(rows, pageWith(simple), LETTER_SIZE).cells.map(({ labels, kind }) => [labels, kind])).toEqual(rows.map(() => [[], 'value']));
+  });
+
+  it('bảng không có đường kẻ: dựng cột từ chữ thẳng hàng', () => {
+    const rows = [0, 1, 2, 3, 4].flatMap((row) => [at(`Môn số ${row}`, 150, 140 + row * 40), at('3', 400, 140 + row * 40), at(`${row + 4}.5`, 600, 140 + row * 40)]);
+    const cells = [at('Môn học', 150, 100), at('TC', 400, 100), at('Điểm', 600, 100), ...rows];
+    const { tables, cells: labelled } = labelCells(cells, pageWith([]), LETTER_SIZE);
+    expect(tables).toHaveLength(1);
+    expect(labelled.map(({ kind }) => kind)).toEqual([...Array(3).fill('header'), ...Array(15).fill('value')]);
+    expect(labelled.slice(3).map(({ labels }) => labels[0])).toEqual([0, 1, 2, 3, 4].flatMap(() => ['Môn học', 'TC', 'Điểm']));
+  });
+
   it('khung viền một ô không phải bảng', () => {
     const cells = [at('Họ tên', 200, 130), at('An', 400, 130)];
     expect(labelsOf('An', cells, pageWith(gridRules([50, 750], [50, 500])))).toEqual(['Họ tên']);
@@ -83,7 +97,7 @@ describe('labelCells: trong bảng', () => {
 });
 
 describe('labelCells: ngoài bảng', () => {
-  const label = (cells: ReturnType<typeof at>[]) => labelCells(cells, pageWith([]), LETTER_SIZE);
+  const label = (cells: ReturnType<typeof at>[]) => labelCells(cells, pageWith([]), LETTER_SIZE).cells.map(({ value, labels, inTable }) => ({ value, labels, inTable }));
 
   it("có ':' và chữ hai bên: cắt ở dấu ':' đầu tiên", () => {
     expect(label([at('Họ tên: Nguyễn Văn A', 200, 100, 100)])).toEqual([{ value: 'Nguyễn Văn A', labels: ['Họ tên'], inTable: false }]);

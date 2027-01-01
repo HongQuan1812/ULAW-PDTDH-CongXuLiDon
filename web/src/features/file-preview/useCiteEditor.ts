@@ -148,7 +148,7 @@ export function useCiteEditor(editing: CiteEditing | undefined, startId: string 
 
     // Đọc chữ trong khung; người nộp đã gõ trong lúc chờ thì giữ chữ họ gõ
     const { page, box, turn } = pick.place;
-    readFileRegion(openFile, { page, box, turn })
+    readFileRegion(openFile, { page, box, turn }, files)
       .then(({ text, cells }) => {
         if (token !== readTokenRef.current) return;
         const read = { machineText: text, cells };

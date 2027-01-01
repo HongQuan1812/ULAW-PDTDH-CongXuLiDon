@@ -1,7 +1,7 @@
 /* Kết quả máy đọc cả trang (vị trí ô, chữ, độ tự tin) của từng tệp, đọc một lần lúc tải lên; kéo khung chỉ tra kết quả này.
    Nằm ở UPLOAD_DIR/page-reads/<tên tệp gốc trên ổ đĩa>/<trang>.json, đi theo tệp gốc: xóa tệp gốc ở đâu thì mất theo ở đó (FileStorageService.remove), gửi đơn thì giữ cùng tệp của đơn. */
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { Injectable, Logger } from '@nestjs/common';
 import { AppConfig } from '../config/app-config';
@@ -33,17 +33,30 @@ export class PageReadsService {
    * Lấy kết quả đọc của một trang.
    * @param storagePath  chỗ lưu tệp gốc
    * @param page         trang, đếm từ 1
-   * @returns            kết quả; chưa đọc, tệp hỏng, đọc từ trước khi ghi ô trong hay ngoài bảng (nhãn kiểu cũ): null, nơi gọi đọc lại
+   * @returns            kết quả; chưa đọc, tệp hỏng, đọc từ trước khi lưu các bảng của trang (nhãn kiểu cũ): null, nơi gọi đọc lại
    */
   async read(storagePath: string, page: number): Promise<PageRead | null> {
     const folder = this.folderOf(storagePath);
     if (!folder) return null;
     try {
       const pageRead = JSON.parse(await readFile(join(folder, `${page}.json`), 'utf8')) as PageRead;
-      return pageRead.cells.every((cell) => typeof cell.inTable === 'boolean') ? pageRead : null;
+      return Array.isArray(pageRead.tables) ? pageRead : null;
     } catch {
       return null;
     }
+  }
+
+  /**
+   * Lấy kết quả đọc của mọi trang đã đọc của một tệp.
+   * @param storagePath  chỗ lưu tệp gốc
+   * @returns            các trang kèm số trang; chưa đọc trang nào: []
+   */
+  async readAll(storagePath: string): Promise<{ page: number; pageRead: PageRead }[]> {
+    const folder = this.folderOf(storagePath);
+    const names = folder ? await readdir(folder).catch((): string[] => []) : [];
+    const pages = names.flatMap((name) => /^(\d+)\.json$/.exec(name)?.[1] ?? []).map(Number).sort((a, b) => a - b);
+    const reads = await Promise.all(pages.map(async (page) => ({ page, pageRead: await this.read(storagePath, page) })));
+    return reads.flatMap(({ page, pageRead }) => (pageRead ? [{ page, pageRead }] : []));
   }
 
   /**

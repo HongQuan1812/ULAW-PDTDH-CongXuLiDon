@@ -1,7 +1,8 @@
 /* Cỡ chữ và vùng chữ của ảnh. Vùng chữ: chỗ mực đổi sáng tối theo cả hai chiều (nét chữ), khác đường kẻ chỉ đổi theo một chiều.
    Đoạn kẻ ứng viên nằm phần lớn trong vùng chữ thì coi là nét chữ, không xóa (rule-grid.ts). */
 import { findInkComponents } from './ink-components';
-import { median, percentileOfCounts } from './number-stats';
+import { letterSizeByInk, type InkBlob } from './letter-size';
+import { percentileOfCounts } from './number-stats';
 import { boxMean, closeGaps, closeSquare, dropShortRuns, maskAbove, mirrorIndex, subtractPaper, thickenVertically, type Plane } from './pixel-ops';
 
 /** Cửa sổ lấy nền giấy: ô lấp chữ, rồi ô làm mượt (px). */
@@ -23,6 +24,14 @@ const MAX_LETTER_ASPECT = 4;
 
 /** Cỡ chữ khi ảnh không có cụm nào cỡ chữ cái (px). */
 const DEFAULT_LETTER = 16;
+
+/** Chữ trên ảnh, hai mặt nạ 0 / 1. */
+export interface LetterZones {
+  /** Nét chữ */
+  strokes: Plane;
+  /** Vùng chữ: nét chữ đã loang ra cho liền nhau */
+  zones: Plane;
+}
 
 /** Mực trên ảnh: độ đậm so với nền giấy, mặt nạ mực, cỡ chữ (px). */
 export interface PageInk {
@@ -71,17 +80,19 @@ export function findPageInk({ pixels, width, height }: Plane): PageInk {
   const inkLevel = Math.max(MIN_INK, INK_PART * splitLevel(counts));
   const ink: Plane = { pixels: maskAbove(darkness.pixels, inkLevel), width, height };
 
-  // Cỡ chữ: cạnh dài của cụm mực ở giữa, chỉ tính cụm cỡ chữ cái
-  const letterSides: number[] = [];
+  // Cỡ chữ: chỉ tính các cụm mực cỡ chữ cái
+  const blobs: InkBlob[] = [];
   const components = findInkComponents(ink);
   for (let id = 0; id < components.count; id++) {
     const componentWidth = components.maxX[id]! - components.minX[id]! + 1;
     const componentHeight = components.maxY[id]! - components.minY[id]! + 1;
     const longSide = Math.max(componentWidth, componentHeight);
     const shortSide = Math.min(componentWidth, componentHeight);
-    if (longSide >= MIN_LETTER && longSide < height / LETTERS_PER_HEIGHT && longSide < MAX_LETTER_ASPECT * shortSide) letterSides.push(longSide);
+    if (longSide >= MIN_LETTER && longSide < height / LETTERS_PER_HEIGHT && longSide < MAX_LETTER_ASPECT * shortSide) {
+      blobs.push({ width: componentWidth, height: componentHeight, area: components.area[id]! });
+    }
   }
-  return { darkness, ink, letterSize: letterSides.length ? median(letterSides) : DEFAULT_LETTER };
+  return { darkness, ink, letterSize: letterSizeByInk(blobs) ?? DEFAULT_LETTER };
 }
 
 /**
@@ -104,9 +115,9 @@ export function inkOnTraces(traces: Plane, darkness: Plane, letterSize: number):
  * @param pageInk         mực trên ảnh
  * @param horizontalInk   mực trên vệt ngang (inkOnTraces)
  * @param verticalInk     mực trên vệt dọc, đã đổi về trục của ảnh
- * @returns               mặt nạ 0 / 1 của vùng chữ
+ * @returns               nét chữ và vùng chữ
  */
-export function findLetterZones({ darkness, ink, letterSize }: PageInk, horizontalInk: Plane, verticalInk: Plane): Plane {
+export function findLetterZones({ darkness, ink, letterSize }: PageInk, horizontalInk: Plane, verticalInk: Plane): LetterZones {
   const { width, height } = ink;
   const onTrace = (index: number) => horizontalInk.pixels[index]! | verticalInk.pixels[index]!;
 
@@ -150,5 +161,6 @@ export function findLetterZones({ darkness, ink, letterSize }: PageInk, horizont
   const minChange = 0.25 * percentileOfCounts(counts, 0.75);
   const letterPixels = maskAbove(letterInk, 0);
   for (let index = 0; index < letterPixels.length; index++) if (bothWays[index]! <= minChange) letterPixels[index] = 0;
-  return closeSquare({ pixels: letterPixels, width, height }, Math.trunc(letterSize * 0.7) | 1);
+  const strokes: Plane = { pixels: letterPixels, width, height };
+  return { strokes, zones: closeSquare(strokes, Math.trunc(letterSize * 0.7) | 1) };
 }

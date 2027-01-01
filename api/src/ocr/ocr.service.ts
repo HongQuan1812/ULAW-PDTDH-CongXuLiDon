@@ -1,6 +1,6 @@
 /* Đọc chữ trong tệp cho đoạn trích minh chứng.
-   Tải lên (processUploadedPage), mỗi trang một lượt: 1 làm sạch (clean/), ai-vietocr tách ô · 2 đo cách chụp trên ảnh gốc (photo/), nghiêng hay chữ quá nhỏ thì dừng, khỏi đọc · 3 ai-vietocr đọc cả trang, gắn nhãn minh chứng cho từng ô (labels/) · 4 đo chất lượng từ chính chữ vừa đọc (quality/) · đạt thì lưu kết quả theo tệp (PageReadsService), kèm cảnh báo nếu mờ, tối.
-   Ảnh sạch chỉ nằm trong bộ nhớ lúc chạy, không lưu. Kéo khung (readRegion): tra kết quả đã lưu, không đọc lại; tệp chưa có kết quả thì đọc cả trang từ tệp gốc một lần rồi lưu.
+   Tải lên (processUploadedPage), mỗi trang một lượt: 1 làm sạch (clean/), ai-vietocr tách ô · 2 đo cách chụp trên ảnh gốc (photo/), nghiêng hay chữ quá nhỏ thì dừng, khỏi đọc · 3 đọc thử vài ô, trang ngược đầu thì xoay cả trang rồi tách lại (frame/upside-down.ts); ai-vietocr đọc cả trang, gắn nhãn minh chứng cho từng ô (labels/) · 4 đo chất lượng từ chính chữ vừa đọc (quality/) · đạt thì lưu kết quả theo tệp (PageReadsService), kèm cảnh báo nếu mờ, tối.
+   Ảnh sạch chỉ nằm trong bộ nhớ lúc chạy, không lưu. Kéo khung (readRegion): tra kết quả đã lưu, không đọc lại, nối bảng bị cắt với các trang, tệp khác (labels/join-tables.ts); tệp chưa có kết quả thì đọc cả trang từ tệp gốc một lần rồi lưu.
    PDF: poppler (pdf/, cài trong image, xem api/Dockerfile). */
 import { Injectable, Logger } from '@nestjs/common';
 import { OCR_MESSAGES, isPdfTextPage, type OcrCheckResult, type OcrPageResult, type OcrRegion, type OcrRegionResult } from '@ulaw/shared';
@@ -13,9 +13,11 @@ import { measurePage } from './quality/page-quality';
 import { photoIssues, photoWarnings, readingIssue } from './quality/page-verdict';
 import { pdfPageTexts, renderPdfPage, withPdfFile } from './pdf/pdf-pages';
 import { normalizeImage, prepareImage, type PreparedPage } from './clean/clean-page';
-import { cellsInFrame, frameInReading, joinRows, machineCells, type PageCells, type PageRead, type ReadCell } from './frame/cells-in-frame';
+import { cellsInFrame, frameInReading, joinRows, machineCells, type PageCells, type LabelledCell, type PageRead, type ReadCell } from './frame/cells-in-frame';
 import { labelCells } from './labels/label-cells';
+import { hasUnnamedTable, withJoinedLabels } from './labels/join-tables';
 import { AiVietocrClientService } from './frame/ai-vietocr-client.service';
+import { isUpsideDown, probeBoxes } from './frame/upside-down';
 
 /** Số ảnh đọc cùng lúc, mỗi ảnh một nhân CPU; ảnh khác xếp hàng để các việc khác của cổng không bị chậm. */
 const PARALLEL_READS = 2;
@@ -100,16 +102,33 @@ export class OcrService {
 
   /**
    * Chữ và các ô (kèm nhãn minh chứng) trong khung người nộp kéo trên ảnh / trang PDF, tra từ kết quả đọc cả trang (frame/cells-in-frame.ts).
-   * Góc người nộp xoay không cần: lúc tách đã tự nhận trang dọc, ô lộn ngược thì dịch vụ lật lại.
+   * Góc người nộp xoay không cần: lúc đọc đã tự nhận trang dọc, trang ngược đầu.
    * @param storagePath  chỗ lưu tệp (tệp tạm, hoặc tệp của đơn)
    * @param region       trang, khung
+   * @param besidePaths  các tệp nộp cùng chỗ: trang không in header mượn tên cột của bảng ở đó
    * @returns            chữ trong khung, mỗi hàng trên ảnh một dòng, và các ô; không có ô chữ nào: '', []
    * @throws             như ensurePageRead
    */
-  async readRegion(storagePath: string, region: OcrRegion): Promise<OcrRegionResult> {
+  async readRegion(storagePath: string, region: OcrRegion, besidePaths: readonly string[] = []): Promise<OcrRegionResult> {
     const pageRead = await this.ensurePageRead(storagePath, region.page);
-    const picked = cellsInFrame(pageRead.cells, frameInReading(region.box, pageRead));
+    const picked = cellsInFrame(await this.joinedCells(pageRead, storagePath, region.page, besidePaths), frameInReading(region.box, pageRead));
     return { text: joinRows(picked), cells: machineCells(picked) };
+  }
+
+  /**
+   * Các ô của một trang, phần bảng không có header thì mượn tên cột ở các trang khác đã đọc. Trang chưa đọc thì bỏ qua, không đọc thêm.
+   * @param pageRead     trang đang xem
+   * @param storagePath  tệp chứa trang
+   * @param page         trang, đếm từ 1
+   * @param besidePaths  các tệp nộp cùng chỗ
+   * @returns            các ô, kèm nhãn sau khi nối
+   */
+  private async joinedCells(pageRead: PageRead, storagePath: string, page: number, besidePaths: readonly string[]): Promise<LabelledCell[]> {
+    if (!hasUnnamedTable(pageRead)) return pageRead.cells;
+    const ownPages = await this.pageReads.readAll(storagePath);
+    const besidePages = await Promise.all(besidePaths.filter((path) => path !== storagePath).map((path) => this.pageReads.readAll(path)));
+    const others = [...ownPages.filter((own) => own.page !== page), ...besidePages.flat()];
+    return withJoinedLabels(pageRead, others.map((other) => other.pageRead));
   }
 
   /**
@@ -130,7 +149,7 @@ export class OcrService {
       if (kept) return kept;
       return this.inQueue(async () => {
         const normalized = await this.normalizedPage(await this.pageImage(storagePath, page));
-        const pageRead = await this.readWholePage(await this.splitPage(await prepareImage(normalized)));
+        const pageRead = await this.readWholePage(await this.turnUpright(await this.splitPage(await prepareImage(normalized))));
         await this.savePageRead(storagePath, page, pageRead);
         return pageRead;
       });
@@ -219,12 +238,15 @@ export class OcrService {
   private async processUploadedPage(storagePath: string, page: number, pageImage: Buffer): Promise<PageVerdict> {
     const prepared = await prepareImage(await this.normalizedPage(pageImage));
     const split = await this.splitPage(prepared);
-    const photo = await measurePhoto(pageImage, split.page);
-    const issues = photoIssues(photo);
+    const firstPhoto = await measurePhoto(pageImage, split.page);
+    const issues = photoIssues(firstPhoto);
     if (issues.length) return { issues, warnings: [] };
 
-    const pageRead = await this.readWholePage(split);
-    const issue = readingIssue(await measurePage(pageRead, prepared.clean));
+    // Xoay lại thì các ô đã tách lại, số đo theo từng ô phải đo theo ô mới
+    const upright = await this.turnUpright(split);
+    const photo = upright.page.upsideDown ? await measurePhoto(await sharp(pageImage).autoOrient().rotate(180).toBuffer(), upright.page) : firstPhoto;
+    const pageRead = await this.readWholePage(upright);
+    const issue = readingIssue(await measurePage(pageRead, upright.clean));
     if (issue) return { issues: [issue], warnings: [] };
     await this.savePageRead(storagePath, page, pageRead);
     return { issues: [], warnings: photoWarnings(photo, pageRead.cells) };
@@ -259,7 +281,26 @@ export class OcrService {
    */
   private async splitPage(prepared: PreparedPage): Promise<SplitPage> {
     const page = await this.aiVietocr.split(prepared.clean, prepared.grid).catch((error: unknown) => this.cannotRead(error));
-    return { ...prepared, page };
+    return { ...prepared, page: { ...page, upsideDown: false } };
+  }
+
+  /**
+   * Trang ngược đầu thì xoay cả trang 180° rồi tách lại.
+   * @param split  ảnh sạch, mặt nạ, các ô đã tách
+   * @returns      trang xuôi chiều: chính trang đưa vào, hoặc trang đã xoay (page.upsideDown)
+   * @throws       ApiException 503 như splitPage
+   */
+  private async turnUpright(split: SplitPage): Promise<SplitPage> {
+    const { clean, grid, page } = split;
+    const boxes = probeBoxes(page.cells.map((cell) => cell.box));
+    if (!boxes.length) return split;
+    const readProbe = (turn: 0 | 180) => this.aiVietocr.read(clean, page.turned, boxes, turn);
+    const [upright, flipped] = await Promise.all([readProbe(0), readProbe(180)]).catch((error: unknown) => this.cannotRead(error));
+    if (!isUpsideDown(upright, flipped)) return split;
+
+    const [turnedClean, turnedGrid] = await Promise.all([clean, grid].map((image) => sharp(image).rotate(180).png({ compressionLevel: 1 }).toBuffer()));
+    const again = await this.splitPage({ clean: turnedClean!, grid: turnedGrid! });
+    return { ...again, page: { ...again.page, upsideDown: true } };
   }
 
   /**
@@ -276,6 +317,6 @@ export class OcrService {
     // Trang dọc: ô theo hướng đọc nên mặt nạ cũng xoay trái 90°
     const { data, info } = await sharp(grid).rotate(page.turned ? 270 : 0).toColourspace('b-w').raw().toBuffer({ resolveWithObject: true });
     const labels = labelCells(cells, { pixels: data, width: info.width, height: info.height }, page.letterSize);
-    return { ...page, cells: cells.map((cell, index) => ({ ...cell, ...labels[index]! })) };
+    return { ...page, tables: labels.tables, cells: cells.map((cell, index) => ({ ...cell, ...labels.cells[index]! })) };
   }
 }

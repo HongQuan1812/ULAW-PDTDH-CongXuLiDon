@@ -1,17 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { cellsInFrame, frameInReading, joinRows, machineCells, type CellBox, type ReadCell } from './cells-in-frame';
+import { cellsInFrame, frameInReading, joinRows, machineCells, type CellBox, type LabelledCell, type ReadCell } from './cells-in-frame';
 
 /** Ô đã đọc, chữ và hàng đặt được. */
 const cell = (box: CellBox, text = 'chữ', row = 0): ReadCell => ({ row, box, text, prob: 0.9 });
 
 describe('frameInReading', () => {
   it('trang ngang: đổi % sang px', () => {
-    expect(frameInReading([5, 20, 15, 40], { size: [200, 100], turned: false })).toEqual([10, 20, 40, 60]);
+    expect(frameInReading([5, 20, 15, 40], { size: [200, 100], turned: false, upsideDown: false })).toEqual([10, 20, 40, 60]);
   });
 
   it('trang dọc (đã xoay trái 90°): đổi sang toạ độ trang xoay', () => {
     // Trang gốc 200 × 100, lúc đọc là 100 × 200: khung x 10–40, y 20–60 → trên trang xoay x 20–60, y 160–190
-    expect(frameInReading([5, 20, 15, 40], { size: [100, 200], turned: true })).toEqual([20, 160, 60, 190]);
+    expect(frameInReading([5, 20, 15, 40], { size: [100, 200], turned: true, upsideDown: false })).toEqual([20, 160, 60, 190]);
+  });
+
+  it('trang ngược đầu (đã xoay 180°): khung quay theo, kể cả khi còn xoay trái', () => {
+    // Khung x 10–40, y 20–60 của trang 200 × 100 → xoay 180° thành x 160–190, y 40–80 → xoay trái nữa thành x 40–80, y 10–40
+    expect(frameInReading([5, 20, 15, 40], { size: [200, 100], turned: false, upsideDown: true })).toEqual([160, 40, 190, 80]);
+    expect(frameInReading([5, 20, 15, 40], { size: [100, 200], turned: true, upsideDown: true })).toEqual([40, 10, 80, 40]);
   });
 });
 
@@ -74,13 +80,16 @@ describe('joinRows', () => {
 });
 
 describe('machineCells', () => {
-  it('hàng đếm lại từ 0 trong khung, bỏ ô không có chữ, giữ giá trị, nhãn, trong hay ngoài bảng', () => {
-    const labelled = (row: number, text: string, value: string, labels: string[], inTable = true) => ({ ...cell([0, 0, 10, 10], text, row), value, labels, inTable });
-    const cells = [labelled(7, ' ', ' ', ['TC']), labelled(9, '8.4', '8.4', ['ĐIỂM', 'LT']), labelled(8, 'Tên: An', 'An', ['Tên'], false), labelled(9, 'Tin', 'Tin', [])];
+  it('hàng đếm lại từ 0 trong khung, bỏ ô không có chữ, giữ giá trị, nhãn, trong hay ngoài bảng; ô không phải giá trị thì bỏ nhãn', () => {
+    const labelled = (row: number, text: string, value: string, labels: string[], inTable = true, kind: LabelledCell['kind'] = 'value'): LabelledCell => ({
+      ...cell([0, 0, 10, 10], text, row), value, labels, inTable, kind, table: inTable ? 0 : null, u: 5, v: 5,
+    });
+    const cells = [labelled(7, ' ', ' ', ['TC']), labelled(9, '8.4', '8.4', ['ĐIỂM', 'LT']), labelled(8, 'Tên: An', 'An', ['Tên'], false), labelled(9, 'Tin', 'Tin', []), labelled(8, 'Lớp:', 'Lớp:', ['Tên: An'], false, 'label')];
     expect(machineCells(cells)).toEqual([
       { row: 1, value: '8.4', labels: ['ĐIỂM', 'LT'], inTable: true },
       { row: 0, value: 'An', text: 'Tên: An', labels: ['Tên'], inTable: false },
       { row: 1, value: 'Tin', labels: [], inTable: true },
+      { row: 0, value: 'Lớp:', labels: [], inTable: false },
     ]);
   });
 });

@@ -454,9 +454,9 @@ Mọi loại câu hỏi dùng chung một bộ tùy chọn (`EvidenceSettings`),
   | Chỗ trích | Cách trích | Chữ máy đọc |
   |---|---|---|
   | Trang chữ của PDF, Word `.docx` | bôi đen chữ | chính đoạn bôi đen, nếu đoạn đó có thật ở trang đó (PDF) / trong tệp (Word) |
-  | Ảnh JPG, PNG, trang scan của PDF | kéo khung (xoay ảnh trước nếu chữ nằm ngang, ngược) | chữ của các ô nằm trong khung, VietOCR đã đọc sẵn lúc tải lên |
+  | Ảnh JPG, PNG, trang scan của PDF | kéo khung (xoay ảnh cho dễ nhìn nếu chữ nằm ngang, ngược; máy tự nhận chiều) | chữ của các ô nằm trong khung, VietOCR đã đọc sẵn lúc tải lên |
 
-  VietOCR (dịch vụ `ai-vietocr` của ai-service, biến `VIETOCR_URL`) chỉ đọc được từng ô một dòng, nên lúc tải lên máy chủ tách cả trang thành ô chữ (trang chụp dọc thì tự xoay) rồi đọc hết một lượt, lưu kết quả theo tệp; đọc xong mới trích được. Chưa bật VietOCR hoặc dịch vụ lỗi thì không nhận tệp. Lúc kéo khung chỉ tra kết quả đã lưu: khung phủ hơn nửa ô thì lấy trọn chữ của ô, không thì bỏ. Ô dài hơn khung thì bề ngang tính theo khung: khoanh riêng tên trong `Họ tên: Nguyễn Văn A`, hơn nửa khung nằm trên ô là lấy cả ô. Bề cao luôn tính theo ô. Chữ ghép theo hàng (mỗi hàng một dòng), trái sang phải, các ô trong hàng cách nhau bằng ` ___ ` (vd `Phương pháp nghiên cứu khoa học ___ 2 ___ 8.3 ___ B ___ 3.0`). Dấu này chỉ để nhìn, so khớp xét từng ô.
+  VietOCR (dịch vụ `ai-vietocr` của ai-service, biến `VIETOCR_URL`) chỉ đọc được từng ô một dòng, nên lúc tải lên máy chủ tách cả trang thành ô chữ (trang chụp dọc, chụp ngược đầu thì tự xoay) rồi đọc hết một lượt, lưu kết quả theo tệp; đọc xong mới trích được. Chưa bật VietOCR hoặc dịch vụ lỗi thì không nhận tệp. Lúc kéo khung chỉ tra kết quả đã lưu: khung phủ hơn nửa ô thì lấy trọn chữ của ô, không thì bỏ. Ô dài hơn khung thì bề ngang tính theo khung: khoanh riêng tên trong `Họ tên: Nguyễn Văn A`, hơn nửa khung nằm trên ô là lấy cả ô. Bề cao luôn tính theo ô. Chữ ghép theo hàng (mỗi hàng một dòng), trái sang phải, các ô trong hàng cách nhau bằng ` ___ ` (vd `Phương pháp nghiên cứu khoa học ___ 2 ___ 8.3 ___ B ___ 3.0`). Dấu này chỉ để nhìn, so khớp xét từng ô.
 
   Trang PDF có từ 10 chữ, số trong lớp chữ trở lên là trang chữ, ít hơn là trang scan. Tệp khác (vd Word `.doc` cũ) tải lên được nhưng không trích được.
 - **Ô Nhập tay** trong trình xem: key của câu trả lời thì là ô cùng loại với câu đó (ô ngày, ô chọn…), Lưu thì câu trả lời bên ngoài đổi theo; key tự đặt là ô chữ, máy điền sẵn, sửa được; Họ tên, MSSV lấy từ hồ sơ, không sửa. Đã trích rồi thì sửa chữ và Lưu được luôn, không phải trích lại.
@@ -539,8 +539,17 @@ Lúc vừa chọn ảnh, PDF ở chỗ phải trích (câu Tải tệp có key, 
 
 Đọc xong cả trang, mỗi ô chữ được gắn nhãn lấy từ chính tờ giấy (`api/src/ocr/labels/`), để biết giá trị đó là gì:
 
-- **Trong bảng** (cụm đường kẻ chạm nhau, từ 2 hàng × 2 cột): nhãn là tên cột ở header, mỗi mảnh chữ trên cột là một nhãn, xếp theo thứ tự đọc, không nối sẵn; ô header thì không có nhãn. Hàng trên cùng luôn được coi là header.
+- **Trong bảng**: nhãn là tên cột ở header, mỗi mảnh chữ trên cột là một nhãn, xếp theo thứ tự đọc, không nối sẵn. Có hai loại bảng:
+  - bảng có kẻ: cụm đường kẻ chạm nhau, từ 2 hàng × 2 cột;
+  - bảng không kẻ dọc: dựng cột từ các dòng chữ thẳng hàng nhau.
+- **Header** là phần nằm trên nhóm hàng dữ liệu (các hàng chia cột giống nhau). Hàng đầu đã là dữ liệu thì bảng không có header, không lấy dữ liệu làm tên cột.
+- **Bảng bị cắt** (sang trang, sang ảnh khác, nửa phải cùng ảnh) không in lại header thì mượn tên cột của phần có header: cùng số cột, bề ngang các cột gần bằng nhau, chữ từng cột cùng kiểu. Chỉ tìm trong các trang và các tệp nộp cùng câu hỏi, đã đọc. Hai chỗ giống như nhau mà tên cột khác nhau thì để trống.
 - **Ngoài bảng**: ô có `:` và chữ hai bên thì trước là nhãn, sau là giá trị; còn lại nhãn là ô gần nhất bên trái và ô gần nhất bên trên.
+- **Ô không phải giá trị** thì không mang nhãn nào, nên không được chọn để so (`cell-kinds.ts`):
+  - header của bảng;
+  - tiêu đề: chữ ở giữa hoặc IN HOA, không nằm ở 30% cuối trang; trong bảng là ô một mình một hàng, không có tên cột;
+  - nhãn: kết thúc bằng `:`, hoặc được ô bên phải lấy làm nhãn;
+  - chữ khác: chữ ngoài bảng còn lại.
 - **Không chắc thì để trống**: không rõ cột, ô nằm dưới nhiều cột, header không có chữ.
 
 Kéo khung thì máy chủ trả chữ kèm giá trị, nhãn của từng ô, ô nằm trong hay ngoài bảng. Nhãn dùng để so khớp, chạy ngầm: người nộp chỉ thấy chữ.
@@ -549,7 +558,7 @@ Kéo khung thì máy chủ trả chữ kèm giá trị, nhãn của từng ô, �
 
 - **Ảnh sạch** là ảnh cả trang đã qua bộ xử lí ảnh, chỉ để máy đọc; tệp gửi kèm đơn, ảnh người dùng thấy vẫn là ảnh gốc.
   Mỗi trang làm một lần lúc tải lên, đo chất lượng và đọc chữ cùng dùng; chỉ nằm trong bộ nhớ, chạy xong là bỏ, không ghi ra ổ đĩa.
-- **Kết quả đọc** (vị trí ô, chữ, độ tự tin, nhãn minh chứng) lưu theo tệp gốc ở `UPLOAD_DIR/page-reads`: gửi đơn thì giữ cùng tệp của đơn, tệp gốc bị xóa (gỡ tệp, tệp tạm quá 10 phút không dùng tới, xóa đơn) thì mất theo. Tệp chưa có kết quả (nộp từ trước khi có bước này) hoặc kết quả kiểu cũ (chưa ghi ô trong hay ngoài bảng) thì lần kéo khung đầu tiên đọc cả trang từ tệp gốc rồi lưu.
+- **Kết quả đọc** (vị trí ô, chữ, độ tự tin, nhãn minh chứng) lưu theo tệp gốc ở `UPLOAD_DIR/page-reads`: gửi đơn thì giữ cùng tệp của đơn, tệp gốc bị xóa (gỡ tệp, tệp tạm quá 10 phút không dùng tới, xóa đơn) thì mất theo. Tệp chưa có kết quả (nộp từ trước khi có bước này) hoặc kết quả kiểu cũ (chưa lưu các bảng của trang) thì lần kéo khung đầu tiên đọc cả trang từ tệp gốc rồi lưu.
 - **Kí tự rác** do nét kẻ, vết bẩn (`|`, `~`, `—`, phụ âm thường đứng lẻ) không lọc: chữ VietOCR đọc sao giữ vậy.
 
 **Bộ xử lí ảnh** (`api/src/ocr/clean/clean-page.ts`), 7 bước:
@@ -558,11 +567,11 @@ Kéo khung thì máy chủ trả chữ kèm giá trị, nhãn của từng ô, �
 2. Đổi sang xám.
 3. Đo cỡ chữ (các vết mực cỡ chữ cái, lấy vết ở giữa).
 4. Phóng to / thu nhỏ cả ảnh cho chữ về cỡ chuẩn (vết chữ cái cao 32 px, cạnh dài ảnh tối đa 4000 px).
-5. Làm sáng đều nền (ảnh tối, bóng đổ).
-6. Xóa đường kẻ bảng (`api/src/ocr/clean/erase-table-lines/`): lọc cạnh để tìm vệt thẳng dài, ghép thành thanh kẻ, chỉ xóa đoạn là cạnh của một ô bảng. Nét chữ thẳng, gạch chân không nằm giữa hai đường kẻ vuông góc nên còn nguyên. Chạy ở luồng riêng để không làm đứng máy chủ.
+5. Làm sáng đều nền (ảnh tối, bóng đổ); viền trơn một màu quanh tờ giấy được đo trước, không tính là giấy.
+6. Xóa đường kẻ bảng (`api/src/ocr/clean/erase-table-lines/`): nền chấm li ti thì làm mịn trước (trên bản sao chỉ để tìm kẻ), lọc cạnh để tìm vệt thẳng dài, ghép thành thanh kẻ, chỉ xóa đoạn là cạnh của một ô bảng. Nét chữ thẳng, gạch chân không nằm giữa hai đường kẻ vuông góc nên còn nguyên. Chạy ở luồng riêng để không làm đứng máy chủ.
 7. Khử nhiễu (median 3×3 khử muối tiêu, rồi Gaussian nhẹ).
 
-Không đoán hướng trang (OSD): ảnh chụp ngang, ngược thường không đạt, người nộp xoay rồi tải lại. Bỏ OSD nhanh hơn khoảng 17%, chỉ ít hơn 4 / 546 ảnh đạt (`docs/ocr-experiments.md`).
+**Trang ngược đầu**: tách ô xong, máy đọc thử 8 ô dài ở cả hai chiều. Chiều ngược tự tin hơn trung bình từ 15 điểm thì xoay cả trang 180°, tách lại rồi mới đọc hết (`api/src/ocr/frame/upside-down.ts`). Khung người nộp kéo trên ảnh gốc được xoay theo. Trên 546 ảnh: 12 trang ngược, nhận đúng cả 12, mỗi ảnh thêm khoảng 1,4 giây.
 
 Vì sao thứ tự như vậy:
 - Đổi cỡ (4) đưa chữ về một cỡ, nên độ nhòe nền, độ dài đường kẻ luôn đúng tỉ lệ với chữ, chữ li ti được phóng to.

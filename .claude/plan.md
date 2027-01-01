@@ -149,6 +149,8 @@ Khớp chỉ nói câu trả lời giống giấy đã nộp, không nói giấy
 
 Để biết giá trị trong khung là gì (điểm hay số tiết), mỗi box chữ trong khung người nộp kéo được gắn **nhãn minh chứng** lấy từ chính tờ giấy. Phần này chỉ xét tờ giấy; ghép với nhãn câu hỏi ở mục So khớp. Code: `api/src/ocr/labels/`; đã thử trên 42 ảnh thật: `experiments/evidence-labels/README.md`.
 
+**Đã thay (01/01/2027)**: lưới bản 12 alpha, tìm header theo bố cục hàng, bảng không kẻ dọc, nối bảng bị cắt, ô không phải giá trị thì không mang nhãn. Luật hiện hành ở `docs/business-rules.md`, mục Nhãn minh chứng; số đo ở `experiments/photo-quality/README.md`, mục 9 tới 13. Các câu dưới đây nói hàng trên cùng luôn là header, giữ lưới bản 9, bảng không kẻ nằm ngoài bảng là của bản đầu.
+
 **Lúc tải tệp lên, chạy một lượt từ đầu tới cuối cho mỗi trang**: làm sạch → tách ô → VietOCR đọc cả trang → phân vùng, header, nhãn minh chứng → tính metric từ chính kết quả đó.
 
 - **Bỏ hẳn Tesseract**: ba metric (độ tự tin, từ đúng cấu tạo, độ phủ chữ) tính từ kết quả VietOCR. Ngưỡng nay là **60 / 65 / 65** cộng các mục đo cách chụp (mục Lọc ảnh lúc tải lên theo cách chụp); trước đó là 79 / 80 / 85 (đo bằng VietOCR trên 546 ảnh: nhận 417; `experiments/vietocr/README.md`, Kết quả 3j).

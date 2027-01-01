@@ -1,6 +1,6 @@
 /* Test nhóm API đọc chữ theo mã tệp: quyền dùng tệp, đọc cả trang một lần lúc tải lên, kéo khung chỉ tra kết quả đã lưu, kết quả đi theo tệp gốc, hạn tính từ lần dùng cuối.
    Cần database đã migrate và seed. ai-vietocr (tách ô, đọc chữ) thay bằng bản giả, đếm số lần đọc; bước làm sạch ảnh có test riêng nên bỏ qua, coi như trang không có đường kẻ. */
-import { access, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { access, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -15,14 +15,20 @@ import { createTestApp } from './create-test-app';
 import { removeTestTempUploads, uploadTempFiles } from './temp-uploads';
 
 /** ai-vietocr giả: trang có hai ô 'trường' (phủ đúng mấy ô đen của ảnh mẫu), 'luật'; độ tự tin, lỗi, việc chen vào lúc đang đọc đặt được. */
-const fakeOcr = vi.hoisted(() => ({ confidence: 95, reads: 0, vietocrFails: false, duringRead: async () => {} }));
+const fakeOcr = vi.hoisted(() => ({ confidence: 95, reads: 0, splits: 0, flipped: false, vietocrFails: false, duringRead: async () => {} }));
 vi.mock('../src/ocr/frame/ai-vietocr-client.service', () => ({
   AiVietocrClientService: class {
     async split() {
-      return { turned: false, size: [400, 200], letterSize: 30, cells: [{ row: 0, box: [40, 40, 220, 100] }, { row: 1, box: [40, 150, 220, 190] }] };
+      fakeOcr.splits++;
+      const boxes = [[40, 40, 220, 100], [40, 150, 220, 190]];
+      // Trang ngược đầu: lượt tách đầu ra các ô nằm ngược, app xoay trang rồi tách lại mới ra ô xuôi
+      const placed = fakeOcr.flipped && fakeOcr.splits === 1 ? boxes.map(([x0, y0, x1, y1]) => [400 - x1!, 200 - y1!, 400 - x0!, 200 - y0!]) : boxes;
+      return { turned: false, size: [400, 200], letterSize: 30, cells: placed.map((box, row) => ({ row, box })) };
     }
-    async read(_clean: Buffer, _turned: boolean, boxes: unknown[]) {
+    async read(_clean: Buffer, _turned: boolean, boxes: unknown[], turn?: number) {
       if (fakeOcr.vietocrFails) throw new Error('ai-vietocr giả lỗi');
+      // Có turn là lượt đọc thử xem trang có ngược đầu không
+      if (turn !== undefined) return boxes.map(() => ({ text: '', prob: (turn === 180) === fakeOcr.flipped ? 0.9 : 0.4 }));
       fakeOcr.reads++;
       await fakeOcr.duringRead();
       return boxes.map((_box, index) => ({ text: ['trường', 'luật'][index], prob: fakeOcr.confidence / 100 }));
@@ -119,6 +125,8 @@ describe('ocr theo mã tệp', () => {
   beforeEach(() => {
     fakeOcr.confidence = 95;
     fakeOcr.reads = 0;
+    fakeOcr.splits = 0;
+    fakeOcr.flipped = false;
     fakeOcr.duringRead = async () => {};
     fakeOcr.vietocrFails = false;
   });
@@ -147,7 +155,7 @@ describe('ocr theo mã tệp', () => {
     await check(applicantCookie, uploadId).expect(200);
     expect(await readdir(join(uploadDir, PAGE_READS_FOLDER, storagePath))).toEqual(['1.json']);
 
-    // Dịch vụ tắt vẫn tra được: khung trên chỉ ra ô trên, khung cả trang ra đủ hai hàng, ô dưới mang nhãn là ô ngay trên
+    // Dịch vụ tắt vẫn tra được: khung trên chỉ ra ô trên, khung cả trang ra đủ hai hàng; chữ ngoài bảng không phải giá trị nên không mang nhãn
     fakeOcr.vietocrFails = true;
     expect((await readRegion(applicantCookie, { uploadId }).expect(200)).body).toEqual({ text: 'trường', cells: [{ row: 0, value: 'trường', labels: [], inTable: false }] });
     const wholePage = await request(server()).post(`/api${OCR_ENDPOINTS.region}`).set('Cookie', applicantCookie).send({ source: { uploadId }, ...REGION, box: [0, 0, 100, 100] }).expect(200);
@@ -155,10 +163,50 @@ describe('ocr theo mã tệp', () => {
       text: 'trường\nluật',
       cells: [
         { row: 0, value: 'trường', labels: [], inTable: false },
-        { row: 1, value: 'luật', labels: ['trường'], inTable: false },
+        { row: 1, value: 'luật', labels: [], inTable: false },
       ],
     });
     expect(fakeOcr.reads).toBe(1);
+  });
+
+  it('trang ngược đầu: xoay cả trang, tách lại, khung kéo trên ảnh gốc vẫn ra đúng ô', async () => {
+    fakeOcr.flipped = true;
+    const upsideDown = await sharp(picture).rotate(180).png().toBuffer();
+    const uploadId = (await uploadTempFiles(app, applicantCookie, { 'local-1': ['anh.png', upsideDown] }))['local-1']!;
+    expect((await check(applicantCookie, uploadId).expect(200)).body.pages[0].issues).toEqual([]);
+    expect([fakeOcr.splits, fakeOcr.reads]).toEqual([2, 1]);
+    // Ô 'trường' ở góc trên trái của trang đã xoay, tức góc dưới phải của ảnh gốc
+    const region = (box: number[]) => request(server()).post(`/api${OCR_ENDPOINTS.region}`).set('Cookie', applicantCookie).send({ source: { uploadId }, ...REGION, box }).expect(200);
+    expect([(await region([40, 40, 50, 50])).body.text, (await region([40, 0, 50, 30])).body.text]).toEqual(['trường', 'luật']);
+  });
+
+  it('trang không in header mượn tên cột của bảng ở tệp nộp cùng; tệp cùng không dùng được thì bỏ qua', async () => {
+    const [first, second] = [await uploadPicture(), await uploadPicture()];
+    /** Lưu sẵn kết quả đọc một trang: bảng ba cột, sáu hàng dữ liệu, STT từ firstRow; header null: trang không in header. */
+    const saveTable = async (storagePath: string, header: string[] | null, firstRow: number) => {
+      const [lefts, rowHeight] = [[40, 160, 280], 25];
+      const data = Array.from({ length: 6 }, (_, row) => [String(firstRow + row), `Môn thứ ${firstRow + row}`, '7.5']);
+      const rows = [...(header ? [header] : []), ...data];
+      const cells = rows.flatMap((texts, row) => texts.map((text, column) => ({
+        row, text, value: text, prob: 0.9, box: [lefts[column]! + 10, row * rowHeight + 3, lefts[column]! + 110, row * rowHeight + 22],
+        labels: header && row ? [header[column]!] : [], inTable: true, kind: header && !row ? 'header' : 'value', table: 0, u: lefts[column]! + 60, v: (row + 0.5) * rowHeight,
+      })));
+      const table = {
+        slope: 0, headSlope: 0, u0: 40, u1: 400, v0: 0, v1: rows.length * rowHeight,
+        cells: rows.flatMap((_, row) => lefts.map((left) => ({ u0: left, u1: left + 120, v0: row * rowHeight, v1: (row + 1) * rowHeight }))),
+      };
+      await mkdir(join(uploadDir, PAGE_READS_FOLDER, storagePath), { recursive: true });
+      await writeFile(join(uploadDir, PAGE_READS_FOLDER, storagePath, '1.json'), JSON.stringify({ turned: false, upsideDown: false, size: [400, 200], letterSize: 20, tables: [table], cells }));
+    };
+    await saveTable(first.storagePath, ['STT', 'Tên môn', 'Điểm'], 1);
+    await saveTable(second.storagePath, null, 7);
+    const labelsWith = async (beside: object[]) => {
+      const response = await request(server()).post(`/api${OCR_ENDPOINTS.region}`).set('Cookie', applicantCookie).send({ source: { uploadId: second.uploadId }, ...REGION, box: [0, 0, 100, 12], beside }).expect(200);
+      return response.body.cells.map((cell: { labels: string[] }) => cell.labels);
+    };
+    expect(await labelsWith([])).toEqual([[], [], []]);
+    expect(await labelsWith([{ uploadId: 'khong-co' }, { uploadId: first.uploadId }])).toEqual([['STT'], ['Tên môn'], ['Điểm']]);
+    expect(fakeOcr.reads).toBe(0);
   });
 
   it('dịch vụ lỗi lúc tải lên: 503, không nhận tệp', async () => {
@@ -175,12 +223,12 @@ describe('ocr theo mã tệp', () => {
     expect(fakeOcr.reads).toBe(1);
   });
 
-  it('kết quả đọc kiểu cũ, chưa ghi ô trong hay ngoài bảng: đọc lại từ tệp gốc rồi lưu đè', async () => {
+  it('kết quả đọc kiểu cũ, chưa lưu các bảng của trang: đọc lại từ tệp gốc rồi lưu đè', async () => {
     const { uploadId, storagePath } = await uploadPicture();
     await check(applicantCookie, uploadId).expect(200);
     const path = join(uploadDir, PAGE_READS_FOLDER, storagePath, '1.json');
     const current = await readFile(path, 'utf8');
-    await writeFile(path, current.replaceAll(/,"inTable":(true|false)/g, ''));
+    await writeFile(path, current.replace(',"tables":[]', ''));
     await readRegion(applicantCookie, { uploadId }).expect(200);
     expect([fakeOcr.reads, await readFile(path, 'utf8')]).toEqual([2, current]);
   });

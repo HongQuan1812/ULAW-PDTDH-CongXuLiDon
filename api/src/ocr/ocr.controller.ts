@@ -52,8 +52,8 @@ export class OcrController {
   @ApiOkResponse({ schema: openApiSchemaOf(OcrRegionResultSchema) })
   async readRegion(
     @CurrentUser() user: User,
-    @Body(new ZodValidationPipe(OcrRegionRequestSchema, OCR_MESSAGES[422])) { source, ...region }: OcrRegionRequest,
+    @Body(new ZodValidationPipe(OcrRegionRequestSchema, OCR_MESSAGES[422])) regionRequest: OcrRegionRequest,
   ): Promise<OcrRegionResult> {
-    return this.ocrFiles.readRegion(user, source, region);
+    return this.ocrFiles.readRegion(user, regionRequest);
   }
 }

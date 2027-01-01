@@ -233,9 +233,9 @@ export class FormService {
     oldContent: FormContent,
     storagePaths: ReadonlyMap<string, string>,
   ): Promise<FormContent> {
-    return withMachineTexts(sections, content, oldContent, async (fileId, cite) => {
+    return withMachineTexts(sections, content, oldContent, async (fileId, cite, besideIds) => {
       const storagePath = storagePaths.get(fileId);
-      return storagePath ? this.citeReader.readCite(storagePath, cite) : { text: '' };
+      return storagePath ? this.citeReader.readCite(storagePath, cite, besideIds.flatMap((id) => storagePaths.get(id) ?? [])) : { text: '' };
     });
   }
 

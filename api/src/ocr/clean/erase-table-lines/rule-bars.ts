@@ -83,30 +83,129 @@ function toSegment(traces: InkComponents, id: number): Segment {
   return { from, to, ...fitted, pointsX, pointsY };
 }
 
+/** Hai đoạn hở nhau từ chừng này (chữ) thì không nối. */
+const MAX_GAP = 1.5;
+
+/** Đoạn kẻ kèm số đo. */
+interface Piece extends Segment {
+  /** Độ đậm ở tim */
+  level: number;
+  /** Bề dày (px) */
+  thick: number;
+  /** Các đoạn gốc đã nối vào */
+  pieces: Segment[];
+}
+
 /**
- * Gộp các vệt thẳng hàng, gần nhau thành một; vệt dài đi trước, vệt ngắn nhập vào.
- * @param segments    các vệt
+ * Đo một đoạn: sắp điểm theo chiều dài, độ đậm ở tim, bề dày.
+ * @param segment     đoạn, có thể vừa nối xong
+ * @param pieces      các đoạn gốc của nó
+ * @param darkness    độ đậm so với nền giấy
  * @param letterSize  cỡ chữ (px)
- * @returns           các vệt đã gộp
+ * @returns           đoạn kèm số đo
  */
-function joinSegments(segments: Segment[], letterSize: number): Segment[] {
-  const joined: Segment[] = [];
-  for (const segment of segments.sort((a, b) => b.to - b.from - (a.to - a.from))) {
-    const host = joined.find((candidate) => {
-      if (Math.max(segment.from - candidate.to, candidate.from - segment.to) >= 4 * letterSize) return false;
-      const middle = Math.min(candidate.to + 2 * letterSize, Math.max(candidate.from - 2 * letterSize, (segment.from + segment.to) / 2));
-      return Math.abs(segment.slope * middle + segment.offset - candidate.slope * middle - candidate.offset) < 0.45 * letterSize;
-    });
-    if (!host) {
-      joined.push(segment);
-      continue;
+function measurePiece(segment: Segment, pieces: Segment[], darkness: Plane, letterSize: number): Piece {
+  const order = segment.pointsX.map((_, at) => at).sort((a, b) => segment.pointsX[a]! - segment.pointsX[b]!);
+  const pointsX = order.map((at) => segment.pointsX[at]!);
+  const pointsY = order.map((at) => segment.pointsY[at]!);
+  const levelAt = (shift: number) => median(pointsX.map((x, at) => {
+    const y = Math.round(pointsY[at]! + shift);
+    return y >= 0 && y < darkness.height ? darkness.pixels[y * darkness.width + x]! : 0;
+  }));
+  const level = Math.max(levelAt(-1), levelAt(0), levelAt(1));
+  const reach = Math.trunc(Math.max(6, letterSize * 0.6));
+  let [above, below] = [0, 0];
+  while (above < reach && levelAt(-above - 1) > 0.3 * level) above++;
+  while (below < reach && levelAt(below + 1) > 0.3 * level) below++;
+  return { ...segment, pointsX, pointsY, level, thick: above + below + 1, pieces };
+}
+
+/**
+ * Kéo dài tim tới x, theo hướng của khúc gần đầu mút đó nhất (4 chữ).
+ * @param piece       đoạn
+ * @param x           kéo tới đâu (px)
+ * @param atEnd       true: kéo từ đầu cuối; false: từ đầu trước
+ * @param letterSize  cỡ chữ (px)
+ * @returns           vị trí tim tại x
+ */
+function reachTo(piece: Piece, x: number, atEnd: boolean, letterSize: number): number {
+  const count = Math.min(piece.pointsX.length, Math.trunc(4 * letterSize));
+  const xs = atEnd ? piece.pointsX.slice(-count) : piece.pointsX.slice(0, count);
+  const ys = atEnd ? piece.pointsY.slice(-count) : piece.pointsY.slice(0, count);
+  const weights = new Uint8Array(xs.length).fill(1);
+  const { slope, offset } = fitLine(xs, ys, weights);
+  // Khúc ngắn thì hướng không tin được: đi ngang từ giữa khúc
+  return xs.length < 2 * letterSize ? median(ys) + Math.sign(slope) * Math.min(Math.abs(slope), 0.05) * (x - median(xs)) : slope * x + offset;
+}
+
+/**
+ * Hai đoạn có cùng một đường kẻ không.
+ * @param a           đoạn thứ nhất
+ * @param b           đoạn thứ hai
+ * @param letters     vùng chữ, cùng trục
+ * @param letterSize  cỡ chữ (px)
+ * @returns           độ lệch (px, càng nhỏ càng khớp); không cùng: Infinity
+ */
+function mismatch(a: Piece, b: Piece, letters: Plane, letterSize: number): number {
+  const [left, right] = a.from <= b.from ? [a, b] : [b, a];
+  const gap = right.from - left.to;
+  if (gap >= MAX_GAP * letterSize) return Infinity;
+  // Chỗ hở đè lên chữ: không nối
+  if (gap > 1) {
+    const [startY, endY] = [left.pointsY.at(-1)!, right.pointsY[0]!];
+    let onLetters = 0;
+    for (let at = 1; at < gap; at++) {
+      const y = Math.round(startY + ((endY - startY) * at) / gap);
+      onLetters += letters.pixels[y * letters.width + left.to + at]!;
     }
-    host.from = Math.min(host.from, segment.from);
-    host.to = Math.max(host.to, segment.to);
-    host.pointsX = host.pointsX.concat(segment.pointsX);
-    host.pointsY = host.pointsY.concat(segment.pointsY);
+    if (onLetters > 0.2 * gap) return Infinity;
   }
-  return joined;
+  // Hở không quá 30% cả đường sau khi nối
+  if (gap > 0.3 * (Math.max(left.to, right.to) - left.from)) return Infinity;
+  // Cả hai đủ dài mới so độ đậm, bề dày
+  if (Math.min(a.to - a.from, b.to - b.from) >= 4 * letterSize) {
+    if (Math.max(a.level, b.level) > 2.5 * Math.min(a.level, b.level) || Math.abs(a.thick - b.thick) > 4) return Infinity;
+  }
+  if (gap <= 0) {
+    // Nằm cạnh nhau: chỉ cùng đường khi hai tim gần như trùng
+    const from = right.from;
+    const to = Math.min(left.to, right.to);
+    const inside = (piece: Piece) => median(piece.pointsY.filter((_, at) => piece.pointsX[at]! >= from && piece.pointsX[at]! <= to));
+    const apart = Math.abs(inside(left) - inside(right));
+    return apart <= 4 ? apart : Infinity;
+  }
+  const middle = (left.to + right.from) / 2;
+  const apart = Math.abs(reachTo(left, middle, true, letterSize) - reachTo(right, middle, false, letterSize));
+  return apart <= Math.max(3, 0.25 * letterSize) ? apart : Infinity;
+}
+
+/**
+ * Nối các đoạn cùng đường kẻ: đo, kiểm rồi mới nối; nối xong đo lại, so tiếp tới khi không nối thêm được.
+ * @param segments    các đoạn
+ * @param darkness    độ đậm so với nền giấy
+ * @param letters     vùng chữ, cùng trục
+ * @param letterSize  cỡ chữ (px)
+ * @returns           các đường đã nối
+ */
+function joinChecked(segments: Segment[], darkness: Plane, letters: Plane, letterSize: number): Piece[] {
+  const waiting = segments.sort((a, b) => b.to - b.from - (a.to - a.from)).map((segment) => measurePiece(segment, [segment], darkness, letterSize));
+  const lines: Piece[] = [];
+  while (waiting.length) {
+    let line = waiting.shift()!;
+    for (;;) {
+      let [best, bestAt] = [Infinity, -1];
+      waiting.forEach((piece, at) => {
+        const apart = mismatch(line, piece, letters, letterSize);
+        if (apart < best) [best, bestAt] = [apart, at];
+      });
+      if (bestAt < 0) break;
+      const next = waiting.splice(bestAt, 1)[0]!;
+      line = measurePiece({ ...line, from: Math.min(line.from, next.from), to: Math.max(line.to, next.to),
+        pointsX: line.pointsX.concat(next.pointsX), pointsY: line.pointsY.concat(next.pointsY) }, [...line.pieces, ...next.pieces], darkness, letterSize);
+    }
+    lines.push(line);
+  }
+  return lines;
 }
 
 /**
@@ -235,17 +334,20 @@ function toBar({ from, to, pointsX, pointsY }: Segment, darkness: Plane, letterS
  * @param traces      các cụm mực trên mặt nạ vệt thẳng
  * @param use         chọn cụm nào để xét (theo số thứ tự)
  * @param darkness    độ đậm so với nền giấy
+ * @param letters     vùng chữ, cùng trục: không nối qua chỗ hở có chữ
  * @param letterSize  cỡ chữ (px)
  * @returns           các thanh; bề dày không quá thanh thường gặp 1 px (chỗ dính chữ bị phình)
  */
-export function findBars(traces: InkComponents, use: (id: number) => boolean, darkness: Plane, letterSize: number): RuleBar[] {
+export function findBars(traces: InkComponents, use: (id: number) => boolean, darkness: Plane, letters: Plane, letterSize: number): RuleBar[] {
   const segments: Segment[] = [];
   for (let id = 0; id < traces.count; id++) {
     if (traces.maxX[id]! - traces.minX[id]! + 1 >= 3 * letterSize && use(id)) segments.push(toSegment(traces, id));
   }
-  const bars = joinSegments(segments, letterSize)
-    .map((segment) => toBar(segment, darkness, letterSize))
-    .filter((bar) => bar !== null);
+  const bars = joinChecked(segments, darkness, letters, letterSize).flatMap((line) => {
+    const bar = toBar(line, darkness, letterSize);
+    // Nối xong mà không đạt thì trả về từng đoạn, không bỏ
+    return bar ? [bar] : line.pieces.map((piece) => toBar(piece, darkness, letterSize)).filter((piece) => piece !== null);
+  });
   if (!bars.length) return [];
 
   const maxAbove = median(bars.map((bar) => bar.above)) + 1;

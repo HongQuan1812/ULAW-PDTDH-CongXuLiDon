@@ -180,6 +180,15 @@ export async function withUploads<Result>(files: readonly File[], task: (uploadI
 }
 
 /**
+ * Mã tệp tạm của một tệp đã tải lên xong, không đợi, không tải.
+ * @param file  tệp
+ * @returns     mã; chưa tải xong, không giữ tệp này: null
+ */
+export function uploadedIdOf(file: File | undefined): string | null {
+  return (file && entries.get(file)?.uploadId) ?? null;
+}
+
+/**
  * Tải các tệp (đang tải, đã tải thì dùng lại) và đợi xong.
  * @param files  tệp
  * @returns      mã tệp tạm theo thứ tự files

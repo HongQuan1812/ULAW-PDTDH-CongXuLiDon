@@ -1,6 +1,6 @@
 /* Đo chất lượng, đọc cả trang, tra chữ trong khung theo mã tệp: kiểm quyền dùng tệp, tính lại hạn của tệp tạm, rồi giao cho OcrService. */
 import { Injectable } from '@nestjs/common';
-import { FILE_MESSAGES, ocrFileIssue, type OcrCheckResult, type OcrFileSource, type OcrRegion, type OcrRegionResult } from '@ulaw/shared';
+import { FILE_MESSAGES, ocrFileIssue, type OcrCheckResult, type OcrFileSource, type OcrRegionRequest, type OcrRegionResult } from '@ulaw/shared';
 import { ApiException } from '../common/api-exception';
 import { FilesService } from '../files/files.service';
 import { TempUploadsService } from '../files/temp-uploads.service';
@@ -36,17 +36,28 @@ export class OcrFilesService {
 
   /**
    * Đọc chữ trong khung của một tệp tạm, hoặc tệp của đơn đang sửa.
-   * @param user    người đang đăng nhập
-   * @param source  tệp chứa khung
-   * @param region  trang, khung, góc xoay
-   * @returns       chữ, các ô trong khung; không đọc được chữ nào: '', []
-   * @throws        422 tệp tạm không có, hết hạn, của người khác · 404 tệp của đơn không có, không sửa được đơn · như OcrService.readRegion
+   * @param user     người đang đăng nhập
+   * @param request  tệp chứa khung, các tệp nộp cùng chỗ, trang, khung
+   * @returns        chữ, các ô trong khung; không đọc được chữ nào: '', []
+   * @throws         422 tệp tạm không có, hết hạn, của người khác · 404 tệp của đơn không có, không sửa được đơn · như OcrService.readRegion
    */
-  async readRegion(user: User, source: OcrFileSource, region: OcrRegion): Promise<OcrRegionResult> {
-    if ('uploadId' in source) return this.ocr.readRegion(await this.tempUploadPath(user, source.uploadId), region);
-    const storagePath = await this.files.findEditablePath(source.fileId, user);
+  async readRegion(user: User, { source, beside = [], ...region }: OcrRegionRequest): Promise<OcrRegionResult> {
+    const storagePath = await this.pathOf(user, source);
     if (!storagePath) throw new ApiException(404, FILE_MESSAGES.notFound);
-    return this.ocr.readRegion(storagePath, region);
+    // Tệp nộp cùng chỗ chỉ để nối bảng: tệp nào không dùng được thì bỏ qua
+    const besidePaths = await Promise.all(beside.map((other) => this.pathOf(user, other).catch(() => null)));
+    return this.ocr.readRegion(storagePath, region, besidePaths.filter((path) => path !== null));
+  }
+
+  /**
+   * Chỗ lưu của một tệp mà người gọi dùng được.
+   * @param user    người đang đăng nhập
+   * @param source  tệp tạm, hoặc tệp của đơn
+   * @returns       đường dẫn lưu; tệp của đơn không có, không sửa được đơn: null
+   * @throws        422 tệp tạm không có, hết hạn, của người khác
+   */
+  private pathOf(user: User, source: OcrFileSource): Promise<string | null> {
+    return 'uploadId' in source ? this.tempUploadPath(user, source.uploadId) : this.files.findEditablePath(source.fileId, user);
   }
 
   /**

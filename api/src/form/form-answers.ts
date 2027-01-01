@@ -21,8 +21,8 @@ export interface FormContent {
 /** Thông tin một tệp ở máy chủ, chưa kể đoạn trích. */
 export type StoredFile = Pick<FileRef, 'id' | 'name' | 'sizeBytes'>;
 
-/** Lấy chữ máy của một đoạn trích từ tệp thật (tệp mới: id tạm; tệp đã lưu: id ở máy chủ). */
-export type ReadMachine = (fileId: string, cite: AnyCite) => Promise<MachineRead>;
+/** Lấy chữ máy của một đoạn trích từ tệp thật (tệp mới: id tạm; tệp đã lưu: id ở máy chủ); besideIds: mọi tệp nộp cùng câu. */
+export type ReadMachine = (fileId: string, cite: AnyCite, besideIds: readonly string[]) => Promise<MachineRead>;
 
 /** Tệp kèm đoạn trích: của câu tải tệp hoặc của minh chứng. */
 type CitedFile<Cite extends AnyCite> = StoredFile & { cites?: Cite[] };
@@ -63,12 +63,13 @@ function withReplacedCites<Cite extends AnyCite, File extends CitedFile<Cite>>(
   readMachine: ReadMachine,
 ): Promise<File[]> {
   const oldCites = new Map(oldFiles.map((file) => [file.id, file.cites ?? []]));
+  const fileIds = files.map((file) => file.id);
   return Promise.all(
     files.map(async (file) => {
       if (!file.cites?.length) return file;
       const cites = file.cites.map(async ({ cells: _sentCells, ...cite }) => {
         const keptCite = oldCites.get(file.id)?.find((oldCite) => isSameCitePlace(oldCite, cite as Cite));
-        const machine = keptCite ? { text: keptCite.machineText, cells: keptCite.cells } : await readMachine(file.id, cite as Cite);
+        const machine = keptCite ? { text: keptCite.machineText, cells: keptCite.cells } : await readMachine(file.id, cite as Cite, fileIds);
         return { ...cite, machineText: machine.text, ...(machine.cells && { cells: machine.cells }) } as Cite;
       });
       return { ...file, cites: await Promise.all(cites) };

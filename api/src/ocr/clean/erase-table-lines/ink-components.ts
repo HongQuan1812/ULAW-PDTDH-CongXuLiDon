@@ -21,10 +21,11 @@ export interface InkComponents {
 
 /**
  * Tìm các cụm mực.
- * @param mask  mặt nạ 0 / 1
- * @returns     các cụm, theo thứ tự gặp từ trên xuống, trái sang phải
+ * @param mask   mặt nạ 0 / 1
+ * @param reach  1: hai điểm chạm chéo góc cũng là một cụm; 0: chỉ tính chạm cạnh
+ * @returns      các cụm, theo thứ tự gặp từ trên xuống, trái sang phải
  */
-export function findInkComponents({ pixels, width, height }: Plane): InkComponents {
+export function findInkComponents({ pixels, width, height }: Plane, reach: 0 | 1 = 1): InkComponents {
   // Gom vệt ngang từng hàng; vệt chạm vệt ở hàng trên thì cùng cụm
   const runY: number[] = [];
   const runFrom: number[] = [];
@@ -47,8 +48,8 @@ export function findInkComponents({ pixels, width, height }: Plane): InkComponen
       runFrom.push(from);
       runTo.push(x);
       parent.push(run);
-      while (above < rowFirst && runTo[above]! < from - 1) above++;
-      for (let other = above; other < rowFirst && runFrom[other]! <= x + 1; other++) {
+      while (above < rowFirst && runTo[above]! < from - reach) above++;
+      for (let other = above; other < rowFirst && runFrom[other]! <= x + reach; other++) {
         const [a, b] = [rootOf(other), rootOf(run)];
         parent[Math.max(a, b)] = Math.min(a, b);
       }

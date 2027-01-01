@@ -1,11 +1,12 @@
 /* Bộ xử lí ảnh trước khi đọc chữ, làm trên cả trang ra ảnh sạch; đo chất lượng và đọc chữ cùng dùng ảnh sạch này:
    1 xoay theo hướng chụp · 2 đổi sang xám · 3 đo cỡ chữ · 4 đổi cỡ ảnh cho chữ về cỡ chuẩn
-   · 5 làm sáng đều nền · 6 xóa đường kẻ bảng (erase-table-lines/) · 7 khử nhiễu (median rồi Gaussian nhẹ). Không đoán hướng trang (OSD): ảnh chụp ngang, ngược thì người nộp xoay rồi tải lại.
+   · 5 làm sáng đều nền · 6 xóa đường kẻ bảng (erase-table-lines/) · 7 khử nhiễu (median rồi Gaussian nhẹ). Không xoay trang ở đây: trang dọc do ai-vietocr xoay lúc tách ô, trang ngược đầu do frame/upside-down.ts nhận ra lúc đọc thử.
    Chữ về một cỡ thì độ nhòe nền, độ dài đường kẻ luôn đúng tỉ lệ với chữ: chữ to không bị xóa nét như đường kẻ, chữ li ti được phóng to.
    Vì vậy làm sáng nền (5) để sau đổi cỡ (4): nhòe 40 px chỉ làm tan chữ cỡ chuẩn, chữ to chưa đổi cỡ bị tính vào nền rồi nhạt đi.
    Đo cỡ chữ (3) cũng làm sáng nền trước, trên bản nháp thu nhỏ, chỉ để thấy vết chữ trên ảnh tối. Lí do đầy đủ: docs/business-rules.md. */
 import type { CiteBox } from '@ulaw/shared';
 import sharp, { type Sharp } from 'sharp';
+import { blankBorder } from './erase-table-lines/blank-border';
 import { eraseRulesInWorker } from './erase-table-lines/erase-table-lines-in-worker';
 import { blobSides, forEachInkBlob } from './ink-blobs';
 
@@ -142,8 +143,9 @@ export interface PreparedPage {
  */
 export async function prepareImage(normalized: Buffer): Promise<PreparedPage> {
   const { pixels, raw } = await grayPixels(sharp(normalized));
+  const border = blankBorder({ pixels, ...raw });
   await flattenBackground({ pixels, raw });
-  const { erased, grid } = await eraseRulesInWorker({ pixels, width: raw.width, height: raw.height });
+  const { erased, grid } = await eraseRulesInWorker({ pixels, width: raw.width, height: raw.height }, border);
   const clean = await sharp(erased.pixels, { raw }).median(MEDIAN_SIZE).blur(NOISE_BLUR).png({ compressionLevel: 1 }).toBuffer();
   const gridImage = await sharp(grid.pixels.map((isRule) => isRule * 255), { raw }).png().toBuffer();
   return { clean, grid: gridImage };

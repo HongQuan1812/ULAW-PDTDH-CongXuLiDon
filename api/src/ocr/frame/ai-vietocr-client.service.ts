@@ -34,7 +34,7 @@ export class AiVietocrClientService {
    * @returns      trang có xoay không, cỡ trang, cỡ chữ và các ô theo hướng đọc
    * @throws       Error chưa bật, dịch vụ tắt, lỗi, quá lâu
    */
-  async split(clean: Buffer, grid: Buffer): Promise<PageCells> {
+  async split(clean: Buffer, grid: Buffer): Promise<Omit<PageCells, 'upsideDown'>> {
     const form = new FormData();
     form.append('image', new Blob([new Uint8Array(clean)], { type: 'image/png' }), 'clean.png');
     form.append('grid', new Blob([new Uint8Array(grid)], { type: 'image/png' }), 'grid.png');
@@ -43,19 +43,21 @@ export class AiVietocrClientService {
   }
 
   /**
-   * Đọc đúng các ô; ô tự tin dưới 0,5 dịch vụ lật 180° đọc lại, giữ bản tự tin cao hơn.
+   * Đọc đúng các ô, không lật ô nào: trang ngược đầu thì đã xoay cả trang từ trước (upside-down.ts).
    * @param clean   ảnh sạch PNG, hướng gốc như lúc tách
    * @param turned  trang đã xoay lúc tách (PageCells.turned)
    * @param boxes   các ô theo hướng đọc
+   * @param turn    180: lật từng ô rồi mới đọc, để thử trang có ngược đầu không
    * @returns       chữ từng ô, cùng thứ tự boxes
    * @throws        như split
    */
-  async read(clean: Buffer, turned: boolean, boxes: readonly CellBox[]): Promise<CellText[]> {
+  async read(clean: Buffer, turned: boolean, boxes: readonly CellBox[], turn: 0 | 180 = 0): Promise<CellText[]> {
     if (!boxes.length) return [];
     const form = new FormData();
     form.append('image', new Blob([new Uint8Array(clean)], { type: 'image/png' }), 'clean.png');
     form.append('turned', String(turned));
     form.append('boxes', JSON.stringify(boxes));
+    form.append('turn', String(turn));
     const read = await this.post<ReadResponse>('/v1/read', form, READ_TIMEOUT_MS);
     return read.cells.map(({ text, prob }) => ({ text, prob }));
   }

@@ -1,7 +1,8 @@
-/* Tìm các vùng bảng và header của một trang từ mặt nạ đường kẻ (docs/business-rules.md, mục Nhãn minh chứng).
+/* Tìm các vùng bảng có kẻ của một trang từ mặt nạ đường kẻ (docs/business-rules.md, mục Nhãn minh chứng). Header ở đây chỉ là bản đoán đầu: header-by-layout.ts xét lại.
    Vùng bảng: cụm đường kẻ chạm nhau, có từ 2 hàng × 2 cột ô kín. Không tự nối đường kẻ bị sót.
    Trang chụp nghiêng: mọi so sánh hàng, cột tính theo (u, v) là (x, y) đã xoay theo độ nghiêng của bảng. */
 import type { Plane } from '../clean/erase-table-lines/pixel-ops';
+import type { CellBox } from '../frame/cells-in-frame';
 
 /** Hình chữ nhật theo toạ độ đã xoay: u là chiều ngang, v là chiều dọc (px). */
 export interface Range {
@@ -21,6 +22,18 @@ export interface Table extends Range {
   headerBottom: number;
   /** Các ô kín */
   cells: Range[];
+}
+
+/** Một ô chữ đã biết nằm ở đâu. */
+export interface PlacedCell {
+  text: string;
+  box: CellBox;
+  /** Bảng chứa ô; ngoài bảng: null */
+  table: Table | null;
+  isHeader: boolean;
+  /** Tâm ô, theo toạ độ đã xoay của bảng */
+  u: number;
+  v: number;
 }
 
 /** Một điểm trên trang: [x, y] (px). */

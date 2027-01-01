@@ -4,7 +4,7 @@
    Trang dọc (đã xoay lúc tách) thì xét theo hướng chữ. */
 import type { CiteBox, MachineCell } from '@ulaw/shared';
 import { boxToPixels } from '../clean/clean-page';
-import type { CellLabels } from '../labels/label-cells';
+import type { CellLabels, PageLabels } from '../labels/label-cells';
 
 /** Một ô: [x0, y0, x1, y1] (px, x1, y1 không tính). */
 export type CellBox = [number, number, number, number];
@@ -13,6 +13,8 @@ export type CellBox = [number, number, number, number];
 export interface PageCells {
   /** Trang nằm dọc nên đã xoay trái 90° trước khi tách */
   turned: boolean;
+  /** Trang ngược đầu nên đã xoay 180° trước khi tách (và trước khi xoay trái, nếu có) */
+  upsideDown: boolean;
   /** [rộng, cao] theo hướng đọc */
   size: [number, number];
   /** Cỡ chữ của trang (px) */
@@ -35,7 +37,7 @@ export type ReadCell = PageCells['cells'][number] & CellText;
 export type LabelledCell = ReadCell & CellLabels;
 
 /** Kết quả đọc cả trang, lưu theo tệp (PageReadsService). */
-export interface PageRead extends PageCells {
+export interface PageRead extends PageCells, Pick<PageLabels, 'tables'> {
   cells: LabelledCell[];
 }
 
@@ -45,13 +47,15 @@ const MIN_INSIDE = 0.5;
 /**
  * Đổi khung trên trang (hướng gốc, theo %) sang px theo hướng đọc của các ô.
  * @param box   [x, y, rộng, cao] theo % của trang
- * @param page  cỡ trang theo hướng đọc, trang có xoay lúc tách không
+ * @param page  cỡ trang theo hướng đọc, trang có xoay trước khi tách không
  * @returns     khung [x0, y0, x1, y1] theo hướng đọc
  */
-export function frameInReading(box: CiteBox, { size: [readWidth, readHeight], turned }: Pick<PageCells, 'size' | 'turned'>): CellBox {
+export function frameInReading(box: CiteBox, { size: [readWidth, readHeight], turned, upsideDown }: Pick<PageCells, 'size' | 'turned' | 'upsideDown'>): CellBox {
   // Trang đã xoay thì bề ngang gốc là bề cao lúc đọc
   const [pageWidth, pageHeight] = turned ? [readHeight, readWidth] : [readWidth, readHeight];
-  const { left, top, width, height } = boxToPixels(box, pageWidth, pageHeight);
+  const { width, height, ...place } = boxToPixels(box, pageWidth, pageHeight);
+  // Trang đã xoay 180°: khung cũng quay theo
+  const [left, top] = upsideDown ? [pageWidth - place.left - width, pageHeight - place.top - height] : [place.left, place.top];
   // Xoay trái 90°: điểm (x, y) của trang gốc thành (y, rộng − x) trên trang xoay
   return turned ? [top, pageWidth - left - width, top + height, pageWidth - left] : [left, top, left + width, top + height];
 }
@@ -91,12 +95,13 @@ export function joinRows(cells: readonly ReadCell[]): string {
 }
 
 /**
- * Các ô đã chọn, dạng lưu trong đoạn trích: giá trị, chữ cả ô (khi khác giá trị), nhãn minh chứng, trong hay ngoài bảng, hàng đếm lại từ 0 trong khung.
+ * Các ô đã chọn, dạng lưu trong đoạn trích. Chỉ ô giá trị mới mang nhãn: tên cột, nhãn, tiêu đề mà mang nhãn thì sẽ giành chỗ của giá trị lúc so khớp.
+ * Gồm giá trị, chữ cả ô (khi khác giá trị), nhãn minh chứng, trong hay ngoài bảng, hàng đếm lại từ 0 trong khung.
  * @param cells  các ô đã chọn (cellsInFrame)
  * @returns      các ô có chữ, thứ tự như cells
  */
 export function machineCells(cells: readonly LabelledCell[]): MachineCell[] {
   const written = cells.filter(({ text }) => text.trim());
   const rows = [...new Set(written.map(({ row }) => row))].sort((a, b) => a - b);
-  return written.map(({ row, text, value, labels, inTable }) => ({ row: rows.indexOf(row), value: value.trim(), ...(text.trim() !== value.trim() && { text: text.trim() }), labels, inTable }));
+  return written.map(({ row, text, value, labels, inTable, kind }) => ({ row: rows.indexOf(row), value: value.trim(), ...(text.trim() !== value.trim() && { text: text.trim() }), labels: kind === 'value' ? labels : [], inTable }));
 }
