@@ -9,6 +9,8 @@ import { OcrService } from './ocr/ocr.service';
 sharp.concurrency(1);
 const [part, parts, every] = [Number(process.env.PART), Number(process.env.JOBS), Number(process.env.EVERY ?? 30)];
 const photos = readdirSync('/images').filter((file) => /\.(jpe?g|png)$/i.test(file));
+/** ONLY='ảnh 1|ảnh 2': chỉ chạy các ảnh này (MODE=photo) */
+const only = process.env.ONLY?.split('|');
 const saved = new Map<string, object>();
 const storage = { read: async (name: string) => readFileSync(`/images/${name}`), exists: async () => true };
 const pageReads = { read: async () => null, readAll: async () => [], remove: async () => {}, save: async (name: string, _page: number, pageRead: object) => void saved.set(name, pageRead) };
@@ -16,7 +18,7 @@ const ocr: any = new OcrService(storage as any, pageReads as any, new AiVietocrC
 mkdirSync('/out/read', { recursive: true });
 const isMine = (_: string, index: number) => index % parts === part;
 if (process.env.MODE === 'photo') {
-  for (const name of photos.filter((_, index) => index % every === 0).filter(isMine)) {
+  for (const name of photos.filter((name, index) => (only ? only.includes(name) : index % every === 0)).filter(isMine)) {
     const started = performance.now();
     const check = await ocr.check(name, async () => {});
     const seconds = ((performance.now() - started) / 1000).toFixed(1);

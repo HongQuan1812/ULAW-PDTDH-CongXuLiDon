@@ -29,6 +29,8 @@
 | [filter.py](filter.py) | so các cách lọc: tốt cho qua, xấu bị loại, oan, lọt |
 | [blur.py](blur.py) | làm mờ giả ảnh rõ để đặt ngưỡng cảnh báo mờ |
 | [app-check.sh](app-check.sh) | chạy code thật của app trên bộ ảnh: [app-clean.mts](app-clean.mts) ảnh sạch, [app-labels.mts](app-labels.mts) + [app-compare.py](app-compare.py) nhãn, [app-read.mts](app-read.mts) đọc, [app-score.mts](app-score.mts) đổi ra dạng chấm |
+| [tilt-text.sh](tilt-text.sh), [tilt-text.mts](tilt-text.mts), [merged-lines.py](merged-lines.py) | văn bản nghiêng và số đo dính dòng |
+| [split-reference.py](split-reference.py), [split-check.mts](split-check.mts) | tách ô của app so với bản Python gốc |
 | [boxes.mts](boxes.mts) | ghép khung máy với khung đáp án, dùng chung |
 
 ## So sánh gì
@@ -255,7 +257,37 @@ Cụm ở mục 9 tới 12 đã nằm trong `api/src/ocr/`: xoá kẻ bản 12, 
 
 Dòng "App nhận ảnh" của `score.mts` vẫn dùng ngưỡng cũ 79 / 80 / 85, không phải ngưỡng của app bây giờ.
 
-**Còn yếu:** đoạn văn dài bị nghiêng. Thử vui trên một trang bài báo giả ảnh chụp: nghiêng 1° vẫn đọc đúng 96% số từ, nghiêng 1,5° còn 17% mà app không cảnh báo, vì giới hạn nghiêng là 4°. Bảng điểm ít bị vì ô ngắn. Chưa sửa.
+**Còn yếu lúc đó:** đoạn văn dài bị nghiêng, xem mục 14.
+
+### 14. Dính dòng (01/01/2027)
+
+Dòng chữ dài chỉ cần nghiêng chừng 1,5° là hết khe trống giữa các dòng: máy gộp nhiều dòng vào một ô, VietOCR chỉ đọc một dòng nên mất gần hết chữ. Góc nghiêng không báo được (giới hạn 4°, có trang không đo ra góc), độ tự tin và độ phủ chữ vẫn cao.
+
+**Số đo:** phần vết chữ nằm trong các ô cao hơn 4 lần cỡ chữ. Dùng luôn các vết chữ bước tách ô đã tìm, không quét lại ảnh. Không tính theo diện tích ô vì con dấu cũng ra ô to. **Quá 60% thì không nhận ảnh.** Code: `api/src/ocr/split/`.
+
+| Bộ thử | Trước | Thêm dính dòng |
+|---|---|---|
+| Văn bản nghiêng, trang hỏng (đọc đúng dưới 80% số từ): 13 | chặn 4 | **chặn 12** |
+| Văn bản nghiêng, trang tốt (từ 89%): 23 | chặn 0 | chặn 0 |
+| 546 ảnh thật: qua ba số đo chữ | 516 | 514 |
+
+- Văn bản nghiêng: 6 trang PDF (kết luận, giao ban, bài báo) giả ảnh chụp ở 0 / 0,5 / 1 / 1,5 / 2 / 3°.
+- Hai ảnh thật bị chặn thêm chỉ đọc được 25%, 40% số ô: `TXB2LU260464(4)`, `CQB2LU260574(1)`. Còn lọt `TXB2LU260502` (57%, đọc được 44% số ô).
+- Lọt một trang: `giaoban2` nghiêng 3°, đúng 65% số từ, dính dòng 43%.
+- Ngưỡng chọn trên chính các ảnh này. Ảnh thật đọc tốt mà dính nhiều nhất là 49% (`TXB2LU260399(1)`, đọc được 97% số ô).
+
+### 15. Tách ô về app (01/01/2027)
+
+`ai-vietocr` dùng chung nhiều dự án nên chỉ còn đọc chữ (`/v1/read`: ảnh và các ô → chữ). Tách ô, xoay trang dọc, xoay trang ngược chuyển từ Python sang `api/src/ocr/split/`, `ocr.service.ts`.
+
+| Kiểm | Kết quả |
+|---|---|
+| Tách ô so với bản Python gốc (ô, thứ tự hàng, cỡ chữ, trang dọc) | **546/546 ảnh y hệt** |
+| Từ ảnh gốc tới chữ và nhãn, 20 ảnh gồm cả 12 trang ngược | 19 ảnh y hệt mục 13, 1 ảnh bị chặn vì dính dòng (`TXB2LU260464(4)`) |
+| Thời gian tách ô | khoảng 1 giây một ảnh, chạy ở luồng riêng |
+| Cả bước kiểm, 9 ảnh được nhận, 2 ảnh cùng lúc | trung bình 16,9 giây (trước khi chuyển 16,0 giây) |
+
+Bản đầu lệch 0–1 ô ở khoảng 7% số ảnh: chỗ tìm hàng mực thưa phải nhân 1/3 rồi cộng đúng thứ tự như numpy, vì hai hàng mực ngang nhau thì phần lẻ quyết định cắt ở đâu.
 
 ### Giới hạn
 
@@ -285,6 +317,14 @@ RUN=out/text-columns/TEXT python3 special-labels.py   # mục 12; ONLY="chốt" 
 MODE=clean JOBS=5 MEMORY=3500m VIETOCR_URL=http://... sh app-check.sh app-read.mts
 sh app-check.sh app-score.mts && JOBS=1 sh app-check.sh score.mts
 MODE=photo EVERY=55 JOBS=2 VIETOCR_URL=http://... sh app-check.sh app-read.mts
+
+# Dính dòng (mục 14): PDF để ở out/tilt/pdf; chạy sau app-read.mts, app-score.mts, readable.mts của mục 13
+VIETOCR_URL=http://... sh tilt-text.sh                # khoảng 3 phút
+
+# Tách ô so với bản Python (mục 15). split_cut.py: lấy ở ai-service, git show a80a283:services/vietocr/app/split_cut.py
+docker run --rm -u 0 -v <thư mục split_cut.py>:/app:ro -v $PWD/split-reference.py:/r.py:ro -v $PWD/out/split:/out -v $PWD/../table-grid/out/clean-v12:/clean:ro --entrypoint python ai-vietocr:cpu /r.py
+OUT=$PWD/out/split EVERY=1 sh app-check.sh split-check.mts   # khoảng 2 phút
+python3 merged-lines.py
 
 # Thử bộ làm sạch khác: ảnh sạch, lưới để sẵn ở CLEAN. VietOCR 4 GB thì gửi khoảng 6 ảnh một lúc (24 ảnh là hết RAM, đứng 5 phút); chạy lại tới khi hết ảnh
 CLEAN=D:/... LABELLED=1 ONLY=40 PAR=6 sh run.sh read-clean.mts && sh run.sh score.mts
