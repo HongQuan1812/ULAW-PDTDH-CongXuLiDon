@@ -294,6 +294,55 @@ Bản đầu lệch 0–1 ô ở khoảng 7% số ảnh: chỗ tìm hàng mực 
 - Ngưỡng nghiêng 4°, chữ 12 px chọn trên chính 177 ảnh này; số đáng tin là dòng kiểm chéo.
 - Chưa thử trên PDF scan.
 
+### 16. Chặn oan khi gửi đơn: người nộp gõ đúng mà bị bắt làm lại (01/01/2027)
+
+Từ 01/01/2027, chỗ Lệch, Chưa thấy trong khung, Không đọc được thì không gửi được đơn. Giả làm người nộp gõ đúng như giấy, khoanh đúng từng dòng (tên môn + điểm), họ tên, MSSV, ngày sinh trên 387 bảng điểm có đáp án mà app nhận; so bằng code app, dùng kết quả đọc đã lưu (`false-block.mts`).
+
+| | Số chỗ | Khớp | Cần xem lại | Lệch | Chưa thấy | Không đọc được | Chặn oan |
+|---|---|---|---|---|---|---|---|
+| Điểm | 10756 | 65,2% | 32,4% | 1,3% | 1,0% | 0,1% | 2,3% |
+| Tên môn | 10756 | 62,5% | 26,4% | 5,7% | 5,3% | 0,1% | 11,1% |
+| Họ tên | 186 | 65,1% | 31,7% | 1,1% | 1,1% | 1,1% | 3,2% |
+| MSSV | 227 | 52,0% | 40,1% | 1,8% | 1,8% | 4,4% | 7,9% |
+| Ngày sinh | 258 | 73,6% | 17,1% | 4,3% | 1,9% | 3,1% | 9,3% |
+| Tất cả | 22183 | 63,8% | 29,4% | 3,5% | 3,1% | 0,1% | **6,7%** |
+
+Một dòng (tên môn + điểm) bị chặn: 12,7%. Đơn có ít nhất một dòng bị chặn: 3 môn 22,9% · 5 môn 29,4% · 10 môn 41,1%.
+
+Nguyên nhân (1495 chỗ): tên môn đọc đúng nhưng xuống dòng nên thành nhiều box, không box nào đủ tên 620 · đọc sai chữ 720 · không có box 101 · đọc đúng mà lấy nhầm cột 54.
+
+Giới hạn: giả định gõ y như in trên giấy, kể cả phần tiếng Anh của tên song ngữ; người thật gõ khác đi thì bị chặn nhiều hơn. Khung do đáp án đặt, chừa viền 1/4 cỡ chữ. Một chỗ bị chặn chưa tính lần chụp lại, trích lại. Chưa loại các ảnh bị từ chối vì nghiêng, chữ nhỏ, dính dòng. So với 7,5% Lệch oan đo trước đó (30 ảnh khác, 226 chỗ) thì nay là 3,5%, nhưng hai bộ ảnh khác nhau.
+
+### 17. Ghép box của chữ xuống dòng (01/01/2027)
+
+Không box nào đủ giá trị thì ghép các box liền nhau rồi so lại; luật ở `docs/business-rules.md`, mục So giá trị. Cùng bộ khung như mục 16, mỗi khung so hai lần: không ghép (ra lại đúng số mục 16) và có ghép.
+
+| Gõ đúng mà bị chặn | Không ghép | Có ghép |
+|---|---|---|
+| Tên môn | 11,1% | 5,4% |
+| Điểm | 2,3% | 2,3% |
+| Tất cả các chỗ | 6,7% | **4,0%** |
+| Một dòng (tên môn + điểm) | 12,7% | 7,1% |
+| Đơn 3 / 5 / 10 môn | 22,9 / 29,4 / 41,1% | 13,5 / 18,5 / 27,9% |
+
+Trong 620 tên môn bị tách box, còn 15 chưa ghép được. Phần bị chặn còn lại (882 chỗ) chủ yếu do đọc sai chữ.
+
+Cố ý gõ sai, đếm số dòng mà mọi ô đều ra Khớp:
+
+| Gõ sai | Số dòng | Không ghép | Có ghép |
+|---|---|---|---|
+| Tên môn của dòng dưới | 10725 | 67 | 67 |
+| Điểm của dòng dưới | 9612 | 43 | 44 |
+| Tên môn thiếu từ cuối | 9762 | 59 | 65 |
+| Dính tên hai môn liền nhau | 10756 | 0 | 17 |
+
+- Tên môn dòng dưới: các ca đã xem đều do khung chạm dòng dưới, mà dòng đó đúng là có môn và điểm ấy.
+- Dính tên hai môn: bảng không có đường kẻ giữa hai dòng, hoặc máy không thấy đường kẻ, nên không biết là hai môn. Khung phải chứa cả hai dòng và người nộp phải gõ liền hai tên vào một ô.
+
+**Ngoài bảng** (họ tên, MSSV, ngày sinh: 666 chỗ), khoanh vừa khít và khoanh rộng thêm 4 cỡ chữ mỗi bên: có ghép hay không thì kết quả y nhau, không chỗ nào đổi. Khoanh rộng thì 582 chỗ có box nằm chung cụm, nhưng không cụm nào ghép ra đúng giá trị nên không dùng tới. 194 chỗ từ 3 từ trở lên, gõ sai bốn kiểu (thiếu từ đầu, thiếu từ cuối, thừa một từ, đảo hai từ cuối): không chỗ nào ra Khớp. Chưa thử đoạn văn dài ngoài bảng vì đáp án không có.
+
+Giới hạn như mục 16.
+
 ## Chạy lại
 
 Cần dịch vụ `ai-vietocr` đang bật và container dev api đã tạo (đang tắt cũng được).
@@ -320,6 +369,9 @@ MODE=photo EVERY=55 JOBS=2 VIETOCR_URL=http://... sh app-check.sh app-read.mts
 
 # Dính dòng (mục 14): PDF để ở out/tilt/pdf; chạy sau app-read.mts, app-score.mts, readable.mts của mục 13
 VIETOCR_URL=http://... sh tilt-text.sh                # khoảng 3 phút
+
+# Chặn oan, Khớp nhầm (mục 16, 17), sau app-read.mts, app-score.mts của mục 13: khoảng 20 giây
+JOBS=5 sh app-check.sh false-block.mts && python3 false-block.py
 
 # Tách ô so với bản Python (mục 15). split_cut.py: lấy ở ai-service, git show a80a283:services/vietocr/app/split_cut.py
 docker run --rm -u 0 -v <thư mục split_cut.py>:/app:ro -v $PWD/split-reference.py:/r.py:ro -v $PWD/out/split:/out -v $PWD/../table-grid/out/clean-v12:/clean:ro --entrypoint python ai-vietocr:cpu /r.py
