@@ -37,14 +37,15 @@ export function readLocalFile(fileId: string): File | undefined {
  * Các tệp vừa chọn (id 'local-…') trong câu trả lời, minh chứng. Tệp đã ở máy chủ (sửa đơn) thì bỏ qua.
  * @param sections  các phần của loại đơn
  * @param content   câu trả lời, minh chứng trên trang
- * @returns         các tệp vừa chọn
+ * @returns         các tệp vừa chọn; tệp dùng ở nhiều câu chỉ tính một lần
  */
 function localFileRefs(sections: readonly FormSection[], { answers, evidence }: FormContent): UploadedFile[] {
   const answerFiles = sections
     .flatMap((section) => section.questions)
     .filter((question) => question.type === 'file')
     .flatMap((question) => (Array.isArray(answers[question.id]) ? (answers[question.id] as FileRef[]) : []));
-  return [...answerFiles, ...Object.values(evidence).flat()].filter((file) => file.id.startsWith(LOCAL_FILE_ID_PREFIX));
+  const refs = [...answerFiles, ...Object.values(evidence).flat()].filter((file) => file.id.startsWith(LOCAL_FILE_ID_PREFIX));
+  return [...new Map(refs.map((file) => [file.id, file])).values()];
 }
 
 /**

@@ -6,6 +6,7 @@
    Thêm loại câu hỏi mới: khai báo ở shared/src/aux-schema/form-types--question-types.ts, rồi thêm ô trả lời trong QuestionBlock. */
 import type { AnswersValidation, AnswerValue, FormAnswers, FormSection, OptionUsage } from '@ulaw/shared';
 import type { EvidenceView } from './EvidenceBlock';
+import { FormFilesProvider } from './formFiles';
 import { OptionUsageProvider } from './optionLimits';
 import { QuestionBlock } from './QuestionBlock';
 import styles from './FormRenderer.module.css';
@@ -32,6 +33,9 @@ interface FormSectionsProps {
 /** Không làm gì: dùng khi chỉ xem. */
 const ignoreAnswerChange = () => {};
 
+/** Chưa có minh chứng nào. */
+const NO_EVIDENCE = {};
+
 /**
  * Vẽ các phần của lá đơn. Số thứ tự phần giữ theo cả loại đơn, kể cả khi chỉ vẽ phần nội dung chính.
  * @returns  danh sách khung, mỗi phần một khung
@@ -52,30 +56,32 @@ export function FormSections({
 
   return (
     <OptionUsageProvider value={readOnly ? undefined : optionUsage}>
-      <div className={styles.sections}>
-        {shownSections.map(({ section, number }) => (
-          <section key={section.id} className={styles.section} aria-labelledby={`section-${section.id}`}>
-            <div className={styles.sectionHead}>
-              <span className={styles.sectionNumber} aria-hidden="true">
-                {number}
-              </span>
-              <h2 id={`section-${section.id}`}>{section.title || 'Phần chưa có tên'}</h2>
-            </div>
-            {section.hint && <p className={`${styles.hint} ${styles.sectionHint}`}>{section.hint}</p>}
-            {section.questions.map((question) => (
-              <QuestionBlock
-                key={question.id}
-                question={question}
-                answerValue={answers[question.id]}
-                onAnswerChange={onAnswerChange}
-                evidenceView={evidenceView}
-                readOnly={readOnly}
-                error={readOnly ? undefined : questionErrors[question.id]}
-              />
-            ))}
-          </section>
-        ))}
-      </div>
+      <FormFilesProvider sections={sections} content={{ answers, evidence: evidenceView?.evidence ?? NO_EVIDENCE }}>
+        <div className={styles.sections}>
+          {shownSections.map(({ section, number }) => (
+            <section key={section.id} className={styles.section} aria-labelledby={`section-${section.id}`}>
+              <div className={styles.sectionHead}>
+                <span className={styles.sectionNumber} aria-hidden="true">
+                  {number}
+                </span>
+                <h2 id={`section-${section.id}`}>{section.title || 'Phần chưa có tên'}</h2>
+              </div>
+              {section.hint && <p className={`${styles.hint} ${styles.sectionHint}`}>{section.hint}</p>}
+              {section.questions.map((question) => (
+                <QuestionBlock
+                  key={question.id}
+                  question={question}
+                  answerValue={answers[question.id]}
+                  onAnswerChange={onAnswerChange}
+                  evidenceView={evidenceView}
+                  readOnly={readOnly}
+                  error={readOnly ? undefined : questionErrors[question.id]}
+                />
+              ))}
+            </section>
+          ))}
+        </div>
+      </FormFilesProvider>
     </OptionUsageProvider>
   );
 }

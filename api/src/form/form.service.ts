@@ -186,7 +186,7 @@ export class FormService {
    * @param content       câu trả lời, minh chứng; tệp mới mang id tạm
    * @param committed     đã đánh dấu ô cam đoan chưa
    * @param temps         tệp tạm theo id tạm
-   * @param savedFileIds  id các tệp đơn đang có (sửa đơn); nộp mới thì rỗng
+   * @param savedFiles    tệp đơn đang có theo id (sửa đơn); nộp mới thì rỗng
    * @throws              422 câu trả lời sai, thiếu minh chứng, chưa cam đoan, hoặc tệp thiếu / sai / thừa
    */
   private assertContentValid(
@@ -194,13 +194,13 @@ export class FormService {
     { answers, evidence }: FormContent,
     committed: boolean,
     temps: ReadonlyMap<string, TempUpload>,
-    savedFileIds: ReadonlySet<string>,
+    savedFiles: ReadonlyMap<string, SentFileInfo>,
   ): void {
     const { invalidSectionTitles } = validateAnswers(sections, answers, evidence);
     if (invalidSectionTitles.length) throw new ApiException(422, ANSWER_MESSAGES.sectionsToCheck(invalidSectionTitles));
     if (!committed) throw new ApiException(422, ANSWER_MESSAGES.commitmentRequired);
     const sentFiles = new Map<string, SentFileInfo>([...temps].map(([tempId, temp]) => [tempId, { name: temp.name, sizeBytes: temp.sizeBytes }]));
-    const fileError = validateSentFiles(sections, answers, sentFiles, savedFileIds, evidence);
+    const fileError = validateSentFiles(sections, answers, sentFiles, savedFiles, evidence);
     if (fileError) throw new ApiException(422, fileError);
   }
 
@@ -309,7 +309,7 @@ export class FormService {
     });
     const temps = await this.tempUploads.take(submitter.id, request.uploadIds);
     const sent: FormContent = { answers: request.answers, evidence: evidenceInUse(formType.sections, request.answers, request.evidence) };
-    this.assertContentValid(formType.sections, sent, request.committed, temps, new Set());
+    this.assertContentValid(formType.sections, sent, request.committed, temps, new Map());
 
     // Đúng hết: lấy chữ máy của đoạn trích, lưu đơn, gắn tệp tạm thành tệp của đơn
     const storagePaths = new Map([...temps].map(([tempId, temp]) => [tempId, temp.storagePath]));
@@ -392,7 +392,7 @@ export class FormService {
     const oldFiles = formFilesIn(sections, oldContent);
     const temps = await this.tempUploads.take(editor.id, request.uploadIds);
     const sent: FormContent = { answers: request.answers, evidence: evidenceInUse(sections, request.answers, request.evidence) };
-    this.assertContentValid(sections, sent, request.committed, temps, new Set(oldFiles.map((file) => file.id)));
+    this.assertContentValid(sections, sent, request.committed, temps, new Map(oldFiles.map((file) => [file.id, file])));
 
     // Lấy chữ máy của đoạn trích (tệp mới ở chỗ tạm, tệp cũ của đơn); lưu đơn, gắn tệp tạm thành tệp của đơn
     const savedPaths = await this.prisma.fileObject.findMany({ where: { formCode: code }, select: { id: true, storagePath: true } });

@@ -242,6 +242,41 @@ describe('minh chứng đi theo câu trả lời', () => {
     expect(matchesOf(edited)).toEqual(['match', 'match', 'match', 'match', 'match']);
   });
 
+  it('một tệp dùng ở hai câu: lưu một tệp; gỡ ở một câu thì còn, gỡ ở cả hai mới xóa', async () => {
+    // Thêm câu Tải tệp vào loại đơn mẫu trong lúc thử
+    const version = await prisma.formTypeVersion.findFirstOrThrow({ where: { formTypeId: 'xmt', status: 'open' } });
+    const giay = { id: 'giay', type: 'file', label: 'Giấy tờ khác', required: false, accept: ['png'], maxMB: 5 };
+    const sections = [...(version.sections as unknown as object[]), { id: 'phan-giay', title: 'Giấy tờ', main: false, questions: [giay] }];
+    await prisma.formTypeVersion.update({ where: { formTypeId_version: { formTypeId: version.formTypeId, version: version.version } }, data: { sections: sections as never } });
+    try {
+      // Nộp: cùng id tạm ở hai câu, chỉ tải lên một lần
+      const { cites: _cites, ...bare } = newFile();
+      const uploadIds = await uploadTempFiles(app, cookie, { 'local-1': ['bang-diem.png', picture] });
+      const rows = [['Triết học', 3, 8]];
+      const body = { formTypeId: 'xmt', answers: { 'hoc-phan': rows, giay: [bare] }, evidence: { 'hoc-phan': [newFile()] }, committed: true, uploadIds };
+      const response = await request(server()).post('/api/forms').set('Cookie', cookie).send(body);
+      expect(response.status, JSON.stringify(response.body)).toBe(201);
+      const { code } = FormSummarySchema.parse(response.body);
+      createdCodes.push(code);
+      const form = await detailOf(code);
+      const [saved] = form.evidence['hoc-phan']!;
+      const storedIds = async () => (await prisma.fileObject.findMany({ where: { formCode: code } })).map(({ id }) => id);
+      expect(await storedIds()).toEqual([saved!.id]);
+      expect(form.answers['giay']).toEqual([{ id: saved!.id, name: saved!.name, sizeBytes: saved!.sizeBytes }]);
+
+      // Sửa: gỡ ở câu Giấy tờ, tệp vẫn còn cho câu học phần; rồi thay tệp ở câu học phần, tệp cũ mới bị xóa
+      const edit = (answers: object, evidence: object, ids: Record<string, string> = {}) =>
+        request(server()).put(`/api${formDetailPath(code)}`).set('Cookie', cookie).send({ answers, evidence, committed: true, uploadIds: ids });
+      expect((await edit({ 'hoc-phan': rows, giay: [] }, form.evidence)).status).toBe(200);
+      expect(await storedIds()).toEqual([saved!.id]);
+      const newIds = await uploadTempFiles(app, cookie, { 'local-2': ['moi.png', picture] });
+      expect((await edit({ 'hoc-phan': rows, giay: [] }, { 'hoc-phan': [newFile(undefined, 'local-2', 'moi.png')] }, newIds)).status).toBe(200);
+      expect(await storedIds()).not.toContain(saved!.id);
+    } finally {
+      await prisma.formTypeVersion.update({ where: { formTypeId_version: { formTypeId: version.formTypeId, version: version.version } }, data: { sections: version.sections as never } });
+    }
+  });
+
   it('tải tệp minh chứng: người nộp, cán bộ xem được; xóa đơn thì tệp mất theo, cả trên ổ đĩa', async () => {
     const form = await submitOk();
     const { id } = form.evidence['hoc-phan']![0]!;

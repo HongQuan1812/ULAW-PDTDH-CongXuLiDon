@@ -1,5 +1,6 @@
 /* Chỗ tải tệp và trích, dùng chung cho câu Tải tệp (FileAnswer) và khối Minh chứng dưới câu trả lời (EvidenceBlock).
    Tệp vừa chọn tải lên chỗ tạm ngay: dòng tệp ghi Đang chờ / Đang tải lên 45%, thanh % ở đáy dòng.
+   Bấm khung chọn tệp mà đơn đã có tệp thì hiện hộp FilePicker: lấy lại tệp của câu khác, hoặc Tệp mới.
    Nơi phải trích: ảnh / PDF đo chất lượng chữ lúc chọn (đạt mới nhận); dưới danh sách tệp là các mục cần trích (CiteChecklist),
    trình xem tệp mở kèm bảng trích. Lúc xem đơn: dưới danh sách tệp là kết quả so các mục đó (CiteResults). */
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
@@ -9,12 +10,16 @@ import { CloseIcon } from '../../components/CloseIcon';
 import { FileDropZone, type FileDropZoneHandle } from '../../components/FileDropZone';
 import { FilePreview } from '../file-preview/FilePreview';
 import type { CiteEditing } from '../file-preview/citeTargets';
+import { cancelUploads } from '../uploads/tempUploads';
 import { UploadState } from '../uploads/UploadState';
 import type { AnswerProps } from './answerProps';
 import { CiteChecklist } from './CiteChecklist';
 import { CiteResults } from './CiteResults';
-import { cancelCheck, checkFile } from './fileChecking';
+import { checkFile } from './fileChecking';
 import { FileNotice } from './FileNotice';
+import { FilePicker } from './FilePicker';
+import { useFormFiles, type FormFile } from './formFiles';
+import { fetchFileContent } from '../../api/files';
 import { keepLocalFile, readLocalFile, type UploadedFile } from './localFiles';
 import styles from './FormRenderer.module.css';
 
@@ -76,6 +81,18 @@ interface CheckedNotice {
   fileId: string | null;
 }
 
+/** Một tệp đang đo, chưa vào danh sách. */
+interface PendingFile {
+  /** id tệp trong đơn (lấy lại từ câu khác); tệp vừa chọn: id riêng của dòng */
+  id: string;
+  name: string;
+  sizeBytes: number;
+  /** tệp trong trình duyệt, để hiện tình trạng tải lên; tệp đã ở máy chủ: undefined */
+  localFile: globalThis.File | undefined;
+  /** gỡ tệp, rời trang: dừng đo */
+  stop: AbortController;
+}
+
 interface FileUploadsProps<File extends UploadedFile> extends Pick<AnswerProps<'file'>, 'readOnly' | 'invalid' | 'labelId' | 'describedBy'> {
   /** Đuôi tệp, dung lượng được nhận */
   rules: FileRules;
@@ -89,10 +106,11 @@ interface FileUploadsProps<File extends UploadedFile> extends Pick<AnswerProps<'
 }
 
 /**
- * Tải tệp: bấm hoặc kéo thả vào khung để chọn; tệp sai định dạng hoặc quá dung lượng bị bỏ và báo ngay.
+ * Tải tệp: bấm vào khung để lấy tệp đã tải ở câu khác hoặc chọn tệp mới (đơn chưa có tệp nào thì chọn tệp mới luôn), hoặc kéo thả tệp mới vào; tệp sai định dạng hoặc quá dung lượng bị bỏ và báo ngay.
  * Ảnh / PDF ở nơi phải trích (needsOcr) được đo chất lượng chữ trước: mọi trang đạt ngưỡng mới nhận, không đạt thì yêu cầu tải lại; mờ, tối thì nhận kèm cảnh báo.
  * Tệp đang đo đã có dòng riêng (chưa xem trước, chưa trích được), gỡ thì dừng tải, dừng đo.
  * Nơi phải trích: dưới danh sách tệp là các mục, bấm Trích để mở trình xem ở chế độ trích. Chỉ xem: danh sách tệp, kết quả so các mục.
+ * Lấy lại tệp của câu khác: chỉ lấy tệp, không lấy đoạn trích; tệp chưa đo mà câu này phải trích thì đo trước. Gỡ ở câu này thì câu khác vẫn còn.
  * Tệp vừa chọn giữ trong trình duyệt (localFiles.ts), trang chứa đơn tải lên chỗ tạm ngay (useFormUploads).
  * @returns  khung chọn tệp, danh sách tệp, các mục cần trích, câu báo tệp bị bỏ
  */
@@ -113,24 +131,29 @@ export function FileUploads<File extends UploadedFile>({ rules, needsCites, file
   // Đo tệp mất vài giây, trong lúc đó danh sách tệp có thể đổi: lúc nhận tệp lấy danh sách tệp, hàm ghi mới nhất
   const latestRef = useRef({ files, onFilesChange });
   latestRef.current = { files, onFilesChange };
-  const [checkingFiles, setCheckingFiles] = useState<globalThis.File[]>([]);
+  const [pendingFiles, setPendingFiles] = useState<PendingFile[]>([]);
 
   // Rời trang trong lúc đo: dừng, vì tệp chưa vào danh sách
-  const checkingRef = useRef(new Set<globalThis.File>());
+  const pendingRef = useRef(new Set<PendingFile>());
   useEffect(() => {
-    const checkingNow = checkingRef.current;
-    return () => checkingNow.forEach(cancelCheck);
+    const pendingNow = pendingRef.current;
+    return () => pendingNow.forEach(({ stop }) => stop.abort());
   }, []);
+
+  // Hộp chọn tệp: các tệp đang có trong đơn
+  const formFiles = useFormFiles();
+  const [picking, setPicking] = useState(false);
 
   /**
    * Thêm một tệp vào danh sách; trùng tên tệp đã có thì bỏ qua.
-   * @param file  tệp đã kiểm tra
-   * @returns     id tệp trong danh sách; trùng tên: null
+   * @param name      tên tệp
+   * @param takeFile  lấy tệp để thêm, chỉ gọi khi không trùng tên
+   * @returns         id tệp trong danh sách; trùng tên: null
    */
-  const addFile = (file: globalThis.File) => {
+  const addFile = (name: string, takeFile: () => UploadedFile) => {
     const latest = latestRef.current;
-    if (latest.files.some((existing) => existing.name === file.name)) return null;
-    const added = keepLocalFile(file) as File;
+    if (latest.files.some((existing) => existing.name === name)) return null;
+    const added = takeFile() as File;
     latest.files = [...latest.files, added];
     latest.onFilesChange([...latest.files]);
     return added.id;
@@ -138,42 +161,80 @@ export function FileUploads<File extends UploadedFile>({ rules, needsCites, file
 
   /**
    * Đo chất lượng chữ của một ảnh / PDF rồi nhận hoặc trả lại. Bị gỡ, rời trang trong lúc đo thì thôi, không báo gì.
-   * @param file  tệp vừa chọn
+   * @param file      tệp, hiện thành một dòng trong lúc đo
+   * @param measure   đo tệp, dừng được bằng signal
+   * @param takeFile  lấy tệp để thêm vào danh sách khi đạt
    */
-  const checkAndAdd = async (file: globalThis.File) => {
-    checkingRef.current.add(file);
-    setCheckingFiles([...checkingRef.current]);
+  const checkAndAdd = async (file: Omit<PendingFile, 'stop'>, measure: (signal: AbortSignal) => Promise<OcrNotice | null>, takeFile: () => UploadedFile) => {
+    const pending = { ...file, stop: new AbortController() };
+    pendingRef.current.add(pending);
+    setPendingFiles([...pendingRef.current]);
     try {
-      const notice = await checkFile(file);
-      const fileId = notice?.tone === 'rejected' ? null : addFile(file);
+      const notice = await measure(pending.stop.signal);
+      const fileId = notice?.tone === 'rejected' ? null : addFile(file.name, takeFile);
       if (notice) setNotices((current) => [...current, { fileName: file.name, notice, fileId }]);
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') return;
       const reason = error instanceof ApiError ? error.message : OCR_MESSAGES[503];
       setRejectedMessages((messages) => [...messages, OCR_MESSAGES.failed(file.name, reason)]);
     } finally {
-      checkingRef.current.delete(file);
-      setCheckingFiles([...checkingRef.current]);
+      pendingRef.current.delete(pending);
+      setPendingFiles([...pendingRef.current]);
     }
+  };
+
+  /** Tên tệp này đã có ở câu (kể cả đang đo) chưa. */
+  const hasName = (name: string) => [...pendingRef.current, ...latestRef.current.files].some((existing) => existing.name === name);
+
+  /** Bỏ các khung báo tệp không được nhận của lần chọn trước, giữ cảnh báo của tệp đang có. */
+  const clearRejections = (messages: string[] = []) => {
+    setRejectedMessages(messages);
+    setNotices((current) => current.filter(({ fileId }) => fileId !== null));
   };
 
   /**
    * Thêm các tệp vừa chọn: bỏ tệp sai định dạng / quá dung lượng (ghi lí do), bỏ tệp trùng tên đã có; ảnh / PDF cần đo thì đo trước.
-   * Khung báo tệp không được nhận của lần chọn trước thì bỏ, cảnh báo của tệp đang có thì giữ.
    * @param chosenFiles  tệp từ hộp chọn tệp hoặc kéo thả
    */
   const addFiles = (chosenFiles: FileList) => {
     const messages: string[] = [];
     Array.from(chosenFiles).forEach((file) => {
       const message = validateFile(rules, file.name, file.size);
-      const isDuplicate = [...checkingRef.current].some((checked) => checked.name === file.name) || latestRef.current.files.some((existing) => existing.name === file.name);
+      const takeFile = () => keepLocalFile(file);
       if (message) messages.push(message);
-      else if (isDuplicate) return;
-      else if (needsOcr(needsCites, file.name)) void checkAndAdd(file);
-      else addFile(file);
+      else if (hasName(file.name)) return;
+      else if (needsOcr(needsCites, file.name)) {
+        void checkAndAdd({ id: crypto.randomUUID(), name: file.name, sizeBytes: file.size, localFile: file }, (signal) => checkFile(file, signal), takeFile);
+      } else addFile(file.name, takeFile);
     });
-    setRejectedMessages(messages);
-    setNotices((current) => current.filter(({ fileId }) => fileId !== null));
+    clearRejections(messages);
+  };
+
+  /**
+   * Lấy lại các tệp đã tải ở câu khác. Câu này phải trích mà tệp chưa đo thì đo trước.
+   * @param chosenFiles  tệp chọn trong hộp chọn tệp
+   */
+  const reuseFiles = (chosenFiles: readonly FormFile[]) => {
+    setPicking(false);
+    clearRejections();
+    chosenFiles.forEach(({ measured, ...file }) => {
+      if (hasName(file.name)) return;
+      const takeFile = () => file;
+      if (measured || !needsOcr(needsCites, file.name)) {
+        addFile(file.name, takeFile);
+        return;
+      }
+
+      // Tệp vừa chọn: đo luôn tệp tạm của nó. Tệp đã lưu ở máy chủ: đo trên một bản chép ở chỗ tạm, đo xong bỏ
+      const localFile = readLocalFile(file.id);
+      const measureSaved = async (signal: AbortSignal) => {
+        const copy = new globalThis.File([await fetchFileContent(file.id)], file.name);
+        const notice = await checkFile(copy, signal);
+        cancelUploads([copy]);
+        return notice;
+      };
+      void checkAndAdd({ ...file, localFile }, localFile ? (signal) => checkFile(localFile, signal, true) : measureSaved, takeFile);
+    });
   };
 
   /**
@@ -224,10 +285,28 @@ export function FileUploads<File extends UploadedFile>({ rules, needsCites, file
           labelledBy={labelId}
           describedBy={[describedBy, rejectedMessages.length ? rejectedId : ''].filter(Boolean).join(' ') || undefined}
           onFiles={addFiles}
+          onPress={formFiles.length ? () => setPicking(true) : undefined}
         />
       )}
 
-      {files.length + checkingFiles.length ? (
+      {!readOnly && (
+        <FilePicker
+          open={picking}
+          onClose={() => setPicking(false)}
+          formFiles={formFiles}
+          ownFiles={[...files, ...pendingFiles]}
+          rules={rules}
+          onNewFile={() =>
+            dropZoneRef.current?.openPicker((chosenFiles) => {
+              setPicking(false);
+              addFiles(chosenFiles);
+            })
+          }
+          onUse={reuseFiles}
+        />
+      )}
+
+      {files.length + pendingFiles.length ? (
         <ul className={styles.fileList} aria-label="Các tệp đã chọn">
           {files.map((file, index) => (
             <FileRow
@@ -248,14 +327,14 @@ export function FileUploads<File extends UploadedFile>({ rules, needsCites, file
               </button>
             </FileRow>
           ))}
-          {checkingFiles.map((file) => (
+          {pendingFiles.map((file) => (
             <FileRow
-              key={`${file.name}-${file.lastModified}`}
+              key={file.id}
               name={file.name}
-              sizeBytes={file.size}
-              localFile={file}
+              sizeBytes={file.sizeBytes}
+              localFile={file.localFile}
               uploadedLabel={OCR_MESSAGES.reading}
-              onRemove={() => cancelCheck(file)}
+              onRemove={() => file.stop.abort()}
             >
               <span className={styles.checkingName}>{file.name}</span>
             </FileRow>

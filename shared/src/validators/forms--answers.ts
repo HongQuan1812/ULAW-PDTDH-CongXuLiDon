@@ -160,11 +160,11 @@ export interface SentFileInfo {
 
 /**
  * Kiểm tra các tệp khi nộp hoặc sửa đơn (máy chủ dùng): mỗi tệp trong câu trả lời, minh chứng phải là tệp đã lưu của chính đơn đó (khi sửa),
- * hoặc có nội dung gửi kèm, đúng định dạng và dung lượng của câu hỏi; không tệp nào lặp lại, không có tệp gửi kèm nào thừa.
+ * hoặc có nội dung gửi kèm; đúng định dạng và dung lượng của từng câu dùng nó. Một tệp dùng được ở nhiều câu, nhưng không lặp lại trong một câu; không có tệp gửi kèm nào thừa.
  * @param sections       các phần của loại đơn
  * @param answers        câu trả lời theo id câu hỏi; tệp mới mang id tạm, tệp giữ lại mang id ở máy chủ
  * @param sentFiles      tệp gửi kèm theo id tạm (tên, dung lượng lấy từ tệp thật)
- * @param savedFileIds   id các tệp đơn đang có ở máy chủ (sửa đơn); nộp đơn mới thì không có
+ * @param savedFiles     tệp đơn đang có ở máy chủ theo id (sửa đơn); nộp đơn mới thì không có
  * @param evidence       minh chứng theo id câu hỏi
  * @returns              "" nếu mọi tệp đều được, ngược lại là câu báo lỗi đầu tiên
  */
@@ -172,7 +172,7 @@ export function validateSentFiles(
   sections: readonly FormSection[],
   answers: FormAnswers,
   sentFiles: ReadonlyMap<string, SentFileInfo>,
-  savedFileIds: ReadonlySet<string> = new Set(),
+  savedFiles: ReadonlyMap<string, SentFileInfo> = new Map(),
   evidence: FormEvidence = {},
 ): string {
   const referencedIds = new Set<string>();
@@ -182,19 +182,16 @@ export function validateSentFiles(
     const [rules, files] =
       question.type === 'file' ? [question, isFileList(answer) ? answer : []] : needsEvidence(question) ? [question.evidence, evidence[question.id] ?? []] : [null, []];
     if (!rules) continue;
+    const idsInQuestion = new Set<string>();
     for (const file of files) {
-      // Tệp đã lưu của đơn: giữ nguyên, đã kiểm tra lúc tải lên
-      if (referencedIds.has(file.id)) return ANSWER_MESSAGES.fileMissing(file.name);
-      if (savedFileIds.has(file.id) && !sentFiles.has(file.id)) {
-        referencedIds.add(file.id);
-        continue;
-      }
+      // Tệp mới có nội dung gửi kèm, hoặc tệp đã lưu của đơn; mỗi câu chỉ dùng một lần
+      const fileInfo = sentFiles.get(file.id) ?? savedFiles.get(file.id);
+      if (!fileInfo || idsInQuestion.has(file.id)) return ANSWER_MESSAGES.fileMissing(file.name);
 
-      // Tệp mới phải có nội dung gửi kèm, đúng định dạng, không quá dung lượng
-      const sentFile = sentFiles.get(file.id);
-      if (!sentFile) return ANSWER_MESSAGES.fileMissing(file.name);
-      const message = validateFile(rules, sentFile.name, sentFile.sizeBytes);
+      // Đúng định dạng, không quá dung lượng của câu này (tệp đã lưu có thể vừa lấy từ câu khác sang)
+      const message = validateFile(rules, fileInfo.name, fileInfo.sizeBytes);
       if (message) return message;
+      idsInQuestion.add(file.id);
       referencedIds.add(file.id);
     }
   }

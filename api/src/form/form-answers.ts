@@ -2,6 +2,7 @@
 import {
   isAnswerable,
   isSameCitePlace,
+  type AnswerValue,
   type EvidenceCite,
   type EvidenceFile,
   type FileCite,
@@ -37,11 +38,18 @@ function fileRefsIn(sections: readonly FormSection[], answers: FormAnswers): Fil
   return sections
     .flatMap((section) => section.questions)
     .filter((question) => question.type === 'file')
-    .flatMap((question) => (Array.isArray(answers[question.id]) ? (answers[question.id] as FileRef[]) : []));
+    .flatMap((question) => fileRefsOf(answers[question.id]));
 }
 
 /**
- * Mọi tệp của lá đơn: của câu hỏi tải tệp và minh chứng.
+ * Các tệp của một câu tải tệp.
+ * @param answer  câu trả lời; chưa có: undefined
+ * @returns       các FileRef
+ */
+const fileRefsOf = (answer: AnswerValue | undefined) => (Array.isArray(answer) ? (answer as FileRef[]) : []);
+
+/**
+ * Mọi tệp của lá đơn: của câu hỏi tải tệp và minh chứng. Tệp dùng ở nhiều câu thì có nhiều lần, mỗi lần kèm đoạn trích của câu đó.
  * @param sections  các phần của loại đơn
  * @param content   câu trả lời, minh chứng
  * @returns         các tệp
@@ -52,8 +60,8 @@ export function formFilesIn(sections: readonly FormSection[], { answers, evidenc
 
 /**
  * Thay chữ máy và các ô của mọi đoạn trích trên các tệp. Đoạn trích không đổi chỗ trên tệp đã lưu thì giữ bản cũ, không đọc lại.
- * @param files        các tệp mới
- * @param oldFiles     các tệp đang lưu
+ * @param files        các tệp mới của một câu
+ * @param oldFiles     các tệp đang lưu của chính câu đó (câu khác dùng cùng tệp có đoạn trích riêng, nhãn có thể khác vì nộp cùng tệp khác)
  * @param readMachine  lấy chữ máy của một đoạn trích
  * @returns             các tệp, đoạn trích mang chữ máy của máy chủ
  */
@@ -87,19 +95,17 @@ function withReplacedCites<Cite extends AnyCite, File extends CitedFile<Cite>>(
  */
 export async function withMachineTexts(sections: readonly FormSection[], content: FormContent, oldContent: FormContent, readMachine: ReadMachine): Promise<FormContent> {
   // Câu tải tệp
-  const oldFileRefs = fileRefsIn(sections, oldContent.answers);
   const answers: FormAnswers = { ...content.answers };
   for (const question of sections.flatMap((section) => section.questions)) {
     const answer = content.answers[question.id];
     if (question.type !== 'file' || !Array.isArray(answer)) continue;
-    answers[question.id] = await withReplacedCites<FileCite, FileRef>(answer as FileRef[], oldFileRefs, readMachine);
+    answers[question.id] = await withReplacedCites<FileCite, FileRef>(answer as FileRef[], fileRefsOf(oldContent.answers[question.id]), readMachine);
   }
 
   // Minh chứng
-  const oldEvidenceFiles = Object.values(oldContent.evidence).flat();
   const evidence: FormEvidence = {};
   for (const [questionId, files] of Object.entries(content.evidence)) {
-    evidence[questionId] = await withReplacedCites<EvidenceCite, EvidenceFile>(files, oldEvidenceFiles, readMachine);
+    evidence[questionId] = await withReplacedCites<EvidenceCite, EvidenceFile>(files, oldContent.evidence[questionId] ?? [], readMachine);
   }
   return { answers, evidence };
 }

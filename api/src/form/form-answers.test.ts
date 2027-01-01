@@ -91,9 +91,26 @@ describe('withMachineTexts', () => {
     ]);
     expect(readMachine).toHaveBeenCalledTimes(2);
   });
+
+  it('một tệp dùng ở hai câu: mỗi câu giữ chữ máy cũ của đoạn trích câu đó', async () => {
+    const first = evidenceFile('file-1', [evidenceCite([10, 10, 20, 5], { machineText: 'CÂU 1' })]);
+    const second = evidenceFile('file-1', [evidenceCite([50, 10, 20, 5], { machineText: 'CÂU 2' })]);
+    const readMachine = vi.fn(async () => ({ text: 'ĐỌC LẠI' }));
+    const { evidence } = await withMachineTexts(SECTIONS, content({}, { a: [first], b: [second] }), content({}, { a: [first], b: [second] }), readMachine);
+    expect(evidence).toEqual({ a: [first], b: [second] });
+    expect(readMachine).not.toHaveBeenCalled();
+  });
 });
 
 describe('mergeContent', () => {
+  it('một tệp mới dùng ở hai câu: lưu thành một tệp, mỗi câu giữ đoạn trích riêng', () => {
+    const saved = new Map([['local-1', { id: 'file-3', name: 'Ảnh.jpg', sizeBytes: 9 }]]);
+    const cite = evidenceCite([10, 10, 20, 5], { machineText: '8.4' });
+    const merged = mergeContent(SECTIONS, content({}, { a: [evidenceFile('local-1', [cite])], b: [evidenceFile('local-1')] }), content({}), saved);
+    const stored = { id: 'file-3', name: 'Ảnh.jpg', sizeBytes: 9 };
+    expect(merged.evidence).toEqual({ a: [{ ...stored, cites: [cite] }], b: [stored] });
+  });
+
   it('tệp đã lưu và tệp mới lấy thông tin ở máy chủ, đoạn trích theo câu trả lời mới; hết đoạn trích thì bỏ cites', () => {
     const oldAnswers: FormAnswers = { 'giay-to': [fileRef('file-1', [textCite('Cũ', 'Cũ')]), fileRef('file-2', [textCite('Bỏ', 'Bỏ')])] };
     const answers: FormAnswers = {

@@ -8,7 +8,7 @@ import { ApiError } from './client';
  * @param fileId  id tệp ở máy chủ
  * @returns       nội dung tệp; lỗi HTTP thì ném ApiError (câu báo lấy từ body.message nếu có)
  */
-async function fetchFileContent(fileId: string): Promise<Blob> {
+export async function fetchFileContent(fileId: string): Promise<Blob> {
   const response = await fetch(`/api${fileContentPath(fileId)}`, { credentials: 'include' });
   if (!response.ok) {
     const body = (await response.json().catch(() => undefined)) as { message?: string } | undefined;

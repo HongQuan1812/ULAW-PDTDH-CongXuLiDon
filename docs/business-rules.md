@@ -427,7 +427,13 @@ Mọi loại câu hỏi dùng chung một bộ tùy chọn (`EvidenceSettings`),
 | Cần minh chứng, có key | tải tệp và trích đủ mọi key | đo chất lượng tệp, so khớp |
 
 - **Đã bật Cần minh chứng là bắt buộc nộp**: đã trả lời mà chưa có tệp thì không gửi được đơn. Câu không bắt buộc mà để trống thì không đòi minh chứng.
-- Mỗi câu có chỗ tải riêng, nhận nhiều tệp; đuôi tệp, dung lượng tối đa do người soạn đặt. Tệp của câu nào chỉ dùng cho câu đó.
+- Mỗi câu có chỗ tải riêng, nhận nhiều tệp; đuôi tệp, dung lượng tối đa do người soạn đặt.
+- **Một tệp dùng được ở nhiều câu** của cùng lá đơn (kể cả câu Tải tệp), tải một lần, máy chủ lưu một tệp:
+  - Bấm khung chọn tệp thì hiện hộp **Chọn tệp**: ô **Tệp mới** và các tệp đã tải trong đơn này, chọn được nhiều tệp. Đơn chưa có tệp nào thì mở thẳng hộp chọn tệp của máy. Kéo thả vào khung luôn là tệp mới.
+  - Tệp câu này đang dùng, sai đuôi, quá dung lượng, trùng tên với tệp đang dùng thì mờ, ghi lí do. Máy chủ cũng kiểm đuôi, dung lượng theo từng câu.
+  - Lấy lại tệp không kèm đoạn trích: câu nào trích cho câu đó, trình xem chỉ hiện tệp và đoạn trích của câu đang mở.
+  - Câu phải trích mà tệp chưa đo chất lượng (mới dùng ở câu không key) thì đo trước, không đạt thì không nhận; câu kia vẫn giữ tệp.
+  - Gỡ tệp ở câu này thì câu khác vẫn còn. Không câu nào dùng nữa thì tệp mới bị xóa.
 - Minh chứng lưu riêng theo id câu hỏi (`Form.evidence`), không nằm trong câu trả lời.
 
 ### Key

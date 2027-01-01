@@ -1,38 +1,39 @@
-/* Đo chất lượng chữ của tệp vừa chọn ở câu tải tệp có thông tin cần xác minh (needsOcr): tải lên chỗ tạm, máy chủ đo, đạt mới nhận tệp (mờ, tối thì nhận kèm cảnh báo).
-   Nhớ các tệp đang đo ngoài React, để nút gửi đơn biết còn tệp chưa vào câu trả lời. */
+/* Đo chất lượng chữ của tệp ở nơi phải trích (needsOcr): tải lên chỗ tạm, máy chủ đo, đạt mới nhận tệp (mờ, tối thì nhận kèm cảnh báo).
+   Đếm các lần đo đang chạy ngoài React, để nút gửi đơn biết còn tệp chưa vào câu trả lời. */
 import { ocrNotice, type OcrNotice } from '@ulaw/shared';
 import { checkFileText } from '../../api/ocr';
 import { cancelUploads, withUploads } from '../uploads/tempUploads';
 
-/** Tệp đang tải lên / đang đo → hàm dừng đo tệp đó. */
-const checking = new Map<File, () => void>();
+/** Số lần đo đang chạy. */
+let checkingCount = 0;
 
 /**
- * Đo một tệp. Không đạt, đo lỗi, hoặc bị dừng (cancelCheck) thì bỏ luôn tệp tạm; đạt thì giữ, kéo khung và gửi đơn dùng lại.
- * @param file  ảnh / PDF vừa chọn
- * @returns     khung báo không nhận hoặc cảnh báo; tệp tốt: null
- * @throws      ApiError · bị dừng: AbortError
+ * Đo một tệp. Tệp vừa chọn mà không đạt, đo lỗi, hoặc bị dừng thì bỏ luôn tệp tạm; đạt thì giữ, kéo khung và gửi đơn dùng lại.
+ * @param file          ảnh / PDF
+ * @param signal        dừng đo (gỡ tệp, rời trang): báo AbortError ngay, không đợi máy chủ
+ * @param usedInForm    câu khác của đơn đang dùng chính tệp này: không bao giờ bỏ tệp tạm
+ * @returns             khung báo không nhận hoặc cảnh báo; tệp tốt: null
+ * @throws              ApiError · bị dừng: AbortError
  */
-export async function checkFile(file: File): Promise<OcrNotice | null> {
-  const cancelled = new Promise<never>((_, reject) => checking.set(file, () => reject(new DOMException('Đã gỡ tệp', 'AbortError'))));
+export async function checkFile(file: File, signal: AbortSignal, usedInForm = false): Promise<OcrNotice | null> {
+  const dropUpload = () => {
+    if (!usedInForm) cancelUploads([file]);
+  };
+  const stopped = new Promise<never>((_, reject) => signal.addEventListener('abort', () => reject(new DOMException('Đã gỡ tệp', 'AbortError')), { once: true }));
+  checkingCount++;
   try {
+    signal.throwIfAborted();
     const measured = withUploads([file], ([uploadId]) => checkFileText(uploadId!));
-    const notice = ocrNotice(await Promise.race([measured, cancelled]));
-    if (notice?.tone === 'rejected') cancelUploads([file]);
+    const notice = ocrNotice(await Promise.race([measured, stopped]));
+    if (notice?.tone === 'rejected') dropUpload();
     return notice;
   } catch (error) {
-    cancelUploads([file]);
+    dropUpload();
     throw error;
   } finally {
-    checking.delete(file);
+    checkingCount--;
   }
 }
 
-/**
- * Dừng đo một tệp (gỡ tệp, rời trang): checkFile báo AbortError ngay, không đợi máy chủ. Tệp không đang đo thì bỏ qua.
- * @param file  tệp
- */
-export const cancelCheck = (file: File) => checking.get(file)?.();
-
 /** @returns  còn tệp nào đang đo không (chưa gửi đơn được) */
-export const isCheckingFiles = () => checking.size > 0;
+export const isCheckingFiles = () => checkingCount > 0;

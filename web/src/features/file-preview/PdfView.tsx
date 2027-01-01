@@ -9,6 +9,7 @@ import { isPdfTextPage } from '@ulaw/shared';
 import { dragBox, drawBoxMarks } from './boxPick';
 import { drawTextHits, type CiteHits } from './citeHits';
 import { textPickOf, useSelectionPick, type PickProps } from './citePick';
+import { openPdf } from './pdfFile';
 import { PreviewMessage } from './PreviewMessage';
 import styles from './FilePreview.module.css';
 
@@ -90,9 +91,8 @@ export function PdfView({ blob, zoom, onMeta, citeHits, pick }: { blob: Blob; zo
     /** Mở PDF rồi dựng lần lượt từng trang (hình + lớp chữ + lớp phủ khung); dừng ngay khi đóng. */
     async function render() {
       try {
-        const pdfjs = await import('pdfjs-dist');
-        pdfjs.GlobalWorkerOptions.workerSrc = (await import('pdfjs-dist/build/pdf.worker.min.mjs?url')).default;
-        const pdfDocument = await pdfjs.getDocument({ data: new Uint8Array(await blob.arrayBuffer()) }).promise;
+        const { pdfjs, opening } = await openPdf(blob);
+        const pdfDocument = await opening.promise;
         if (cancelled || !pagesBox) return;
         setStatus('ready');
         onMeta(`${pdfDocument.numPages} trang`);

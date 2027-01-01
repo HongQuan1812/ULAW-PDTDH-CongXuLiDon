@@ -19,6 +19,8 @@ interface FileDropZoneProps {
   hint: ReactNode;
   /** Gọi với các tệp vừa chọn hoặc kéo thả vào */
   onFiles: (chosenFiles: FileList) => void;
+  /** Bấm khung (Enter, phím cách) thì làm việc này thay vì mở hộp chọn tệp; kéo thả vẫn gọi onFiles */
+  onPress?: () => void;
   /** Chọn được nhiều tệp một lần; mặc định true */
   multiple?: boolean;
   /** Tô đỏ (câu hỏi bắt buộc chưa có tệp) */
@@ -34,7 +36,7 @@ interface FileDropZoneProps {
  * @param props  xem FileDropZoneProps
  * @returns      khung bấm / kéo thả và hộp chọn tệp ẩn
  */
-export function FileDropZone({ ref, accept, hint, onFiles, multiple = true, invalid, labelledBy, describedBy }: FileDropZoneProps) {
+export function FileDropZone({ ref, accept, hint, onFiles, onPress, multiple = true, invalid, labelledBy, describedBy }: FileDropZoneProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [draggingOver, setDraggingOver] = useState(false);
 
@@ -45,6 +47,8 @@ export function FileDropZone({ ref, accept, hint, onFiles, multiple = true, inva
     inputRef.current?.click();
   };
   useImperativeHandle(ref, () => ({ openPicker }), []);
+
+  const press = onPress ?? (() => openPicker(onFiles));
 
   // Kéo tệp vào / ra khỏi khung
   const onDragOver = (event: DragEvent<HTMLDivElement>) => {
@@ -60,11 +64,11 @@ export function FileDropZone({ ref, accept, hint, onFiles, multiple = true, inva
     setDraggingOver(false);
     if (event.dataTransfer.files.length) onFiles(event.dataTransfer.files);
   };
-  // Enter hoặc phím cách trên khung: mở hộp chọn tệp
+  // Enter hoặc phím cách trên khung: như bấm
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== 'Enter' && event.key !== ' ') return;
     event.preventDefault();
-    openPicker(onFiles);
+    press();
   };
 
   return (
@@ -76,7 +80,7 @@ export function FileDropZone({ ref, accept, hint, onFiles, multiple = true, inva
         aria-labelledby={labelledBy}
         aria-describedby={describedBy}
         aria-invalid={invalid || undefined}
-        onClick={() => openPicker(onFiles)}
+        onClick={press}
         onKeyDown={onKeyDown}
         onDragEnter={onDragOver}
         onDragOver={onDragOver}

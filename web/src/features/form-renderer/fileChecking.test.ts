@@ -9,9 +9,11 @@ vi.mock('../uploads/tempUploads', () => ({
   withUploads: (_files: File[], task: (uploadIds: string[]) => Promise<unknown>) => task(['id-1']),
 }));
 
-const { cancelCheck, checkFile, isCheckingFiles } = await import('./fileChecking');
+const { checkFile, isCheckingFiles } = await import('./fileChecking');
 
 const file = new File(['x'], 'bang-diem.jpg');
+/** Không dừng giữa chừng. */
+const going = new AbortController().signal;
 
 describe('fileChecking', () => {
   beforeEach(() => {
@@ -21,9 +23,10 @@ describe('fileChecking', () => {
 
   test('gỡ tệp trong lúc đo: dừng ngay không đợi máy chủ, bỏ tệp tạm, gửi đơn được', async () => {
     checkFileText.mockReturnValue(new Promise(() => undefined));
-    const checking = checkFile(file);
+    const stop = new AbortController();
+    const checking = checkFile(file, stop.signal);
     expect(isCheckingFiles()).toBe(true);
-    cancelCheck(file);
+    stop.abort();
     await expect(checking).rejects.toMatchObject({ name: 'AbortError' });
     expect(cancelUploads).toHaveBeenCalledWith([file]);
     expect(isCheckingFiles()).toBe(false);
@@ -32,17 +35,25 @@ describe('fileChecking', () => {
   test('không nhận thì bỏ tệp tạm; chỉ cảnh báo thì giữ', async () => {
     const page = { page: 1, kind: 'image', issues: [], warnings: [] };
     checkFileText.mockResolvedValue({ pages: [{ ...page, warnings: ['blurry'] }] });
-    expect(await checkFile(file)).toMatchObject({ tone: 'warning' });
+    expect(await checkFile(file, going)).toMatchObject({ tone: 'warning' });
     expect(cancelUploads).not.toHaveBeenCalled();
     checkFileText.mockResolvedValue({ pages: [{ ...page, issues: ['tilted'] }] });
-    expect(await checkFile(file)).toMatchObject({ tone: 'rejected' });
+    expect(await checkFile(file, going)).toMatchObject({ tone: 'rejected' });
     expect(cancelUploads).toHaveBeenCalledWith([file]);
   });
 
   test('đo lỗi: bỏ tệp tạm, ném lỗi của máy chủ', async () => {
     checkFileText.mockRejectedValue(new Error('máy chủ lỗi'));
-    await expect(checkFile(file)).rejects.toThrow('máy chủ lỗi');
+    await expect(checkFile(file, going)).rejects.toThrow('máy chủ lỗi');
     expect(cancelUploads).toHaveBeenCalledWith([file]);
+    expect(isCheckingFiles()).toBe(false);
+  });
+
+  test('tệp câu khác đang dùng: không đạt, bị dừng cũng không bỏ tệp tạm', async () => {
+    checkFileText.mockResolvedValue({ pages: [{ page: 1, kind: 'image', issues: ['tilted'], warnings: [] }] });
+    expect(await checkFile(file, going, true)).toMatchObject({ tone: 'rejected' });
+    await expect(checkFile(file, AbortSignal.abort(), true)).rejects.toMatchObject({ name: 'AbortError' });
+    expect(cancelUploads).not.toHaveBeenCalled();
     expect(isCheckingFiles()).toBe(false);
   });
 });

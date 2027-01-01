@@ -179,6 +179,9 @@ describe('validateFile', () => {
 });
 
 describe('validateSentFiles', () => {
+  /** Một tệp đơn đang có ở máy chủ. */
+  const savedFile = (id: string, name: string) => new Map([[id, { name, sizeBytes: 9 }]]);
+
   const answers = {
     mon: [['Triết học', 3, 'Triết học', 'ĐH KHXH&NV']],
     files: [{ id: 'local-1', name: 'bang-diem.pdf', sizeBytes: 4 }],
@@ -209,10 +212,28 @@ describe('validateSentFiles', () => {
       ],
     };
     const newFile = new Map([['local-1', { name: 'moi.pdf', sizeBytes: 4 }]]);
-    expect(validateSentFiles(XMM_SECTIONS, editedAnswers, newFile, new Set(['file-1']))).toBe('');
-    expect(validateSentFiles(XMM_SECTIONS, editedAnswers, newFile, new Set(['file-khac']))).toBe(ANSWER_MESSAGES.fileMissing('cu.pdf'));
+    expect(validateSentFiles(XMM_SECTIONS, editedAnswers, newFile, savedFile('file-1', 'cu.pdf'))).toBe('');
+    expect(validateSentFiles(XMM_SECTIONS, editedAnswers, newFile, savedFile('file-khac', 'cu.pdf'))).toBe(ANSWER_MESSAGES.fileMissing('cu.pdf'));
     const repeated = { ...editedAnswers, files: [editedAnswers.files[0]!, editedAnswers.files[0]!] };
-    expect(validateSentFiles(XMM_SECTIONS, repeated, new Map(), new Set(['file-1']))).toBe(ANSWER_MESSAGES.fileMissing('cu.pdf'));
+    expect(validateSentFiles(XMM_SECTIONS, repeated, new Map(), savedFile('file-1', 'cu.pdf'))).toBe(ANSWER_MESSAGES.fileMissing('cu.pdf'));
+  });
+
+  it('một tệp dùng ở nhiều câu: được, nhưng câu nào cũng phải đúng định dạng, dung lượng của câu đó', () => {
+    const sections = [
+      FormSectionSchema.parse({
+        id: 's',
+        title: 'Giấy tờ',
+        questions: [
+          { id: 'pdf', type: 'file', label: 'PDF hoặc ảnh', accept: ['pdf', 'jpg'], maxMB: 10 },
+          { id: 'anh', type: 'file', label: 'Chỉ ảnh', accept: ['jpg'], maxMB: 10 },
+        ],
+      }),
+    ];
+    const both = (name: string) => ({ pdf: [{ id: 'f', name, sizeBytes: 9 }], anh: [{ id: 'f', name, sizeBytes: 9 }] });
+    expect(validateSentFiles(sections, both('a.jpg'), savedFile('f', 'a.jpg'))).toBe('');
+    expect(validateSentFiles(sections, both('a.jpg'), new Map(), savedFile('f', 'a.jpg'))).toBe('');
+    // Tệp đã lưu đem sang câu không nhận đuôi đó: báo lỗi theo tên thật ở máy chủ
+    expect(validateSentFiles(sections, both('a.jpg'), new Map(), savedFile('f', 'a.pdf'))).toContain('a.pdf');
   });
 });
 
@@ -349,11 +370,11 @@ describe('validateEvidence', () => {
     const sections = [FormSectionSchema.parse({ id: 's', title: 'Điểm số', questions: [score] })];
     const sent = (name: string) => new Map([['a.pdf', { name, sizeBytes: 4 }]]);
     const evidence = { d: [file('a.pdf', 'ho_ten', 'diem')] };
-    expect(validateSentFiles(sections, { d: 8 }, sent('a.pdf'), new Set(), evidence)).toBe('');
-    expect(validateSentFiles(sections, { d: 8 }, sent('a.exe'), new Set(), evidence)).toContain('a.exe');
-    expect(validateSentFiles(sections, { d: 8 }, new Map(), new Set(), evidence)).toBe(ANSWER_MESSAGES.fileMissing('a.pdf'));
-    expect(validateSentFiles(sections, { d: 8 }, new Map(), new Set(['a.pdf']), evidence)).toBe('');
-    expect(validateSentFiles(sections, { d: 8 }, sent('a.pdf'), new Set(), { d: [...evidence.d, ...evidence.d] })).toBe(ANSWER_MESSAGES.fileMissing('a.pdf'));
+    expect(validateSentFiles(sections, { d: 8 }, sent('a.pdf'), new Map(), evidence)).toBe('');
+    expect(validateSentFiles(sections, { d: 8 }, sent('a.exe'), new Map(), evidence)).toContain('a.exe');
+    expect(validateSentFiles(sections, { d: 8 }, new Map(), new Map(), evidence)).toBe(ANSWER_MESSAGES.fileMissing('a.pdf'));
+    expect(validateSentFiles(sections, { d: 8 }, new Map(), sent('a.pdf'), evidence)).toBe('');
+    expect(validateSentFiles(sections, { d: 8 }, sent('a.pdf'), new Map(), { d: [...evidence.d, ...evidence.d] })).toBe(ANSWER_MESSAGES.fileMissing('a.pdf'));
     expect(validateSentFiles(sections, { d: 8 }, sent('a.pdf'))).toBe(ANSWER_MESSAGES.unexpectedFiles);
   });
 });
