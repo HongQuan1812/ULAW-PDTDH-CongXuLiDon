@@ -1,14 +1,22 @@
 /* Gắn nhãn lại từ chữ đã đọc bằng cách tìm header theo bố cục, rồi nối bảng bị cắt giữa các ảnh cùng hồ sơ: READ + CLEAN → /out/pages/app, rồi chấm bằng score.mts.
-   FIX=OFF: không nối, để so. Đáp án: LABELS là out/joined-labels (join-truth.py). */
+   FIX=OFF: không nối, để so. FIX=TEXT: thêm bảng không kẻ (columns-by-text.mts). Đáp án: LABELS là out/joined-labels (join-truth.py). */
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import sharp from 'sharp';
 copyFileSync('src/draft-header-line.mts', 'src/ocr/labels/header-line.ts');
 copyFileSync('src/header-by-layout.mts', 'src/ocr/labels/header-by-layout.ts');
+copyFileSync('src/columns-by-text.mts', 'src/ocr/labels/columns-by-text.ts');
 const path = 'src/ocr/labels/label-cells.ts';
 const source = readFileSync(path, 'utf8');
 const OLD_PLACED = 'const placed = cells.map((cell) => placeCell(cell, tables, smallMask));';
 if (!source.includes(OLD_PLACED)) throw new Error('Code app đã đổi, sửa lại OLD_PLACED');
-writeFileSync(path, `import { markHeadersByLayout } from './header-by-layout';\n${source.replace(OLD_PLACED, 'const placed = markHeadersByLayout(cells.map((cell) => placeCell(cell, tables, smallMask)), tables, letterSize);\n  (globalThis as any).lastPage = { tables, placed };')}`);
+// FIX=TEXT: thêm bảng dựng từ chữ thẳng hàng; chữ đã nằm trong bảng có kẻ thì giữ nguyên
+const PLACE = process.env.FIX === 'TEXT'
+  ? `const byRules = cells.map((cell) => placeCell(cell, tables, smallMask));
+  const textTables = findTextTables(byRules.filter((cell) => !cell.table), letterSize);
+  const placedAll = byRules.map((cell) => (cell.table ? cell : placeCell(cell, textTables, smallMask)));
+  tables.push(...textTables);`
+  : 'const placedAll = cells.map((cell) => placeCell(cell, tables, smallMask));';
+writeFileSync(path, `import { markHeadersByLayout } from './header-by-layout';\nimport { findTextTables } from './columns-by-text';\n${source.replace(OLD_PLACED, () => `${PLACE}\n  const placed = markHeadersByLayout(placedAll, tables, letterSize);\n  (globalThis as any).lastPage = { tables, placed, textTables: ${process.env.FIX === 'TEXT' ? 'textTables.length' : 0} };`)}`);
 const { labelCells } = await import('./ocr/labels/label-cells');
 const { joinTables } = await import('./join-tables.mts');
 
@@ -27,7 +35,8 @@ await Promise.all([1, 2, 3, 4].map(async () => {
       // Bản 12 alpha: khung lưu theo chiều chưa xoay 180°, gắn nhãn thì theo chiều đọc
       const upright = run.upside ? run.cells.map((cell: any) => ({ ...cell, box: [info.width - cell.box[2], info.height - cell.box[3], info.width - cell.box[0], info.height - cell.box[1]] })) : run.cells;
       const results = labelCells(upright, { pixels: data, width: info.width, height: info.height } as never, run.letter);
-      const { tables, placed } = (globalThis as any).lastPage;
+      const { tables, placed, textTables } = (globalThis as any).lastPage;
+      if (textTables) console.log('BẢNG CHỮ', name, textTables);
       pages.push({ name, run, results, letterSize: run.letter, tables, cells: placed.map((cell: object, index: number) => ({ ...cell, labels: results[index]!.labels })) });
     }
     if (process.env.FIX !== 'OFF') joined.push(...joinTables(pages));

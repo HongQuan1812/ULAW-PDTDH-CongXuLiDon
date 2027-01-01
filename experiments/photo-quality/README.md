@@ -189,6 +189,25 @@ Ba số đo trên cả 546 ảnh; khung, chữ, nhãn trên 465 ảnh có đáp 
 - **Ngưỡng 60 / 65 / 65:** thêm 7 ảnh đạt (4 ảnh ngược đầu), 6 ảnh rớt: `CQB2LU260709`, `CQB2LU260709(1)`, `CQB2LU260888`, `TXB2LU260453(3)`, `TXB2LU260513(1)`, `VLB2LU260176`. `TXB2LU260513(1)` (đúng 29 / 40 ô) và `CQB2LU260888` (14 / 19) là bị loại hơi oan.
 - **81 ảnh chưa từng dùng để chọn mức xoay:** tìm thêm 3 trang ngược đầu (`VLB2LU260131`, `VLB2LU260131(1)`, `VLB2LU260216(1)`), xem tận mắt đều ngược thật, xoay xong đúng chiều. Từ đúng cấu tạo 71 / 67 / 51 lên 94 / 96 / 92. Chưa xem mắt các ảnh không xoay.
 
+### 11. Bảng không có kẻ dọc: tìm cột theo chữ thẳng hàng (01/01/2027)
+
+App chỉ nhận ra bảng khi kẻ ngang cắt kẻ dọc thành ô kín. Trong 400 ảnh có bảng, 24 ảnh nhận chưa tới nửa bảng: 6 ảnh chỉ thiếu kẻ dọc, 5 ảnh không kẻ dọc và chỉ có vài kẻ ngang, 4 ảnh thiếu cả hai, 7 ảnh có đủ kẻ nhưng máy sót, 2 ảnh không phải bảng điểm.
+
+[columns-by-text.mts](columns-by-text.mts) dựng bảng từ chữ nằm ngoài bảng có kẻ: nối chữ ngang tầm thành dòng, khe trống suốt các dòng là ranh giới cột. Bảng dựng xong đi qua đúng cách tìm header (mục 5) và nối bảng (mục 6). Luật chỉ nhìn hình dạng bảng và chữ nào là số.
+
+| 465 ảnh, 77.145 ô có nhãn trên giấy | Mục 9 | Thêm bảng không kẻ |
+|---|---|---|
+| Nhãn đúng | 76,2% | **77,4%** |
+| Đúng cả box, chữ, nhãn | 72,3% | **73,4%** |
+| Nửa A (xem lỗi để chỉnh) | 73,6% | 74,9% |
+| Nửa B | 71,1% | 71,9% |
+
+- 11 ảnh hơn (41 tới 150 ô mỗi ảnh), 5 ảnh kém (3 tới 15 ô), 449 ảnh giữ nguyên. Nửa B không hoàn toàn lạ: đã xem hình 24 ảnh trên và 2 trang của nửa B trong lúc làm.
+- Thời gian thêm: trung bình 1,1 ms một ảnh, lâu nhất 11,8 ms (cả bước gắn nhãn 61 ms, chưa tính nối bảng).
+- 81 ảnh chưa có đáp án: dựng bảng ở đúng 1 ảnh, xem mắt là bảng thật.
+- **Chưa cứu được:** bảng nhiều nửa lệch dòng nhau (`CQB2LU260736(1)`, `CQB2LU260737`), dòng thông tin cá nhân nằm sát header bị lấy làm header (`CQB2LU260569`, mất cột tên môn), header không nhận ra (`TXB2LU260401(1)`), hầu hết bảng có kẻ mà máy sót.
+- Ba nhãn `#nhan`, `#tieu-de`, `#khac` ([special-labels.py](special-labels.py), cách ghép cặp) gần như không đổi: precision của `#khac` ở nửa B từ 44% lên 47%.
+
 ### Giới hạn
 
 - Ngưỡng nghiêng 4°, chữ 12 px chọn trên chính 177 ảnh này; số đáng tin là dòng kiểm chéo.
@@ -208,6 +227,10 @@ sh run.sh blur.py                    # vài phút
 # Số liệu chính thức (mục 10): thời gian, đọc ảnh còn thiếu; rồi measure-pages.mts cho từng bản, rồi gộp
 MODE=official sh turn-probe.sh       # khoảng 5 phút
 python3 official-sum.py
+
+# Bảng không kẻ (mục 11), không OCR lại: khoảng 35 giây; bỏ TEXT thì ra lại số ở mục 9
+sh text-columns.sh TEXT
+RUN=out/text-columns/TEXT python3 special-labels.py
 
 # Thử bộ làm sạch khác: ảnh sạch, lưới để sẵn ở CLEAN. VietOCR 4 GB thì gửi khoảng 6 ảnh một lúc (24 ảnh là hết RAM, đứng 5 phút); chạy lại tới khi hết ảnh
 CLEAN=D:/... LABELLED=1 ONLY=40 PAR=6 sh run.sh read-clean.mts && sh run.sh score.mts
