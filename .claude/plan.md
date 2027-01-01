@@ -399,7 +399,6 @@ Mọi trang đều đạt mà có trang mờ, tối thì cảnh báo, liệt kê
 
 - Nhãn minh chứng cho PDF chữ, Word: người nộp bôi đen, không kéo khung, nên chưa có nhãn. Chưa làm thì các đoạn trích này ra Cần xem lại.
 - Xuất Excel để lọc (chưa bàn): có kết quả của từng câu hỏi. Xuất Word: không làm.
-- Hai câu cùng đòi một key (vd Họ tên) trên một tệp dùng chung: tự lấy lại khung đã khoanh ở câu trước, khỏi khoanh lại.
 - Gợi ý nhãn câu hỏi lúc soạn đơn mới: tra từ một kho từ, không dùng danh sách cứng. Chưa chốt cách làm; đang nghiêng về hai hướng: Elasticsearch, hoặc `pg_trgm` trong Postgres đang có (nhẹ hơn). Cả hai chỉ tìm theo mặt chữ nên kho phải lưu thêm nhóm từ cùng nghĩa (`Điểm`, `ĐTK`, `Thang 10`). Nguồn từ: tên cột trên giấy thật, nhãn người soạn đã chọn; tên cột phải gặp ở nhiều hồ sơ mới gợi ý, để không lọt dữ liệu cá nhân.
 - Bản thật ở `psc05`: chạy thêm `ai-vietocr` (khoảng 900 MB RAM), thêm `VIETOCR_URL` vào `.env.prod`; bỏ Tesseract rồi thì chưa có nó là không nhận được tệp cần trích.
 
