@@ -22,7 +22,7 @@ RUN echo 'Acquire::http::Max-Age "86400";' > /etc/apt/apt.conf.d/99max-age \
   && rm -rf /var/lib/apt/lists/* \
   && npm install -g pnpm@12.18.0
 
-# Đọc PDF cho đoạn trích minh chứng (api/src/ocr): poppler-utils (pdftotext: chữ từng trang PDF, pdftoppm: đổi trang scan thành ảnh). Tải qua HTTPS (cần ca-certificates ở bước trên):
+# Đọc PDF cho đoạn trích minh chứng (api/src/ocr): poppler-utils (pdftotext: chữ từng trang PDF, pdfimages: ảnh đặt trên trang, pdftoppm: đổi trang thành ảnh). Tải qua HTTPS (cần ca-certificates ở bước trên):
 # mạng của Docker Desktop trên Windows đứng 30 giây ở mỗi gói tải qua HTTP
 RUN sed -i 's#http://deb.debian.org#https://deb.debian.org#g' /etc/apt/sources.list.d/debian.sources \
   && apt-get update \

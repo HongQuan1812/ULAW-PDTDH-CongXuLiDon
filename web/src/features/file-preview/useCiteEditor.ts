@@ -125,13 +125,11 @@ export function useCiteEditor(editing: CiteEditing | undefined, startId: string 
 
   /**
    * Nhận chỗ vừa chọn trên tệp đang mở: bôi đen thì chữ máy là đoạn đó; khung thì nhờ máy chủ đọc.
-   * @param pick       chỗ chọn; chọn không được: null
-   * @param file       tệp đang mở
-   * @param pickError  lí do chọn không được
+   * @param pick  chỗ chọn
+   * @param file  tệp đang mở
    */
-  const pick = (pick: CitePick | null, file: OpenCiteFile, pickError?: string) => {
-    setError(pickError ?? '');
-    if (!pick) return;
+  const pick = (pick: CitePick, file: OpenCiteFile) => {
+    setError('');
     const token = ++readTokenRef.current;
     const openFile = files[file.index];
     const target = targetOf(activeId);
@@ -245,7 +243,7 @@ export function useCiteEditor(editing: CiteEditing | undefined, startId: string 
   const pickFor = (file: OpenCiteFile): PickProps | undefined => {
     const target = targetOf(activeId);
     if (readOnly || !panelOpen || !target || !canCiteFile(file.name)) return undefined;
-    return { picked: draft.picked?.fileIndex === file.index ? draft.picked.place : null, onPick: (picked, pickError) => pick(picked, file, pickError) };
+    return { picked: draft.picked?.fileIndex === file.index ? draft.picked.place : null, onPick: (picked) => pick(picked, file) };
   };
 
   return {

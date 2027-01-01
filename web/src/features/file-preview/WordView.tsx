@@ -33,11 +33,7 @@ export function WordView({ blob, citeHits, pick }: { blob: Blob; citeHits?: Cite
   const pagesRef = useRef<HTMLDivElement>(null);
   const hitLayerRef = useRef<HTMLDivElement>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
-  useSelectionPick(
-    pagesRef,
-    pick && ((range) => textPickOf(range, [...(pagesRef.current?.querySelectorAll<HTMLElement>('section.docx') ?? [])], pagesRef.current ?? undefined)),
-    pick?.onPick,
-  );
+  useSelectionPick(pagesRef, pick && ((range) => pagesRef.current && textPickOf(range, pagesRef.current)), pick?.onPick);
 
   useEffect(() => {
     let cancelled = false;

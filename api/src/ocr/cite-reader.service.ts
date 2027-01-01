@@ -1,5 +1,5 @@
 /* Lấy chữ máy (bản 1) của đoạn trích từ tệp thật lúc gửi / sửa đơn, không tin chữ trình duyệt gửi lên.
-   Kéo khung: đọc chữ trong khung (OcrService). Bôi đen: đoạn bôi đen có thật ở trang PDF / trong tệp Word thì lấy đúng đoạn đó. */
+   Kéo khung: đọc chữ trong khung (OcrService). Bôi đen: đoạn bôi đen có thật trong tệp Word (ở trang PDF, với đơn cũ) thì lấy đúng đoạn đó. */
 import { Injectable, Logger } from '@nestjs/common';
 import type { EvidenceCite, FileCite, MachineCell } from '@ulaw/shared';
 import { FileStorageService } from '../files/file-storage.service';

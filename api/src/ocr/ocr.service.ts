@@ -1,9 +1,9 @@
 /* Đọc chữ trong tệp cho đoạn trích minh chứng.
    Tải lên (processUploadedPage), mỗi trang một lượt: 1 làm sạch (clean/), tách ô (split/) · 2 đo cách chụp trên ảnh gốc (photo/), xem các dòng có dính nhau không; nghiêng, chữ quá nhỏ, dính dòng thì dừng, khỏi đọc · 3 đọc thử vài ô, trang ngược đầu thì xoay cả trang rồi tách lại (frame/upside-down.ts); ai-vietocr đọc cả trang, gắn nhãn minh chứng cho từng ô (labels/) · 4 đo chất lượng từ chính chữ vừa đọc (quality/) · đạt thì lưu kết quả theo tệp (PageReadsService), kèm cảnh báo nếu mờ, tối.
    Ảnh sạch chỉ nằm trong bộ nhớ lúc chạy, không lưu. Kéo khung (readRegion): tra kết quả đã lưu, không đọc lại, nối bảng bị cắt với các trang, tệp khác (labels/join-tables.ts); tệp chưa có kết quả thì đọc cả trang từ tệp gốc một lần rồi lưu.
-   PDF: poppler (pdf/, cài trong image, xem api/Dockerfile). */
+   PDF: poppler (pdf/, cài trong image, xem api/Dockerfile). Trang scan đổi thành ảnh rồi đi đúng các bước trên; trang chữ thì lấy chữ có sẵn (pdf/read-text-page.ts), không gọi ai-vietocr, không đo, kết quả lưu cùng dạng. */
 import { Injectable, Logger } from '@nestjs/common';
-import { OCR_MESSAGES, isPdfTextPage, type OcrCheckResult, type OcrPageResult, type OcrRegion, type OcrRegionResult } from '@ulaw/shared';
+import { OCR_MESSAGES, type OcrCheckResult, type OcrPageResult, type OcrRegion, type OcrRegionResult } from '@ulaw/shared';
 import sharp from 'sharp';
 import { ApiException } from '../common/api-exception';
 import { FileStorageService } from '../files/file-storage.service';
@@ -11,8 +11,11 @@ import { PageReadsService } from '../files/page-reads.service';
 import { measurePhoto } from './photo/measure-photo';
 import { measurePage } from './quality/page-quality';
 import { photoIssues, photoWarnings, readingIssue } from './quality/page-verdict';
-import { pdfPageTexts, renderPdfPage, withPdfFile } from './pdf/pdf-pages';
+import { pdfTextPages, renderPdfPage, withPdfFile } from './pdf/pdf-pages';
+import { readTextPage } from './pdf/read-text-page';
+import type { PdfWord } from './pdf/pdf-words';
 import { normalizeImage, prepareImage, type PreparedPage } from './clean/clean-page';
+import { toPlane } from './clean/to-plane';
 import { cellsInFrame, frameInReading, joinRows, machineCells, type PageCells, type LabelledCell, type PageRead, type ReadCell } from './frame/cells-in-frame';
 import { labelCells } from './labels/label-cells';
 import { hasUnnamedTable, withJoinedLabels } from './labels/join-tables';
@@ -75,10 +78,10 @@ export class OcrService {
   ) {}
 
   /**
-   * Đọc và đo chất lượng một tệp tạm lúc người nộp chọn: ảnh đo một trang; PDF đo từng trang, trang chữ đạt sẵn, trang scan đổi thành ảnh rồi đo.
+   * Đọc và đo chất lượng một tệp tạm lúc người nộp chọn: ảnh đo một trang; PDF đọc từng trang, trang chữ đạt sẵn, trang scan đổi thành ảnh rồi đo.
    * Gặp trang không đạt thì dừng, không đo các trang sau (tệp đã không nhận).
    * @param storagePath     chỗ lưu tệp
-   * @param onPageMeasured  gọi sau mỗi trang phải đo (tệp nhiều trang đo lâu: tính lại hạn của tệp tạm)
+   * @param onPageMeasured  gọi sau mỗi trang PDF (tệp nhiều trang đọc lâu: tính lại hạn của tệp tạm)
    * @returns               lí do không nhận, cảnh báo của các trang đã đo
    * @throws        ApiException 422 không phải JPG / PNG / PDF, tệp hỏng · 503 ai-vietocr chưa bật, tắt hoặc lỗi, chưa cài poppler, đọc quá lâu
    */
@@ -87,16 +90,12 @@ export class OcrService {
     if (kind === 'image') return { pages: [{ page: 1, kind: 'image', ...(await this.inQueue(() => this.processUploadedPage(storagePath, 1, content))) }] };
 
     return withPdfFile(content, async (pdfPath) => {
-      const pageTexts = await pdfPageTexts(pdfPath);
       const pages: OcrPageResult[] = [];
-      for (const [index, pageText] of pageTexts.entries()) {
+      for (const [index, pageWords] of (await pdfTextPages(pdfPath)).entries()) {
         const page = index + 1;
-        if (isPdfTextPage(pageText)) {
-          pages.push({ page, kind: 'text', issues: [], warnings: [] });
-          continue;
-        }
-        const verdict = await this.inQueue(async () => this.processUploadedPage(storagePath, page, await renderPdfPage(pdfPath, page, PAGE_DPI)));
-        pages.push({ page, kind: 'scan', ...verdict });
+        if (pageWords) await this.inQueue(async () => this.savePageRead(storagePath, page, await this.readPdfTextPage(pdfPath, page, pageWords)));
+        const verdict: PageVerdict = pageWords ? { issues: [], warnings: [] } : await this.inQueue(async () => this.processUploadedPage(storagePath, page, await renderPdfPage(pdfPath, page, PAGE_DPI)));
+        pages.push({ page, kind: pageWords ? 'text' : 'scan', ...verdict });
         await onPageMeasured();
         if (verdict.issues.length) break;
       }
@@ -153,8 +152,7 @@ export class OcrService {
       const kept = await this.pageReads.read(storagePath, page);
       if (kept) return kept;
       return this.inQueue(async () => {
-        const normalized = await this.normalizedPage(await this.pageImage(storagePath, page));
-        const pageRead = await this.readWholePage(await this.turnUpright(await this.splitPage(await prepareImage(normalized))));
+        const pageRead = await this.readFromOriginal(storagePath, page);
         await this.savePageRead(storagePath, page, pageRead);
         return pageRead;
       });
@@ -181,17 +179,44 @@ export class OcrService {
   }
 
   /**
-   * Ảnh gốc của một trang: chính tệp ảnh, hoặc trang PDF đổi thành ảnh.
+   * Đọc một trang từ tệp gốc, không đo chất lượng.
    * @param storagePath  chỗ lưu tệp
    * @param page         trang, đếm từ 1; ảnh: 1
-   * @returns            ảnh JPG / PNG
-   * @throws             ApiException 422 như readOriginal, không có trang đó
+   * @returns            kết quả đọc
+   * @throws             như ensurePageRead
    */
-  private async pageImage(storagePath: string, page: number): Promise<Buffer> {
+  private async readFromOriginal(storagePath: string, page: number): Promise<PageRead> {
     const { content, kind } = await this.readOriginal(storagePath);
-    if (kind === 'pdf') return withPdfFile(content, (pdfPath) => renderPdfPage(pdfPath, page, PAGE_DPI));
-    if (page !== 1) throw new ApiException(422, OCR_MESSAGES[422]);
-    return content;
+    if (kind === 'image') {
+      if (page !== 1) throw new ApiException(422, OCR_MESSAGES[422]);
+      return this.readPicture(content);
+    }
+    return withPdfFile(content, async (pdfPath) => {
+      // Không có trang đó thì renderPdfPage báo 422
+      const pageWords = (await pdfTextPages(pdfPath))[page - 1];
+      return pageWords ? this.readPdfTextPage(pdfPath, page, pageWords) : this.readPicture(await renderPdfPage(pdfPath, page, PAGE_DPI));
+    });
+  }
+
+  /**
+   * Đọc một trang chữ của PDF.
+   * @param pdfPath    đường dẫn tệp PDF (withPdfFile)
+   * @param page       trang, đếm từ 1
+   * @param pageWords  các từ trong lớp chữ của trang (pdfTextPages)
+   * @returns          kết quả đọc
+   */
+  private async readPdfTextPage(pdfPath: string, page: number, pageWords: readonly PdfWord[]): Promise<PageRead> {
+    return readTextPage(await renderPdfPage(pdfPath, page, PAGE_DPI), PAGE_DPI, pageWords);
+  }
+
+  /**
+   * Đọc một trang từ hình bằng ai-vietocr, không đo chất lượng.
+   * @param pageImage  ảnh JPG / PNG của trang
+   * @returns          kết quả đọc
+   * @throws           ApiException 422 ảnh hỏng · 503 chưa bật VietOCR, dịch vụ tắt, lỗi
+   */
+  private async readPicture(pageImage: Buffer): Promise<PageRead> {
+    return this.readWholePage(await this.turnUpright(await this.splitPage(await prepareImage(await this.normalizedPage(pageImage)))));
   }
 
   /**
@@ -331,8 +356,7 @@ export class OcrService {
     const cells: ReadCell[] = page.cells.map((cell, index) => ({ ...cell, ...texts[index]! }));
 
     // Trang dọc: ô theo hướng đọc nên mặt nạ cũng xoay trái 90°
-    const { data, info } = await sharp(grid).rotate(page.turned ? 270 : 0).toColourspace('b-w').raw().toBuffer({ resolveWithObject: true });
-    const labels = labelCells(cells, { pixels: data, width: info.width, height: info.height }, page.letterSize);
+    const labels = labelCells(cells, await toPlane(grid, page.turned ? 270 : 0), page.letterSize);
     return { ...page, tables: labels.tables, cells: cells.map((cell, index) => ({ ...cell, ...labels.cells[index]! })) };
   }
 }

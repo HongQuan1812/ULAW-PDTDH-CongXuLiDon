@@ -1,9 +1,9 @@
 /* Chọn chỗ trích trên tệp (đoạn trích minh chứng, theo chế độ Thêm của trình xem Quản lý công việc): mỗi trình xem báo chỗ vừa chọn.
-   Ảnh, trang scan của PDF: kéo khung (boxPick) · trang chữ của PDF, Word .docx: bôi đen chữ (useSelectionPick ở đây). */
+   Ảnh, PDF: kéo khung (boxPick) · Word .docx: bôi đen chữ (useSelectionPick ở đây). */
 import { useEffect, useRef, type RefObject } from 'react';
 import type { CiteBox, CiteTurn } from '@ulaw/shared';
 
-/** Chỗ trích trên tệp: khung (ảnh, trang scan) hoặc đoạn chữ bôi đen (trang chữ, Word). */
+/** Chỗ trích trên tệp: khung (ảnh, PDF) hoặc đoạn chữ bôi đen (Word; PDF của đơn cũ). */
 export type CitePlace =
   | { kind: 'box'; page: number; box: CiteBox; turn: CiteTurn }
   | { kind: 'text'; page: number; quote: string; occurrence: number };
@@ -19,21 +19,12 @@ export interface CitePick {
 export interface PickProps {
   /** chỗ đang chọn; chưa chọn: null */
   picked: CitePlace | null;
-  /**
-   * Báo chỗ vừa chọn.
-   * @param pick   chỗ chọn
-   * @param error  chọn không được: lí do (vd bôi đen qua hai trang); có lỗi thì pick là null
-   */
-  onPick: (pick: CitePick | null, error?: string) => void;
+  /** Báo chỗ vừa chọn. */
+  onPick: (pick: CitePick) => void;
 }
 
 /** Khối chữ: sang khối khác thì xuống dòng (đoạn văn của Word). */
 const BLOCK_SELECTOR = 'p, li, td, th, h1, h2, h3, h4, h5, h6';
-
-/** Câu báo khi bôi đen không được. */
-export const PICK_ERRORS = {
-  twoPages: 'Chỉ bôi đen chữ trong một trang.',
-} as const;
 
 /**
  * Bỏ mọi khoảng trắng, để so chữ giữa trình xem (ngắt dòng, chèn khoảng trắng tùy chỗ) và đoạn đã lưu.
@@ -43,7 +34,7 @@ export const PICK_ERRORS = {
 export const compactText = (text: string) => text.replace(/\s+/g, '');
 
 /**
- * Chữ trong vùng bôi đen, đọc từng nút chữ (range.toString() làm dính chữ ở chỗ xuống dòng của PDF, giữa các đoạn Word):
+ * Chữ trong vùng bôi đen, đọc từng nút chữ (range.toString() làm dính chữ ở chỗ xuống dòng, giữa các đoạn):
  * sang khối khác thì xuống dòng; sang dòng khác hoặc cách xa trên cùng dòng thì thêm dấu cách.
  * @param range  vùng bôi đen
  * @returns      chữ gọn (bỏ khoảng trắng thừa, dòng trống)
@@ -78,9 +69,9 @@ export function selectedTextOf(range: Range): string {
 }
 
 /**
- * Đoạn bôi đen là lần xuất hiện thứ mấy của nó trong một khối (trang PDF / cả tệp Word), để tô đúng chỗ khi chữ lặp lại.
+ * Đoạn bôi đen là lần xuất hiện thứ mấy của nó trong cả tệp Word, để tô đúng chỗ khi chữ lặp lại.
  * @param range  vùng bôi đen
- * @param scope  khối để đếm
+ * @param scope  khung chứa cả tệp
  * @param quote  chữ bôi đen
  * @returns      thứ tự, từ 0
  */
@@ -97,20 +88,14 @@ function occurrenceOf(range: Range, scope: HTMLElement, quote: string): number {
 }
 
 /**
- * Chỗ bôi đen trên các trang PDF / Word.
- * @param range       vùng bôi đen
- * @param pages       các trang (trang 1 trước)
- * @param wholeScope  Word: đếm lần xuất hiện trên cả tệp, trang luôn là 1 · PDF: undefined (đếm trong trang)
- * @returns           chỗ chọn; bôi đen qua hai trang PDF: lỗi; không có chữ: null
+ * Chỗ bôi đen trên tệp Word. Word không chia trang chắc chắn nên trang luôn là 1, đếm lần xuất hiện trên cả tệp.
+ * @param range  vùng bôi đen
+ * @param scope  khung chứa cả tệp
+ * @returns      chỗ chọn; không có chữ: null
  */
-export function textPickOf(range: Range, pages: readonly HTMLElement[], wholeScope?: HTMLElement): CitePick | { error: string } | null {
+export function textPickOf(range: Range, scope: HTMLElement): CitePick | null {
   const quote = selectedTextOf(range);
-  const touched = pages.flatMap((page, index) => (range.intersectsNode(page) ? [index] : []));
-  if (!quote || !touched.length) return null;
-  if (wholeScope) return { place: { kind: 'text', page: 1, quote, occurrence: occurrenceOf(range, wholeScope, quote) }, text: quote };
-  if (touched.length > 1) return { error: PICK_ERRORS.twoPages };
-  const pageIndex = touched[0]!;
-  return { place: { kind: 'text', page: pageIndex + 1, quote, occurrence: occurrenceOf(range, pages[pageIndex]!, quote) }, text: quote };
+  return quote ? { place: { kind: 'text', page: 1, quote, occurrence: occurrenceOf(range, scope, quote) }, text: quote } : null;
 }
 
 /**
@@ -122,7 +107,7 @@ export function textPickOf(range: Range, pages: readonly HTMLElement[], wholeSco
  */
 export function useSelectionPick(
   boxRef: RefObject<HTMLElement | null>,
-  pickOf: ((range: Range) => CitePick | { error: string } | null) | undefined,
+  pickOf: ((range: Range) => CitePick | null) | undefined,
   onPick: PickProps['onPick'] | undefined,
 ) {
   const pickOfRef = useRef(pickOf);
@@ -144,9 +129,7 @@ export function useSelectionPick(
       const range = selection.getRangeAt(0);
       if (!box.contains(range.commonAncestorContainer)) return;
       const pick = pickOfRef.current?.(range);
-      if (!pick) return;
-      if ('error' in pick) onPickRef.current?.(null, pick.error);
-      else onPickRef.current?.(pick);
+      if (pick) onPickRef.current?.(pick);
     };
 
     // Đang nhấn chuột (kéo bôi đen): chờ thả; điện thoại: chờ ngừng kéo tay cầm một lúc

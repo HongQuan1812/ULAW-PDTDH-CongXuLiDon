@@ -1,4 +1,4 @@
-/* Chạy một chương trình đọc PDF cài trong image (pdftotext, pdftoppm; xem api/Dockerfile), đưa dữ liệu qua stdin, lấy kết quả ở stdout. */
+/* Chạy một chương trình đọc PDF cài trong image (pdftotext, pdfimages, pdftoppm; xem api/Dockerfile), đưa dữ liệu qua stdin, lấy kết quả ở stdout. */
 import { spawn } from 'node:child_process';
 import { Logger } from '@nestjs/common';
 import { OCR_MESSAGES } from '@ulaw/shared';

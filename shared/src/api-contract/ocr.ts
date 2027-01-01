@@ -22,7 +22,7 @@ export const OCR_ENDPOINTS = {
 
 /* ---------- Schema ---------- */
 
-/** Loại trang: ảnh (tệp ảnh) · trang chữ (PDF có lớp chữ, đạt sẵn) · trang scan (PDF chỉ có hình, đo như ảnh). */
+/** Loại trang: ảnh (tệp ảnh) · trang chữ (PDF có lớp chữ dùng được, lấy thẳng chữ đó, đạt sẵn) · trang scan (PDF còn lại, đọc và đo như ảnh). Máy chủ phân loại (api/src/ocr/pdf/page-kind.ts). */
 export const OCR_PAGE_KINDS = ['image', 'text', 'scan'] as const;
 export type OcrPageKind = (typeof OCR_PAGE_KINDS)[number];
 
@@ -85,7 +85,7 @@ export const OcrRegionRequestSchema = OcrRegionSchema.extend({
 });
 export type OcrRegionRequest = z.infer<typeof OcrRegionRequestSchema>;
 
-/** Trả về từ POST /ocr/region (chỉ khung trên ảnh / trang scan; trang chữ thì bôi đen, không gọi). */
+/** Trả về từ POST /ocr/region (khung trên ảnh / trang PDF). */
 export const OcrRegionResultSchema = z.object({
   /** Chữ đọc được trong khung, mỗi hàng trên ảnh một dòng; không đọc được chữ nào: '' */
   text: z.string(),
@@ -104,18 +104,6 @@ export type OcrRegionResult = z.infer<typeof OcrRegionResultSchema>;
  */
 export function needsOcr(needsCites: boolean, fileName: string): boolean {
   return needsCites && OCR_EXTENSIONS.includes(fileExtension(fileName));
-}
-
-/** Trang PDF có từ chừng này chữ cái / chữ số trong lớp chữ trở lên là trang chữ; ít hơn (trang scan, hoặc chỉ có số trang) là trang scan. */
-const PDF_TEXT_PAGE_MIN_CHARS = 10;
-
-/**
- * Phân loại một trang PDF theo lớp chữ. Máy chủ (pdftotext) và trình xem (pdf.js) cùng theo, để trang nào bôi đen, trang nào kéo khung khớp nhau.
- * @param pageText  chữ trong lớp chữ của trang
- * @returns         true: trang chữ (bôi đen, không cần đo) · false: trang scan (kéo khung, đo như ảnh)
- */
-export function isPdfTextPage(pageText: string): boolean {
-  return (pageText.match(/[\p{L}\p{N}]/gu)?.length ?? 0) >= PDF_TEXT_PAGE_MIN_CHARS;
 }
 
 /** Trang đầu tiên không đạt của một tệp. */

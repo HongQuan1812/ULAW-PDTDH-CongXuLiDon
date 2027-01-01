@@ -72,6 +72,12 @@ Bộ 1 (40 tệp) đã dùng để tìm ra một lỗi nên chỉ để tham kh�
 
 Chưa bắt được: lớp chữ sai mà trông vẫn hợp lệ, trên trang không có ảnh phủ.
 
+### 4. Đưa vào app (02/01/2027)
+
+Code ở `api/src/ocr/pdf/`. Chạy lại bằng code app: 95 trang có kết quả `edges` để so thì chữ, nhãn giống hết; 4 trang scan và font cũ về đúng scan. Khoảng 0,8 giây một trang.
+
+Sửa thêm so với thực nghiệm: cỡ trang `pdftotext` ghi ra chưa tính cờ xoay của trang, nên đổi vị trí từ sang px theo độ phân giải, không theo cỡ trang; lấy theo phần trang người xem thấy (`-cropbox`).
+
 ## Chạy lại
 
 ```sh

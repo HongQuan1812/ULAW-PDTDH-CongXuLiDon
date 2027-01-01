@@ -79,6 +79,24 @@ async function scannedPdf(pictures: Buffer[]): Promise<Buffer> {
   return Buffer.concat([Buffer.from('%PDF-1.4\n'), ...objects.flatMap((object, index) => [Buffer.from(`${index + 1} 0 obj\n`), object, Buffer.from('\nendobj\n')]), Buffer.from('trailer<</Root 1 0 R>>\n%%EOF')]);
 }
 
+/**
+ * Tệp PDF một trang chữ: dòng họ tên và bảng hai cột, chữ không dấu vì dùng font có sẵn của PDF.
+ * Trang 600 × 400 điểm, có cờ xoay 90° và bị cắt lề: khung kéo phải tính trên đúng phần người xem thấy (400 × 300, chữ nằm dọc).
+ * @returns  nội dung tệp
+ */
+function textPdf(): Buffer {
+  const texts: [string, number, number][] = [['Ho ten: Nguyen Van An', 120, 330], ['Ten mon', 130, 285], ['Diem', 380, 285], ['Triet hoc', 130, 245], ['8.4', 380, 245], ['Tin hoc', 130, 205], ['7.0', 380, 205]];
+  const draw = [...texts.map(([text, x, y]) => `BT /F1 14 Tf ${x} ${y} Td (${text}) Tj ET`), ...[310, 270, 230, 190].map((y) => `120 ${y} m 480 ${y} l S`), ...[120, 370, 480].map((x) => `${x} 190 m ${x} 310 l S`)].join('\n');
+  const objects = [
+    '<</Type/Catalog/Pages 2 0 R>>',
+    '<</Type/Pages/Count 1/Kids[3 0 R]>>',
+    '<</Type/Page/Parent 2 0 R/MediaBox[0 0 600 400]/CropBox[100 70 500 370]/Rotate 90/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>',
+    `<</Length ${draw.length}>>stream\n${draw}\nendstream`,
+    '<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>',
+  ];
+  return Buffer.from(`%PDF-1.4\n${objects.map((object, index) => `${index + 1} 0 obj\n${object}\nendobj\n`).join('')}trailer<</Root 1 0 R>>\n%%EOF`);
+}
+
 const REGION = { page: 1, box: [10, 10, 50, 50], turn: 0 };
 
 describe('ocr theo mã tệp', () => {
@@ -275,6 +293,25 @@ describe('ocr theo mã tệp', () => {
     ]);
     expect(fakeOcr.reads).toBe(1);
     expect(await prisma.tempUpload.findUnique({ where: { id: uploadId } })).toBeNull();
+  });
+
+  it('PDF trang chữ: lấy chữ có sẵn, không gọi ai-vietocr; kéo khung ra chữ kèm nhãn; mất kết quả thì đọc lại cũng vậy', async () => {
+    fakeOcr.vietocrFails = true;
+    const uploadId = (await uploadTempFiles(app, applicantCookie, { 'local-1': ['bang-diem.pdf', textPdf()] }))['local-1']!;
+    expect((await check(applicantCookie, uploadId).expect(200)).body.pages).toEqual([{ page: 1, kind: 'text', issues: [], warnings: [] }]);
+    const { storagePath } = await prisma.tempUpload.findUniqueOrThrow({ where: { id: uploadId } });
+    expect(await hasPageRead(storagePath)).toBe(true);
+
+    /** Khung theo điểm của trang chưa xoay, chưa cắt [trái, dưới, phải, trên] đổi ra % của trang người xem thấy (xoay phải 90°). */
+    const region = (left: number, bottom: number, right: number, top: number) =>
+      request(server()).post(`/api${OCR_ENDPOINTS.region}`).set('Cookie', applicantCookie).send({ source: { uploadId }, ...REGION, box: [(bottom - 70) / 3, (left - 100) / 4, (top - bottom) / 3, (right - left) / 4] }).expect(200);
+    const secondRow = { text: 'Tin hoc ___ 7.0', cells: [expect.objectContaining({ value: 'Tin hoc', labels: ['Ten mon'], inTable: true }), expect.objectContaining({ value: '7.0', labels: ['Diem'], inTable: true })] };
+    expect((await region(122, 192, 478, 228)).body).toEqual(secondRow);
+    expect((await region(118, 322, 300, 348)).body.cells).toEqual([expect.objectContaining({ value: 'Nguyen Van An', labels: ['Ho ten'], inTable: false })]);
+
+    await rm(join(uploadDir, PAGE_READS_FOLDER, storagePath), { recursive: true });
+    expect((await region(122, 192, 478, 228)).body).toEqual(secondRow);
+    expect([fakeOcr.splits, fakeOcr.reads]).toEqual([0, 0]);
   });
 
   it('gỡ tệp: kết quả đọc mất theo tệp gốc, kể cả gỡ trong lúc đang đọc', async () => {

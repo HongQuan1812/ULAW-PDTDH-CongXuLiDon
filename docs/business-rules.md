@@ -456,16 +456,23 @@ Mọi loại câu hỏi dùng chung một bộ tùy chọn (`EvidenceSettings`),
 ### Trích
 
 - **Mỗi mục đúng một đoạn trích**, ở tệp nào của câu đó cũng được. Thiếu đoạn trích, hoặc key tự đặt chưa ghi chữ, thì không gửi được đơn.
-- **Cách trích** tùy chỗ đó có sẵn chữ hay không, không theo đuôi tệp:
+- **Cách trích**:
 
   | Chỗ trích | Cách trích | Chữ máy đọc |
   |---|---|---|
-  | Trang chữ của PDF, Word `.docx` | bôi đen chữ | chính đoạn bôi đen, nếu đoạn đó có thật ở trang đó (PDF) / trong tệp (Word) |
-  | Ảnh JPG, PNG, trang scan của PDF | kéo khung (xoay ảnh cho dễ nhìn nếu chữ nằm ngang, ngược; máy tự nhận chiều) | chữ của các ô nằm trong khung, VietOCR đã đọc sẵn lúc tải lên |
+  | Word `.docx` | bôi đen chữ | chính đoạn bôi đen, nếu đoạn đó có thật trong tệp |
+  | PDF, trang chữ | kéo khung | chữ của các ô nằm trong khung, lấy từ chữ có sẵn trong PDF |
+  | Ảnh JPG, PNG, PDF trang scan | kéo khung (xoay ảnh cho dễ nhìn nếu chữ nằm ngang, ngược; máy tự nhận chiều) | chữ của các ô nằm trong khung, VietOCR đã đọc sẵn lúc tải lên |
 
   VietOCR (dịch vụ `ai-vietocr` của ai-service, biến `VIETOCR_URL`) chỉ đọc được từng ô một dòng, nên lúc tải lên máy chủ tách cả trang thành ô chữ (trang chụp dọc, chụp ngược đầu thì tự xoay) rồi đọc hết một lượt, lưu kết quả theo tệp; đọc xong mới trích được. Chưa bật VietOCR hoặc dịch vụ lỗi thì không nhận tệp. Lúc kéo khung chỉ tra kết quả đã lưu: khung phủ hơn nửa ô thì lấy trọn chữ của ô, không thì bỏ. Ô dài hơn khung thì bề ngang tính theo khung: khoanh riêng tên trong `Họ tên: Nguyễn Văn A`, hơn nửa khung nằm trên ô là lấy cả ô. Bề cao luôn tính theo ô. Chữ ghép theo hàng (mỗi hàng một dòng), trái sang phải, các ô trong hàng cách nhau bằng ` ___ ` (vd `Phương pháp nghiên cứu khoa học ___ 2 ___ 8.3 ___ B ___ 3.0`). Dấu này chỉ để nhìn, so khớp xét từng ô.
 
-  Trang PDF có từ 10 chữ, số trong lớp chữ trở lên là trang chữ, ít hơn là trang scan. Tệp khác (vd Word `.doc` cũ) tải lên được nhưng không trích được.
+  Người nộp không cần biết trang PDF là trang chữ hay trang scan, trang nào cũng kéo khung. Máy chủ tự phân loại từng trang (`api/src/ocr/pdf/page-kind.ts`); dính một mục dưới đây là **trang scan**, đổi thành ảnh rồi đọc, đo như ảnh; còn lại là **trang chữ**:
+  - ảnh phủ từ 60% trang, dù có lớp chữ (máy scan hay giấu sẵn chữ tự đọc dưới hình);
+  - lớp chữ có ít hơn 10 chữ cái, chữ số;
+  - lớp chữ lỗi: dưới 65% số từ đúng cấu tạo (font cũ TCVN3, VNI).
+
+  Trang chữ không qua VietOCR: máy ghép các từ có sẵn thành ô, tìm đường kẻ trên hình của trang, rồi gắn nhãn như trang scan. Đơn cũ đã trích PDF bằng cách bôi đen thì đoạn trích đó vẫn xem, gửi lại được.
+  Tệp khác (vd Word `.doc` cũ) tải lên được nhưng không trích được.
 - **Ô Nhập tay** trong trình xem: key của câu trả lời thì là ô cùng loại với câu đó (ô ngày, ô chọn…), Lưu thì câu trả lời bên ngoài đổi theo; key tự đặt là ô chữ, máy điền sẵn, sửa được; Họ tên, MSSV lấy từ hồ sơ, không sửa. Đã trích rồi thì sửa chữ và Lưu được luôn, không phải trích lại.
 - **Nút Sửa** ở danh sách: vẽ lại đoạn trích.
 - **Lúc gửi, sửa đơn, máy chủ tự lấy lại chữ máy đọc** từ tệp thật, không tin chữ trình duyệt gửi lên. Sửa đơn mà đoạn trích trên tệp đã lưu không đổi chỗ thì giữ chữ máy cũ. Máy đọc lỗi thì để trống, không chặn gửi đơn.
@@ -509,7 +516,7 @@ Một luật cho mọi key, mọi loại câu (`shared/src/business-rules/forms-
 
 3. **Cùng hàng**: chỉ xét các cột của bảng gom chung một mục; không hàng nào chứa đủ các giá trị thì có thể đã ghép nhầm dòng. Giá trị ghép từ nhiều box thì tính mọi hàng nó trải qua.
 
-Đoạn bôi đen (PDF chữ, Word) chưa có nhãn: giá trị có trong đoạn thì Cần xem lại, không có thì Chưa thấy trong khung.
+Đoạn bôi đen (Word, PDF của đơn cũ) chưa có nhãn: giá trị có trong đoạn thì Cần xem lại, không có thì Chưa thấy trong khung.
 
 ### Kết quả
 
@@ -535,7 +542,7 @@ Một luật cho mọi key, mọi loại câu (`shared/src/business-rules/forms-
 
 Lúc vừa chọn ảnh, PDF ở chỗ phải trích (câu Tải tệp có key, minh chứng có key; `shared/src/api-contract/ocr.ts`), đo từ chính chữ VietOCR vừa đọc cả trang. Word có sẵn chữ nên không đo.
 
-- Ảnh đo một trang. PDF đo từng trang: trang chữ đạt sẵn, trang scan đổi thành ảnh (300 DPI) rồi đo như ảnh; gặp trang không đạt đầu tiên thì dừng, báo số trang và lỗi của trang đó.
+- Ảnh đo một trang. PDF xét từng trang: trang chữ đạt sẵn, trang scan đổi thành ảnh (300 DPI) rồi đo như ảnh; gặp trang không đạt đầu tiên thì dừng, báo số trang và lỗi của trang đó.
 - **Cách chụp**, đo trước khi đọc chữ. Dính một mục là không nhận, khỏi đọc:
   - **nghiêng** quá 4° so với ngang / dọc (chụp xoay hẳn 90° không tính);
   - **chữ nhỏ** hơn 12 px;

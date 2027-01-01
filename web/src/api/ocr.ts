@@ -13,7 +13,7 @@ export function checkFileText(uploadId: string): Promise<OcrCheckResult> {
 }
 
 /**
- * Đọc chữ trong một khung trên ảnh / trang scan của PDF.
+ * Đọc chữ trong một khung trên ảnh / trang PDF.
  * @param regionRequest  tệp (tệp tạm, hoặc tệp của đơn đang sửa), trang, khung, góc xoay
  * @returns              chữ trong khung (không đọc được chữ nào: '') và các box kèm nhãn minh chứng; lỗi thì ném ApiError
  */

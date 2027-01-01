@@ -81,10 +81,10 @@ const textPlace = {
   occurrence: z.number().int().min(0),
 };
 
-/** Đoạn trích kéo khung, trên chỗ không có lớp chữ (ảnh, trang scan của PDF): máy đọc chữ trong khung bằng OCR. */
+/** Đoạn trích kéo khung, trên ảnh, PDF: máy chủ tra chữ trong khung từ kết quả đọc cả trang. */
 export const BoxCiteSchema = z.object({ ...citeBase, ...boxPlace });
 
-/** Đoạn trích bôi đen chữ, trên chỗ có lớp chữ (trang chữ của PDF, Word .docx): chữ máy lấy được chính là đoạn bôi đen. */
+/** Đoạn trích bôi đen chữ, trên Word .docx (và PDF của đơn cũ): chữ máy lấy được chính là đoạn bôi đen. */
 export const TextCiteSchema = z.object({ ...citeBase, ...textPlace });
 
 /** Đoạn trích trên tệp cho một thông tin cần xác minh của câu tải tệp: kéo khung hoặc bôi đen chữ. */

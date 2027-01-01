@@ -1,14 +1,12 @@
 /* Xem PDF: dựng từng trang bằng pdf.js (tải khi cần), tối đa MAX_PAGES trang đầu.
-   Mỗi trang có lớp chữ (TextLayer của pdf.js: chữ trong suốt nằm đúng chỗ) để bôi đen, chép chữ.
-   Đoạn trích: trang có lớp chữ (isPdfTextPage, như máy chủ) là trang chữ, bôi đen để trích, tô trên chữ;
-   trang không có chữ là trang scan, kéo khung để trích, khung vẽ trong lớp phủ của trang.
+   Mỗi trang có lớp chữ (TextLayer của pdf.js: chữ trong suốt nằm đúng chỗ) để chép chữ lúc xem.
+   Đoạn trích: trang nào cũng kéo khung như ảnh, khung vẽ trong lớp phủ của trang. Đơn cũ trích bằng cách bôi đen thì vẫn tô trên chữ.
    Cỡ xem (nút − 100% +): trang, lớp chữ, khung đổi cỡ ngay theo biến CSS --zoom của khung; hình vẽ lại cho nét sau khi chốt nấc. */
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import type { PDFPageProxy, RenderTask } from 'pdfjs-dist';
-import { isPdfTextPage } from '@ulaw/shared';
 import { dragBox, drawBoxMarks } from './boxPick';
 import { drawTextHits, type CiteHits } from './citeHits';
-import { textPickOf, useSelectionPick, type PickProps } from './citePick';
+import type { PickProps } from './citePick';
 import { openPdf } from './pdfFile';
 import { PreviewMessage } from './PreviewMessage';
 import styles from './FilePreview.module.css';
@@ -66,7 +64,7 @@ async function drawPage(shown: ShownPage, zoom: number): Promise<void> {
  * @param zoom      cỡ xem (1 = vừa khung)
  * @param onMeta    báo thông tin phụ cho menu ⋯, vd "12 trang"
  * @param citeHits  đoạn trích tô trên trang; không có: không tô
- * @param pick      chế độ trích: bôi đen trên trang chữ, kéo khung trên trang scan; không có: không chọn
+ * @param pick      chế độ trích: kéo khung trên trang; không có: không chọn
  * @returns         các trang PDF xếp dọc; đang mở thì có chữ chờ; hỏng thì có câu báo
  */
 export function PdfView({ blob, zoom, onMeta, citeHits, pick }: { blob: Blob; zoom: number; onMeta: (metaText: string) => void; citeHits?: CiteHits; pick?: PickProps }) {
@@ -78,11 +76,10 @@ export function PdfView({ blob, zoom, onMeta, citeHits, pick }: { blob: Blob; zo
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [shownNote, setShownNote] = useState('');
   const [renderedPages, setRenderedPages] = useState(0);
-  // Khung đang kéo trên trang scan: trang, khung
+  // Khung đang kéo: trang, khung
   const [dragging, setDragging] = useState<{ page: number; box: [number, number, number, number] } | null>(null);
 
   const pageBoxes = () => [...(pagesRef.current?.children ?? [])] as HTMLElement[];
-  useSelectionPick(pagesRef, pick && ((range) => textPickOf(range, pageBoxes())), pick?.onPick);
 
   useEffect(() => {
     let cancelled = false;
@@ -122,11 +119,8 @@ export function PdfView({ blob, zoom, onMeta, citeHits, pick }: { blob: Blob; zo
           await drawPage(shown, zoomRef.current);
           if (cancelled) return;
 
-          // Trang chữ hay trang scan, theo cùng luật với máy chủ
           const textContent = await page.getTextContent();
           if (cancelled) return;
-          const pageText = textContent.items.map((item) => ('str' in item ? item.str : '')).join(' ');
-          pageBox.dataset.kind = isPdfTextPage(pageText) ? 'text' : 'scan';
           await new pdfjs.TextLayer({ textContentSource: textContent, container: textBox, viewport }).render();
           if (cancelled) return;
           setRenderedPages(pageNumber);
@@ -154,7 +148,7 @@ export function PdfView({ blob, zoom, onMeta, citeHits, pick }: { blob: Blob; zo
     return () => window.clearTimeout(timer);
   }, [zoom]);
 
-  // Khung trên trang scan: khung đoạn trích, khung đang kéo / vừa chọn
+  // Khung trên trang: khung đoạn trích, khung đang kéo / vừa chọn
   const picked = pick?.picked ?? null;
   useEffect(() => {
     shownPagesRef.current.forEach((shown, index) => {
@@ -165,7 +159,7 @@ export function PdfView({ blob, zoom, onMeta, citeHits, pick }: { blob: Blob; zo
     });
   }, [citeHits, picked, dragging, renderedPages]);
 
-  // Khối tô trên chữ của trang chữ: khi dựng thêm trang, đổi đoạn trích; đổi cỡ khung thì vẽ lại
+  // Khối tô trên chữ của đoạn bôi đen (đơn cũ): khi dựng thêm trang, đổi đoạn trích; đổi cỡ khung thì vẽ lại
   useEffect(() => {
     const pagesBox = pagesRef.current;
     const layer = hitLayerRef.current;
@@ -186,12 +180,12 @@ export function PdfView({ blob, zoom, onMeta, citeHits, pick }: { blob: Blob; zo
   }, [citeHits, renderedPages]);
 
   /**
-   * Nhấn trên trang scan ở chế độ trích: kéo khung trên trang đó.
+   * Nhấn trên một trang ở chế độ trích: kéo khung trên trang đó.
    * @param event  sự kiện con trỏ trên khung các trang
    */
   const startBox = (event: ReactPointerEvent<HTMLDivElement>) => {
     const pageBox = (event.target as Element).closest<HTMLElement>(`.${styles.pdfPage}`);
-    if (!pick || !pageBox || pageBox.dataset.kind !== 'scan') return;
+    if (!pick || !pageBox) return;
     const page = pageBoxes().indexOf(pageBox) + 1;
     dragBox(
       pageBox,

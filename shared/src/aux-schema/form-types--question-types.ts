@@ -132,7 +132,7 @@ const ChoiceQuestionSchema = z.object({
   optionLimits: OptionLimitsSchema.optional(),
 });
 
-/** Đuôi tệp trích được đoạn trích: ảnh, PDF (kéo khung / bôi đen theo trang), Word .docx (bôi đen). Tệp đuôi khác (vd .doc cũ, trình xem không mở được) vẫn tải lên được nhưng không trích được. */
+/** Đuôi tệp trích được đoạn trích: ảnh, PDF (kéo khung), Word .docx (bôi đen). Tệp đuôi khác (vd .doc cũ, trình xem không mở được) vẫn tải lên được nhưng không trích được. */
 export const CITE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'pdf', 'docx'] as const;
 
 /** Một key của câu Tải tệp, vd Họ tên, Số CCCD. Người nộp trích đúng một đoạn cho mỗi key; key cùng nhóm thì chung một khung.

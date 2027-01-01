@@ -1,12 +1,12 @@
-/* Khung [x, y, rộng, cao] theo % trên ảnh / trang scan (theo trình xem Quản lý công việc): kéo khung để trích, vẽ khung đoạn trích.
+/* Khung [x, y, rộng, cao] theo % trên ảnh / trang PDF (theo trình xem Quản lý công việc): kéo khung để trích, vẽ khung đoạn trích.
    Phần tử chứa phải position: relative và vừa khít hình. Khung nằm trong lớp đang phóng (--zoom) nên to nhỏ theo nút − 100% +. */
 import { useState, type PointerEvent as ReactPointerEvent } from 'react';
 import type { CiteBox } from '@ulaw/shared';
 import { hitStyle, type CiteHit } from './citeHits';
 import styles from './FilePreview.module.css';
 
-/** Khung nhỏ hơn mức này (% mỗi chiều) thì coi như bấm nhầm, bỏ chọn. */
-const MIN_BOX_PERCENT = 2;
+/** Khung nhỏ hơn mức này (% mỗi chiều) thì coi như bấm nhầm, bỏ chọn. Một dòng chữ trên trang A4 cao chừng 1,5% nên không đặt cao hơn. */
+const MIN_BOX_PERCENT = 1;
 
 /**
  * Đổi điểm trên màn hình ra % trên hình, kể cả khi hình đang xoay, lật (CSS transform của phần tử chứa):

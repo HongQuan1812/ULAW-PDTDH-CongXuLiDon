@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { OcrRegionRequestSchema, isPdfTextPage, needsOcr, ocrFileIssue, ocrNotice, type OcrCheckResult, type OcrPageResult } from './ocr';
+import { OcrRegionRequestSchema, needsOcr, ocrFileIssue, ocrNotice, type OcrCheckResult, type OcrPageResult } from './ocr';
 
 /** Kết quả kiểm một trang đạt. */
 const goodPage = (page = 1): OcrPageResult => ({ page, kind: 'scan', issues: [], warnings: [] });
@@ -61,14 +61,5 @@ describe('OcrRegionRequestSchema', () => {
     expect(OcrRegionRequestSchema.safeParse({ source: { uploadId: 'tam-1' }, page: 1, box: [80, 10, 30, 5], turn: 0 }).success).toBe(false);
     expect(OcrRegionRequestSchema.safeParse({ source: { uploadId: 'tam-1' }, page: 1, box: [10, 10, 0, 5], turn: 0 }).success).toBe(false);
     expect(OcrRegionRequestSchema.safeParse({ source: { uploadId: 'tam-1' }, page: 1, box: [10, 10, 30, 5], turn: 45 }).success).toBe(false);
-  });
-});
-
-describe('isPdfTextPage', () => {
-  it('lớp chữ có từ 10 chữ cái / chữ số là trang chữ; chỉ có số trang, kí hiệu là trang scan', () => {
-    expect(isPdfTextPage('Họ và tên: Nguyễn A')).toBe(true);
-    expect(isPdfTextPage('  12  \n')).toBe(false);
-    expect(isPdfTextPage('-- . -- / --')).toBe(false);
-    expect(isPdfTextPage('')).toBe(false);
   });
 });

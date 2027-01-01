@@ -222,7 +222,7 @@ export function isCitableFile(fileName: string): boolean {
 }
 
 /**
- * Kiểu trích có làm được trên tệp không: kéo khung trên ảnh, PDF (trang scan); bôi đen trên PDF (trang chữ), Word .docx.
+ * Kiểu trích có làm được trên tệp không: kéo khung trên ảnh, PDF; bôi đen trên Word .docx. Đơn cũ bôi đen trên PDF thì vẫn nhận.
  * @param fileName  tên tệp
  * @param kind      kiểu đoạn trích
  * @returns         true: làm được

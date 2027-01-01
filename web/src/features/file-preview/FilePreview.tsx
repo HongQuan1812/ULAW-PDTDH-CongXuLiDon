@@ -5,7 +5,7 @@
    Có sẵn nội dung (content) thì xem thẳng, vd file Word vừa xuất từ mẫu; tệp người nộp vừa chọn (id 'local-…') xem từ trình duyệt;
    còn lại là tệp đã lưu, tải nội dung từ máy chủ. Loại tệp chưa xem trước được (vd .doc cũ) thì chỉ có Tải về. Esc hoặc × để đóng.
    Đoạn trích minh chứng (citing: câu tải tệp có thông tin cần xác minh, minh chứng của câu trả lời): bảng các mục cần trích bên trái tệp (≤ 720px: dưới tệp),
-   chọn một mục thì kéo khung (ảnh, trang scan) / bôi đen (trang chữ PDF, Word) trên tệp; đang chọn thì vuốt ngang không chuyển tệp.
+   chọn một mục thì kéo khung (ảnh, PDF) / bôi đen (Word) trên tệp; đang chọn thì vuốt ngang không chuyển tệp.
    Lúc xem đơn, bảng đó chỉ xem: nhãn kết quả so, chữ máy đọc; bấm một mục thì tới chỗ đã trích.
    Nút Đoạn trích ở thanh trên (như Quản lý công việc) ẩn / hiện cả bảng lẫn khung tô. */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';

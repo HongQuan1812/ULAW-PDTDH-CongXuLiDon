@@ -1,4 +1,4 @@
-/* Tô đoạn trích trên tệp (theo trình xem Quản lý công việc): màu theo thông tin cần xác minh, khung trên ảnh / trang scan, khối tô trên chữ của trang PDF / Word.
+/* Tô đoạn trích trên tệp (theo trình xem Quản lý công việc): màu theo thông tin cần xác minh, khung trên ảnh / trang PDF, khối tô trên chữ của Word (và PDF của đơn cũ).
    Mỗi khung tô có biến màu --hitFill, --hitLine. */
 import type { CSSProperties } from 'react';
 import { compactText, type CitePlace } from './citePick';

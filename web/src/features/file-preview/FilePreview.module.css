@@ -58,7 +58,7 @@
 .message{display:grid;justify-items:center;gap:8px;text-align:center;color:#C6CFCB;max-width:420px;margin:auto;padding:24px}
 .message strong{color:#fff;font-size:15px;font-weight:600}
 
-/* PDF: trang = hình + lớp chữ của pdf.js (chữ trong suốt, để bôi đen, chép chữ); cỡ nhân với --zoom */
+/* PDF: trang = hình + lớp chữ của pdf.js (chữ trong suốt, để chép chữ); cỡ nhân với --zoom */
 .pdfPages{display:flex;flex-direction:column;align-items:safe center;gap:14px;width:100%}
 .pdfPage{position:relative;flex:none;background:#fff;box-shadow:0 8px 30px rgba(0,0,0,.4);--scale-round-x:1px;--scale-round-y:1px}
 .body .pdfPage canvas{display:block;width:100%;height:100%;box-shadow:none}
@@ -125,10 +125,11 @@
 .hitCurrent .hitShapeEdge{stroke-width:2.5}
 /* khung đang kéo / vừa chọn: viền đứt */
 .pickBox{position:absolute;box-sizing:border-box;border:2px dashed #1A73E8;background:rgba(26,115,232,.12);pointer-events:none}
-/* khung trên trang scan của PDF: lớp phủ cùng cỡ trang */
+/* khung trên trang PDF: lớp phủ cùng cỡ trang */
 .boxLayer{position:absolute;inset:0;z-index:2;pointer-events:none}
-/* chế độ trích: kéo khung trên ảnh, trang scan (ngón tay kéo khung, không cuộn trang) */
-.boxPicking,.pdfPicking .pdfPage[data-kind=scan]{cursor:crosshair;touch-action:none;user-select:none;-webkit-user-select:none}
+/* chế độ trích: kéo khung trên ảnh, trang PDF (ngón tay kéo khung, không cuộn trang); lớp chữ nhường chỗ cho khung */
+.boxPicking,.pdfPicking .pdfPage{cursor:crosshair;touch-action:none;user-select:none;-webkit-user-select:none}
+.pdfPicking .textLayer{pointer-events:none}
 .picking .textLayer :global(::selection){background:rgba(26,115,232,.3)}
 @media (max-width:720px){
   .main{flex-direction:column}

@@ -28,7 +28,7 @@ function pickHint(target: CiteTarget, { files }: CiteEditor, fileName: string): 
   const kind = previewKindOf(fileName);
   const what = target.parts.length > 1 ? 'chứa đủ các thông tin này' : 'có thông tin này';
   if (kind === 'image') return `Kéo một khung ${what} trên ảnh.`;
-  if (kind === 'pdf') return `Bôi đen đoạn chữ ${what}; trang scan (chỉ có hình) thì kéo một khung.`;
+  if (kind === 'pdf') return `Kéo một khung ${what} trên trang.`;
   return `Bôi đen đoạn chữ ${what}.`;
 }
 
