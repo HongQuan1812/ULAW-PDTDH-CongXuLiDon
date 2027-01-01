@@ -8,6 +8,7 @@ import {
   type AnswerableQuestion,
   type AnswersValidation,
   type AnswerValue,
+  type EvidenceApplicant,
   type EvidenceFile,
   type FormSection,
 } from '@ulaw/shared';
@@ -33,12 +34,13 @@ function recheck(errors: QuestionErrors, questionId: string, check: () => string
 /**
  * Câu trả lời, minh chứng và lỗi của lá đơn đang soạn.
  * Lỗi chỉ hiện sau khi bấm Gửi đơn (validate); sau đó sửa câu nào thì lỗi của câu đó cập nhật ngay, hết lỗi thì ẩn.
- * @param sections  các phần của loại đơn
- * @param saved     nội dung có sẵn (sửa đơn, hoặc nháp đơn mới đang soạn); bỏ trống = đơn trống
+ * @param sections   các phần của loại đơn
+ * @param applicant  hồ sơ của đơn, để so khớp minh chứng: còn chỗ phải làm lại (REDO_MATCHES) thì báo lỗi
+ * @param saved      nội dung có sẵn (sửa đơn, hoặc nháp đơn mới đang soạn); bỏ trống = đơn trống
  * @returns         content (câu trả lời, minh chứng) · setAnswer(id, giá trị, dòng vừa xóa) · setEvidence(id, các tệp, câu trả lời vừa sửa)
  *                  · questionErrors, evidenceErrors (lỗi theo id câu hỏi) · validate()
  */
-export function useFormAnswers(sections: readonly FormSection[], saved?: FormContent) {
+export function useFormAnswers(sections: readonly FormSection[], { name, studentId }: EvidenceApplicant, saved?: FormContent) {
   const [state, setState] = useState(() => ({
     content: saved ? { answers: saved.answers, evidence: saved.evidence } : { answers: initialAnswers(sections), evidence: {} },
     questionErrors: {} as QuestionErrors,
@@ -67,10 +69,10 @@ export function useFormAnswers(sections: readonly FormSection[], saved?: FormCon
         return {
           content: nextContent,
           questionErrors: recheck(previous.questionErrors, questionId, () => (question ? validateAnswer(question, answerValue) : '')),
-          evidenceErrors: recheck(previous.evidenceErrors, questionId, () => (question ? validateEvidence(question, answerValue, nextContent.evidence[questionId] ?? []) : '')),
+          evidenceErrors: recheck(previous.evidenceErrors, questionId, () => (question ? validateEvidence(question, answerValue, nextContent.evidence[questionId] ?? [], { name, studentId }) : '')),
         };
       }),
-    [questionsById],
+    [questionsById, name, studentId],
   );
 
   /**
@@ -105,10 +107,10 @@ export function useFormAnswers(sections: readonly FormSection[], saved?: FormCon
    * @returns  lỗi từng câu và câu báo chung từng phần (hiện dưới nút Gửi đơn)
    */
   const validate = useCallback((): AnswersValidation => {
-    const validation = validateAnswers(sections, content.answers, content.evidence);
+    const validation = validateAnswers(sections, content.answers, content.evidence, { name, studentId });
     setState((previous) => ({ ...previous, questionErrors: validation.questionErrors, evidenceErrors: validation.evidenceErrors }));
     return validation;
-  }, [sections, content]);
+  }, [sections, content, name, studentId]);
 
   return { content, setAnswer, setEvidence, questionErrors, evidenceErrors, validate };
 }

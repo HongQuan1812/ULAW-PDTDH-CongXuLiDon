@@ -261,6 +261,13 @@ describe('validateAnswer: đoạn trích của câu tải tệp', () => {
     expect(validateAnswer(question, [{ id: 'f1', name: 'don.docx', sizeBytes: 1, cites: [quote] }, { id: 'f2', name: 'b.pdf', sizeBytes: 1, cites: [cite('so')] }])).toBe('');
   });
 
+  it('chữ trên giấy khác chữ người nộp ghi (Lệch) thì báo lỗi; máy không tìm được nhãn thì gửi được', () => {
+    const paperName = (label: string) => ({ ...cite('ten', 'Trần B'), machineText: 'Nguyễn Văn A', cells: [{ row: 0, value: 'Nguyễn Văn A', labels: [label], inTable: false }] });
+    expect(validateAnswer(question, [{ id: 'f1', name: 'a.jpg', sizeBytes: 1, cites: [paperName('Họ tên'), cite('so')] }])).toBe(ANSWER_MESSAGES.citeRedo([{ match: 'mismatch', keyNames: ['Họ tên'] }]));
+    expect(validateAnswer(question, [{ id: 'f1', name: 'a.jpg', sizeBytes: 1, cites: [{ ...paperName('Nơi sinh'), typedText: 'Nguyễn Văn A' }, cite('so')] }])).toBe('');
+    expect(validateAnswer(question, [{ id: 'f1', name: 'a.jpg', sizeBytes: 1, cites: [paperName('Nơi sinh'), cite('so')] }])).toBe(ANSWER_MESSAGES.citeRedo([{ match: 'absent', keyNames: ['Họ tên'] }]));
+  });
+
   it('key gom chung một khung mà trích khác chỗ thì phải trích lại cả khung', () => {
     const grouped = { ...question, checks: [{ id: 'ten', label: 'Họ tên', group: 1 }, { id: 'so', label: 'Số CCCD', group: 1 }] } as AnswerableQuestion;
     expect(validateAnswer(grouped, [{ id: 'f1', name: 'a.jpg', sizeBytes: 1, cites: [cite('ten'), cite('so')] }])).toBe('');
@@ -306,6 +313,21 @@ describe('validateEvidence', () => {
     expect(validateEvidence(typed, 8, [paper])).toBe(ANSWER_MESSAGES.citeTextEmpty('Số quyết định'));
     expect(validateEvidence(typed, 8, withText(' '))).toBe(ANSWER_MESSAGES.citeTextEmpty('Số quyết định'));
     expect(validateEvidence(typed, 8, withText('12/QĐ'))).toBe('');
+  });
+
+  it('Lệch, Chưa thấy trong khung, Không đọc được thì báo lỗi; Khớp, Cần xem lại thì gửi được; không truyền hồ sơ thì chưa so', () => {
+    const applicant = { name: 'Nguyễn Văn A', studentId: null };
+    const paper = (scoreText: string, label = 'Điểm') => {
+      const read = (value: string, labels: string[]) => ({ machineText: value, cells: [{ row: 0, value, labels, inTable: false }] });
+      return [{ ...file('a.pdf'), cites: [{ ...cite('ho_ten'), ...read('Nguyễn Văn A', ['Họ tên']) }, { ...cite('diem'), ...read(scoreText, [label]) }] }];
+    };
+    expect(validateEvidence(score, 8, paper('9.0'), applicant)).toBe(ANSWER_MESSAGES.citeRedo([{ match: 'mismatch', keyNames: ['Điểm'] }]));
+    expect(validateEvidence(score, 8, paper('8.0'), { ...applicant, name: 'Trần B' })).toBe(ANSWER_MESSAGES.citeRedo([{ match: 'mismatch', keyNames: ['Họ tên'] }]));
+    expect(validateEvidence(score, 8, paper('8.0'), applicant)).toBe('');
+    expect(validateEvidence(score, 8, paper('8.0', 'Tín chỉ'), applicant)).toBe('');
+    expect(validateEvidence(score, 8, paper('9.0', 'Tín chỉ'), applicant)).toBe(ANSWER_MESSAGES.citeRedo([{ match: 'absent', keyNames: ['Điểm'] }]));
+    expect(validateEvidence(score, 8, paper(''), applicant)).toBe(ANSWER_MESSAGES.citeRedo([{ match: 'unread', keyNames: ['Điểm'] }]));
+    expect(validateEvidence(score, 8, paper('9.0'))).toBe('');
   });
 
   it('báo trích lặp, trích lạ, tệp không trích được', () => {

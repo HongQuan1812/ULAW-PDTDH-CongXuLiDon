@@ -34,7 +34,7 @@ export class CiteReaderService {
   ) {}
 
   /**
-   * Chữ máy của một đoạn trích; kéo khung thì kèm các ô và nhãn minh chứng. Đọc lỗi (tệp hỏng, ai-vietocr tắt, chưa cài poppler, quá lâu) thì để trống, không chặn gửi đơn: đoạn trích thành Không đọc được.
+   * Chữ máy của một đoạn trích; kéo khung thì kèm các ô và nhãn minh chứng. Đọc lỗi (tệp hỏng, ai-vietocr tắt, chưa cài poppler, quá lâu) thì để trống: đoạn trích thành Không đọc được, đơn không gửi được.
    * @param storagePath  chỗ lưu tệp
    * @param cite         đoạn trích
    * @param besidePaths  các tệp nộp cùng chỗ, để nối bảng bị cắt

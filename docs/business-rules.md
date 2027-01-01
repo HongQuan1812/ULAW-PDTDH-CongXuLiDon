@@ -473,7 +473,8 @@ Một luật cho mọi key, mọi loại câu (`shared/src/business-rules/forms-
 | Trong khung | Kết quả |
 |---|---|
 | Không đọc ra chữ nào | Không đọc được |
-| Không thấy nhãn của key | Cần xem lại |
+| Không thấy nhãn của key, giá trị có ở đâu đó trong khung | Cần xem lại |
+| Không thấy cả nhãn lẫn giá trị (khoanh thiếu) | Chưa thấy trong khung |
 | Thấy nhãn, giá trị giống | Khớp |
 | Thấy nhãn, giá trị khác | Lệch |
 | Nhãn chỉ trúng một phần (thừa mảnh), giá trị khác | Cần xem lại |
@@ -496,14 +497,19 @@ Một luật cho mọi key, mọi loại câu (`shared/src/business-rules/forms-
    | `3.2/4` | 3.2 | Lệch |
    | `079` | 79 | Lệch |
 
-3. **Cùng hàng**: chỉ xét các cột của bảng gom chung một mục; không hàng nào chứa đủ các giá trị thì có thể đã ghép nhầm dòng.
+   **Chữ xuống dòng**: một ô trên giấy xuống dòng thì máy đọc thành nhiều box. Không box nào đủ giá trị thì ghép các box liền nhau (tối đa 6) rồi so lại. Chỉ ghép khi: cùng bảng, cùng tên cột, nằm kề nhau, không có đường kẻ ở giữa, và ghép lại ra **đúng nguyên** giá trị cần so. Số, ngày thì không ghép.
 
-Đoạn bôi đen (PDF chữ, Word) chưa có nhãn nên ra Cần xem lại.
+3. **Cùng hàng**: chỉ xét các cột của bảng gom chung một mục; không hàng nào chứa đủ các giá trị thì có thể đã ghép nhầm dòng. Giá trị ghép từ nhiều box thì tính mọi hàng nó trải qua.
+
+Đoạn bôi đen (PDF chữ, Word) chưa có nhãn: giá trị có trong đoạn thì Cần xem lại, không có thì Chưa thấy trong khung.
 
 ### Kết quả
 
-- **Không chặn gửi đơn.** Người nộp thấy y như cán bộ, ở mọi lúc: nộp, sửa đơn, đơn đã khóa. Chỉ hiện tên kết quả, không kèm giải thích.
-- **Màu**: Khớp xanh lá · Lệch đỏ · Cần xem lại vàng · Không đọc được tím · Không có minh chứng xám, chỉ có viền.
+- **Còn chỗ Lệch, Chưa thấy trong khung hoặc Không đọc được thì không gửi được đơn** (`REDO_MATCHES`), cả nộp mới lẫn sửa đơn, tính cả câu Tải tệp có key. Không có ngoại lệ: dịch vụ đọc chữ lỗi cũng không gửi được.
+  Dưới câu đó báo rõ chỗ nào, kết quả gì; người nộp sửa chữ nếu nhập sai, trích lại, hoặc tải tệp rõ hơn rồi trích lại. Máy chủ kiểm lại bằng chữ tự đọc từ tệp (`validateAnswers`).
+- **Cần xem lại thì vẫn gửi được**, để cán bộ xem: trong khung có giá trị đúng mà máy không tìm được nhãn (giấy không in tên cột, hoặc ghi tên khác), bắt trích lại cũng vẫn vậy.
+- Người nộp thấy y như cán bộ, ở mọi lúc: nộp, sửa đơn, đơn đã khóa. Chỉ hiện tên kết quả, không kèm giải thích.
+- **Màu**: Khớp xanh lá · Lệch, Chưa thấy trong khung đỏ · Cần xem lại vàng · Không đọc được tím · Không có minh chứng xám, chỉ có viền.
 - **Từng mục** hiện các dòng Nhập tay (hoặc Hồ sơ), Máy đọc kèm kết quả. **Chưa xác định**: chỉ hiện khi còn key máy chưa tìm ra giá trị, gồm các chữ còn lại trong khung. Chữ hiện đủ cả ô như trên giấy (vd `Họ tên: Nguyễn Văn A`), lúc so chỉ xét giá trị.
 - **Lúc xem đơn**: bấm Xem thì trình xem mở đúng tệp, cuộn tới chỗ đã trích và tô đậm; chọn mục khác ở bảng trong trình xem thì nhảy sang chỗ đó, kể cả ở tệp khác.
 - **Kết quả cả đơn**: lấy chỗ xấu nhất, tính cả câu Tải tệp có key. Hiện ở cột **Kết quả khớp** của các bảng đơn (lọc, sắp xếp được) và khung Thông tin đơn. Máy chủ tính lúc trả đơn (`formMatchOf`), không lưu; để biết nên xem đơn nào trước, không dùng để tự duyệt.
@@ -511,7 +517,7 @@ Một luật cho mọi key, mọi loại câu (`shared/src/business-rules/forms-
   | Trong đơn có | Kết quả cả đơn |
   |---|---|
   | Ít nhất một chỗ Lệch | Lệch |
-  | Không Lệch, có chỗ Cần xem lại, Không đọc được hoặc Không có minh chứng | Cần xem lại |
+  | Không Lệch, có chỗ Cần xem lại, Chưa thấy trong khung, Không đọc được hoặc Không có minh chứng | Cần xem lại |
   | Tất cả đều Khớp | Khớp |
   | Không chỗ nào cần so | không hiện |
 

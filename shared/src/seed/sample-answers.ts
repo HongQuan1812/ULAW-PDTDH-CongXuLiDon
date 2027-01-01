@@ -204,14 +204,14 @@ export function sampleAnswersFor(sections: FormSection[], index: number, code: s
  * Đoạn trích mẫu của một mục: khung trên trang 1, giấy ghi đúng câu trả lời, mỗi giá trị một box cùng hàng.
  * @param item      mục trích
  * @param position  thứ tự mục, để xếp các khung từ trên xuống
- * @param variant   0: khớp · 1: máy không tìm được nhãn minh chứng (Cần xem lại) · 2: số trên giấy khác câu trả lời (Lệch)
+ * @param hasLabels  true: khớp · false: máy không tìm được nhãn minh chứng (Cần xem lại). Lệch thì không gửi được đơn nên không có mẫu
  * @returns         đoạn trích
  */
-function sampleEvidenceCite(item: EvidenceItem, position: number, variant: number): EvidenceCite {
+function sampleEvidenceCite(item: EvidenceItem, position: number, hasLabels: boolean): EvidenceCite {
   const cells = item.parts.map((part) => ({
     row: 0,
-    value: variant === 2 && /^\d+(\.\d+)?$/.test(part.value) ? '5.0' : part.value,
-    labels: variant === 1 ? [] : part.labels.slice(0, 1),
+    value: part.value,
+    labels: hasLabels ? part.labels.slice(0, 1) : [],
     inTable: true,
   }));
   return { kind: 'box', keys: item.parts.map((part) => part.key), page: 1, box: [10, 20 + position * 10, 60, 6], turn: 0, machineText: cells.map((cell) => cell.value).join(' ___ '), cells };
@@ -219,7 +219,7 @@ function sampleEvidenceCite(item: EvidenceItem, position: number, variant: numbe
 
 /**
  * Minh chứng mẫu của cả lá đơn: mỗi câu bật minh chứng một tệp, trích đủ mọi mục.
- * Các đơn lần lượt có mọi mục Khớp, có mục Cần xem lại, có mục Lệch.
+ * Các đơn lần lượt có mọi mục Khớp, có mục Cần xem lại.
  * @param sections      các phần của loại đơn
  * @param answers       câu trả lời mẫu của đơn
  * @param applicant     hồ sơ của đơn
@@ -234,7 +234,7 @@ export function sampleEvidenceFor(sections: FormSection[], answers: FormAnswers,
     if (!needsEvidence(question) || answers[question.id] === undefined) continue;
     // Các khung trích một lần (vd họ tên) đứng trước, luôn Khớp
     const onceCount = evidenceItems(question, undefined).length;
-    const cites = evidenceItems(question, answers[question.id], applicant).map((item, position) => sampleEvidenceCite(item, position, position < onceCount ? 0 : index % 3));
+    const cites = evidenceItems(question, answers[question.id], applicant).map((item, position) => sampleEvidenceCite(item, position, position < onceCount || index % 2 === 0));
     evidence[question.id] = [{ id: `${fileIdPrefix}${code}-${question.id}`, name: `minh-chung-${index + 1}.pdf`, sizeBytes: 120_000 + ((index * 7_919) % 800_000), ...(cites.length && { cites }) }];
   }
   return evidence;

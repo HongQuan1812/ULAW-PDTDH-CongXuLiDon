@@ -6,7 +6,8 @@ import { RichTextDocSchema, isRichTextEmpty, type RichTextDoc } from '../aux-sch
 import { fileExtension } from './files';
 import { isAnswerable, type AnswerValue, type EvidenceFile, type FileCite, type FileRef, type FormAnswers, type FormEvidence, type TableCell } from '../aux-schema/forms--answers';
 import { findCites } from '../business-rules/forms--cite-match';
-import { evidenceItems, evidenceKeyFrames, evidenceKeySlots, isBlankAnswer, isCiteOf, needsEvidence, usedChecks, withTypedTexts } from '../business-rules/forms--evidence-items';
+import { evidenceItems, evidenceKeyFrames, evidenceKeySlots, isBlankAnswer, isCiteOf, needsEvidence, usedChecks, withTypedTexts, type EvidenceApplicant } from '../business-rules/forms--evidence-items';
+import { EVIDENCE_MATCH_LABEL, evidenceToRedo, type EvidenceMatch } from '../business-rules/forms--evidence-match';
 
 /** Câu báo lỗi khi kiểm tra câu trả lời (hiện ngay dưới câu hỏi, hoặc dưới nút Gửi đơn). */
 export const ANSWER_MESSAGES = {
@@ -26,6 +27,9 @@ export const ANSWER_MESSAGES = {
   evidenceRequired: 'Tải lên ít nhất một tệp minh chứng.',
   /** Câu tải tệp còn key chưa trích, vd "Chưa trích đoạn cho: Họ tên, Số CCCD." */
   citeMissing: (checkLabels: readonly string[]) => `Chưa trích đoạn cho: ${checkLabels.join(', ')}.`,
+  /** Minh chứng chưa đạt, phải làm lại mới gửi được, vd "Lệch: Dòng 1 · Môn học. Chưa thấy trong khung: Dòng 1 · Điểm. Sửa lại nếu nhập sai, …" */
+  citeRedo: (toRedo: readonly { match: EvidenceMatch; keyNames: readonly string[] }[]) =>
+    `${toRedo.map(({ match, keyNames }) => `${EVIDENCE_MATCH_LABEL[match]}: ${keyNames.join(', ')}.`).join(' ')} Sửa lại nếu nhập sai, hoặc trích lại cho đủ; vẫn không được thì tải tệp rõ hơn rồi trích lại.`,
   /** Đoạn trích chưa ghi chữ */
   citeTextEmpty: (checkLabel: string) => `“${checkLabel}”: ghi chữ của đoạn trích.`,
   /** Một thông tin có hơn một đoạn trích */
@@ -233,8 +237,11 @@ function canCiteOn(fileName: string, kind: FileCite['kind']): boolean {
   return isCitableFile(fileName) && kind === 'box';
 }
 
+/** Câu tải tệp chỉ có key tự đặt, không so với hồ sơ. */
+const NO_APPLICANT: EvidenceApplicant = { name: '', studentId: null };
+
 /**
- * Kiểm tra đoạn trích của câu tải tệp: mỗi key đúng một đoạn (ở tệp nào cũng được), có chữ người nộp ghi; key gom chung một khung thì trích cùng một chỗ.
+ * Kiểm tra đoạn trích của câu tải tệp: mỗi key đúng một đoạn (ở tệp nào cũng được), có chữ người nộp ghi, máy tìm thấy trên giấy; key gom chung một khung thì trích cùng một chỗ.
  * @param question  câu tải tệp
  * @param files     các tệp của câu trả lời (đã có ít nhất một tệp)
  * @returns         "" nếu đủ, ngược lại là câu báo lỗi
@@ -259,7 +266,11 @@ function validateCites(question: QuestionOf<'file'>, files: readonly FileRef[]):
   const missingLabels = evidenceKeyFrames(evidenceKeySlots(question))
     .filter((frame) => !findCites(files, frame.map(({ id }) => id)))
     .flatMap((frame) => frame.map(({ label }) => label));
-  return missingLabels.length ? ANSWER_MESSAGES.citeMissing(missingLabels) : '';
+  if (missingLabels.length) return ANSWER_MESSAGES.citeMissing(missingLabels);
+
+  // Trích đủ rồi: chữ người nộp ghi không được khác chữ trên giấy, khung không được thiếu
+  const toRedo = evidenceToRedo(question, [...files], [], NO_APPLICANT);
+  return toRedo.length ? ANSWER_MESSAGES.citeRedo(toRedo) : '';
 }
 
 /**
@@ -334,9 +345,10 @@ export function validateAnswer(question: AnswerableQuestion, value: AnswerValue 
  * @param question  câu hỏi
  * @param answer    câu trả lời; để trống thì không đòi minh chứng
  * @param files     các tệp minh chứng của câu này
- * @returns         "" nếu đủ (hoặc không cần), ngược lại là câu báo lỗi
+ * @param applicant  hồ sơ của đơn, để so khớp; bỏ trống = chỉ kiểm đủ tệp, đủ đoạn trích, chưa so
+ * @returns         "" nếu đủ và không chỗ nào phải làm lại (hoặc không cần minh chứng), ngược lại là câu báo lỗi
  */
-export function validateEvidence(question: Question, answer: AnswerValue | undefined, files: readonly EvidenceFile[]): string {
+export function validateEvidence(question: Question, answer: AnswerValue | undefined, files: readonly EvidenceFile[], applicant?: EvidenceApplicant): string {
   if (!needsEvidence(question) || isBlankAnswer(question, answer)) return '';
   if (!files.length) return ANSWER_MESSAGES.evidenceRequired;
 
@@ -355,7 +367,11 @@ export function validateEvidence(question: Question, answer: AnswerValue | undef
   const emptyPart = cites.flatMap((cite) => items.filter((item) => isCiteOf(cite, item)).flatMap((item) => withTypedTexts(item, cite.typedTexts))).find(({ isTyped, value }) => isTyped && !value.trim());
   if (emptyPart) return ANSWER_MESSAGES.citeTextEmpty(emptyPart.label);
   const missingLabels = needed.filter(({ count }) => !count).map(({ label }) => label);
-  return missingLabels.length ? ANSWER_MESSAGES.citeMissing(missingLabels) : '';
+  if (missingLabels.length) return ANSWER_MESSAGES.citeMissing(missingLabels);
+
+  // Trích đủ rồi: chữ trên giấy không được khác câu trả lời, hồ sơ, khung không được thiếu
+  const toRedo = applicant ? evidenceToRedo(question, answer, files, applicant) : [];
+  return toRedo.length ? ANSWER_MESSAGES.citeRedo(toRedo) : '';
 }
 
 /** Kết quả kiểm tra cả lá đơn. */
@@ -375,9 +391,10 @@ export interface AnswersValidation {
  * @param sections  các phần của loại đơn
  * @param answers   câu trả lời theo id câu hỏi
  * @param evidence  minh chứng theo id câu hỏi; bỏ trống = không kiểm minh chứng (nơi gọi chưa nhận minh chứng)
+ * @param applicant  hồ sơ của đơn, để so khớp minh chứng; bỏ trống = chưa so
  * @returns         lỗi từng câu, câu báo chung và tiêu đề từng phần có lỗi; không có lỗi thì đều trống
  */
-export function validateAnswers(sections: readonly FormSection[], answers: FormAnswers, evidence?: FormEvidence): AnswersValidation {
+export function validateAnswers(sections: readonly FormSection[], answers: FormAnswers, evidence?: FormEvidence, applicant?: EvidenceApplicant): AnswersValidation {
   const questionErrors: Record<string, string> = {};
   const evidenceErrors: Record<string, string> = {};
   const sectionErrors: string[] = [];
@@ -387,7 +404,7 @@ export function validateAnswers(sections: readonly FormSection[], answers: FormA
     let sectionHasError = false;
     section.questions.filter(isAnswerable).forEach((question) => {
       const message = validateAnswer(question, answers[question.id]);
-      const evidenceMessage = evidence ? validateEvidence(question, answers[question.id], evidence[question.id] ?? []) : '';
+      const evidenceMessage = evidence ? validateEvidence(question, answers[question.id], evidence[question.id] ?? [], applicant) : '';
       if (message) questionErrors[question.id] = message;
       if (evidenceMessage) evidenceErrors[question.id] = evidenceMessage;
       if (message || evidenceMessage) sectionHasError = true;

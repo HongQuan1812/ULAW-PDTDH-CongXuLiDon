@@ -18,9 +18,10 @@ const VALID_ANSWERS_TEXT = 'Các câu trả lời hợp lệ.';
  * @returns      khung báo xem trước, tên và mô tả loại đơn, các phần, nút thử kiểm tra
  */
 export function FormTypePreview({ draft }: { draft: FormTypeDraft }) {
-  const { content, setAnswer, setEvidence, questionErrors, evidenceErrors, validate } = useFormAnswers(draft.sections);
   // Người soạn đứng vai người nộp đơn, để thử so họ tên trên giấy
   const { user } = useAuth();
+  const applicant = { name: user.name, studentId: null };
+  const { content, setAnswer, setEvidence, questionErrors, evidenceErrors, validate } = useFormAnswers(draft.sections, applicant);
   const toast = useToast();
 
   /**
@@ -52,7 +53,7 @@ export function FormTypePreview({ draft }: { draft: FormTypeDraft }) {
         answers={content.answers}
         onAnswerChange={setAnswer}
         questionErrors={questionErrors}
-        evidenceView={{ evidence: content.evidence, onEvidenceChange: setEvidence, evidenceErrors, applicant: { name: user.name, studentId: null } }}
+        evidenceView={{ evidence: content.evidence, onEvidenceChange: setEvidence, evidenceErrors, applicant }}
       />
 
       {/* Nút thử kiểm tra, bên phải */}

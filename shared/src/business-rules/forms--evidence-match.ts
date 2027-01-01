@@ -1,20 +1,22 @@
 /* So câu trả lời với minh chứng, ba bước: ghép nhãn → so giá trị → cùng hàng (các ô của bảng gom chung một khung).
    Một luật cho mọi key; chỉ khác chỗ lấy giá trị để so: câu trả lời, hồ sơ, hoặc chữ người nộp nhập lúc trích.
    Nhãn minh chứng: chữ in trên giấy, máy tìm (MachineCell.labels). Nhãn câu hỏi: list người soạn đặt (EvidencePart.labels).
-   Không chắc thì không báo Khớp, vì chỗ Khớp thì cán bộ không xem lại. Kết quả không chặn gửi đơn. */
+   Không chắc thì không báo Khớp, vì chỗ Khớp thì cán bộ không xem lại.
+   Còn chỗ Lệch, Chưa thấy trong khung, Không đọc được thì không gửi được đơn (REDO_MATCHES, validators/forms--answers.ts); Cần xem lại thì vẫn gửi được. */
 import type { FileCheck, Question } from '../aux-schema/form-types--question-types';
 import type { FormSection } from '../aux-schema/form-types--sections';
 import type { AnswerValue, EvidenceCite, EvidenceFile, FileRef, FormAnswers, FormEvidence, MachineCell } from '../aux-schema/forms--answers';
 import { CITE_MATCH_LABEL, findCites, normalizeCiteText, parseCiteDate, type CiteMatch } from './forms--cite-match';
 import { evidenceItems, fileCheckFrames, fileCheckLabels, isBlankAnswer, isCiteOf, needsEvidence, withTypedTexts, type EvidenceApplicant, type EvidenceItem, type EvidencePart } from './forms--evidence-items';
 
-/** Kết quả của một key: thêm Cần xem lại (máy không chắc) và Không có minh chứng (chưa nộp tệp, chưa trích). */
-export type EvidenceMatch = CiteMatch | 'review' | 'missing';
+/** Kết quả của một key: thêm Cần xem lại (máy không chắc), Chưa thấy trong khung (không thấy cả nhãn lẫn giá trị: khoanh thiếu) và Không có minh chứng (chưa nộp tệp, chưa trích). */
+export type EvidenceMatch = CiteMatch | 'review' | 'absent' | 'missing';
 
 /** Tên kết quả hiện cho người dùng. */
 export const EVIDENCE_MATCH_LABEL: Record<EvidenceMatch, string> = {
   ...CITE_MATCH_LABEL,
   review: 'Cần xem lại',
+  absent: 'Chưa thấy trong khung',
   missing: 'Không có minh chứng',
 };
 
@@ -45,6 +47,20 @@ function isSameValue(paper: string, expected: string): boolean {
     if (first !== null && second !== null) return first === second;
   }
   return normalizeCiteText(paper) === normalizeCiteText(expected);
+}
+
+/**
+ * Giá trị cần so có nằm đâu đó trong đoạn chữ không, khi máy không tìm được nhãn. Số, ngày: phải là một số / ngày đứng riêng (8 không nằm trong 8.4);
+ * còn lại: đủ các từ liền nhau, không xét hoa thường, dấu.
+ * @param text      chữ trong khung
+ * @param expected  câu trả lời, hồ sơ hoặc chữ người nộp nhập
+ * @returns         true: có
+ */
+function isValueInText(text: string, expected: string): boolean {
+  if (isSameValue(text, expected)) return true;
+  const isNumberOrDate = plainNumber(expected) !== null || parseCiteDate(expected) !== null;
+  if (isNumberOrDate) return text.split(/[\s:;()]+/).some((word) => word !== '' && isSameValue(word, expected));
+  return ` ${normalizeCiteText(text)} `.includes(` ${normalizeCiteText(expected)} `);
 }
 
 /* ---------- Ba bước cho một đoạn trích ---------- */
@@ -99,6 +115,40 @@ function pickCells(cells: readonly MachineCell[], labels: readonly string[]): { 
   return { picked: matched.filter(({ spare }) => spare === least).map(({ cell }) => cell), spare: least };
 }
 
+/** Ghép tối đa chừng này box liền nhau trong một cụm. */
+const MAX_JOINED_CELLS = 6;
+
+/**
+ * Tìm các box liền nhau trong một cụm ghép lại ra đúng giá trị: chữ của một ô trên giấy bị xuống dòng thì mỗi dòng là một box.
+ * Không cần biết trước box nào chung một ô: phải giống nguyên giá trị mới tính. Số, ngày thì không ghép ('8' và '5' thành '85').
+ * @param cells     các box trong khung
+ * @param picked    các box đúng nhãn (pickCells); ngoài bảng chỉ box đầu cần đúng nhãn, vì dòng dưới lấy dòng trên làm nhãn
+ * @param expected  giá trị cần so
+ * @returns         các box ghép lại, theo thứ tự đọc; không có: []
+ */
+function findJoinedCells(cells: readonly MachineCell[], picked: readonly MachineCell[], expected: string): MachineCell[] {
+  if (plainNumber(expected) !== null || parseCiteDate(expected) !== null) return [];
+  for (const start of picked) {
+    if (!start.block) continue;
+    const { id, at } = start.block;
+    const following = cells.filter(({ block }) => block?.id === id && block.at >= at).sort((a, b) => a.block!.at - b.block!.at).slice(0, MAX_JOINED_CELLS);
+    for (let count = 2; count <= following.length; count++) {
+      const run = following.slice(0, count);
+      if (isSameValue(joinedText(run), expected)) return run;
+    }
+  }
+  return [];
+}
+
+/** Chữ của các box ghép lại. */
+const joinedText = (cells: readonly MachineCell[]): string => cells.map(({ value }) => value).join(' ');
+
+/** Các số từ nhỏ nhất tới lớn nhất: ô xuống dòng thì cao bằng nhiều hàng, điểm in ngang hàng nào của nó cũng là cùng hàng. */
+function rowsBetween(rows: readonly number[]): number[] {
+  const first = Math.min(...rows);
+  return Array.from({ length: Math.max(...rows) - first + 1 }, (_, index) => first + index);
+}
+
 /** Chữ hiện cho người xem của một box: đủ như trên giấy, kể cả nhãn đứng trước dấu ':'. */
 const cellText = (cell: MachineCell): string => cell.text ?? cell.value;
 
@@ -120,14 +170,25 @@ export function readEvidenceItem(parts: readonly EvidencePart[], cite: ReadCite)
   const cells = cite.cells ?? [];
   if (!normalizeCiteText([cite.machineText, ...cells.map((cell) => cell.value)].join(' '))) return { parts: parts.map(() => ({ match: 'unread', machineText: '' })), unassigned: [] };
 
+  // Chữ để tìm giá trị khi không thấy nhãn: từng box, từng cụm box, cả khung. Bôi đen thì không có box
+  const blocks = new Map<number, MachineCell[]>();
+  for (const cell of cells) if (cell.block) blocks.set(cell.block.id, [...(blocks.get(cell.block.id) ?? []), cell]);
+  const blockTexts = [...blocks.values()].map((block) => joinedText(block.sort((a, b) => a.block!.at - b.block!.at)));
+  const texts = cells.length ? [...cells.map((cell) => cell.value), ...blockTexts, cells.map(cellText).join(' ')] : [cite.machineText];
+
   // Bước 1, 2: chỉ xét box ghép được nhãn; một box đúng giá trị là đủ. Còn mảnh thừa thì chưa chắc đúng cột nên không báo Lệch
-  const compared = parts.map(({ isCell = false, ...part }): { match: EvidenceMatch; rows: number[]; isCell: boolean; shown: MachineCell[] } => {
+  const compared = parts.map(({ isCell = false, ...part }): { match: EvidenceMatch; rows: number[]; isCell: boolean; shown: MachineCell[]; isJoined: boolean } => {
     const { picked, spare } = pickCells(cells, part.labels);
     // Không có gì để so (vd đơn không có MSSV) thì không báo Khớp, không báo Lệch
     const hasValue = Boolean(normalizeCiteText(part.value));
-    const matched = hasValue ? picked.filter((cell) => isSameValue(cell.value, part.value)) : [];
-    const match: EvidenceMatch = matched.length ? 'match' : hasValue && picked.length && spare === 0 ? 'mismatch' : 'review';
-    return { match, rows: matched.map(({ row }) => row), isCell, shown: matched.length ? matched : picked };
+    const single = hasValue ? picked.filter((cell) => isSameValue(cell.value, part.value)) : [];
+    const joined = hasValue && !single.length ? findJoinedCells(cells, picked, part.value) : [];
+    const matched = joined.length ? joined : single;
+    // Không thấy nhãn: giá trị có trong khung thì chưa chắc là của key này, không có luôn thì là khoanh thiếu
+    const isAbsent = hasValue && !picked.length && !texts.some((text) => isValueInText(text, part.value));
+    const match: EvidenceMatch = matched.length ? 'match' : isAbsent ? 'absent' : hasValue && picked.length && spare === 0 ? 'mismatch' : 'review';
+    const rows = matched.map(({ row }) => row);
+    return { match, rows: joined.length ? rowsBetween(rows) : rows, isCell, shown: matched.length ? matched : picked, isJoined: joined.length > 0 };
   });
 
   // Bước 3: mọi ô của dòng đều đúng mà không có hàng nào chứa đủ thì có thể ghép nhầm dòng. Key thêm (vd họ tên) không nằm trong bảng nên không xét
@@ -138,7 +199,7 @@ export function readEvidenceItem(parts: readonly EvidencePart[], cite: ReadCite)
   const isAllFound = compared.every(({ shown }) => shown.length > 0);
   const assigned = new Set(compared.flatMap(({ shown }) => shown));
   return {
-    parts: compared.map(({ match, isCell, shown }) => ({ match: isCell && isWrongRow ? 'review' : match, machineText: shown.map(cellText).join(', ') })),
+    parts: compared.map(({ match, isCell, shown, isJoined }) => ({ match: isCell && isWrongRow ? 'review' : match, machineText: shown.map(cellText).join(isJoined ? ' ' : ', ') })),
     // Bôi đen chữ thì không có box: cả đoạn là chưa xác định
     unassigned: isAllFound ? [] : cells.length ? cells.filter((cell) => !assigned.has(cell)).map(cellText) : [cite.machineText.trim()],
   };
@@ -161,6 +222,8 @@ export interface EvidenceKeyResult {
   key: string;
   /** Tên mục trích chứa key, vd 'Dòng 2 · Môn học + Điểm' */
   itemLabel: string;
+  /** Dòng của bảng chứa key, vd 'Dòng 2'; không phải bảng thì không có */
+  rowLabel?: string;
   /** Tên câu hỏi, cột hoặc key thêm */
   label: string;
   match: EvidenceMatch;
@@ -200,6 +263,7 @@ export function questionEvidenceResult(
     return item.parts.map((part, index) => ({
       key: part.key,
       itemLabel: item.label,
+      ...(item.rowLabel && { rowLabel: item.rowLabel }),
       label: part.label,
       match: matches?.[index] ?? 'missing',
       fileIndex: found?.fileIndex ?? null,
@@ -250,25 +314,44 @@ export function matchFileCheck(check: FileCheck, cite: ReadCite & { typedText: s
 export const FORM_MATCHES = ['mismatch', 'review', 'match'] as const satisfies readonly EvidenceMatch[];
 export type FormMatch = (typeof FORM_MATCHES)[number];
 
-/** Kết quả từng key của một câu hỏi, câu Tải tệp hay câu có minh chứng; câu để trống, không có key: []. */
-function questionMatches(question: Question, answer: AnswerValue | undefined, evidence: readonly EvidenceFile[], applicant: EvidenceApplicant): EvidenceMatch[] {
-  if (question.type !== 'file') return questionEvidenceResult(question, answer, evidence, applicant)?.keys.map(({ match }) => match) ?? [];
+/** Kết quả từng key của một câu hỏi, câu Tải tệp hay câu có minh chứng, kèm tên key; câu để trống, không có key: []. */
+function questionMatches(question: Question, answer: AnswerValue | undefined, evidence: readonly EvidenceFile[], applicant: EvidenceApplicant): { label: string; rowLabel?: string; match: EvidenceMatch }[] {
+  if (question.type !== 'file') return questionEvidenceResult(question, answer, evidence, applicant)?.keys ?? [];
   if (isBlankAnswer(question, answer)) return [];
-  return fileCheckFrames(question).flatMap((checks): EvidenceMatch[] => {
+  return fileCheckFrames(question).flatMap((checks) => {
     const cites = findCites(answer as FileRef[], checks.map(({ id }) => id))?.cites;
-    return checks.map((check, index) => (cites ? matchFileCheck(check, cites[index]!) : 'missing'));
+    return checks.map((check, index) => ({ label: check.label, match: cites ? matchFileCheck(check, cites[index]!) : ('missing' as const) }));
+  });
+}
+
+/** Các kết quả phải làm lại mới gửi được đơn, theo thứ tự báo lỗi. */
+export const REDO_MATCHES = ['mismatch', 'absent', 'unread'] as const satisfies readonly EvidenceMatch[];
+
+/**
+ * Các key phải làm lại của một câu hỏi, gom theo kết quả.
+ * @param question   câu hỏi
+ * @param answer     câu trả lời (câu Tải tệp: các tệp)
+ * @param evidence   các tệp minh chứng của câu này; câu Tải tệp: []
+ * @param applicant  hồ sơ của đơn, để so định danh
+ * @returns          mỗi kết quả kèm tên các key, vd [{ match: 'absent', keyNames: ['Dòng 2 · Điểm'] }]; không có: []
+ */
+export function evidenceToRedo(question: Question, answer: AnswerValue | undefined, evidence: readonly EvidenceFile[], applicant: EvidenceApplicant): { match: EvidenceMatch; keyNames: string[] }[] {
+  const keys = questionMatches(question, answer, evidence, applicant);
+  return REDO_MATCHES.flatMap((redoMatch) => {
+    const keyNames = keys.filter(({ match }) => match === redoMatch).map(({ label, rowLabel }) => (rowLabel ? `${rowLabel} · ${label}` : label));
+    return keyNames.length ? [{ match: redoMatch, keyNames }] : [];
   });
 }
 
 /**
- * Kết quả khớp của cả lá đơn: lấy chỗ xấu nhất. Không đọc được, Không có minh chứng tính là Cần xem lại.
+ * Kết quả khớp của cả lá đơn: lấy chỗ xấu nhất. Chưa thấy trong khung, Không đọc được, Không có minh chứng tính là Cần xem lại.
  * @param sections   các phần của loại đơn lúc nộp
  * @param content    câu trả lời, minh chứng
  * @param applicant  hồ sơ của đơn, để so định danh
  * @returns          Lệch · Cần xem lại · Khớp; không có chỗ nào cần so: null
  */
 export function formMatchOf(sections: readonly FormSection[], { answers, evidence }: { answers: FormAnswers; evidence: FormEvidence }, applicant: EvidenceApplicant): FormMatch | null {
-  const matches = sections.flatMap((section) => section.questions).flatMap((question) => questionMatches(question, answers[question.id], evidence[question.id] ?? [], applicant));
+  const matches = sections.flatMap((section) => section.questions).flatMap((question) => questionMatches(question, answers[question.id], evidence[question.id] ?? [], applicant)).map(({ match }) => match);
   if (!matches.length) return null;
   if (matches.includes('mismatch')) return 'mismatch';
   return matches.every((match) => match === 'match') ? 'match' : 'review';

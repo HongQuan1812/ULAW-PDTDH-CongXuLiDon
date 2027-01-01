@@ -98,6 +98,52 @@ describe('bước 2: so giá trị', () => {
   });
 });
 
+describe('không thấy nhãn', () => {
+  const rowOf = (subject: string, score: string) => [part(subject, 'Môn học'), part(score, 'Điểm')].map((cellPart) => ({ ...cellPart, isCell: true as const }));
+
+  it('khoanh thiếu cột gom chung: Chưa thấy trong khung; giá trị có ở box khác: Cần xem lại', () => {
+    expect(matchEvidenceItem(rowOf('Tin học', '7'), read(cell(0, 'Tin học', 'Môn học')))).toEqual(['match', 'absent']);
+    expect(matchEvidenceItem(rowOf('Tin học', '7'), read(cell(0, 'Tin học', 'Môn học'), cell(0, '7.0')))).toEqual(['match', 'review']);
+    expect(matchEvidenceItem(rowOf('Tin học', '7'), read(cell(0, 'Tin học', 'Môn học'), cell(0, '7.5')))).toEqual(['match', 'absent']);
+  });
+
+  it('chữ dài xuống dòng thành nhiều box, đoạn bôi đen: tìm trong cả khung', () => {
+    expect(matchEvidenceItem([part('Nguyễn Văn An', 'Họ tên')], read(cell(0, 'Nguyễn Văn'), cell(1, 'An')))).toEqual(['review']);
+    expect(matchEvidenceItem([part('Nguyễn Văn An', 'Họ tên')], { machineText: 'Sinh viên: Nguyễn Văn An, khóa 45' })).toEqual(['review']);
+    expect(matchEvidenceItem([part('Nguyễn Văn An', 'Họ tên')], { machineText: 'Sinh viên: Nguyễn Văn Anh' })).toEqual(['absent']);
+    expect(matchEvidenceItem([part('8', 'Điểm')], { machineText: 'Điểm: 8.4' })).toEqual(['absent']);
+  });
+});
+
+describe('chữ xuống dòng thành nhiều box', () => {
+  const inBlock = (at: number, box: MachineCell, id = 0): MachineCell => ({ ...box, block: { id, at } });
+  const rowOf = (subject: string, score: string) => [part(subject, 'Môn học'), part(score, 'Điểm')].map((cellPart) => ({ ...cellPart, isCell: true as const }));
+  /** Hai môn sát nhau, không có đường kẻ nên chung một cụm; môn đầu hai dòng, điểm ở giữa. */
+  const wrapped = read(
+    inBlock(0, cell(0, 'Marketing', 'Môn học')), cell(1, '8.4', 'Điểm'), inBlock(1, cell(2, 'căn bản', 'Môn học')),
+    inBlock(2, cell(3, 'Kinh tế vi mô', 'Môn học')), cell(3, '7.0', 'Điểm'),
+  );
+
+  it('ghép ra đúng nguyên tên: Khớp, điểm ngang dòng nào của tên cũng là cùng hàng; điểm của môn khác: Cần xem lại', () => {
+    expect(readEvidenceItem(rowOf('Marketing căn bản', '8.4'), wrapped)).toEqual({ parts: [{ match: 'match', machineText: 'Marketing căn bản' }, { match: 'match', machineText: '8.4' }], unassigned: [] });
+    expect(matchEvidenceItem(rowOf('Marketing căn bản', '7'), wrapped)).toEqual(['review', 'review']);
+    expect(matchEvidenceItem(rowOf('Kinh tế vi mô', '7'), wrapped)).toEqual(['match', 'match']);
+  });
+
+  it('ghép thiếu, ghép thừa, nhảy cóc thì không tính; không có cụm thì không ghép', () => {
+    for (const subject of ['Marketing căn', 'Marketing Kinh tế vi mô', 'căn bản Marketing']) expect(matchEvidenceItem([part(subject, 'Môn học')], wrapped)).toEqual(['mismatch']);
+    expect(matchEvidenceItem([part('Marketing căn bản', 'Môn học')], read(cell(0, 'Marketing', 'Môn học'), cell(1, 'căn bản', 'Môn học')))).toEqual(['mismatch']);
+  });
+
+  it('không ghép số, ngày', () => {
+    expect(matchEvidenceItem([part('85', 'Điểm')], read(inBlock(0, cell(0, '8', 'Điểm')), inBlock(1, cell(1, '5', 'Điểm'))))).toEqual(['mismatch']);
+  });
+
+  it('không thấy nhãn mà ghép ra đúng tên: Cần xem lại', () => {
+    expect(matchEvidenceItem([part('Marketing căn bản', 'Môn học')], read(inBlock(0, cell(0, 'Marketing')), cell(0, '3'), inBlock(1, cell(1, 'căn bản'))))).toEqual(['review']);
+  });
+});
+
 describe('bước 3: cùng hàng (nhóm cột đi đôi)', () => {
   /** Khung trùm hai dòng của bảng điểm. */
   const twoRows = read(

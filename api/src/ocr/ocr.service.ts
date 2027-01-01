@@ -117,7 +117,7 @@ export class OcrService {
   async readRegion(storagePath: string, region: OcrRegion, besidePaths: readonly string[] = []): Promise<OcrRegionResult> {
     const pageRead = await this.ensurePageRead(storagePath, region.page);
     const picked = cellsInFrame(await this.joinedCells(pageRead, storagePath, region.page, besidePaths), frameInReading(region.box, pageRead));
-    return { text: joinRows(picked), cells: machineCells(picked) };
+    return { text: joinRows(picked), cells: machineCells(picked, pageRead) };
   }
 
   /**

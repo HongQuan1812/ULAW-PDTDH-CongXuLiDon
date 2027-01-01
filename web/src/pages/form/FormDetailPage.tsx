@@ -248,7 +248,8 @@ function FormEditor({ form, onReset }: { form: FormDetail; onReset: () => void }
   const undoable = useUndoable();
   const busy = saveChanges.isPending || undoable.isPending(form.code);
   const mountedRef = useMountedRef();
-  const { content, setAnswer, setEvidence, questionErrors, evidenceErrors, validate } = useFormAnswers(form.sections, form);
+  const savedEvidence = savedEvidenceOf(form);
+  const { content, setAnswer, setEvidence, questionErrors, evidenceErrors, validate } = useFormAnswers(form.sections, savedEvidence.applicant, form);
   const commitment = useCommitment();
   const changed = contentChanged(form.sections, form, content);
   const localFiles = useMemo(() => localFilesIn(form.sections, content), [form.sections, content]);
@@ -308,7 +309,7 @@ function FormEditor({ form, onReset }: { form: FormDetail; onReset: () => void }
         answers={content.answers}
         onAnswerChange={setAnswer}
         questionErrors={questionErrors}
-        evidenceView={{ ...savedEvidenceOf(form), evidence: content.evidence, onEvidenceChange: setEvidence, evidenceErrors }}
+        evidenceView={{ ...savedEvidence, evidence: content.evidence, onEvidenceChange: setEvidence, evidenceErrors }}
         optionUsage={form.optionUsage}
       />
 

@@ -56,7 +56,8 @@ Khớp chỉ nói câu trả lời giống giấy đã nộp, không nói giấy
   | Trong khung | Kết quả |
   |---|---|
   | Không đọc ra chữ nào | Không đọc được |
-  | Không thấy nhãn của key | Cần xem lại |
+  | Không thấy nhãn của key, giá trị có ở đâu đó trong khung | Cần xem lại |
+  | Không thấy cả nhãn lẫn giá trị (khoanh thiếu) | Chưa thấy trong khung |
   | Thấy nhãn, giá trị giống | Khớp |
   | Thấy nhãn, giá trị khác | Lệch |
   | Nhãn chỉ trúng một phần (thừa mảnh), giá trị khác | Cần xem lại |
@@ -94,7 +95,8 @@ Khớp chỉ nói câu trả lời giống giấy đã nộp, không nói giấy
      | Box được lấy có đúng giá trị | Khớp |
      | Không đúng giá trị, box thừa 0 mảnh | Lệch |
      | Không đúng giá trị, box thừa từ 1 mảnh (chưa chắc đúng cột) | Cần xem lại |
-     | Không box nào ghép được nhãn | Cần xem lại |
+     | Không box nào ghép được nhãn, giá trị có trong khung | Cần xem lại |
+     | Không box nào ghép được nhãn, giá trị cũng không có | Chưa thấy trong khung |
 
      **Thế nào là giống** (chốt 29/12/2026):
      - Giống nguyên cả ô sau khi chuẩn hóa hai bên như nhãn: không xét hoa thường, dấu tiếng Việt, dấu câu, khoảng trắng thừa. Không tính chứa một phần.
@@ -115,12 +117,14 @@ Khớp chỉ nói câu trả lời giống giấy đã nộp, không nói giấy
      | `079` | 79 | Lệch |
      | `O7,5` | 7.5 | Lệch, không tự sửa chữ O thành số 0 |
 
-  3. **Cùng hàng**, chỉ với các cột của bảng gom chung khung (key thêm như họ tên nằm ngoài bảng nên không xét): các giá trị phải nằm **cùng một hàng** chữ máy đọc; khác hàng thì Cần xem lại (có thể ghép nhầm dòng, cũng có thể do tên dài bị xuống dòng).
+     **Chữ xuống dòng** (01/01/2027): một ô trên giấy xuống dòng thì máy đọc thành nhiều box. Không box nào đủ giá trị thì ghép các box liền nhau (tối đa 6) rồi so lại. Chỉ ghép khi: cùng bảng, cùng tên cột, nằm kề nhau, không có đường kẻ ở giữa, và ghép lại ra **đúng nguyên** giá trị cần so. Số, ngày thì không ghép. Số đo: `experiments/photo-quality/README.md`, mục 17.
+
+  3. **Cùng hàng**, chỉ với các cột của bảng gom chung khung (key thêm như họ tên nằm ngoài bảng nên không xét): các giá trị phải nằm **cùng một hàng** chữ máy đọc; khác hàng thì Cần xem lại (có thể ghép nhầm dòng). Tên ghép từ nhiều box thì tính mọi hàng nó trải qua.
 
   Ghép nhãn chặn lấy nhầm cột (số tín chỉ thành điểm), cùng hàng chặn lấy nhầm dòng (điểm môn khác).
-  Vd khung trùm hai dòng `Triết học ___ 3 ___ 8.4` và `Tin học ___ 2 ___ 7.0`: gõ Tin học, 7.0 → Khớp · gõ Tin học, 9.5 → Lệch ở Điểm · gõ Tin học, 8.4 → Cần xem lại. Khoanh Môn học và Tín chỉ `3`, gõ điểm `3` → Cần xem lại.
-  Mọi kết quả không chặn gửi đơn.
-- **Người nộp thấy kết quả y như cán bộ** (Khớp / Lệch / Cần xem lại / Không đọc được / Không có minh chứng), ở mọi lúc: nộp, sửa đơn, đơn đã khóa. Chỉ hiện nhãn, không kèm câu giải thích. Câu Tải tệp cũng vậy.
+  Vd khung trùm hai dòng `Triết học ___ 3 ___ 8.4` và `Tin học ___ 2 ___ 7.0`: gõ Tin học, 7.0 → Khớp · gõ Tin học, 9.5 → Lệch ở Điểm · gõ Tin học, 8.4 → Cần xem lại. Khoanh Môn học và Tín chỉ `3`, gõ điểm `3` → Cần xem lại; gõ điểm `8.4` → Chưa thấy trong khung.
+  Còn chỗ Lệch, Chưa thấy trong khung, Không đọc được thì không gửi được đơn (chốt 01/01/2027), phải sửa, trích lại hoặc tải tệp khác, không có ngoại lệ; Cần xem lại vẫn gửi được.
+- **Người nộp thấy kết quả y như cán bộ** (Khớp / Lệch / Cần xem lại / Chưa thấy trong khung / Không đọc được / Không có minh chứng), ở mọi lúc: nộp, sửa đơn, đơn đã khóa. Chỉ hiện nhãn, không kèm câu giải thích. Câu Tải tệp cũng vậy.
 - **Kết quả cả đơn** lấy chỗ xấu nhất trong đơn, tính cả câu Tải tệp có key, để cán bộ biết nên xem đơn nào trước; không dùng để tự duyệt:
 
   | Trong đơn có | Kết quả cả đơn |

@@ -14,6 +14,8 @@ export interface Range {
 
 /** Một vùng bảng. */
 export interface Table extends Range {
+  /** true: bảng có kẻ, mỗi ô kín là một ô trên giấy · false: bảng không kẻ (find-text-tables), ô kín dựng theo từng dòng chữ nên một ô trên giấy có thể thành nhiều ô */
+  isRuled: boolean;
   /** Độ nghiêng của bảng: đi ngang 1 px thì xuống bao nhiêu px */
   slope: number;
   /** Độ nghiêng riêng của phần đầu bảng (trang cong thì khác phần dưới) */
@@ -245,7 +247,7 @@ export function findTables(mask: Plane, letterSize: number): { tables: Table[]; 
     const headSlopes = slopesOf(headShapes, letterSize);
     const headSlope = headSlopes.length >= 2 ? median(headSlopes) : slope;
     const headerBottom = findHeaderBottom(placed.map(({ points }) => rangeOf(points, headSlope)), SAME_LINE * letterSize);
-    return [{ ...bounds, slope, headSlope, headerBottom, cells }];
+    return [{ ...bounds, isRuled: true, slope, headSlope, headerBottom, cells }];
   });
   return { tables, smallMask };
 }

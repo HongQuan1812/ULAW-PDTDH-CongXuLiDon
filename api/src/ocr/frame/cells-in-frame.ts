@@ -5,6 +5,7 @@
 import type { CiteBox, MachineCell } from '@ulaw/shared';
 import { boxToPixels } from '../clean/clean-page';
 import type { CellLabels, PageLabels } from '../labels/label-cells';
+import { cellBlocks } from './cell-blocks';
 
 /** Một ô: [x0, y0, x1, y1] (px, x1, y1 không tính). */
 export type CellBox = [number, number, number, number];
@@ -96,12 +97,14 @@ export function joinRows(cells: readonly ReadCell[]): string {
 
 /**
  * Các ô đã chọn, dạng lưu trong đoạn trích. Chỉ ô giá trị mới mang nhãn: tên cột, nhãn, tiêu đề mà mang nhãn thì sẽ giành chỗ của giá trị lúc so khớp.
- * Gồm giá trị, chữ cả ô (khi khác giá trị), nhãn minh chứng, trong hay ngoài bảng, hàng đếm lại từ 0 trong khung.
+ * Gồm giá trị, chữ cả ô (khi khác giá trị), nhãn minh chứng, trong hay ngoài bảng, hàng đếm lại từ 0 trong khung, chỗ trong cụm các ô sát nhau (cell-blocks.ts).
  * @param cells  các ô đã chọn (cellsInFrame)
+ * @param page   các bảng, cỡ chữ của trang
  * @returns      các ô có chữ, thứ tự như cells
  */
-export function machineCells(cells: readonly LabelledCell[]): MachineCell[] {
+export function machineCells(cells: readonly LabelledCell[], { tables, letterSize }: Pick<PageRead, 'tables' | 'letterSize'>): MachineCell[] {
   const written = cells.filter(({ text }) => text.trim());
   const rows = [...new Set(written.map(({ row }) => row))].sort((a, b) => a - b);
-  return written.map(({ row, text, value, labels, inTable, kind }) => ({ row: rows.indexOf(row), value: value.trim(), ...(text.trim() !== value.trim() && { text: text.trim() }), labels: kind === 'value' ? labels : [], inTable }));
+  const blocks = cellBlocks(written, tables, letterSize);
+  return written.map(({ row, text, value, labels, inTable, kind }, index) => ({ row: rows.indexOf(row), value: value.trim(), ...(text.trim() !== value.trim() && { text: text.trim() }), labels: kind === 'value' ? labels : [], inTable, ...(blocks[index] && { block: blocks[index] }) }));
 }

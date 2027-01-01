@@ -229,6 +229,6 @@ export function findTextTables(words: readonly Word[], letterSize: number): Tabl
       return result;
     });
     const v0 = Math.min(...cells.map((cell) => cell.v0));
-    return [{ u0: left, u1: right, v0, v1: Math.max(...cells.map((cell) => cell.v1)), slope, headSlope: slope, headerBottom: v0, cells }];
+    return [{ isRuled: false, u0: left, u1: right, v0, v1: Math.max(...cells.map((cell) => cell.v1)), slope, headSlope: slope, headerBottom: v0, cells }];
   });
 }

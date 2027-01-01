@@ -38,6 +38,8 @@ export const MachineCellSchema = z.object({
   labels: z.array(z.string()),
   /** Box nằm trong bảng: so khớp được ghép các mảnh tên cột (business-rules/forms--evidence-match.ts) */
   inTable: z.boolean(),
+  /** Cụm các box nằm sát nhau, cùng cột, có thể là một ô trên giấy bị xuống dòng: số thứ tự cụm, thứ tự đọc trong cụm. Box đứng một mình: bỏ trống */
+  block: z.object({ id: z.number().int().nonnegative(), at: z.number().int().nonnegative() }).optional(),
 });
 export type MachineCell = z.infer<typeof MachineCellSchema>;
 

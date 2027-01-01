@@ -125,7 +125,7 @@ function NewForm({
   const navigationType = useNavigationType();
   const draftKey = applicantId ? `${formType.id}@${applicantId}` : formType.id;
   const [savedDraft] = useState(() => (navigationType === 'POP' ? readNewFormDraft(draftKey) : undefined));
-  const { content, setAnswer, setEvidence, questionErrors, evidenceErrors, validate } = useFormAnswers(formType.sections, savedDraft);
+  const { content, setAnswer, setEvidence, questionErrors, evidenceErrors, validate } = useFormAnswers(formType.sections, applicant, savedDraft);
   const commitment = useCommitment(savedDraft?.committed ?? false);
   const { committed } = commitment;
   const [previewReadOnly, setPreviewReadOnly] = useState(false);

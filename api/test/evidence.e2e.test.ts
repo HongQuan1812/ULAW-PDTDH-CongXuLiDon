@@ -163,9 +163,30 @@ describe('minh chứng đi theo câu trả lời', () => {
     };
     expect(form.match).toBe('match');
     expect(await matchIn('/forms/mine', cookie)).toBe('match');
-    await send([['Triết học', 3, 9]], form.evidence['hoc-phan']!, { code: form.code });
-    expect((await detailOf(form.code)).match).toBe('mismatch');
-    expect(await matchIn('/forms', await loginAs('nguoiXuLiDon'))).toBe('mismatch');
+    // Tệp mới không có nhãn Điểm trên giấy: không chắc nên Cần xem lại, vẫn gửi được
+    fakeOcr.texts[2] = 'Tín chỉ: 8.0';
+    const edited = await send([['Triết học', 3, 8]], [newFile(undefined, 'local-3')], { code: form.code });
+    expect(edited.status, JSON.stringify(edited.body)).toBe(200);
+    expect((await detailOf(form.code)).match).toBe('review');
+    expect(await matchIn('/forms', await loginAs('nguoiXuLiDon'))).toBe('review');
+  });
+
+  it('còn chỗ Lệch: nộp, sửa đều 422, không lưu gì; tính theo chữ máy chủ tự đọc, trình duyệt khai khớp cũng không qua', async () => {
+    const form = await submitOk();
+    const before = [await prisma.form.count(), await prisma.fileObject.count()];
+    const claimed = cite(rowKeys[0]!, ROW_BOX);
+    claimed.machineText = 'Triết học ___ 9';
+    claimed.cells = [{ row: 0, value: 'Triết học', labels: ['Môn học'], inTable: false }, { row: 0, value: '9', labels: ['Điểm'], inTable: false }];
+    const wrongRow = [['Triết học', 3, 9]];
+    for (const response of [
+      await send(wrongRow, [newFile([cite(['ho_ten'], NAME_BOX), claimed])]),
+      await send(wrongRow, form.evidence['hoc-phan']!, { code: form.code }),
+    ]) {
+      expect(response.status, JSON.stringify(response.body)).toBe(422);
+      expect(response.body.message).toContain('Lệch: Dòng 1 · Điểm học phần.');
+    }
+    expect([await prisma.form.count(), await prisma.fileObject.count()]).toEqual(before);
+    expect((await detailOf(form.code)).answers).toEqual(form.answers);
   });
 
   it('thiếu tệp, thiếu đoạn trích, sai đuôi, tệp thừa: 422, không lưu gì', async () => {
@@ -183,21 +204,32 @@ describe('minh chứng đi theo câu trả lời', () => {
     expect([await prisma.form.count(), await prisma.fileObject.count()]).toEqual(before);
   });
 
+  it('khoanh thiếu một cột, không đọc ra chữ nào: 422', async () => {
+    const messageOf = async (texts: string[]) => {
+      fakeOcr.texts = [fakeOcr.texts[0]!, ...texts];
+      const { status, body } = await send([['Triết học', 3, 8]], [newFile()]);
+      expect(status, JSON.stringify(body)).toBe(422);
+      return body.message as string;
+    };
+    expect(await messageOf(['Môn học: Triết học', ''])).toContain('Chưa thấy trong khung: Dòng 1 · Điểm học phần.');
+    expect(await messageOf(['', ''])).toMatch(/Không đọc được: Dòng 1 · .+, Dòng 1 · Điểm học phần\./);
+  });
+
   it('sửa câu trả lời: đoạn trích giữ nguyên thì không đọc lại, chỉ so lại', async () => {
     const form = await submitOk();
     fakeOcr.reads = 0;
-    const response = await send([['Triết học', 3, 9]], form.evidence['hoc-phan']!, { code: form.code });
+    const response = await send([['Triết học', 4, 8]], form.evidence['hoc-phan']!, { code: form.code });
     expect(response.status, JSON.stringify(response.body)).toBe(200);
     const edited = FormDetailSchema.parse(response.body);
     expect(edited.evidence).toEqual(form.evidence);
     expect(fakeOcr.reads).toBe(0);
-    expect(matchesOf(edited)).toEqual(['match', 'match', 'mismatch']);
+    expect(matchesOf(edited)).toEqual(['match', 'match', 'match']);
   });
 
   it('sửa đơn: gỡ tệp minh chứng thì xóa hẳn; tệp mới, dòng mới được nhận', async () => {
     const form = await submitOk();
     const oldId = form.evidence['hoc-phan']![0]!.id;
-    const rows = [['Triết học', 3, 8], ['Tin học', 2, 7]];
+    const rows = [['Triết học', 3, 8], ['Triết học', 2, 8]];
     const files = [newFile([cite(['ho_ten'], NAME_BOX), cite(rowKeys[0]!, ROW_BOX), cite(rowKeys[1]!, ROW_BOX)], 'local-5')];
     const response = await send(rows, files, { code: form.code });
     expect(response.status, JSON.stringify(response.body)).toBe(200);
@@ -207,7 +239,7 @@ describe('minh chứng đi theo câu trả lời', () => {
     expect(stored.map(({ id }) => id)).toEqual([edited.evidence['hoc-phan']![0]!.id]);
     expect(await readdir(uploadDir)).toContain(stored[0]!.storagePath);
     await request(server()).get(`/api${fileContentPath(oldId)}`).set('Cookie', cookie).expect(404);
-    expect(matchesOf(edited)).toEqual(['match', 'match', 'match', 'mismatch', 'mismatch']);
+    expect(matchesOf(edited)).toEqual(['match', 'match', 'match', 'match', 'match']);
   });
 
   it('tải tệp minh chứng: người nộp, cán bộ xem được; xóa đơn thì tệp mất theo, cả trên ổ đĩa', async () => {

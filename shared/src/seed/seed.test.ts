@@ -57,7 +57,7 @@ describe('dữ liệu mẫu', () => {
     }
   });
 
-  test('đơn mẫu có minh chứng đủ các kết quả Khớp, Lệch, Cần xem lại', () => {
+  test('đơn mẫu có minh chứng đủ các kết quả Khớp, Cần xem lại; không có Lệch vì Lệch thì không gửi được', () => {
     const matches = seedForms().flatMap((form) =>
       form.formTypeSnapshot.sections
         .flatMap((section) => section.questions)
@@ -65,7 +65,7 @@ describe('dữ liệu mẫu', () => {
         .map((key) => key.match),
     );
 
-    expect([...new Set(matches)].sort()).toEqual(['match', 'mismatch', 'review']);
+    expect([...new Set(matches)].sort()).toEqual(['match', 'review']);
   });
 
   test('mã đơn không trùng nhau', () => {

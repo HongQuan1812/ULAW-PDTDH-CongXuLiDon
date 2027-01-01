@@ -2,6 +2,7 @@
    Test và code nạp seed (api/prisma/seed.ts) cùng gọi, nên dữ liệu mẫu sai luật thì không nạp được. */
 import { needsEvidence } from '../business-rules';
 import { FORM_TYPE_PREFIX_PATTERN, validateAnswers, validateFile, validateFormTypeDraft } from '../validators';
+import { SEED_ACCOUNTS } from './accounts';
 import { seedFormTypes } from './form-types';
 import { seedForms } from './forms';
 
@@ -11,7 +12,7 @@ const FORM_CODE_FORMAT = new RegExp(`^${FORM_TYPE_PREFIX_PATTERN.source.slice(1,
 /**
  * Kiểm tra mọi loại đơn mẫu (mọi phiên bản) và mọi đơn mẫu.
  * - Loại đơn: qua bộ kiểm tra của trình soạn (mã không trùng, đúng dạng, đủ tên, đủ lựa chọn…).
- * - Đơn: câu trả lời hợp lệ theo bản chụp loại đơn, tệp đúng định dạng và dung lượng, mã đơn đúng dạng và khớp tiền tố loại đơn.
+ * - Đơn: câu trả lời hợp lệ theo bản chụp loại đơn, minh chứng không có chỗ phải làm lại, tệp đúng định dạng và dung lượng, mã đơn đúng dạng và khớp tiền tố loại đơn.
  * @returns  các câu mô tả chỗ sai, mỗi lỗi một câu; dữ liệu mẫu hợp lệ thì []
  */
 export function findSeedProblems(): string[] {
@@ -32,7 +33,7 @@ export function findSeedProblems(): string[] {
 
   // Đơn: câu trả lời, tệp, mã đơn
   for (const form of seedForms()) {
-    const { questionErrors, evidenceErrors } = validateAnswers(form.formTypeSnapshot.sections, form.answers, form.evidence);
+    const { questionErrors, evidenceErrors } = validateAnswers(form.formTypeSnapshot.sections, form.answers, form.evidence, { name: SEED_ACCOUNTS[form.ownerId]!.name, studentId: form.studentId });
     for (const [questionId, message] of [...Object.entries(questionErrors), ...Object.entries(evidenceErrors)]) problems.push(`Đơn ${form.code}, câu ${questionId}: ${message}`);
 
     for (const question of form.formTypeSnapshot.sections.flatMap((section) => section.questions)) {

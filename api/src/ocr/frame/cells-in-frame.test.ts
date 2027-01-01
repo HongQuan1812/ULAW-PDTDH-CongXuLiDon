@@ -85,7 +85,7 @@ describe('machineCells', () => {
       ...cell([0, 0, 10, 10], text, row), value, labels, inTable, kind, table: inTable ? 0 : null, u: 5, v: 5,
     });
     const cells = [labelled(7, ' ', ' ', ['TC']), labelled(9, '8.4', '8.4', ['ĐIỂM', 'LT']), labelled(8, 'Tên: An', 'An', ['Tên'], false), labelled(9, 'Tin', 'Tin', []), labelled(8, 'Lớp:', 'Lớp:', ['Tên: An'], false, 'label')];
-    expect(machineCells(cells)).toEqual([
+    expect(machineCells(cells, { tables: [], letterSize: 10 }).map(({ block: _block, ...machineCell }) => machineCell)).toEqual([
       { row: 1, value: '8.4', labels: ['ĐIỂM', 'LT'], inTable: true },
       { row: 0, value: 'An', text: 'Tên: An', labels: ['Tên'], inTable: false },
       { row: 1, value: 'Tin', labels: [], inTable: true },

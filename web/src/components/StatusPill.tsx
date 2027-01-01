@@ -61,9 +61,9 @@ export function DeadlinePill({ state, query = '' }: { state: DeadlineState; quer
   );
 }
 
-/* Màu nhãn kết quả so minh chứng cũng mượn màu trạng thái lá đơn: Khớp xanh lá, Lệch đỏ, Cần xem lại vàng, Không đọc được tím;
+/* Màu nhãn kết quả so minh chứng cũng mượn màu trạng thái lá đơn: Khớp xanh lá, Lệch và Chưa thấy trong khung đỏ, Cần xem lại vàng, Không đọc được tím;
    riêng Không có minh chứng xám có viền. */
-const EVIDENCE_MATCH_COLOR: Record<EvidenceMatch, FormStatus | 'missing'> = { match: 'duyet', mismatch: 'tc', review: 'bs', unread: 'bsg', missing: 'missing' };
+const EVIDENCE_MATCH_COLOR: Record<EvidenceMatch, FormStatus | 'missing'> = { match: 'duyet', mismatch: 'tc', review: 'bs', absent: 'tc', unread: 'bsg', missing: 'missing' };
 
 /**
  * Nhãn kết quả so một giá trị với minh chứng, hoặc kết quả cả đơn.

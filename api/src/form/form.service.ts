@@ -18,6 +18,7 @@ import {
   isUnreceived,
   validateAnswers,
   validateSentFiles,
+  type EvidenceApplicant,
   type FormAnswers,
   type FormDetail,
   type FormEvent,
@@ -204,6 +205,19 @@ export class FormService {
   }
 
   /**
+   * Không nhận đơn còn minh chứng phải làm lại: Lệch, Chưa thấy trong khung, Không đọc được. Gọi sau khi máy chủ đã tự đọc lại chữ trên tệp (readCites), vì chữ trình duyệt gửi không tin được.
+   * @param sections   các phần của loại đơn
+   * @param content    câu trả lời, minh chứng mang chữ máy của máy chủ
+   * @param applicant  hồ sơ của đơn, để so định danh
+   * @throws           422 kèm tên các chỗ phải làm lại của câu đầu tiên
+   */
+  private assertEvidenceMatches(sections: readonly FormSection[], { answers, evidence }: FormContent, applicant: EvidenceApplicant): void {
+    const { questionErrors, evidenceErrors } = validateAnswers(sections, answers, evidence, applicant);
+    const [message] = [...Object.values(questionErrors), ...Object.values(evidenceErrors)];
+    if (message) throw new ApiException(422, message);
+  }
+
+  /**
    * Dựng tệp mới của đơn từ tệp tạm, đặt id mới cho từng tệp (tệp trên ổ đĩa giữ nguyên chỗ).
    * @param temps  tệp tạm theo id tạm
    * @returns      refs: id, tên, dung lượng theo id tạm · rows: dòng tạm cần nhận và dữ liệu tạo FileObject
@@ -277,7 +291,7 @@ export class FormService {
    * @param submitter  người đang đăng nhập (cần quyền submit; nộp thay cần submitForApplicant)
    * @param readSubmission  đọc body (gọi sau khi kiểm tra quyền)
    * @returns          dòng tóm tắt của đơn mới
-   * @throws           403 thiếu quyền · 404 không có người nộp / loại đơn không nhận đơn · 422 câu trả lời hoặc tệp sai
+   * @throws           403 thiếu quyền · 404 không có người nộp / loại đơn không nhận đơn · 422 câu trả lời hoặc tệp sai, minh chứng còn chỗ phải làm lại
    *                   · 503 không đọc được database trường mà không gửi kèm MSSV nhập tay (manualStudentId)
    */
   async submit(submitter: User, readSubmission: ReadSubmission<SubmitFormRequest>): Promise<FormSummary> {
@@ -300,9 +314,10 @@ export class FormService {
     // Đúng hết: lấy chữ máy của đoạn trích, lưu đơn, gắn tệp tạm thành tệp của đơn
     const storagePaths = new Map([...temps].map(([tempId, temp]) => [tempId, temp.storagePath]));
     const checked = await this.readCites(formType.sections, sent, EMPTY_CONTENT, storagePaths);
+    const studentId = await this.studentOfNewForm(owner, request.manualStudentId);
+    this.assertEvidenceMatches(formType.sections, checked, { name: owner.name, studentId });
     const { refs, rows } = this.newFormFiles(temps);
     const content = mergeContent(formType.sections, checked, EMPTY_CONTENT, refs);
-    const studentId = await this.studentOfNewForm(owner, request.manualStudentId);
     const summary = await this.prisma.$transaction(async (transaction) => {
       // Lựa chọn có giới hạn còn chỗ (khóa theo phiên bản, đếm lại trong transaction); rồi mới cấp mã đơn
       await assertOptionSlotsFree(transaction, { formTypeId: formType.id, version: formType.version, sections: formType.sections }, request.answers, null);
@@ -361,7 +376,7 @@ export class FormService {
    * @param code     mã đơn
    * @param readSubmission  đọc body (gọi sau khi kiểm tra quyền)
    * @returns        lá đơn sau khi lưu
-   * @throws         404 không xem được đơn · 403 không có quyền sửa · 409 đơn đã khóa · 422 câu trả lời hoặc tệp sai
+   * @throws         404 không xem được đơn · 403 không có quyền sửa · 409 đơn đã khóa · 422 câu trả lời hoặc tệp sai, minh chứng còn chỗ phải làm lại
    */
   async update(editor: User, code: string, readSubmission: ReadSubmission<UpdateFormRequest>): Promise<FormDetail> {
     // Quyền: không xem được thì 404; xem được mà không sửa được thì 409 (đơn đã khóa) hoặc 403 (không có quyền)
@@ -386,6 +401,7 @@ export class FormService {
       ...[...temps].map(([tempId, temp]) => [tempId, temp.storagePath] as const),
     ]);
     const checked = await this.readCites(sections, sent, oldContent, storagePaths);
+    this.assertEvidenceMatches(sections, checked, { name: form.owner.name, studentId: form.studentId });
     const { refs, rows } = this.newFormFiles(temps);
     const content = mergeContent(sections, checked, oldContent, refs);
     const keptIds = new Set(formFilesIn(sections, content).map((file) => file.id));
