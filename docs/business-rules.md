@@ -441,6 +441,7 @@ Mọi loại câu hỏi dùng chung một bộ tùy chọn (`EvidenceSettings`),
 | Key tự đặt, vd `Số quyết định` | chữ người nộp nhập lúc trích, máy điền sẵn |
 
 - **Nhãn câu hỏi**: mỗi key một list tên có thể gặp trên giấy, vd `Điểm`, `Điểm thi`. App điền sẵn, người soạn thêm, xóa được.
+- **Nhãn có sẵn `#tiêu đề`**: chọn khi cần so chính tiêu đề của giấy (vd `Bảng điểm`), vì tiêu đề không có nhãn nào đứng cạnh. Máy tự nhận ô nào là tiêu đề (mục Nhãn minh chứng). Các loại ô khác không cho chọn: tên cột, nhãn thì người soạn gõ thẳng chữ của nó.
 - **Gom key**: các key gom chung là một mục trích, một khung phải chứa đủ, vd `Môn học + Điểm`, để không trích tên môn này với điểm môn khác. Key không gom thì mỗi key một mục.
 - **Số lần trích**: mục có key của câu trả lời thì trích ở mỗi dòng của bảng, mỗi lựa chọn đã tick; mục chỉ có key thêm (Họ tên, MSSV, key tự đặt) thì trích một lần cho cả câu.
 - **Câu Tải tệp** dùng chung danh sách key, cách gom, cách so; khác ở chỗ không có key sẵn, chỉ có key tự đặt. Không có key nào thì tải tệp tự do: không đo, không trích.
@@ -478,6 +479,7 @@ Một luật cho mọi key, mọi loại câu (`shared/src/business-rules/forms-
 | Thấy nhãn, giá trị giống | Khớp |
 | Thấy nhãn, giá trị khác | Lệch |
 | Nhãn chỉ trúng một phần (thừa mảnh), giá trị khác | Cần xem lại |
+| Key có nhãn `#tiêu đề`: tiêu đề khác nhưng giá trị có trong khung (`BẢNG ĐIỂM HỌC TẬP` với `Bảng điểm`, hoặc máy không biết đó là tiêu đề) | Cần xem lại |
 | Các cột gom chung đều đúng nhưng khác hàng | Cần xem lại |
 | Chưa nộp tệp, chưa trích | Không có minh chứng |
 

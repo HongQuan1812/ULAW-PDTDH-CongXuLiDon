@@ -61,6 +61,7 @@ Khớp chỉ nói câu trả lời giống giấy đã nộp, không nói giấy
   | Thấy nhãn, giá trị giống | Khớp |
   | Thấy nhãn, giá trị khác | Lệch |
   | Nhãn chỉ trúng một phần (thừa mảnh), giá trị khác | Cần xem lại |
+  | Key có nhãn `#tiêu đề` (nhãn có sẵn, 01/01/2027), tiêu đề khác nhưng giá trị có trong khung | Cần xem lại |
   | Môn và điểm đều đúng nhưng khác hàng | Cần xem lại |
 
   Chi tiết ba bước ở dưới. Hai loại nhãn, không gọi "nhãn" trống:

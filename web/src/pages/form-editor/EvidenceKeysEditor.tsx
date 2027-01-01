@@ -106,7 +106,7 @@ export function EvidenceKeysEditor({ question, onChange }: { question: KeyedQues
         {!isFile && <RequiredMark />}
       </span>
       <small className={styles.checksHint}>
-        Người nộp đơn kéo khung chỗ có từng key trên tệp, máy đọc rồi so. Nhãn là chữ in trên giấy, vd “Điểm”, “Điểm thi”; giấy ghi một trong các nhãn là được.{' '}
+        Người nộp đơn kéo khung chỗ có từng key trên tệp, máy đọc rồi so. Nhãn là chữ in trên giấy, vd “Điểm”, “Điểm thi”; giấy ghi một trong các nhãn là được. Cần so chính tiêu đề của giấy, vd “Bảng điểm”, thì chọn #tiêu đề.{' '}
         {isFile
           ? 'Key bạn thêm: lúc trích máy điền sẵn chữ đọc được, người nộp sửa nếu sai. Không thêm key nào thì tải tệp như thường.'
           : 'Key bạn thêm: lúc trích máy điền sẵn chữ đọc được, người nộp sửa nếu sai. Họ tên, MSSV so với hồ sơ của người nộp đơn; giấy của trường khác thì đừng chọn MSSV.'}

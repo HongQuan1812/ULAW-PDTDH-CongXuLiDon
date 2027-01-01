@@ -1,5 +1,6 @@
 /* Bản đang soạn của một loại đơn và các phép sửa trên đó. Mọi hàm đều thuần: nhận bản cũ, trả bản mới, không sửa bản cũ. */
 import {
+  TITLE_LABEL,
   CITE_EXTENSIONS,
   DEFAULT_IDENTITY_LABELS,
   EMPTY_RICH_TEXT_DOC,
@@ -337,6 +338,7 @@ export function setKeysTogether<Keyed extends KeyedQuestion>(question: Keyed, sl
 
 /**
  * Thêm nhãn câu hỏi: bỏ nhãn trống và nhãn đã có. So như lúc máy ghép nhãn: không dấu, không hoa thường, không dấu câu.
+ * Gõ '#tiêu đề' (có dấu, không dấu, dính liền đều được) là chọn nhãn có sẵn TITLE_LABEL.
  * @param labels  các nhãn đang có
  * @param typed   chữ gõ hoặc dán vào; mỗi dòng một nhãn
  * @returns       các nhãn mới
@@ -344,9 +346,12 @@ export function setKeysTogether<Keyed extends KeyedQuestion>(question: Keyed, sl
 export function addEvidenceLabels(labels: readonly string[], typed: string): string[] {
   const next = [...labels];
   for (const line of typed.split(/\r?\n/)) {
-    const label = line.trim();
-    const normalized = normalizeCiteText(label);
-    if (normalized && !next.some((existing) => normalizeCiteText(existing) === normalized)) next.push(label);
+    const typedLabel = line.trim();
+    const isTitle = typedLabel.startsWith('#') && normalizeCiteText(typedLabel).replaceAll(' ', '') === 'tieude';
+    const label = isTitle ? TITLE_LABEL : typedLabel;
+    // Nhãn có sẵn khác với chữ 'Tiêu đề' in trên giấy nên so riêng
+    const isSameLabel = (existing: string) => existing === label || (existing !== TITLE_LABEL && !isTitle && normalizeCiteText(existing) === normalizeCiteText(label));
+    if (normalizeCiteText(label) && !next.some(isSameLabel)) next.push(label);
   }
   return next;
 }

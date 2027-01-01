@@ -105,6 +105,9 @@ export interface EvidenceKeySlot {
   kept?: EvidenceKey;
 }
 
+/** Nhãn có sẵn người soạn chọn khi cần so chính tiêu đề của giấy (vd 'Giấy xác nhận'), vì tiêu đề không có nhãn nào đứng cạnh. */
+export const TITLE_LABEL = '#tiêu đề';
+
 /** Key người soạn tự thêm, ở câu Tải tệp hay ở minh chứng đều như nhau. */
 function addedKeySlot(added: FileCheck): EvidenceKeySlot {
   const { id, label, group, unused } = added;

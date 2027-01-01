@@ -256,6 +256,12 @@ describe('minh chứng đi theo câu trả lời', () => {
     expect(addEvidenceLabels(['Điểm'], ' Điểm thi \n\nĐIỂM:\n...\nMark')).toEqual(['Điểm', 'Điểm thi', 'Mark']);
   });
 
+  it("nhãn có sẵn '#tiêu đề': gõ kiểu nào cũng ra một nhãn, không trùng với chữ 'Tiêu đề' in trên giấy", () => {
+    expect(addEvidenceLabels([], '#tieude\n#Tiêu đề\n#tieu de')).toEqual(['#tiêu đề']);
+    expect(addEvidenceLabels(['Tiêu đề'], '#tiêu đề')).toEqual(['Tiêu đề', '#tiêu đề']);
+    expect(addEvidenceLabels(['#tiêu đề'], 'Tiêu đề')).toEqual(['#tiêu đề', 'Tiêu đề']);
+  });
+
   it('gom key: chung một nhóm mới; gom thêm vào nhóm cũ; tách ra thì mỗi key một khung', () => {
     const base = setNeedsEvidence({ ...newQuestion('table'), columns: ['Môn', 'Tín chỉ', 'Điểm'].map((label) => ({ label, type: 'text' })) } as QuestionOf<'table'>, true);
     const question = choose(base, 'column-0', 'column-2', 'name');

@@ -144,6 +144,32 @@ describe('chữ xuống dòng thành nhiều box', () => {
   });
 });
 
+describe("nhãn có sẵn '#tiêu đề'", () => {
+  const title = (row: number, value: string): MachineCell => ({ row, value, labels: [], inTable: false, isTitle: true });
+  const resultOf = (value: string, labels: string[], ...cells: MachineCell[]) => readEvidenceItem([part(value, ...labels)], read(...cells)).parts[0]!.match;
+
+  it('chọn nhãn này thì so với tiêu đề của giấy; không chọn thì tiêu đề không có nhãn: Cần xem lại', () => {
+    expect(resultOf('Bảng điểm', ['#tiêu đề'], title(0, 'BẢNG ĐIỂM'))).toBe('match');
+    expect(resultOf('Bảng điểm', ['Loại giấy'], title(0, 'BẢNG ĐIỂM'))).toBe('review');
+    expect(resultOf('Bảng điểm', ['Loại giấy', '#tiêu đề'], title(0, 'CỘNG HÒA'), title(1, 'BẢNG ĐIỂM'))).toBe('match');
+  });
+
+  it('tiêu đề dài hơn, hoặc máy không biết đó là tiêu đề: Cần xem lại; chữ khác hẳn: Lệch', () => {
+    expect(resultOf('Bảng điểm', ['#tiêu đề'], title(0, 'BẢNG ĐIỂM HỌC TẬP'))).toBe('review');
+    expect(resultOf('Bảng điểm', ['#tiêu đề'], title(0, 'CỘNG HÒA'), { ...title(1, 'Bảng điểm'), isTitle: undefined })).toBe('review');
+    expect(resultOf('Bảng điểm', ['#tiêu đề'], title(0, 'GIẤY XÁC NHẬN'))).toBe('mismatch');
+  });
+
+  it('tiêu đề xuống dòng thì ghép lại', () => {
+    const lines = ['GIẤY XÁC NHẬN', 'KẾT QUẢ HỌC TẬP'].map((line, at) => ({ ...title(at, line), block: { id: 0, at } }));
+    expect(resultOf('Giấy xác nhận kết quả học tập', ['#tiêu đề'], ...lines)).toBe('match');
+  });
+
+  it("chữ 'Tiêu đề:' in trên giấy không phải nhãn này", () => {
+    expect(resultOf('Bảng điểm', ['#tiêu đề'], { ...cell(0, 'Bảng điểm', 'Tiêu đề'), inTable: false })).toBe('review');
+  });
+});
+
 describe('bước 3: cùng hàng (nhóm cột đi đôi)', () => {
   /** Khung trùm hai dòng của bảng điểm. */
   const twoRows = read(

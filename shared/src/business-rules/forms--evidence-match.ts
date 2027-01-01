@@ -7,7 +7,7 @@ import type { FileCheck, Question } from '../aux-schema/form-types--question-typ
 import type { FormSection } from '../aux-schema/form-types--sections';
 import type { AnswerValue, EvidenceCite, EvidenceFile, FileRef, FormAnswers, FormEvidence, MachineCell } from '../aux-schema/forms--answers';
 import { CITE_MATCH_LABEL, findCites, normalizeCiteText, parseCiteDate, type CiteMatch } from './forms--cite-match';
-import { evidenceItems, fileCheckFrames, fileCheckLabels, isBlankAnswer, isCiteOf, needsEvidence, withTypedTexts, type EvidenceApplicant, type EvidenceItem, type EvidencePart } from './forms--evidence-items';
+import { TITLE_LABEL, evidenceItems, fileCheckFrames, fileCheckLabels, isBlankAnswer, isCiteOf, needsEvidence, withTypedTexts, type EvidenceApplicant, type EvidenceItem, type EvidencePart } from './forms--evidence-items';
 
 /** Kết quả của một key: thêm Cần xem lại (máy không chắc), Chưa thấy trong khung (không thấy cả nhãn lẫn giá trị: khoanh thiếu) và Không có minh chứng (chưa nộp tệp, chưa trích). */
 export type EvidenceMatch = CiteMatch | 'review' | 'absent' | 'missing';
@@ -79,7 +79,7 @@ const MAX_JOINED_PIECES = 10;
  * @returns       số mảnh thừa: mảnh không nằm trong cách ghép nào trùng (ngoài bảng luôn 0) · không trùng nhãn nào: null
  */
 export function countSparePieces(cell: Pick<MachineCell, 'labels' | 'inTable'>, labels: readonly string[]): number | null {
-  const wanted = new Set(labels.map(normalizeCiteText).filter(Boolean));
+  const wanted = new Set(labels.filter((label) => label !== TITLE_LABEL).map(normalizeCiteText).filter(Boolean));
   const pieces = cell.labels.map(normalizeCiteText).filter(Boolean);
   const isAnyMatched = pieces.some((piece) => wanted.has(piece));
   if (!cell.inTable) return isAnyMatched ? 0 : null;
@@ -96,6 +96,7 @@ export function countSparePieces(cell: Pick<MachineCell, 'labels' | 'inTable'>, 
 
 /**
  * Chọn các box để so giá trị: box trùng nhãn câu hỏi, thừa ít mảnh nhất; bằng nhau thì lấy hết.
+ * Box là tiêu đề của giấy thì chỉ trùng nhãn có sẵn '#tiêu đề'.
  * Vd list có 'Điểm', 'Đ.10': cột 'Điểm' + 'Đ.10' thừa 0, cột 'Điểm' + 'Đ.4' thừa 1, nên chỉ lấy cột trước.
  * @param cells   các box trong khung
  * @param labels  các nhãn câu hỏi
@@ -105,6 +106,7 @@ function pickCells(cells: readonly MachineCell[], labels: readonly string[]): { 
   // Các box cùng cột có tên giống nhau: chỉ tính một lần
   const spareByName = new Map<string, number | null>();
   const matched = cells.flatMap((cell) => {
+    if (cell.isTitle) return labels.includes(TITLE_LABEL) ? [{ cell, spare: 0 }] : [];
     const name = JSON.stringify([cell.inTable, cell.labels]);
     if (!spareByName.has(name)) spareByName.set(name, countSparePieces(cell, labels));
     const spare = spareByName.get(name) ?? null;
@@ -186,7 +188,9 @@ export function readEvidenceItem(parts: readonly EvidencePart[], cite: ReadCite)
     const matched = joined.length ? joined : single;
     // Không thấy nhãn: giá trị có trong khung thì chưa chắc là của key này, không có luôn thì là khoanh thiếu
     const isAbsent = hasValue && !picked.length && !texts.some((text) => isValueInText(text, part.value));
-    const match: EvidenceMatch = matched.length ? 'match' : isAbsent ? 'absent' : hasValue && picked.length && spare === 0 ? 'mismatch' : 'review';
+    // Tiêu đề mỗi nơi ghi một kiểu ('BẢNG ĐIỂM HỌC TẬP'), máy cũng hay sót: chữ cần so có trong khung thì để người xem, không báo Lệch
+    const isNearTitle = hasValue && picked.some(({ isTitle }) => isTitle) && texts.some((text) => isValueInText(text, part.value));
+    const match: EvidenceMatch = matched.length ? 'match' : isAbsent ? 'absent' : hasValue && picked.length && spare === 0 && !isNearTitle ? 'mismatch' : 'review';
     const rows = matched.map(({ row }) => row);
     return { match, rows: joined.length ? rowsBetween(rows) : rows, isCell, shown: matched.length ? matched : picked, isJoined: joined.length > 0 };
   });

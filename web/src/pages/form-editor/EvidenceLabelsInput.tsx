@@ -1,6 +1,8 @@
 /* Ô nhập list nhãn câu hỏi của một key: mỗi nhãn một thẻ có nút bỏ, ô gõ nằm tiếp sau.
-   Enter hoặc rời ô thì thêm nhãn; dán nhiều dòng thì mỗi dòng một nhãn; Backspace ở ô trống bỏ nhãn cuối. */
+   Enter hoặc rời ô thì thêm nhãn; dán nhiều dòng thì mỗi dòng một nhãn; Backspace ở ô trống bỏ nhãn cuối.
+   Nhãn có sẵn '#tiêu đề' (so chính tiêu đề của giấy) bấm nút ở cuối để thêm. */
 import { useRef, useState } from 'react';
+import { TITLE_LABEL } from '@ulaw/shared';
 import { CloseIcon } from '../../components/CloseIcon';
 import { addEvidenceLabels, removeAt } from './formTypeDraft';
 import styles from './FormTypeEditor.module.css';
@@ -16,7 +18,7 @@ interface EvidenceLabelsInputProps {
 /**
  * Ô nhập list nhãn câu hỏi.
  * @param props  xem EvidenceLabelsInputProps
- * @returns      khung như ô nhập, trong có các thẻ nhãn và ô gõ
+ * @returns      khung như ô nhập, trong có các thẻ nhãn, ô gõ, nút thêm nhãn có sẵn
  */
 export function EvidenceLabelsInput({ labels, name, invalid, onChange }: EvidenceLabelsInputProps) {
   const [typed, setTyped] = useState('');
@@ -66,6 +68,11 @@ export function EvidenceLabelsInput({ labels, name, invalid, onChange }: Evidenc
           addLabels(`${typed}\n${pasted}`);
         }}
       />
+      {!labels.includes(TITLE_LABEL) && (
+        <button type="button" className={styles.readyLabel} title="So với tiêu đề của giấy, vd Bảng điểm" aria-label={`Thêm nhãn ${TITLE_LABEL}, key ${name}`} onClick={() => addLabels(TITLE_LABEL)}>
+          + {TITLE_LABEL}
+        </button>
+      )}
     </div>
   );
 }
