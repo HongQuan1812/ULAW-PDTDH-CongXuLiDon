@@ -17,6 +17,13 @@
 | [read-clean.mts](read-clean.mts) | đọc OCR trên ảnh đã làm sạch sẵn (thử bộ làm sạch mới, vd table-grid) |
 | [measure-saved.mts](measure-saved.mts) | tính lại ba số đo từ chữ đã đọc |
 | [relabel.mts](relabel.mts) | gắn nhãn lại từ chữ đã đọc, không OCR |
+| [header-by-layout.mts](header-by-layout.mts) | tìm header theo bố cục hàng, `relabel.mts` dùng khi `FIX=LAYOUT` |
+| [label-loss.mts](label-loss.mts) | ô sai nhãn thì sai vì đâu, chạy sau `relabel.mts` |
+| [join-tables.mts](join-tables.mts), [join-pages.mts](join-pages.mts) | nối bảng bị cắt; chạy trên các ảnh cùng hồ sơ |
+| [join-truth.py](join-truth.py) | điền thêm đáp án cho phần bảng không in header |
+| [page-check.mts](page-check.mts) | trang hỏng thì số đo của app có từ chối, cảnh báo không |
+| [turn-probe.sh](turn-probe.sh), [turn-probe.py](turn-probe.py), [turn-score.py](turn-score.py) | đọc thử hai chiều, đọc có / không lật từng ô |
+| [turn-pages.mts](turn-pages.mts) | xoay cả trang ngược đầu rồi đọc lại |
 | [readable.mts](readable.mts) | mỗi ảnh đọc được bao nhiêu phần ô |
 | [measure.py](measure.py) | đo nghiêng, xéo, chữ nhỏ, nét, sáng tối, lóa, bị cắt trên ảnh gốc |
 | [filter.py](filter.py) | so các cách lọc: tốt cho qua, xấu bị loại, oan, lọt |
@@ -87,6 +94,82 @@ Không làm sạch thì tách ô hỏng (còn đường kẻ). Tách đúng rồ
 - **Mờ: từ 15% số chữ.** Làm mờ giả 28 ảnh rõ (lệch nét, rung tay) rồi đọc lại: mờ tới mức đọc sai trên 10% số ô thì bắt được 161 / 186 lần; còn đọc tốt (từ 97%) thì báo nhầm 6 / 146 lần. Trên ảnh thật: 6 ảnh dính, cả 6 đã bị loại vì mục khác.
 - **Tối: nền dưới 155** (thang 255), đặt bằng mắt. 10 ảnh dính, khoảng 8 ảnh nhìn tối thật; 9 ảnh trong số đó được nhận.
 
+### 5. Ba cách tìm header
+
+465 ảnh có đáp án, đường kẻ bản 12 (chưa vào app). Cùng một lần đọc OCR, chỉ khác cách tìm header.
+
+| Cách | Đúng nhãn | Đúng cả khung, chữ, nhãn | Cột không tên bị gắn bừa tên |
+|---|---|---|---|
+| 1. App: hàng trên cùng là header | 73,0 | 68,9 | 1.276 ô |
+| 2. Bản nháp: theo chữ (`FIX=2`) | 73,2 | 69,1 | 262 ô |
+| 3. **Theo bố cục hàng** (`FIX=LAYOUT`) | **73,8** | **69,7** | 253 ô |
+
+Mức cao nhất nếu ô header nào cũng chọn đúng (`FIX=TRUTH`, lấy theo đáp án): 70,3.
+
+- Cách 3: các hàng có vạch dọc trùng nhau là dữ liệu, phần phía trên là header. Header một tầng giống hệt hàng dữ liệu nên nhìn thêm kiểu chữ từng cột. Không có hai hàng cùng bố cục thì dùng cách 2.
+- Trang cong làm đứt hàng là lỗi lớn nhất của bản đầu (67,7). Nối hàng theo từng cặp ô cạnh nhau, có tính độ nghiêng phần đầu bảng thì hết phần lớn.
+- Chọn lại ngẫu nhiên các ảnh thì khoảng 95% mức tăng "đúng nhãn" của cách 3 là từ +0,2 tới +1,6 so với app, từ 0 tới +1,5 so với bản nháp. Có 25 ảnh hơn, 22 ảnh kém app; ảnh kém thường chỉ mất vài ô.
+- Đã thử và bỏ: lấy mốc cao hơn giữa cách 2 và cách 3 (69,1).
+- Chỉnh khi xem ảnh của một nửa số ảnh (chia theo mã hồ sơ); nửa còn lại cũng tăng so với app, nhưng việc chọn bản nào vẫn nhìn điểm cả bộ.
+- Còn hỏng: trang chụp ngược đầu (`TXB2LU260444`, `CQB2LU260876`), bảng sót nhiều kẻ (`CQB2NA260054`).
+- Chữ header đọc sai mất nhiều hơn chỗ header: cho chữ header đúng hết nữa thì lên 75,9 (`FIX=TRUTH_TEXT`).
+- App ở đây 68,9, lần đo ở `table-grid` là 69,3: đọc lại từ đầu trên máy khác, chưa tìm vì sao lệch.
+
+### 6. Nối bảng bị cắt
+
+Phần bảng không in header (sang ảnh khác, hay nửa phải cùng ảnh) mượn tên cột của phần có header: cùng số cột, tỉ lệ bề ngang các cột gần bằng nhau, chữ từng cột cùng kiểu; STT chạy tiếp thì càng chắc. Không đủ giống thì để trống. Số trong tên tệp không phải thứ tự trang.
+
+Đáp án gốc để trống nhãn cho phần không có header, nên [join-truth.py](join-truth.py) điền thêm tên cột cho 1.988 ô ở 15 ảnh. Điểm vì vậy không so thẳng được với mục 5.
+
+| Cách 3, đáp án đã điền thêm | Đúng nhãn | Đúng cả khung, chữ, nhãn |
+|---|---|---|
+| Không nối | 72,2 | 68,2 |
+| **Có nối** | **73,4** | **69,3** |
+
+- Nối đúng 7 / 15 ảnh, thêm 2 ảnh ngoài danh sách. Không ảnh nào mất ô đang đúng.
+- Một chỗ nối vô ích: `CQB2LU260540`, tên cột ở trang nguồn đã đọc thành chữ rác.
+- Còn lại để trống, phần lớn vì trang nguồn mất kẻ nên không có tên cột để mượn. **Không chỉnh luật theo các trang này.**
+
+### 7. Trang hỏng, số đo của app có báo không
+
+[page-check.mts](page-check.mts) chạy đúng số đo, ngưỡng của app (nghiêng, chữ nhỏ, độ tự tin, từ đúng cấu tạo, độ phủ chữ, mờ, tối) trên 465 ảnh: từ chối 59, chỉ cảnh báo 15.
+
+- Có báo: `TXB2LU260378` (chữ nhỏ), `CQB2LU260876` (ngược đầu, chữ không rõ).
+- **Không báo:** `TXB2LU260409(1)`, `TXB2LU260527`, `CQB2NA260053_Bang_diem_1`, `CQB2LU260736(1)`, `TXB2LU260444` (ngược đầu). Chữ các ảnh này đọc tốt (độ tự tin 75 tới 84), cái hỏng là đường kẻ hoặc chiều giấy, mà chưa số nào đo hai thứ đó.
+
+### 8. Bản 12 alpha: trang ngược đầu thì xoay cả trang, thay cho lật từng ô
+
+Bản 12 alpha = bản 12 ([table-grid](../table-grid/README.md)) đổi cách xoay. Mục 5, 6 đo trên bản 12; gộp tất cả trên bản 12 alpha ở mục 9.
+
+App xoay trái 90° khi trang nằm ngang, rồi ô nào đọc tự tin dưới 0,5 thì lật riêng ô đó 180° đọc lại. Trang phải xoay phải thì thành ngược đầu: chữ cứu được phần nào, chỗ của ô thì vẫn ngược nên header nằm dưới đáy. 9 / 465 ảnh bị vậy, số đo của app chỉ từ chối 4.
+
+Thử: đọc thử vài ô dài theo cả hai chiều, chiều ngược tự tin hơn hẳn thì xoay cả trang 180°; bỏ lật từng ô.
+
+| 9 ảnh ngược đầu | Khung + chữ đúng | Đúng cả nhãn |
+|---|---|---|
+| Lật từng ô (app) | 32,6 | 1,2 |
+| **Xoay cả trang** | **94,4** | **83,5** |
+
+Thay 9 ảnh này vào cả 465 ảnh (cách 3 ở mục 5, đáp án gốc): 69,7 → **72,1**.
+
+- **Chọn chiều:** 8 ô, chiều ngược tự tin hơn từ 0,15 thì xoay: đúng cả 9 ảnh, không xoay nhầm ảnh nào. Ảnh ngược cách biệt ít nhất 0,28, ảnh thường nhiều nhất 0,06.
+- **Bỏ lật từng ô**, 40 ảnh thường: khung + chữ 92,6 → 93,2, đúng cả nhãn 75,3 → 75,9 (lật hay làm hỏng ô đang đúng: `A` ra `v`, `B` ra `8`). Đọc nhanh hơn khoảng 8%. Ba số đo gần như không đổi nên giữ được ngưỡng.
+- Chưa đo: 2 ảnh nằm ngang mà app không nhận ra (`TXB2LU260545`, `TXB2LU260451(1)`), cả hai đang bị từ chối.
+
+### 9. Gộp tất cả: bản 12 alpha + tìm header theo bố cục + nối bảng
+
+Đọc lại cả 465 ảnh bằng bản 12 alpha (`MODE=alpha`), chấm bằng đáp án đã điền thêm ở mục 6. Mốc cũ cũng chấm bằng đáp án này nên thấp hơn 68,9 ở mục 5.
+
+| | Khung + chữ đúng | Đúng nhãn | Đúng cả khung, chữ, nhãn |
+|---|---|---|---|
+| Bản 12 + header của app | 87,2 | 71,5 | 67,4 |
+| **Bản 12 alpha + header theo bố cục + nối bảng** | **89,5** | **76,2** | **72,3** |
+
+- 55 ảnh hơn, 22 ảnh kém, 388 ảnh bằng (đếm ô đúng nhãn). Khoảng một nửa số ô đúng thêm đến từ 9 ảnh ngược đầu.
+- Ô ngoài bảng hoặc ở cột không tên bị gắn bừa tên: 879 → 124.
+- Kém nhiều nhất: `CQB2NA260054` (bảng sót nhiều kẻ), mất 40 / 666 ô. Các ảnh kém khác mất tối đa 16 ô.
+- Chọn lại ngẫu nhiên các ảnh: 95% mức tăng "đúng nhãn" từ +2,6 tới +7,3. Luật được chỉnh trên chính các ảnh này nên ảnh mới có thể tăng ít hơn.
+
 ### Giới hạn
 
 - Ngưỡng nghiêng 4°, chữ 12 px chọn trên chính 177 ảnh này; số đáng tin là dòng kiểm chéo.
@@ -103,10 +186,10 @@ sh run.sh score.mts                  # điểm pipeline
 sh run.sh readable.mts && sh run.sh measure.py && sh run.sh filter.py
 sh run.sh blur.py                    # vài phút
 
-# Thử bộ làm sạch khác: ảnh sạch, lưới để sẵn ở CLEAN. PAR=8 thì khoảng 3 giây một ảnh; chạy lại tới khi hết ảnh
-CLEAN=D:/... ONLY=40 PAR=8 sh run.sh read-clean.mts && sh run.sh score.mts
+# Thử bộ làm sạch khác: ảnh sạch, lưới để sẵn ở CLEAN. VietOCR 4 GB thì gửi khoảng 6 ảnh một lúc (24 ảnh là hết RAM, đứng 5 phút); chạy lại tới khi hết ảnh
+CLEAN=D:/... LABELLED=1 ONLY=40 PAR=6 sh run.sh read-clean.mts && sh run.sh score.mts
 READ=D:/... CLEAN=D:/... sh run.sh measure-saved.mts
-READ=D:/.../pages/app CLEAN=D:/... FIX=1 OUT=D:/... sh run.sh relabel.mts
+READ=D:/.../pages/app CLEAN=D:/... FIX=TRUTH OUT=D:/... sh run.sh relabel.mts   # rồi score.mts, label-loss.mts cùng OUT
 ```
 
 Code đã dọn lại từ bản nháp. `score.mts`, `readable.mts`, `measure.py`, `filter.py` đã chạy lại, ra đúng số ở trên. **`pages.mts`, `blur.py` chưa chạy lại sau khi dọn**: số ở mục 4 (Mờ) là của bản nháp; `blur.py` bốc ảnh, bốc ô hơi khác nên chạy lại số có thể lệch chút.

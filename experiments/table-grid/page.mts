@@ -13,9 +13,9 @@ function defaultPhotos(): string[] {
   return readdirSync('/labels').filter((name) => name.endsWith('.json')).map((name) => name.slice(0, -5));
 }
 
-/** Tên các ảnh tiến trình này phải làm (chia đều 7 tiến trình). @param names danh sách sẵn, bỏ trống thì lấy defaultPhotos @returns tên ảnh */
+/** Tên các ảnh tiến trình này phải làm (chia đều JOBS tiến trình). @param names danh sách sẵn, bỏ trống thì lấy defaultPhotos @returns tên ảnh */
 export function myPhotos(names = defaultPhotos()): string[] {
-  return names.filter((name) => !only.length || only.some((part) => name.includes(part))).filter((_, index) => index % 7 === Number(process.env.PART));
+  return names.filter((name) => !only.length || only.some((part) => name.includes(part))).filter((_, index) => index % Number(process.env.JOBS) === Number(process.env.PART));
 }
 
 /**

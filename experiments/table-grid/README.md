@@ -215,6 +215,24 @@ So với bản 10: 3 ảnh hơn từ 6 chỗ ngăn trở lên, không ảnh nào
 
 **Kết luận: chọn bản 12.** Chưa đưa vào app.
 
+### 8. Bản 12 alpha: đổi cách xoay trang ngược đầu (01/01/2027)
+
+**Bản 12 alpha = bản 12, chỉ đổi cách xoay.** Đường kẻ giữ nguyên.
+
+| | Bản 12 | Bản 12 alpha |
+|---|---|---|
+| Trang nằm ngang | xoay cả trang 90° | như cũ |
+| Trang ngược đầu | lật riêng từng ô đọc yếu 180° | đọc thử 8 ô hai chiều, ngược thì xoay cả trang 180° |
+| Khung + chữ đúng, 9 ảnh ngược đầu | 32,6 | **94,4** |
+| Khung + chữ đúng, 40 ảnh thường | 92,6 | **93,2** |
+| Khung + chữ đúng, 465 ảnh | 87,2 | **89,5** |
+
+Cách đo, cách chọn chiều: [photo-quality](../photo-quality/README.md) mục 8.
+
+Số bản chỉ nói về chất lượng chữ đọc được (kẻ, tách ô, xoay, OCR). Tìm header, nối bảng là phần **nhãn**, làm riêng, không tính vào số bản: [photo-quality](../photo-quality/README.md) mục 5, 6.
+
+**Kết luận: chọn bản 12 alpha.** Chưa đưa vào app.
+
 ### Giới hạn
 
 - Các mức 70%, 0,4 và 2 chọn trên chính 177 ảnh này, chưa thử trên phần còn lại của 546 ảnh.
@@ -223,7 +241,7 @@ So với bản 10: 3 ảnh hơn từ 6 chỗ ngăn trở lên, không ảnh nào
 
 ### Tiếp theo
 
-1. Đưa bản mới nhất (bản 12) vào app.
+1. Đưa bản mới nhất (bản 12 alpha) vào app, cùng lúc với phần nhãn.
 2. Làm lại cách xác định header (header phức tạp, nhãn `#header`): 87,5% ô đúng khung và chữ nhưng chỉ 69,3% đúng cả nhãn.
 3. Tìm cột bằng cách chữ thẳng hàng, cho bảng không có kẻ.
 

@@ -3,7 +3,7 @@
 import { middle, type Range, type Table } from './find-tables';
 
 /** Ô chữ đã biết nằm ở bảng nào (label-cells.ts). */
-interface Placed { text: string; box: readonly [number, number, number, number]; table: Table | null; isHeader: boolean; u: number; v: number }
+export interface Placed { text: string; box: readonly [number, number, number, number]; table: Table | null; isHeader: boolean; u: number; v: number }
 
 /** Một ô chữ trong bảng, toạ độ đã xoay theo độ nghiêng phần đầu bảng. */
 interface Piece { left: number; right: number; top: number; bottom: number; center: number; middleRow: number; v: number; cell: Range | undefined; text: string; plain: string; isName: boolean; isTitle: boolean; isValue: boolean }
@@ -15,15 +15,15 @@ const RESULT = /^(mien|dat|dau|vang|hong|\d+[.,]\d+ ?- ?\d+[.,]\d+)$/;
 /** Hàng chia bảng: "Học kỳ 1", "Năm học 2020-2021", "TBC: 2.59". */
 const TITLE = /^(hoc ky|hoc ki|nam thu|nam hoc|nien hoc|hk ?\d|semester|nam 20\d\d|tbc|trung binh hoc)\W*\w/;
 /** Chữ hay gặp ở đầu tên cột. */
-const COLUMN_NAME = /^(so )?(stt|tt|ma|ten|mon|hoc phan|tin|tc|stc|dvht|diem|thang|he|chu|so|ket qua|ghi chu|xep loai|danh gia|lt|th|hp|phan|chi|lan|dtk|d\.|no|code|credit|grade|subject|course)\b/;
+export const COLUMN_NAME = /^(so )?(stt|tt|ma|ten|mon|hoc phan|tin|tc|stc|dvht|diem|thang|he|chu|so|ket qua|ghi chu|xep loai|danh gia|lt|th|hp|phan|chi|lan|dtk|d\.|no|code|credit|grade|subject|course)\b/;
 /** Số có thể là tên cột ("10", "4" dưới "Điểm"). */
-const SCALE = /^(10|0?4|100)$/;
+export const SCALE = /^(10|0?4|100)$/;
 
 /** Bỏ dấu, chữ thường, chỉ giữ chữ số và vài dấu. @param text chữ gốc @returns chữ đã gọn */
-const plainOf = (text: string) => text.toLowerCase().replace(/đ/g, 'd').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9.,+\- ]/g, ' ').replace(/\s+/g, ' ').trim();
+export const plainOf = (text: string) => text.toLowerCase().replace(/đ/g, 'd').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9.,+\- ]/g, ' ').replace(/\s+/g, ' ').trim();
 
 /** Chữ trông như giá trị: số, mã môn, điểm chữ, kết quả. @param text chữ gốc @returns true: giống giá trị */
-const looksLikeValue = (text: string) => {
+export const looksLikeValue = (text: string) => {
   const trimmed = text.trim().replace(/[.*]+$/, '');
   return NUMBER.test(trimmed) || CODE.test(trimmed) || GRADE.test(trimmed) || RESULT.test(plainOf(trimmed));
 };

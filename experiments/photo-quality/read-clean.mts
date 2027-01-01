@@ -1,5 +1,6 @@
 /* Đọc OCR trên ảnh đã làm sạch sẵn (CLEAN: <ảnh>.clean.png, .grid.png): tách ô, đọc, gắn nhãn, ba số đo → /out/pages/app/<ảnh>.json.
-   Ảnh có đáp án đọc trước, có kết quả rồi thì bỏ qua. PAR ảnh một lúc · ONLY số ảnh tối đa mỗi lượt (RAM tăng dần, nên chạy từng lượt 40). */
+   Ảnh có đáp án đọc trước, có kết quả rồi thì bỏ qua. PAR ảnh một lúc · ONLY số ảnh tối đa mỗi lượt (RAM tăng dần, nên chạy từng lượt 40).
+   SHARD=0/3: chỉ làm phần 0 trong 3 phần, để chạy nhiều container cùng lúc mà không trùng ảnh · LABELLED=1: chỉ ảnh có đáp án. */
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync, renameSync } from 'node:fs';
 import sharp from 'sharp';
 import { labelCells } from './ocr/labels/label-cells';
@@ -12,8 +13,9 @@ async function call(path: string, fields: Record<string, Blob | string>): Promis
   if (!r.ok) throw new Error(`${path} ${r.status} ${(await r.text()).slice(0, 200)}`); return r.json();
 }
 const labelled = new Set(readdirSync('/labels').map((n) => n.slice(0, -5)));
-const names = readdirSync('/clean').filter((n) => n.endsWith('.grid.png')).map((n) => n.slice(0, -9)).sort((a, b) => Number(labelled.has(b)) - Number(labelled.has(a)) || (a < b ? -1 : 1));
-const queue = names.filter((n) => !existsSync(`/out/pages/app/${n}.json`)).slice(0, Number(process.env.ONLY) || undefined);
+const names = readdirSync('/clean').filter((n) => n.endsWith('.grid.png')).map((n) => n.slice(0, -9)).filter((n) => !process.env.LABELLED || labelled.has(n)).sort((a, b) => Number(labelled.has(b)) - Number(labelled.has(a)) || (a < b ? -1 : 1));
+const [part, parts] = (process.env.SHARD || '0/1').split('/').map(Number);
+const queue = names.filter((_, index) => index % parts! === part).filter((n) => !existsSync(`/out/pages/app/${n}.json`)).slice(0, Number(process.env.ONLY) || undefined);
 const [total, t0] = [queue.length, Date.now()]; let done = 0, bad = 0;
 await Promise.all(Array.from({ length: Number(process.env.PAR ?? 3) }, async () => {
   for (let n = queue.shift(); n; n = queue.shift()) try {

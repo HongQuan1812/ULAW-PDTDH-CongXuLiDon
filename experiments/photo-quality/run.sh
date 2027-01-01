@@ -14,7 +14,7 @@ case $SCRIPT in
 *)
   API=ulaw-cong-xu-li-don-dev-api
   docker run --rm --cpus 6 --memory 2500m --memory-swap 2500m -u 0 --volumes-from $API:ro -v "$HERE:/code:ro" -v "$OUT:/out" -v "$LABELS:/labels:ro" -v "$IMAGES:/images:ro" -v "${CLEAN:-$OUT}:/clean:ro" -v "${READ:-$OUT}:/read:ro" -e PAR="${PAR:-4}" -e FIX="$FIX" \
-    -e SCRIPT="$SCRIPT" -e MODE="${MODE:-app}" -e ONLY="${ONLY:-0}" -e VIETOCR_URL=http://host.docker.internal:8101 --entrypoint sh "$(docker inspect -f '{{.Config.Image}}' $API)" -c '
+    -e SHARD="$SHARD" -e LABELLED="$LABELLED" -e SCRIPT="$SCRIPT" -e MODE="${MODE:-app}" -e ONLY="${ONLY:-0}" -e VIETOCR_URL=http://host.docker.internal:8101 --entrypoint sh "$(docker inspect -f '{{.Config.Image}}' $API)" -c '
     mkdir -p /w/src && cd /w && ln -s /app/api/node_modules node_modules && cp /app/api/package.json /app/api/tsconfig.json .
     cp -r /app/api/src/ocr /app/api/src/common src/ && cp -r /app/shared/src src/shared && ln -s /app/shared/node_modules src/shared/node_modules && cp /code/*.mts src/
     # Chạy từ mã nguồn thì ảnh vào là Buffer, .slice() không chép nên ảnh gốc bị ghi đè; app thật gửi sang luồng riêng nên không bị
