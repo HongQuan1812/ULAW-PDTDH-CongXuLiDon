@@ -238,6 +238,33 @@ Số bản chỉ nói về chất lượng chữ đọc được (kẻ, tách ô
 
 **Kết luận: chọn bản 12 alpha.** Chưa đưa vào app.
 
+### 9. Header tô nền và bảng quá ngắn (02/01/2027)
+
+Chạy bản 12 trên cả 546 ảnh, tìm ảnh mất đường kẻ.
+
+**Header tô nền** (46 trong 401 ảnh có header): tìm được 79% vạch ngăn cột ở header (251 / 317), header không tô là 90% (2.579 / 2.865). Nền chấm xám đã sửa ở mục 7; còn lại là nền đặc, vạch trắng trên nền xám. Thử tẩy trắng nền thì ảnh hỏng tìm lại được kẻ, nhưng ảnh tốt mất kẻ mờ. **Không dùng.**
+
+**Bảng quá ngắn** (1 tới 2 hàng dữ liệu): 4 ảnh mất hết đường kẻ. Bước chọn lưới chỉ đếm kẻ dọc dài từ 6 lần cỡ chữ; bảng ngắn thì kẻ dọc nào cũng ngắn hơn. Thử cho đếm cả kẻ dọc ngắn (`isFrame` trong `rule-grid.ts`), trên bản chép:
+
+| | |
+|---|---|
+| Ảnh đổi lưới | 20 / 546 |
+| Xem bằng mắt | 15 tốt hơn, 1 lẫn lộn, 4 thêm kẻ giả |
+| Vạch ngăn ô, 16 ảnh có đáp án | thêm đúng 97, mất 9 |
+
+Đọc OCR lại 20 ảnh đó, kèm các trang chung tập (43 ảnh, 6.971 ô có nhãn):
+
+| | Bản 12 alpha | Đếm cả kẻ ngắn |
+|---|---|---|
+| Đúng chữ | 85,8 | 86,4 |
+| Đúng chữ, chỉ ô header | 54,4 | 61,6 |
+| Đúng cả chữ và nhãn | **4.262** | 4.254 |
+| Ảnh được nhận / bị loại | như nhau | như nhau |
+
+Lưới tốt hơn nhưng nhãn không hơn: thêm kẻ thì vài ảnh đoán lại header sai (một ảnh từ 143 còn 43 / 262 ô đúng), bù hết phần được.
+
+**Kết luận: chưa dùng.** Thử lại khi bước tìm header (`header-by-layout.ts`) tốt hơn.
+
 ### Giới hạn
 
 - Các mức 70%, 0,4 và 2 chọn trên chính 177 ảnh này, chưa thử trên phần còn lại của 546 ảnh.
