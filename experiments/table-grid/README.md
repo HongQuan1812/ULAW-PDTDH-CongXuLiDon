@@ -226,6 +226,11 @@ So với bản 10: 3 ảnh hơn từ 6 chỗ ngăn trở lên, không ảnh nào
 | Khung + chữ đúng, 9 ảnh ngược đầu | 32,6 | **94,4** |
 | Khung + chữ đúng, 40 ảnh thường | 92,6 | **93,2** |
 | Khung + chữ đúng, 465 ảnh | 87,2 | **89,5** |
+| Độ tự tin (546 ảnh) | 80,7 | **80,9** |
+| Từ đúng cấu tạo | 91,4 | **92,2** |
+| Độ phủ chữ | **95,3** | 94,4 |
+| Ảnh đạt ngưỡng 60 / 65 / 65 | 516 | 517 |
+| Tách + đọc một ảnh | **10,9 giây** | 11,6 giây |
 
 Cách đo, cách chọn chiều: [photo-quality](../photo-quality/README.md) mục 8.
 

@@ -153,7 +153,7 @@ Thử: đọc thử vài ô dài theo cả hai chiều, chiều ngược tự ti
 Thay 9 ảnh này vào cả 465 ảnh (cách 3 ở mục 5, đáp án gốc): 69,7 → **72,1**.
 
 - **Chọn chiều:** 8 ô, chiều ngược tự tin hơn từ 0,15 thì xoay: đúng cả 9 ảnh, không xoay nhầm ảnh nào. Ảnh ngược cách biệt ít nhất 0,28, ảnh thường nhiều nhất 0,06.
-- **Bỏ lật từng ô**, 40 ảnh thường: khung + chữ 92,6 → 93,2, đúng cả nhãn 75,3 → 75,9 (lật hay làm hỏng ô đang đúng: `A` ra `v`, `B` ra `8`). Đọc nhanh hơn khoảng 8%. Ba số đo gần như không đổi nên giữ được ngưỡng.
+- **Bỏ lật từng ô**, 40 ảnh thường: khung + chữ 92,6 → 93,2, đúng cả nhãn 75,3 → 75,9 (lật hay làm hỏng ô đang đúng: `A` ra `v`, `B` ra `8`). Thời gian và ba số đo trên 546 ảnh: mục 10.
 - Chưa đo: 2 ảnh nằm ngang mà app không nhận ra (`TXB2LU260545`, `TXB2LU260451(1)`), cả hai đang bị từ chối.
 
 ### 9. Gộp tất cả: bản 12 alpha + tìm header theo bố cục + nối bảng
@@ -170,6 +170,25 @@ Thay 9 ảnh này vào cả 465 ảnh (cách 3 ở mục 5, đáp án gốc): 69
 - Kém nhiều nhất: `CQB2NA260054` (bảng sót nhiều kẻ), mất 40 / 666 ô. Các ảnh kém khác mất tối đa 16 ô.
 - Chọn lại ngẫu nhiên các ảnh: 95% mức tăng "đúng nhãn" từ +2,6 tới +7,3. Luật được chỉnh trên chính các ảnh này nên ảnh mới có thể tăng ít hơn.
 
+### 10. Số liệu chính thức của bản mới nhất (01/01/2027)
+
+Ba số đo trên cả 546 ảnh; khung, chữ, nhãn trên 465 ảnh có đáp án (đã điền thêm ở mục 6). Cả hai bản đo trên cùng một máy.
+
+| | Bản 12 + header của app | **Bản 12 alpha + header theo bố cục + nối bảng** |
+|---|---|---|
+| Độ tự tin | 80,7 | **80,9** |
+| Từ đúng cấu tạo | 91,4 | **92,2** |
+| Độ phủ chữ | **95,3** | 94,4 |
+| Ảnh đạt ngưỡng 60 / 65 / 65 | 516 | 517 |
+| Khung + chữ đúng | 87,2 | **89,5** |
+| Đúng cả khung, chữ, nhãn | 67,4 | **72,3** |
+| Thời gian tách + đọc một ảnh | **10,9 giây** | 11,6 giây |
+
+- **Thời gian:** 60 ảnh ngẫu nhiên, 6 tiến trình cùng lúc, mỗi tiến trình một luồng, như các bản trước; nhưng khác máy nên không so với số giây ở `vietocr`. Chưa tính làm sạch ảnh. Đọc thử hai chiều tốn 1,4 giây, lật từng ô chỉ tốn 0,7 giây, nên bản 12 alpha chậm hơn 0,7 giây. Tìm header + nối bảng: cả 465 ảnh hết 31 giây.
+- **Độ phủ giảm** vì lật từng ô hay đọc ô rác ra chữ bừa mà vẫn tự tin trên 0,3, nên vùng đó bị tính là đã đọc. Ở 2.158 ô tụt xuống dưới 0,3, chữ trùng với một giá trị trong đáp án của trang: bản 12 có 325 ô, bản 12 alpha 454 ô.
+- **Ngưỡng 60 / 65 / 65:** thêm 7 ảnh đạt (4 ảnh ngược đầu), 6 ảnh rớt: `CQB2LU260709`, `CQB2LU260709(1)`, `CQB2LU260888`, `TXB2LU260453(3)`, `TXB2LU260513(1)`, `VLB2LU260176`. `TXB2LU260513(1)` (đúng 29 / 40 ô) và `CQB2LU260888` (14 / 19) là bị loại hơi oan.
+- **81 ảnh chưa từng dùng để chọn mức xoay:** tìm thêm 3 trang ngược đầu (`VLB2LU260131`, `VLB2LU260131(1)`, `VLB2LU260216(1)`), xem tận mắt đều ngược thật, xoay xong đúng chiều. Từ đúng cấu tạo 71 / 67 / 51 lên 94 / 96 / 92. Chưa xem mắt các ảnh không xoay.
+
 ### Giới hạn
 
 - Ngưỡng nghiêng 4°, chữ 12 px chọn trên chính 177 ảnh này; số đáng tin là dòng kiểm chéo.
@@ -185,6 +204,10 @@ sh run.sh pages.mts                  # khoảng 25 phút, chạy tiếp được
 sh run.sh score.mts                  # điểm pipeline
 sh run.sh readable.mts && sh run.sh measure.py && sh run.sh filter.py
 sh run.sh blur.py                    # vài phút
+
+# Số liệu chính thức (mục 10): thời gian, đọc ảnh còn thiếu; rồi measure-pages.mts cho từng bản, rồi gộp
+MODE=official sh turn-probe.sh       # khoảng 5 phút
+python3 official-sum.py
 
 # Thử bộ làm sạch khác: ảnh sạch, lưới để sẵn ở CLEAN. VietOCR 4 GB thì gửi khoảng 6 ảnh một lúc (24 ảnh là hết RAM, đứng 5 phút); chạy lại tới khi hết ảnh
 CLEAN=D:/... LABELLED=1 ONLY=40 PAR=6 sh run.sh read-clean.mts && sh run.sh score.mts
