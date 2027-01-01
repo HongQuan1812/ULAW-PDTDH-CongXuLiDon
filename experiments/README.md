@@ -11,6 +11,7 @@ Các thực nghiệm làm thẳng trên app (pipeline, OSD, xoá đường kẻ�
 | [ground-truth](ground-truth/) | Làm đáp án (box, giá trị, nhãn của mọi chữ trên giấy) để chấm pipeline | Đang làm: 465 / 546 ảnh (31/12/2026) |
 | [photo-quality](photo-quality/) | Chấm pipeline trên 177 ảnh có đáp án; lọc ảnh lúc tải lên bằng ba số OCR hay thêm các mục đo cách chụp (nghiêng, chữ nhỏ, nét, sáng tối…) | Pipeline đúng cả khung, chữ, nhãn 65,9%, yếu nhất là nhãn; lọc bằng OCR 60 / 65 / 65 + nghiêng + chữ nhỏ: loại oan 2 ảnh thay vì 20, lọt 27 thay vì 19. Mới nhất, 465 ảnh: **bản 12 alpha + tìm header theo bố cục + nối bảng**, đúng cả khung, chữ, nhãn 67,4 lên **72,3** (mục 9). Chưa đưa vào app |
 | [table-grid](table-grid/) | Vì sao grid mask sót kẻ, rớt ở bước nào; bốn cách đo cỡ chữ; bản nháp cách tìm kẻ mới | Chọn bản nháp (bản 10): lưới tốt hơn app ở 30 / 170 ảnh, kém hơn ở 6; đọc chữ giữ nguyên, đúng cả nhãn 65,9 lên 67,5. Mới nhất: **bản 12 alpha** (bản 12, đổi cách xoay trang ngược đầu). Chưa đưa vào app |
+| [pdf-text](pdf-text/) | PDF có sẵn lớp chữ: lấy chữ có sẵn thay VietOCR; ba cách dựng ô; phân loại trang chữ / scan | Chọn ghép ô từ vị trí chữ và tìm kẻ theo mép màu: bảng đủ vạch cột đúng 100% trên bộ mẫu tự tạo để riêng, khoảng 1 giây một trang; bảng không vạch cột, header hai tầng còn yếu. Chưa có bảng điểm PDF thật. Chưa đưa vào app |
 
 | Bộ mẫu | Có gì |
 |---|---|
