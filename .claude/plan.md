@@ -400,7 +400,6 @@ Mọi trang đều đạt mà có trang mờ, tối thì cảnh báo, liệt kê
 - Nhãn minh chứng cho PDF chữ, Word: người nộp bôi đen, không kéo khung, nên chưa có nhãn. Chưa làm thì các đoạn trích này ra Cần xem lại.
 - Xuất Excel để lọc (chưa bàn): có kết quả của từng câu hỏi. Xuất Word: không làm.
 - Tệp minh chứng dùng chung cho cả đơn (tải một lần, nhiều câu trích).
-- Nhận diện bảng phức tạp (gộp ô, header nhiều hàng, đường kẻ đôi): nghi là nguyên nhân chính làm nhãn minh chứng sai. Đếm trước trên các trang chấm mắt chưa đúng (`experiments/evidence-labels/README.md`, Kết quả 7: cột điểm đúng 85 / 130 trang) rồi mới sửa. Trong lúc chờ, phần lớn các trang này ra Cần xem lại. Ca đường kẻ đôi (hai bảng sát nhau, tờ mẫu của Trường Đại học Nha Trang): bước tìm kẻ (`erase-table-lines`) bỏ sót hai đường dọc sát nhau, hai vạch còn sót ở header bị coi là chữ nên ô `Điểm` và `STT` dính thành `Điểm 11 stt`, cả cột điểm bảng trái ra Cần xem lại.
 - Gợi ý nhãn câu hỏi lúc soạn đơn mới: tra từ một kho từ, không dùng danh sách cứng. Chưa chốt cách làm; đang nghiêng về hai hướng: Elasticsearch, hoặc `pg_trgm` trong Postgres đang có (nhẹ hơn). Cả hai chỉ tìm theo mặt chữ nên kho phải lưu thêm nhóm từ cùng nghĩa (`Điểm`, `ĐTK`, `Thang 10`). Nguồn từ: tên cột trên giấy thật, nhãn người soạn đã chọn; tên cột phải gặp ở nhiều hồ sơ mới gợi ý, để không lọt dữ liệu cá nhân.
 - Bản thật ở `psc05`: chạy thêm `ai-vietocr` (khoảng 900 MB RAM), thêm `VIETOCR_URL` vào `.env.prod`; bỏ Tesseract rồi thì chưa có nó là không nhận được tệp cần trích.
 
