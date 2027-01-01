@@ -1,5 +1,5 @@
 /* Test nhóm API đọc chữ theo mã tệp: quyền dùng tệp, đọc cả trang một lần lúc tải lên, kéo khung chỉ tra kết quả đã lưu, kết quả đi theo tệp gốc, hạn tính từ lần dùng cuối.
-   Cần database đã migrate và seed. ai-vietocr (tách ô, đọc chữ) thay bằng bản giả, đếm số lần đọc; bước làm sạch ảnh có test riêng nên bỏ qua, coi như trang không có đường kẻ. */
+   Cần database đã migrate và seed. ai-vietocr (đọc chữ) và bước tách ô thay bằng bản giả, đếm số lần đọc; bước làm sạch ảnh có test riêng nên bỏ qua, coi như trang không có đường kẻ. */
 import { access, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -14,21 +14,32 @@ import { TempUploadsService } from '../src/files/temp-uploads.service';
 import { createTestApp } from './create-test-app';
 import { removeTestTempUploads, uploadTempFiles } from './temp-uploads';
 
-/** ai-vietocr giả: trang có hai ô 'trường' (phủ đúng mấy ô đen của ảnh mẫu), 'luật'; độ tự tin, lỗi, việc chen vào lúc đang đọc đặt được. */
-const fakeOcr = vi.hoisted(() => ({ confidence: 95, reads: 0, splits: 0, flipped: false, vietocrFails: false, duringRead: async () => {} }));
+/** Tách ô, ai-vietocr giả: trang có hai ô 'trường' (phủ đúng mấy ô đen của ảnh mẫu), 'luật'; độ tự tin, lỗi, việc chen vào lúc đang đọc đặt được. */
+const fakeOcr = vi.hoisted(() => ({ confidence: 95, reads: 0, splits: 0, mergedLines: 0, flipped: false, vietocrFails: false, duringRead: async () => {}, unprobed: new WeakSet<Buffer>() }));
+vi.mock('../src/ocr/split/split-page-in-worker', () => ({
+  splitPageInWorker: async ({ clean }: { clean: Buffer }) => {
+    fakeOcr.splits++;
+    const boxes = [[40, 40, 220, 100], [40, 150, 220, 190]];
+    // Trang ngược đầu: lượt tách đầu ra các ô nằm ngược, app xoay trang rồi tách lại mới ra ô xuôi, khỏi đọc thử nữa
+    const isFirst = !fakeOcr.flipped || fakeOcr.splits === 1;
+    if (isFirst) fakeOcr.unprobed.add(clean);
+    const placed = fakeOcr.flipped && isFirst ? boxes.map(([x0, y0, x1, y1]) => [400 - x1!, 200 - y1!, 400 - x0!, 200 - y0!]) : boxes;
+    return { page: { turned: false, size: [400, 200], letterSize: 30, cells: placed.map((box, row) => ({ row, box })) }, mergedLines: fakeOcr.mergedLines };
+  },
+}));
 vi.mock('../src/ocr/frame/ai-vietocr-client.service', () => ({
   AiVietocrClientService: class {
-    async split() {
-      fakeOcr.splits++;
-      const boxes = [[40, 40, 220, 100], [40, 150, 220, 190]];
-      // Trang ngược đầu: lượt tách đầu ra các ô nằm ngược, app xoay trang rồi tách lại mới ra ô xuôi
-      const placed = fakeOcr.flipped && fakeOcr.splits === 1 ? boxes.map(([x0, y0, x1, y1]) => [400 - x1!, 200 - y1!, 400 - x0!, 200 - y0!]) : boxes;
-      return { turned: false, size: [400, 200], letterSize: 30, cells: placed.map((box, row) => ({ row, box })) };
-    }
-    async read(_clean: Buffer, _turned: boolean, boxes: unknown[], turn?: number) {
+    /** Các ảnh vừa tách, đã đọc thử chiều đang có */
+    private readonly probed = new WeakSet<Buffer>();
+    async read(image: Buffer, boxes: unknown[]) {
       if (fakeOcr.vietocrFails) throw new Error('ai-vietocr giả lỗi');
-      // Có turn là lượt đọc thử xem trang có ngược đầu không
-      if (turn !== undefined) return boxes.map(() => ({ text: '', prob: (turn === 180) === fakeOcr.flipped ? 0.9 : 0.4 }));
+      // Ảnh vừa tách: lần đầu là đọc thử chiều đang có, lần sau mới đọc thật
+      if (fakeOcr.unprobed.delete(image)) {
+        this.probed.add(image);
+        return boxes.map(() => ({ text: '', prob: fakeOcr.flipped ? 0.4 : 0.9 }));
+      }
+      // Ảnh lạ là bản xoay 180° để đọc thử chiều ngược; trang ngược đã xoay, tách lại thì cũng là ảnh lạ nhưng đã qua hai lượt tách
+      if (!this.probed.has(image) && !(fakeOcr.flipped && fakeOcr.splits === 2)) return boxes.map(() => ({ text: '', prob: fakeOcr.flipped ? 0.9 : 0.4 }));
       fakeOcr.reads++;
       await fakeOcr.duringRead();
       return boxes.map((_box, index) => ({ text: ['trường', 'luật'][index], prob: fakeOcr.confidence / 100 }));
@@ -124,6 +135,7 @@ describe('ocr theo mã tệp', () => {
 
   beforeEach(() => {
     fakeOcr.confidence = 95;
+    fakeOcr.mergedLines = 0;
     fakeOcr.reads = 0;
     fakeOcr.splits = 0;
     fakeOcr.flipped = false;
@@ -244,6 +256,13 @@ describe('ocr theo mã tệp', () => {
   it('chữ quá nhỏ: báo lí do, không đọc chữ', async () => {
     const uploadId = (await uploadTempFiles(app, applicantCookie, { 'local-1': ['anh.png', await drawPicture(8)] }))['local-1']!;
     expect((await check(applicantCookie, uploadId).expect(200)).body).toEqual({ pages: [{ page: 1, kind: 'image', issues: ['tinyText'], warnings: [] }] });
+    expect(fakeOcr.reads).toBe(0);
+  });
+
+  it('các dòng chữ dính nhau: báo lí do, không đọc chữ', async () => {
+    fakeOcr.mergedLines = 61;
+    const uploadId = (await uploadTempFiles(app, applicantCookie, { 'local-1': ['anh.png', picture] }))['local-1']!;
+    expect((await check(applicantCookie, uploadId).expect(200)).body).toEqual({ pages: [{ page: 1, kind: 'image', issues: ['mergedLines'], warnings: [] }] });
     expect(fakeOcr.reads).toBe(0);
   });
 

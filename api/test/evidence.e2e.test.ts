@@ -25,16 +25,21 @@ import { createTestApp } from './create-test-app';
 import { removeTestTempUploads, uploadTempFiles } from './temp-uploads';
 
 /** Giấy giả 400 × 200: dòng họ tên ở trên, dòng học phần ở dưới. */
-const fakeOcr = vi.hoisted(() => ({ reads: 0, texts: ['', '', ''] }));
+const fakeOcr = vi.hoisted(() => ({ reads: 0, texts: ['', '', ''], probed: new WeakSet<Buffer>() }));
+vi.mock('../src/ocr/split/split-page-in-worker', () => ({
+  splitPageInWorker: async () => {
+    const cells = [{ row: 0, box: [20, 20, 380, 60] }, { row: 1, box: [20, 120, 190, 160] }, { row: 1, box: [210, 120, 380, 160] }];
+    return { page: { turned: false, size: [400, 200], letterSize: 30, cells }, mergedLines: 0 };
+  },
+}));
 vi.mock('../src/ocr/frame/ai-vietocr-client.service', () => ({
   AiVietocrClientService: class {
-    async split() {
-      const cells = [{ row: 0, box: [20, 20, 380, 60] }, { row: 1, box: [20, 120, 190, 160] }, { row: 1, box: [210, 120, 380, 160] }];
-      return { turned: false, size: [400, 200], letterSize: 30, cells };
-    }
-    async read(_clean: Buffer, _turned: boolean, _boxes: unknown[], turn?: number) {
-      // Có turn là lượt đọc thử xem trang có ngược đầu không: hai chiều như nhau, coi như trang xuôi
-      if (turn !== undefined) return [];
+    async read(image: Buffer) {
+      // Lần đầu gặp một ảnh là lượt đọc thử xem trang có ngược đầu không: hai chiều như nhau, coi như trang xuôi
+      if (!fakeOcr.probed.has(image)) {
+        fakeOcr.probed.add(image);
+        return [];
+      }
       fakeOcr.reads++;
       return fakeOcr.texts.map((text) => ({ text, prob: 0.95 }));
     }

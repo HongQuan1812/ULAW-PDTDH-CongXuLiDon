@@ -138,7 +138,7 @@ function markBars({ pixels, width, height }: Plane, bars: GridBar[]): void {
   }
 }
 
-/** Ảnh đã xóa kẻ, kèm mặt nạ đường kẻ đã xóa (1 là kẻ): tách ô (ai-vietocr), tìm bảng dùng kẻ làm ranh giới. */
+/** Ảnh đã xóa kẻ, kèm mặt nạ đường kẻ đã xóa (1 là kẻ): tách ô (split/), tìm bảng dùng kẻ làm ranh giới. */
 export interface ErasedWithGrid {
   erased: Plane;
   grid: Plane;

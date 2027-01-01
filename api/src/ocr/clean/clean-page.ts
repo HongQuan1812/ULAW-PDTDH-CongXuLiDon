@@ -1,6 +1,6 @@
 /* Bộ xử lí ảnh trước khi đọc chữ, làm trên cả trang ra ảnh sạch; đo chất lượng và đọc chữ cùng dùng ảnh sạch này:
    1 xoay theo hướng chụp · 2 đổi sang xám · 3 đo cỡ chữ · 4 đổi cỡ ảnh cho chữ về cỡ chuẩn
-   · 5 làm sáng đều nền · 6 xóa đường kẻ bảng (erase-table-lines/) · 7 khử nhiễu (median rồi Gaussian nhẹ). Không xoay trang ở đây: trang dọc do ai-vietocr xoay lúc tách ô, trang ngược đầu do frame/upside-down.ts nhận ra lúc đọc thử.
+   · 5 làm sáng đều nền · 6 xóa đường kẻ bảng (erase-table-lines/) · 7 khử nhiễu (median rồi Gaussian nhẹ). Không xoay trang ở đây: trang dọc xoay lúc tách ô (split/), trang ngược đầu do frame/upside-down.ts nhận ra lúc đọc thử.
    Chữ về một cỡ thì độ nhòe nền, độ dài đường kẻ luôn đúng tỉ lệ với chữ: chữ to không bị xóa nét như đường kẻ, chữ li ti được phóng to.
    Vì vậy làm sáng nền (5) để sau đổi cỡ (4): nhòe 40 px chỉ làm tan chữ cỡ chuẩn, chữ to chưa đổi cỡ bị tính vào nền rồi nhạt đi.
    Đo cỡ chữ (3) cũng làm sáng nền trước, trên bản nháp thu nhỏ, chỉ để thấy vết chữ trên ảnh tối. Lí do đầy đủ: docs/business-rules.md. */
@@ -131,7 +131,7 @@ export async function normalizeImage(image: Buffer): Promise<Buffer> {
 export interface PreparedPage {
   /** Ảnh sạch: PNG xám */
   clean: Buffer;
-  /** Đường kẻ bảng đã xóa: PNG xám cùng cỡ, trắng là kẻ (tách ô ở ai-vietocr dùng kẻ làm ranh giới vùng) */
+  /** Đường kẻ bảng đã xóa: PNG xám cùng cỡ, trắng là kẻ (tách ô dùng kẻ làm ranh giới vùng) */
   grid: Buffer;
 }
 

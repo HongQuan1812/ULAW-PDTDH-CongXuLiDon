@@ -12,6 +12,9 @@ const MAX_TILT = 4;
 /** Chữ trên ảnh gốc thấp hơn chừng này (px) thì không nhận. */
 const MIN_LETTER_HEIGHT = 12;
 
+/** Quá chừng này phần chữ (0–100) nằm trong các ô dính nhiều dòng thì không nhận (split/split-page.ts). */
+const MAX_MERGED_LINES = 60;
+
 /** Từ chừng này phần chữ bị mờ thì cảnh báo; ít chữ đo được quá thì không xét. */
 const BLURRY_FROM = 0.15;
 const MIN_LETTERS = 8;
@@ -21,13 +24,15 @@ const MIN_PAPER_LIGHT = 155;
 
 /**
  * Lỗi cách chụp khiến trang không được nhận, biết trước khi đọc chữ.
- * @param photo  số đo cách chụp
- * @returns      các lỗi; không lỗi: []
+ * @param photo        số đo cách chụp
+ * @param mergedLines  phần chữ nằm trong các ô dính nhiều dòng (0–100)
+ * @returns            các lỗi; không lỗi: []
  */
-export function photoIssues({ tilt, letterHeight }: PhotoMeasure): OcrIssue[] {
+export function photoIssues({ tilt, letterHeight }: PhotoMeasure, mergedLines: number): OcrIssue[] {
   const issues: OcrIssue[] = [];
   if (tilt > MAX_TILT) issues.push('tilted');
   if (letterHeight !== null && letterHeight < MIN_LETTER_HEIGHT) issues.push('tinyText');
+  if (mergedLines > MAX_MERGED_LINES) issues.push('mergedLines');
   return issues;
 }
 

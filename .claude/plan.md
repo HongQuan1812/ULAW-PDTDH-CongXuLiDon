@@ -317,6 +317,7 @@ Hỏng thì quay về bản cũ: `git revert`, push, `docker restart ai-vietocr`
 |---|---|---|
 | Nghiêng | đường kẻ, dòng chữ lệch quá 4° so với ngang / dọc (chụp xoay ngang hẳn 90° không tính) | Loại |
 | Chữ nhỏ | chữ thấp hơn 12 px trên ảnh gốc | Loại |
+| Dính dòng (01/01/2027) | quá 60% số chữ nằm trong các ô cao hơn 4 lần cỡ chữ, biết ngay lúc tách ô | Loại |
 | OCR | độ tự tin, từ đúng cấu tạo, độ phủ chữ dưới **60 / 65 / 65** | Loại |
 | Nét | từ 15% số chữ bị mờ. Một chữ là mờ khi mép nhòe rộng hơn 1/4 chiều cao chữ và trên 3,5 px, đo trên ảnh gốc | Cảnh báo |
 | Tối | độ sáng nền dưới 155 (thang 255), đo trên ảnh gốc | Cảnh báo |
@@ -351,6 +352,7 @@ Chấp nhận lọt thêm 8 ảnh xấu để bớt oan 18 ảnh tốt.
 |---|---|
 | Nghiêng | **Ảnh chưa nhận được:** ảnh bị nghiêng. Chụp lại thẳng tờ giấy rồi tải lên lại. |
 | Chữ nhỏ | **Ảnh chưa nhận được:** chữ quá nhỏ. Chụp gần hơn rồi tải lên lại. |
+| Dính dòng | **Ảnh chưa nhận được:** các dòng chữ bị nghiêng hoặc cong nên dính vào nhau. Để tờ giấy phẳng, chụp thẳng rồi tải lên lại. |
 | OCR | giữ câu đang có |
 
 **Câu cảnh báo** (màu vàng, hai nút **Vẫn dùng ảnh này** và **Chụp lại**). Phải nói rõ ảnh nộp được, ảnh bị gì, máy có thể đọc sai:

@@ -10,15 +10,17 @@ const goodReading: PageMeasure = { hasText: true, confidence: 60, realWords: 65,
 const cells = [{ text: 'Triết học' }];
 
 describe('photoIssues', () => {
-  it('đúng ngưỡng 4°, 12 px là đạt; quá thì báo, dính cả hai thì báo cả hai', () => {
-    expect(photoIssues(goodPhoto)).toEqual([]);
-    expect(photoIssues({ ...goodPhoto, tilt: 4.1 })).toEqual(['tilted']);
-    expect(photoIssues({ ...goodPhoto, letterHeight: 11.5 })).toEqual(['tinyText']);
-    expect(photoIssues({ ...goodPhoto, tilt: 9, letterHeight: 5 })).toEqual(['tilted', 'tinyText']);
+  it('đúng ngưỡng 4°, 12 px, 60% chữ dính dòng là đạt; quá thì báo, dính mấy mục báo mấy mục', () => {
+    expect(photoIssues(goodPhoto, 60)).toEqual([]);
+    expect(photoIssues({ ...goodPhoto, tilt: 4.1 }, 60)).toEqual(['tilted']);
+    expect(photoIssues({ ...goodPhoto, letterHeight: 11.5 }, 60)).toEqual(['tinyText']);
+    expect(photoIssues({ ...goodPhoto, tilt: 9, letterHeight: 5 }, 60)).toEqual(['tilted', 'tinyText']);
+    expect(photoIssues(goodPhoto, 61)).toEqual(['mergedLines']);
+    expect(photoIssues({ ...goodPhoto, tilt: 9 }, 90)).toEqual(['tilted', 'mergedLines']);
   });
 
   it('không có ô chữ nào thì không chê chữ nhỏ, để bước đọc báo không có chữ', () => {
-    expect(photoIssues({ ...goodPhoto, letterHeight: null })).toEqual([]);
+    expect(photoIssues({ ...goodPhoto, letterHeight: null }, 60)).toEqual([]);
   });
 });
 

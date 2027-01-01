@@ -1,5 +1,5 @@
 /* Đọc chữ trong tệp cho đoạn trích minh chứng.
-   Tải lên (processUploadedPage), mỗi trang một lượt: 1 làm sạch (clean/), ai-vietocr tách ô · 2 đo cách chụp trên ảnh gốc (photo/), nghiêng hay chữ quá nhỏ thì dừng, khỏi đọc · 3 đọc thử vài ô, trang ngược đầu thì xoay cả trang rồi tách lại (frame/upside-down.ts); ai-vietocr đọc cả trang, gắn nhãn minh chứng cho từng ô (labels/) · 4 đo chất lượng từ chính chữ vừa đọc (quality/) · đạt thì lưu kết quả theo tệp (PageReadsService), kèm cảnh báo nếu mờ, tối.
+   Tải lên (processUploadedPage), mỗi trang một lượt: 1 làm sạch (clean/), tách ô (split/) · 2 đo cách chụp trên ảnh gốc (photo/), xem các dòng có dính nhau không; nghiêng, chữ quá nhỏ, dính dòng thì dừng, khỏi đọc · 3 đọc thử vài ô, trang ngược đầu thì xoay cả trang rồi tách lại (frame/upside-down.ts); ai-vietocr đọc cả trang, gắn nhãn minh chứng cho từng ô (labels/) · 4 đo chất lượng từ chính chữ vừa đọc (quality/) · đạt thì lưu kết quả theo tệp (PageReadsService), kèm cảnh báo nếu mờ, tối.
    Ảnh sạch chỉ nằm trong bộ nhớ lúc chạy, không lưu. Kéo khung (readRegion): tra kết quả đã lưu, không đọc lại, nối bảng bị cắt với các trang, tệp khác (labels/join-tables.ts); tệp chưa có kết quả thì đọc cả trang từ tệp gốc một lần rồi lưu.
    PDF: poppler (pdf/, cài trong image, xem api/Dockerfile). */
 import { Injectable, Logger } from '@nestjs/common';
@@ -17,7 +17,8 @@ import { cellsInFrame, frameInReading, joinRows, machineCells, type PageCells, t
 import { labelCells } from './labels/label-cells';
 import { hasUnnamedTable, withJoinedLabels } from './labels/join-tables';
 import { AiVietocrClientService } from './frame/ai-vietocr-client.service';
-import { isUpsideDown, probeBoxes } from './frame/upside-down';
+import { isUpsideDown, probeBoxes, turnedOver } from './frame/upside-down';
+import { splitPageInWorker } from './split/split-page-in-worker';
 
 /** Số ảnh đọc cùng lúc, mỗi ảnh một nhân CPU; ảnh khác xếp hàng để các việc khác của cổng không bị chậm. */
 const PARALLEL_READS = 2;
@@ -47,6 +48,10 @@ export function ocrFileKind(content: Buffer | null): 'image' | 'pdf' | null {
 /** Trang đã làm sạch, đã tách ô, chưa đọc. */
 interface SplitPage extends PreparedPage {
   page: PageCells;
+  /** Ảnh sạch theo hướng đọc: trang dọc thì đã xoay trái 90° */
+  reading: Buffer;
+  /** Phần chữ nằm trong các ô dính nhiều dòng (0–100) */
+  mergedLines: number;
 }
 
 @Injectable()
@@ -61,7 +66,7 @@ export class OcrService {
   /**
    * @param storage    đọc tệp gốc
    * @param pageReads  lưu kết quả đọc của từng trang
-   * @param aiVietocr  gọi ai-vietocr: tách ô, đọc ô
+   * @param aiVietocr  gọi ai-vietocr: đọc ô
    */
   constructor(
     private readonly storage: FileStorageService,
@@ -228,7 +233,7 @@ export class OcrService {
   }
 
   /**
-   * Xử lí một trang lúc tải lên: làm sạch, tách ô · đo cách chụp trên ảnh gốc · đọc cả trang, gắn nhãn · đo chất lượng từ chữ vừa đọc · đạt thì lưu kết quả đọc.
+   * Xử lí một trang lúc tải lên: làm sạch, tách ô · đo cách chụp trên ảnh gốc, các dòng dính nhau · đọc cả trang, gắn nhãn · đo chất lượng từ chữ vừa đọc · đạt thì lưu kết quả đọc.
    * @param storagePath  chỗ lưu tệp gốc
    * @param page         trang, đếm từ 1; ảnh: 1
    * @param pageImage    ảnh JPG / PNG của trang
@@ -239,7 +244,7 @@ export class OcrService {
     const prepared = await prepareImage(await this.normalizedPage(pageImage));
     const split = await this.splitPage(prepared);
     const firstPhoto = await measurePhoto(pageImage, split.page);
-    const issues = photoIssues(firstPhoto);
+    const issues = photoIssues(firstPhoto, split.mergedLines);
     if (issues.length) return { issues, warnings: [] };
 
     // Xoay lại thì các ô đã tách lại, số đo theo từng ô phải đo theo ô mới
@@ -274,32 +279,43 @@ export class OcrService {
   }
 
   /**
-   * Tách ô cả trang bằng ai-vietocr.
+   * Tách ô cả trang.
    * @param prepared  ảnh sạch, mặt nạ đường kẻ
-   * @returns         ảnh sạch, mặt nạ, các ô chưa đọc
-   * @throws          ApiException 503 chưa bật VietOCR, dịch vụ tắt, lỗi, quá lâu
+   * @returns         ảnh sạch, mặt nạ, các ô chưa đọc, ảnh để đọc
+   * @throws          Error luồng tách ô hỏng (vd hết RAM)
    */
   private async splitPage(prepared: PreparedPage): Promise<SplitPage> {
-    const page = await this.aiVietocr.split(prepared.clean, prepared.grid).catch((error: unknown) => this.cannotRead(error));
-    return { ...prepared, page: { ...page, upsideDown: false } };
+    const { page, mergedLines } = await splitPageInWorker(prepared);
+    const reading = page.turned ? await this.rotated(prepared.clean, 270) : prepared.clean;
+    return { ...prepared, page: { ...page, upsideDown: false }, reading, mergedLines };
+  }
+
+  /**
+   * Xoay một ảnh.
+   * @param image  ảnh PNG
+   * @param angle  góc theo chiều kim đồng hồ
+   * @returns      ảnh PNG mới
+   */
+  private rotated(image: Buffer, angle: 180 | 270): Promise<Buffer> {
+    return sharp(image).rotate(angle).png({ compressionLevel: 1 }).toBuffer();
   }
 
   /**
    * Trang ngược đầu thì xoay cả trang 180° rồi tách lại.
    * @param split  ảnh sạch, mặt nạ, các ô đã tách
    * @returns      trang xuôi chiều: chính trang đưa vào, hoặc trang đã xoay (page.upsideDown)
-   * @throws       ApiException 503 như splitPage
+   * @throws       ApiException 503 chưa bật VietOCR, dịch vụ tắt, lỗi, quá lâu
    */
   private async turnUpright(split: SplitPage): Promise<SplitPage> {
-    const { clean, grid, page } = split;
+    const { clean, grid, page, reading } = split;
     const boxes = probeBoxes(page.cells.map((cell) => cell.box));
     if (!boxes.length) return split;
-    const readProbe = (turn: 0 | 180) => this.aiVietocr.read(clean, page.turned, boxes, turn);
-    const [upright, flipped] = await Promise.all([readProbe(0), readProbe(180)]).catch((error: unknown) => this.cannotRead(error));
+    const over = await this.rotated(reading, 180);
+    const [upright, flipped] = await Promise.all([this.aiVietocr.read(reading, boxes), this.aiVietocr.read(over, turnedOver(boxes, page.size))]).catch((error: unknown) => this.cannotRead(error));
     if (!isUpsideDown(upright, flipped)) return split;
 
-    const [turnedClean, turnedGrid] = await Promise.all([clean, grid].map((image) => sharp(image).rotate(180).png({ compressionLevel: 1 }).toBuffer()));
-    const again = await this.splitPage({ clean: turnedClean!, grid: turnedGrid! });
+    const [turnedClean, turnedGrid] = await Promise.all([this.rotated(clean, 180), this.rotated(grid, 180)]);
+    const again = await this.splitPage({ clean: turnedClean, grid: turnedGrid });
     return { ...again, page: { ...again.page, upsideDown: true } };
   }
 
@@ -309,9 +325,9 @@ export class OcrService {
    * @returns      kết quả đọc
    * @throws       ApiException 503 chưa bật VietOCR, dịch vụ tắt, lỗi, quá lâu
    */
-  private async readWholePage({ clean, grid, page }: SplitPage): Promise<PageRead> {
+  private async readWholePage({ reading, grid, page }: SplitPage): Promise<PageRead> {
     const boxes = page.cells.map((cell) => cell.box);
-    const texts = await this.aiVietocr.read(clean, page.turned, boxes).catch((error: unknown) => this.cannotRead(error));
+    const texts = await this.aiVietocr.read(reading, boxes).catch((error: unknown) => this.cannotRead(error));
     const cells: ReadCell[] = page.cells.map((cell, index) => ({ ...cell, ...texts[index]! }));
 
     // Trang dọc: ô theo hướng đọc nên mặt nạ cũng xoay trái 90°

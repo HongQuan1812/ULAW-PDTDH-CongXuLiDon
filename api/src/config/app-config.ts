@@ -64,7 +64,7 @@ const AppEnvSchema = z.object({
   SCHOOL_DB_PORT: z.coerce.number().int().min(1).max(65535).default(1433),
   SCHOOL_DB_USER: z.string().trim().default(''),
   SCHOOL_DB_PASSWORD: z.string().default(''),
-  // Dịch vụ ai-vietocr (ai-service): tách ô lúc tải lên, đọc chữ trong khung · bỏ trống: kéo khung không đọc được (503)
+  // Dịch vụ ai-vietocr (ai-service): đọc chữ cả trang lúc tải lên · bỏ trống: kéo khung không đọc được (503)
   VIETOCR_URL: z.union([z.literal(''), z.url()]).default(''),
 });
 

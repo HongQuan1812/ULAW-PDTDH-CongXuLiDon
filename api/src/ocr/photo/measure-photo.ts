@@ -1,5 +1,5 @@
 /* Đo cách chụp trên ảnh gốc: nghiêng, chữ nhỏ, chữ mờ, nền tối. Ảnh làm sạch rồi thì không còn thấy các lỗi này.
-   Chỗ có chữ lấy từ các ô ai-vietocr đã tách. Ngưỡng ở quality/page-verdict.ts. Phần tính (measure-planes.ts) chạy ở luồng riêng. */
+   Chỗ có chữ lấy từ các ô đã tách (split/). Ngưỡng ở quality/page-verdict.ts. Phần tính (measure-planes.ts) chạy ở luồng riêng. */
 import sharp, { type Sharp } from 'sharp';
 import type { Plane } from '../clean/erase-table-lines/pixel-ops';
 import type { CellBox, PageCells } from '../frame/cells-in-frame';

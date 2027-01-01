@@ -23,6 +23,16 @@ export function probeBoxes(boxes: readonly CellBox[]): CellBox[] {
 }
 
 /**
+ * Chỗ của các ô sau khi xoay cả trang 180°.
+ * @param boxes  các ô
+ * @param size   [rộng, cao] của trang
+ * @returns      các ô trên trang đã xoay, cùng thứ tự
+ */
+export function turnedOver(boxes: readonly CellBox[], [width, height]: readonly [number, number]): CellBox[] {
+  return boxes.map(([x0, y0, x1, y1]) => [width - x1, height - y1, width - x0, height - y0]);
+}
+
+/**
  * Trang có ngược đầu không.
  * @param upright  các ô đọc thử theo chiều đang có
  * @param flipped  cùng các ô đó, đọc ngược lại

@@ -522,9 +522,10 @@ Một luật cho mọi key, mọi loại câu (`shared/src/business-rules/forms-
 Lúc vừa chọn ảnh, PDF ở chỗ phải trích (câu Tải tệp có key, minh chứng có key; `shared/src/api-contract/ocr.ts`), đo từ chính chữ VietOCR vừa đọc cả trang. Word có sẵn chữ nên không đo.
 
 - Ảnh đo một trang. PDF đo từng trang: trang chữ đạt sẵn, trang scan đổi thành ảnh (300 DPI) rồi đo như ảnh; gặp trang không đạt đầu tiên thì dừng, báo số trang và lỗi của trang đó.
-- **Cách chụp**, đo trên ảnh gốc trước khi đọc chữ. Dính một mục là không nhận, khỏi đọc:
+- **Cách chụp**, đo trước khi đọc chữ. Dính một mục là không nhận, khỏi đọc:
   - **nghiêng** quá 4° so với ngang / dọc (chụp xoay hẳn 90° không tính);
-  - **chữ nhỏ** hơn 12 px.
+  - **chữ nhỏ** hơn 12 px;
+  - **dính dòng**: quá 60% số chữ nằm trong các ô cao hơn 4 lần cỡ chữ. Máy chỉ đọc được mỗi ô một dòng; đoạn văn dài nghiêng chừng 1,5° đã dính, bảng điểm thì ít bị vì ô ngắn (`api/src/ocr/split/`).
 - **Chữ đọc được**, phải đạt cả ba:
   - **độ tự tin** của VietOCR từ 60%;
   - **từ đúng cấu tạo** (phần từ là âm tiết tiếng Việt hoặc trông như từ tiếng Anh; không xét nghĩa) từ 65%;
@@ -533,7 +534,7 @@ Lúc vừa chọn ảnh, PDF ở chỗ phải trích (câu Tải tệp có key, 
 - **Cảnh báo**, vẫn nhận tệp: từ 15% số chữ bị **mờ**, hoặc nền giấy **tối** (độ sáng dưới 155 / 255). Báo vàng kèm hai nút **Vẫn dùng ảnh này** và **Chụp lại**
   (PDF: **Vẫn dùng tệp này** và **Tải tệp khác**); PDF liệt kê đủ các trang mờ, tối.
 - Không số đo nào biết được chữ số đọc sai (ngày, điểm, MSSV). Máy hay sót dấu chấm của điểm (`8.4` → `84`).
-- Ngưỡng nằm ở `api/src/ocr/quality/page-verdict.ts`, chọn bằng cách đo 177 ảnh thật có nhãn (`experiments/photo-quality/README.md`).
+- Ngưỡng nằm ở `api/src/ocr/quality/page-verdict.ts`, chọn bằng cách đo 177 ảnh thật có nhãn; riêng dính dòng đo trên 546 ảnh thật và 36 ảnh văn bản nghiêng (`experiments/photo-quality/README.md`).
 
 ### Nhãn minh chứng
 

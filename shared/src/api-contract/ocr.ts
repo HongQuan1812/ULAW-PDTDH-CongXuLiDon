@@ -26,8 +26,8 @@ export const OCR_ENDPOINTS = {
 export const OCR_PAGE_KINDS = ['image', 'text', 'scan'] as const;
 export type OcrPageKind = (typeof OCR_PAGE_KINDS)[number];
 
-/** Vì sao trang không được nhận: tờ giấy nghiêng · chữ quá nhỏ · không có chữ · bỏ sót chữ · chữ nát, không chắc. */
-export const OCR_ISSUES = ['tilted', 'tinyText', 'noText', 'missingText', 'unclear'] as const;
+/** Vì sao trang không được nhận: tờ giấy nghiêng · chữ quá nhỏ · các dòng chữ dính nhau · không có chữ · bỏ sót chữ · chữ nát, không chắc. */
+export const OCR_ISSUES = ['tilted', 'tinyText', 'mergedLines', 'noText', 'missingText', 'unclear'] as const;
 export type OcrIssue = (typeof OCR_ISSUES)[number];
 
 /** Trang vẫn nhận nhưng máy có thể đọc sai: chữ mờ · ảnh tối. */
@@ -143,6 +143,7 @@ export function ocrFileIssue(result: OcrCheckResult): OcrFileIssue | null {
 const OCR_ISSUE_TEXT: Record<OcrIssue, string> = {
   tilted: 'ảnh bị nghiêng. Chụp lại thẳng tờ giấy rồi tải lên lại.',
   tinyText: 'chữ quá nhỏ. Chụp gần hơn rồi tải lên lại.',
+  mergedLines: 'các dòng chữ bị nghiêng hoặc cong nên dính vào nhau. Để tờ giấy phẳng, chụp thẳng rồi tải lên lại.',
   noText: 'không thấy chữ nào. Chụp lại giấy tờ rồi tải lên lại.',
   missingText: 'có phần chữ không đọc được. Chụp lại đủ sáng, thấy hết tờ giấy rồi tải lên lại.',
   unclear: 'chữ chưa đủ rõ. Chụp lại rõ nét, thẳng tờ giấy rồi tải lên lại.',
@@ -152,6 +153,7 @@ const OCR_ISSUE_TEXT: Record<OcrIssue, string> = {
 const PAGE_ISSUE_TEXT: Record<OcrIssue, string> = {
   tilted: 'bị nghiêng',
   tinyText: 'có chữ quá nhỏ',
+  mergedLines: 'có các dòng chữ bị nghiêng hoặc cong nên dính vào nhau',
   noText: 'không thấy chữ nào',
   missingText: 'có phần chữ không đọc được',
   unclear: 'có chữ chưa đủ rõ',

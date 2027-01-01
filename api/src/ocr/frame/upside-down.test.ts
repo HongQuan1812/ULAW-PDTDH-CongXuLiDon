@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CellBox } from './cells-in-frame';
-import { isUpsideDown, probeBoxes } from './upside-down';
+import { isUpsideDown, probeBoxes, turnedOver } from './upside-down';
 
 describe('probeBoxes', () => {
   const long = Array.from({ length: 20 }, (_, index): CellBox => [0, index * 40, 100, index * 40 + 20]);
@@ -14,6 +14,12 @@ describe('probeBoxes', () => {
 
   it('không có ô dài thì lấy ô ngắn; trang không có ô nào: []', () => {
     expect([probeBoxes([short]), probeBoxes([])]).toEqual([[short], []]);
+  });
+});
+
+describe('turnedOver', () => {
+  it('ô ở góc trên trái sang góc dưới phải, giữ cỡ', () => {
+    expect(turnedOver([[10, 20, 110, 50]], [400, 200])).toEqual([[290, 150, 390, 180]]);
   });
 });
 
