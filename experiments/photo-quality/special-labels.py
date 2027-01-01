@@ -1,5 +1,5 @@
 """Bản nháp: gán #nhan, #tieu-de, #khac cho ô máy đọc (out/final/alpha), so với đáp án (out/joined-labels). Chưa xét #header.
-Chạy: python3 special-labels.py [xem]. Nửa A (chia theo mã hồ sơ) để chỉnh luật, nửa B chỉ để chấm; "xem" in các ô sai của nửa A (dữ liệu sinh viên, chỉ xem trên máy)."""
+Cách đã chốt: classify_by_signs. Chạy: python3 special-labels.py [xem]. Nửa A (chia theo mã hồ sơ) để chỉnh luật, nửa B chỉ để chấm; "xem" in các ô sai của nửa A (dữ liệu sinh viên, chỉ xem trên máy)."""
 import collections, glob, json, os, pathlib, random, re, sys, unicodedata, zlib
 
 KINDS = ("#nhan", "#tieu-de", "#khac")
@@ -174,6 +174,73 @@ def classify_general(cells, letter, big=1.3):
     return result
 
 
+def classify_by_signs(cells, letter, size=False, caps=True, below=True, foot=0.3):
+    """Như classify_by_pairs, nhưng xét #tieu-de trước rồi mới ghép cặp nhãn – giá trị.
+    Ở giữa: căn giữa với dòng kề, hoặc giữa trang và một mình một dòng. size: chữ to mà ở giữa hoặc một mình một dòng cũng là tiêu đề; caps: IN HOA cũng là tiêu đề.
+    below=False: nằm dưới bảng cuối cùng (phần kí tên) thì không phải tiêu đề. foot: nằm trong chừng này phần cuối của trang (tính theo phần có chữ) thì không phải tiêu đề."""
+    shown = [i for i, cell in enumerate(cells) if (cell["text"] or "").strip()]
+    if not shown:
+        return [None] * len(cells)
+    box = lambda i: cells[i]["box"]
+    text = lambda i: cells[i]["text"].strip()
+    height = lambda i: box(i)[3] - box(i)[1]
+    center = lambda i: (box(i)[0] + box(i)[2]) / 2
+    letters = {i: [c for c in text(i) if c.isalpha()] for i in shown}
+    sure = [i for i in shown if cells[i]["prob"] > 0.5] or shown
+    usual = sorted(height(i) for i in sure)[len(sure) // 2]
+    wordy = [i for i in sure if len(letters[i]) >= 4] or sure
+    # Mép trái, mép phải của phần có chữ, bỏ 5% ngoài cùng cho khỏi dính chữ rác
+    left_edge, right_edge = sorted(box(i)[0] for i in wordy)[len(wordy) // 20], sorted(box(i)[2] for i in wordy)[-1 - len(wordy) // 20]
+    width = right_edge - left_edge
+    top_edge, bottom_edge = sorted(box(i)[1] for i in wordy)[len(wordy) // 50], sorted(box(i)[3] for i in wordy)[-1 - len(wordy) // 50]
+    mates = {i: [j for j in shown if j != i and min(box(i)[3], box(j)[3]) - max(box(i)[1], box(j)[1]) > 0.5 * min(height(i), height(j))] for i in shown}
+    data = {i for i in shown if len(mates[i]) >= 3 and sum(any(c.isdigit() for c in text(j)) and len(text(j)) < 6 for j in [i, *mates[i]]) >= 2}
+    has_both = {i for i in shown if re.search(r"\w.*:.*\w", text(i))}
+    ends = lambda i: text(i).endswith(":")
+    first = min((box(i)[1] for i in shown if cells[i]["inTable"] or i in data or i in has_both or ends(i)), default=0)
+    last = max((box(i)[3] for i in shown if cells[i]["inTable"] and cells[i]["labels"] or i in data), default=None)
+    stacked = {i for i in shown if any(
+        j != i and abs(center(i) - center(j)) < letter and abs(box(i)[0] - box(j)[0]) > letter
+        and -letter / 2 < max(box(i)[1], box(j)[1]) - min(box(i)[3], box(j)[3]) < 2 * letter for j in shown)}
+
+    def is_title(i):
+        if len(letters[i]) < 4 or ends(i) or i in data or i in has_both:
+            return False
+        if cells[i]["inTable"]:
+            return not cells[i]["labels"] and not mates[i]
+        if not below and last is not None and box(i)[1] > last:
+            return False
+        if foot and box(i)[1] > bottom_edge - foot * (bottom_edge - top_edge):
+            return False
+        middle = not mates[i] and abs(center(i) - (left_edge + right_edge) / 2) < 0.05 * width and box(i)[0] > left_edge + 0.1 * width
+        upper = sum(c.isupper() for c in letters[i]) > 0.8 * len(letters[i])
+        return middle or i in stacked and box(i)[1] < first or size and height(i) >= 1.3 * usual and (i in stacked or not mates[i]) or caps and upper
+
+    titles = {i for i in shown if is_title(i)}
+    result, values = [None] * len(cells), set()
+    free = lambda i: not cells[i]["inTable"] and i not in data and i not in has_both
+    for i in sorted((i for i in shown if free(i) or ends(i)), key=lambda i: box(i)[0]):
+        if i in values:
+            continue
+        right = min((j for j in mates[i] if box(j)[0] >= box(i)[2] - letter / 2), key=lambda j: box(j)[0], default=None)
+        if ends(i) or right is not None and free(right) and right not in titles - values and len(letters[i]) >= 2 and i not in titles and i not in stacked and height(i) < 1.3 * usual:
+            result[i] = "#nhan"
+            if right is not None and not ends(right):
+                values.add(right)
+        elif right is not None and right in titles and i not in titles and free(right) and len(letters[i]) >= 2 and i not in stacked and height(i) < 1.3 * usual and box(right)[0] - box(i)[2] < 6 * letter:
+            # "Họ và tên   NGUYỄN VĂN A": chữ hoa ngay cạnh một ô chữ thường là giá trị của nó
+            result[i] = "#nhan"
+            values.add(right)
+    for i in shown:
+        if result[i] or i in values or i in data or i in has_both:
+            continue
+        if i in titles:
+            result[i] = "#tieu-de"
+        elif not cells[i]["inTable"]:
+            result[i] = "#khac"
+    return result
+
+
 def match(truth, run):
     """Ghép box đáp án với ô máy như boxes.mts."""
     (w, h), turned = run["clean"], run["turned"]
@@ -208,6 +275,13 @@ FREE = False
 RUN = os.environ.get("RUN", "out/final/alpha")
 WAYS = {"từ vựng": classify, "bố cục": classify_by_layout, "ghép cặp + cỡ chữ": classify_by_pairs,
         "ghép cặp + cỡ chữ + căn giữa": lambda cells, letter: classify_by_pairs(cells, letter, centered=True), "gộp": classify_general}
+# Các tổ hợp dấu hiệu của #tieu-de đã so; "chốt" là cách được chọn (README mục 12)
+SIGNS = {"ở giữa": dict(caps=False, foot=None), "ở giữa + cỡ chữ": dict(size=True, caps=False, foot=None), "ở giữa + IN HOA": dict(foot=None),
+         "ở giữa + IN HOA, bỏ phần dưới bảng cuối": dict(below=False, foot=None), "ở giữa + IN HOA + cỡ chữ, bỏ 30% cuối trang": dict(size=True),
+         "ở giữa + IN HOA, bỏ 25% cuối trang": dict(foot=0.25), "ở giữa + IN HOA, bỏ 40% cuối trang": dict(foot=0.4), "chốt: ở giữa + IN HOA, bỏ 30% cuối trang": {}}
+WAYS |= {name: (lambda cells, letter, signs=signs: classify_by_signs(cells, letter, **signs)) for name, signs in SIGNS.items()}
+# ONLY="IN HOA": chỉ chạy các cách có chữ này trong tên, cho nhanh
+WAYS = {name: way for name, way in WAYS.items() if os.environ.get("ONLY", "") in name}
 
 
 def score(path):

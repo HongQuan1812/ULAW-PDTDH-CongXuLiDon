@@ -206,7 +206,36 @@ App chỉ nhận ra bảng khi kẻ ngang cắt kẻ dọc thành ô kín. Trong
 - Thời gian thêm: trung bình 1,1 ms một ảnh, lâu nhất 11,8 ms (cả bước gắn nhãn 61 ms, chưa tính nối bảng).
 - 81 ảnh chưa có đáp án: dựng bảng ở đúng 1 ảnh, xem mắt là bảng thật.
 - **Chưa cứu được:** bảng nhiều nửa lệch dòng nhau (`CQB2LU260736(1)`, `CQB2LU260737`), dòng thông tin cá nhân nằm sát header bị lấy làm header (`CQB2LU260569`, mất cột tên môn), header không nhận ra (`TXB2LU260401(1)`), hầu hết bảng có kẻ mà máy sót.
-- Ba nhãn `#nhan`, `#tieu-de`, `#khac` ([special-labels.py](special-labels.py), cách ghép cặp) gần như không đổi: precision của `#khac` ở nửa B từ 44% lên 47%.
+- Ba nhãn `#nhan`, `#tieu-de`, `#khac` ([special-labels.py](special-labels.py), cách ghép cặp) gần như không đổi: precision của `#khac` ở nửa B từ 44% lên 47%. Cách mới ở mục 12.
+
+### 12. Ba nhãn `#nhan`, `#tieu-de`, `#khac` (01/01/2027)
+
+Chạy sau bước tìm bảng (mục 11), trên chữ của bản 12 alpha. Không dùng từ vựng của giấy tờ hành chính. Code: [special-labels.py](special-labels.py), hàm `classify_by_signs`.
+
+**Luật đã chốt**, xét theo thứ tự:
+
+1. `#tieu-de`: chữ ở giữa (căn giữa với dòng kề, hoặc giữa trang và một mình một dòng) hoặc IN HOA, và không nằm ở 30% cuối trang (phần kí tên). Trong bảng: ô một mình một hàng, không có tên cột.
+2. `#nhan`: ô kết thúc bằng dấu hai chấm, hoặc ô được ô bên phải nhận làm nhãn.
+3. `#khac`: chữ ngoài bảng không thuộc hai loại trên và không phải giá trị.
+
+Nửa B, chỉ dùng để chấm (precision / recall / F1, %):
+
+| Cách | `#nhan` | `#tieu-de` | `#khac` | Nhãn đúng, tính cả ô `#` |
+|---|---|---|---|---|
+| Ghép cặp + cỡ chữ + căn giữa (trước) | 76 / 73 / 74 | 58 / 44 / 50 | 47 / 32 / 38 | 71,2 |
+| Ở giữa | 77 / 73 / 75 | 92 / 30 / 45 | 45 / 52 / 48 | 71,3 |
+| Ở giữa + cỡ chữ | 77 / 73 / 75 | 76 / 35 / 48 | 44 / 45 / 44 | 71,3 |
+| Ở giữa + IN HOA | 82 / 72 / 77 | 73 / 61 / 66 | 49 / 41 / 45 | 71,7 |
+| Ở giữa + IN HOA, bỏ phần dưới bảng cuối | 81 / 72 / 76 | 80 / 61 / 69 | 52 / 46 / 49 | 71,8 |
+| **Ở giữa + IN HOA, bỏ 30% cuối trang** | **80 / 72 / 76** | **86 / 61 / 71** | **54 / 49 / 51** | **71,9** |
+| Như trên, thêm cỡ chữ | 80 / 72 / 76 | 83 / 62 / 71 | 54 / 47 / 50 | 71,8 |
+| Từ vựng, để so | 93 / 72 / 81 | 83 / 75 / 79 | 92 / 27 / 42 | 71,8 |
+
+- Cột cuối tính trên cả 465 ảnh, mọi ô của đáp án kể cả `#header` (máy chưa được chấm ô này nên luôn tính là sai); chưa gán ba nhãn thì 67,8.
+- Bỏ 25%, 30% hay 40% cuối trang ra gần như nhau. Chọn cách bỏ cuối trang vì không phụ thuộc máy có tìm ra bảng hay không.
+- Cỡ chữ không giúp thêm: nhiều tiêu đề in cỡ bằng chữ thường, khung chữ của giá trị lại cao thấp thất thường.
+- Cái giá: 187 giá trị đang đúng nhãn bị gán nhầm thành `#`, tức khoảng 0,2 điểm trên 77,4% ở mục 11.
+- **Còn yếu:** tiêu đề chữ thường hay sót ("Độc lập - Tự do - Hạnh phúc", "Học kỳ 2 - Năm học 2020 - 2021"); `#khac` nhầm 200 giá trị ở nửa B, chủ yếu là số lẻ, tên, ngày sinh rơi ra ngoài.
 
 ### Giới hạn
 
@@ -230,7 +259,7 @@ python3 official-sum.py
 
 # Bảng không kẻ (mục 11), không OCR lại: khoảng 35 giây; bỏ TEXT thì ra lại số ở mục 9
 sh text-columns.sh TEXT
-RUN=out/text-columns/TEXT python3 special-labels.py
+RUN=out/text-columns/TEXT python3 special-labels.py   # mục 12; ONLY="chốt" để chỉ chạy cách đã chốt
 
 # Thử bộ làm sạch khác: ảnh sạch, lưới để sẵn ở CLEAN. VietOCR 4 GB thì gửi khoảng 6 ảnh một lúc (24 ảnh là hết RAM, đứng 5 phút); chạy lại tới khi hết ảnh
 CLEAN=D:/... LABELLED=1 ONLY=40 PAR=6 sh run.sh read-clean.mts && sh run.sh score.mts
