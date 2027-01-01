@@ -343,6 +343,20 @@ Cố ý gõ sai, đếm số dòng mà mọi ô đều ra Khớp:
 
 Giới hạn như mục 16.
 
+### 18. Nhãn có sẵn `#tiêu đề` (01/01/2027)
+
+Người soạn chọn `#tiêu đề` thì key so với các ô máy nhận là tiêu đề. Cùng bộ 387 bảng điểm, mỗi tiêu đề trong đáp án là một khung (`false-block.mts`). "Tên loại giấy": tiêu đề có chữ bảng điểm, bảng kết quả, kết quả học tập, transcript, giấy xác nhận…
+
+| Gõ | Số chỗ | Khớp | Cần xem lại | Bị chặn |
+|---|---|---|---|---|
+| Đúng, mọi tiêu đề | 1688 | 48,5% | 34,7% | 16,8% |
+| Đúng, tên loại giấy | 260 | 61,5% | 27,3% | 11,2% |
+| Chỉ hai từ đầu, tên loại giấy | 175 | 0 | 93,1% | 6,9% |
+| Tiêu đề của dòng khác | 1644 | 0 | 0,4% | 99,6% |
+
+- Bị chặn đều do máy đọc sai chữ hoặc không thấy chữ. Cần xem lại: chữ đúng nhưng máy không biết đó là tiêu đề.
+- Khoanh rộng thêm 4 cỡ chữ mỗi bên: Khớp như cũ, bị chặn 17,8%.
+
 ## Chạy lại
 
 Cần dịch vụ `ai-vietocr` đang bật và container dev api đã tạo (đang tắt cũng được).

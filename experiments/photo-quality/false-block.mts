@@ -18,6 +18,7 @@ const LABELS: Record<string, string[]> = {
   'Họ tên': ['Họ tên', 'Họ và tên'],
   MSSV: ['MSSV', 'Mã số sinh viên', 'Mã sinh viên'],
   'Ngày sinh': ['Ngày sinh'],
+  'Tiêu đề': ['#tiêu đề'],
 };
 const isCourse = (label: string) => /ten (mon|hoc phan|mh)|^(mon hoc|hoc phan|mon|cac mon)|ten hoc|course title|course name|subject/.test(label) && !/^(ma|so|diem|code)\b|code/.test(label);
 const isScore10 = (label: string) => /diem|\bdtk\b|thang|^he |\bd ?10\b|score|grade|lan 1/.test(label) && !/\b0?4\b|chu\b|letter|xep|loai|ren luyen|tin chi/.test(label);
@@ -102,6 +103,16 @@ for (const fileName of truthFiles().filter((_, index) => index % parts === part)
     typeIn('dính tên hai môn', `${name} ${next.course.gia_tri}`, value);
     const words = name.trim().split(/\s+/);
     if (words.length > 2) typeIn('thiếu từ cuối', words.slice(0, -1).join(' '), value);
+  }
+  // Tiêu đề của giấy, key có nhãn '#tiêu đề'
+  const titles = truth.o.filter((box) => box.nhan[0] === '#tieu-de' && normalizeCiteText(box.gia_tri) && !box.gia_tri.includes('?'));
+  for (const [index, title] of titles.entries()) {
+    const typeIn = (typing: string, typed: string, margin?: number) => tryItem(typing, [{ kind: 'Tiêu đề', value: title.gia_tri, typed, truthBox: title }], false, margin);
+    typeIn('tiêu đề: đúng', title.gia_tri);
+    typeIn('tiêu đề: đúng, khoanh rộng', title.gia_tri, read.letterSize * 4);
+    const words = title.gia_tri.trim().split(/\s+/);
+    if (words.length > 2) typeIn('tiêu đề: chỉ hai từ đầu', words.slice(0, 2).join(' '));
+    if (titles.length > 1) typeIn('tiêu đề: của dòng khác', titles[(index + 1) % titles.length]!.gia_tri);
   }
   // Định danh
   for (const box of truth.o) {
