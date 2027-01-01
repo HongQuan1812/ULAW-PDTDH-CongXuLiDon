@@ -28,6 +28,7 @@
 | [measure.py](measure.py) | đo nghiêng, xéo, chữ nhỏ, nét, sáng tối, lóa, bị cắt trên ảnh gốc |
 | [filter.py](filter.py) | so các cách lọc: tốt cho qua, xấu bị loại, oan, lọt |
 | [blur.py](blur.py) | làm mờ giả ảnh rõ để đặt ngưỡng cảnh báo mờ |
+| [app-check.sh](app-check.sh) | chạy code thật của app trên bộ ảnh: [app-clean.mts](app-clean.mts) ảnh sạch, [app-labels.mts](app-labels.mts) + [app-compare.py](app-compare.py) nhãn, [app-read.mts](app-read.mts) đọc, [app-score.mts](app-score.mts) đổi ra dạng chấm |
 | [boxes.mts](boxes.mts) | ghép khung máy với khung đáp án, dùng chung |
 
 ## So sánh gì
@@ -237,6 +238,25 @@ Nửa B, chỉ dùng để chấm (precision / recall / F1, %):
 - Cái giá: 187 giá trị đang đúng nhãn bị gán nhầm thành `#`, tức khoảng 0,2 điểm trên 77,4% ở mục 11.
 - **Còn yếu:** tiêu đề chữ thường hay sót ("Độc lập - Tự do - Hạnh phúc", "Học kỳ 2 - Năm học 2020 - 2021"); `#khac` nhầm 200 giá trị ở nửa B, chủ yếu là số lẻ, tên, ngày sinh rơi ra ngoài.
 
+### 13. Đưa vào app (01/01/2027)
+
+Cụm ở mục 9 tới 12 đã nằm trong `api/src/ocr/`: xoá kẻ bản 12, xoay cả trang ngược đầu, tìm header theo bố cục, bảng không kẻ, nối bảng bị cắt, ba nhãn `#`. Chạy lại bằng chính code của app, với `ai-vietocr` bản mới (`turn` chọn chiều đọc, độ tự tin đã sửa):
+
+| Kiểm | Kết quả |
+|---|---|
+| Ảnh sạch và mặt nạ kẻ so với bản 12 | 546/546 ảnh y hệt từng điểm ảnh |
+| Nhãn, loại ô so với thực nghiệm, cùng chữ đã đọc | 465 ảnh, không lệch ô nào |
+| Trang ngược đầu | 12/12, không xoay nhầm trang nào trong 546 ảnh |
+| Đúng nhãn / đúng cả 3 (465 ảnh) | **77,4% / 73,4%**, bằng thực nghiệm |
+| Tìm thấy ô / chữ đúng (ô có nhãn trên giấy) | 96,3% / 89,4% |
+| Chữ đạt ngưỡng nhận 60 / 65 / 65 | 516/546 ảnh (chưa xét nghiêng, chữ nhỏ) |
+| Từ ảnh gốc qua `OcrService.check`, 10 ảnh | 9 ảnh ra y hệt lượt trên, 1 ảnh bị từ chối vì chữ quá nhỏ |
+| Thời gian cả bước kiểm, 2 ảnh cùng lúc | 11 tới 24 giây một ảnh được nhận (trang ngược lâu nhất) |
+
+Dòng "App nhận ảnh" của `score.mts` vẫn dùng ngưỡng cũ 79 / 80 / 85, không phải ngưỡng của app bây giờ.
+
+**Còn yếu:** đoạn văn dài bị nghiêng. Thử vui trên một trang bài báo giả ảnh chụp: nghiêng 1° vẫn đọc đúng 96% số từ, nghiêng 1,5° còn 17% mà app không cảnh báo, vì giới hạn nghiêng là 4°. Bảng điểm ít bị vì ô ngắn. Chưa sửa.
+
 ### Giới hạn
 
 - Ngưỡng nghiêng 4°, chữ 12 px chọn trên chính 177 ảnh này; số đáng tin là dòng kiểm chéo.
@@ -261,10 +281,17 @@ python3 official-sum.py
 sh text-columns.sh TEXT
 RUN=out/text-columns/TEXT python3 special-labels.py   # mục 12; ONLY="chốt" để chỉ chạy cách đã chốt
 
+# Code thật của app (mục 13). Đọc cả bộ khoảng 45 phút, chạy tiếp được; mỗi tiến trình khoảng 0,5 GB
+MODE=clean JOBS=5 MEMORY=3500m VIETOCR_URL=http://... sh app-check.sh app-read.mts
+sh app-check.sh app-score.mts && JOBS=1 sh app-check.sh score.mts
+MODE=photo EVERY=55 JOBS=2 VIETOCR_URL=http://... sh app-check.sh app-read.mts
+
 # Thử bộ làm sạch khác: ảnh sạch, lưới để sẵn ở CLEAN. VietOCR 4 GB thì gửi khoảng 6 ảnh một lúc (24 ảnh là hết RAM, đứng 5 phút); chạy lại tới khi hết ảnh
 CLEAN=D:/... LABELLED=1 ONLY=40 PAR=6 sh run.sh read-clean.mts && sh run.sh score.mts
 READ=D:/... CLEAN=D:/... sh run.sh measure-saved.mts
 READ=D:/.../pages/app CLEAN=D:/... FIX=TRUTH OUT=D:/... sh run.sh relabel.mts   # rồi score.mts, label-loss.mts cùng OUT
 ```
+
+Các tệp của mục 1 tới 12 vá thẳng vào code app lúc đó: muốn chạy lại thì lấy `api/src` ở commit `a381def`.
 
 Code đã dọn lại từ bản nháp. `score.mts`, `readable.mts`, `measure.py`, `filter.py` đã chạy lại, ra đúng số ở trên. **`pages.mts`, `blur.py` chưa chạy lại sau khi dọn**: số ở mục 4 (Mờ) là của bản nháp; `blur.py` bốc ảnh, bốc ô hơi khác nên chạy lại số có thể lệch chút.

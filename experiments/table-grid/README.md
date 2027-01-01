@@ -4,7 +4,7 @@
 
 Tìm vì sao grid mask của app (bản 9) sót đường kẻ có thật trên giấy, và thử cách sửa. Mask sót kẻ thì không tìm ra bảng, cột, header, nên nhãn minh chứng sai.
 
-Không tự nối, tự vẽ thêm kẻ: chỉ nhận ra kẻ có thật. Code app chưa đổi gì.
+Không tự nối, tự vẽ thêm kẻ: chỉ nhận ra kẻ có thật. Bản mới nhất (bản 12 alpha) đã vào app; các tệp nháp ở đây thay vào code app của commit `a381def`, muốn chạy lại thì checkout commit đó.
 
 Các bước tạo mask (`api/src/ocr/clean/erase-table-lines/`): 1 tách mực, đo cỡ chữ · 2 tìm vệt thẳng · 3 tìm vùng chữ · 4 ghép vệt thành thanh · 5 chọn đoạn là cạnh ô · 6 vẽ mask.
 
@@ -246,9 +246,7 @@ Số bản chỉ nói về chất lượng chữ đọc được (kẻ, tách ô
 
 ### Tiếp theo
 
-1. Đưa bản mới nhất (bản 12 alpha) vào app, cùng lúc với phần nhãn.
-2. Làm lại cách xác định header (header phức tạp, nhãn `#header`): 87,5% ô đúng khung và chữ nhưng chỉ 69,3% đúng cả nhãn.
-3. Tìm cột bằng cách chữ thẳng hàng, cho bảng không có kẻ.
+Đã vào app cùng phần nhãn: [photo-quality](../photo-quality/README.md), mục 13.
 
 ## Chạy lại
 
