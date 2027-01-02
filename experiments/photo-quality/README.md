@@ -31,6 +31,7 @@
 | [app-check.sh](app-check.sh) | chạy code thật của app trên bộ ảnh: [app-clean.mts](app-clean.mts) ảnh sạch, [app-labels.mts](app-labels.mts) + [app-compare.py](app-compare.py) nhãn, [app-read.mts](app-read.mts) đọc, [app-score.mts](app-score.mts) đổi ra dạng chấm |
 | [tilt-text.sh](tilt-text.sh), [tilt-text.mts](tilt-text.mts), [merged-lines.py](merged-lines.py) | văn bản nghiêng và số đo dính dòng |
 | [split-reference.py](split-reference.py), [split-check.mts](split-check.mts) | tách ô của app so với bản Python gốc |
+| [label-rules.sh](label-rules.sh), [label-rules.mts](label-rules.mts) | so nhiều bản code gắn nhãn trên cùng một lần đọc |
 | [boxes.mts](boxes.mts) | ghép khung máy với khung đáp án, dùng chung |
 
 ## So sánh gì
@@ -356,6 +357,24 @@ Người soạn chọn `#tiêu đề` thì key so với các ô máy nhận là 
 
 - Bị chặn đều do máy đọc sai chữ hoặc không thấy chữ. Cần xem lại: chữ đúng nhưng máy không biết đó là tiêu đề.
 - Khoanh rộng thêm 4 cỡ chữ mỗi bên: Khớp như cũ, bị chặn 17,8%.
+
+### 19. Tìm bảng, header không dùng danh sách từ (02/01/2027)
+
+Trước đó code nhận tên cột bằng danh sách từ (`stt`, `ma`, `ten`, `diem`…), nhận ô điểm chữ bằng `mien`, `dat`, `vang`… Bỏ hết, chỉ nhìn bố cục và dáng chữ. 476 ảnh có đáp án, đọc OCR một lần, chỉ khác code gắn nhãn:
+
+| Bản | Đúng nhãn | Đúng cả khung, chữ, nhãn | Ô đúng cả 3 |
+|---|---|---|---|
+| Trước 02/01 | 77,91 | 73,87 | 61.892 |
+| Sửa mép trên bảng không kẻ, còn danh sách từ (`f677ea1`) | 77,96 | 73,92 | 61.935 |
+| Bỏ danh sách tên cột, còn `mien`, `dat`… | 77,97 | 73,93 | 61.943 |
+| Bỏ hết danh sách, không thay bằng gì | 77,90 | 73,87 | 61.889 |
+| Thay bằng chữ lặp trong một cột, dùng ở mọi loại bảng | 77,72 | 73,69 | 61.748 |
+| **Chốt: chữ lặp, chỉ dùng ở bước tìm theo bố cục hàng của bảng có kẻ** | **77,85** | **73,81** | **61.845** |
+
+- Bản chốt so với `f677ea1`: 473 ảnh bằng, 2 ảnh hơn (9 ô), 1 ảnh kém (100 ô): `CQB2LU260794(1)`, mất kẻ nên 6 dòng dính một ô. 6 số đo của app không báo ảnh này. Không chỉnh luật theo nó.
+- Chữ lặp dùng cho bảng không kẻ thì hỏng: tên cột in lại ở mỗi học kỳ cũng lặp.
+- Các bản được chọn trên chính 476 ảnh này nên ảnh mới có thể khác chút.
+- Chạy lại: `sh label-rules.sh read` (khoảng 35 phút), `sh label-rules.sh label <bản>`, `sh label-rules.sh score <bản>`; `RULES=<thư mục>` để thử bản khác của bốn tệp trong `api/src/ocr/labels`. Đáp án lấy từ `labels-476.zip`, chạy `join-truth.py` trước.
 
 ## Chạy lại
 
