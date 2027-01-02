@@ -22,7 +22,7 @@ Chi tiết: `docs/business-rules.md`.
   → sinh viên sửa → `bsg` Đã bổ sung → tiếp nhận lại.
   Sửa được khi `nop|bs|bsg` · tiếp nhận được khi `nop|bsg` · chuyển giao được khi `xet|bs|bsg` · ra quyết định khi `xet`.
 - **Loại đơn**: gồm các phần → câu hỏi (text, số, bảng, tệp…). Mỗi loại đơn có nhiều phiên bản; mỗi phiên bản Nháp / Đang mở / Đã đóng. Mã đơn `<TIỀN TỐ>-<NĂM>-<PHIÊN BẢN>-<STT>`, vd `XMR-2026-001-00001`.
-- **Xuất file**: mẫu Word theo từng loại đơn, có mã thay thế `{...}`.
+- **Xuất file**: mẫu Word theo từng loại đơn, có mã thay thế `{...}`, xuất ra PDF. Người nộp chỉ nộp ảnh, PDF, không nộp Word.
 
 ---
 
@@ -54,7 +54,7 @@ Như vậy luật nghiệp vụ chỉ viết một lần.
 | ORM | **Prisma** | Migration, seed dữ liệu mẫu |
 | Đăng nhập | Google OAuth (authorization code + PKCE, tự gọi Google bằng `fetch`, không dùng Passport), kiểm tra tên miền ở máy chủ theo `SCHOOL_EMAIL_DOMAINS` | Phiên đăng nhập bằng cookie httpOnly |
 | Tệp tải lên | **Ổ đĩa máy chủ** | |
-| Xuất Word | **docxtemplater** | Điền mã `{...}` vào mẫu .docx |
+| Xuất đơn | **docxtemplater**, **LibreOffice** | Điền mã `{...}` vào mẫu .docx rồi đổi sang PDF |
 | Dữ liệu sinh viên | Module `student-directory`, **mssql** | Đọc SQL Server của trường theo email, chỉ đọc; tên bảng, cột ở `school-database/` |
 | Tài liệu API | Swagger (OpenAPI) tự sinh | |
 | Kiểm thử | Vitest + Supertest | Cùng công cụ test với `web/`, `shared/` |
@@ -113,7 +113,7 @@ Cổng xử lí đơn/
 │   │   ├── form-types/           # CRUD loại đơn, mở / đóng, kiểm tra cấu trúc
 │   │   ├── forms/                # nộp, sửa, tìm kiếm, lọc + workflow.service.ts (tiếp nhận, bổ sung, duyệt, từ chối, chuyển giao)
 │   │   ├── files/                # tải lên / tải về tệp minh chứng
-│   │   ├── exports/              # mẫu Word, docxtemplater
+│   │   ├── exports/              # mẫu Word, docxtemplater, đổi sang PDF
 │   │   ├── email/                # cấu hình email, thư tự động, thư nhắc hạn (kiểm mỗi 10 phút)
 │   │   ├── holidays/             # ngày nghỉ, để tính hạn xử lí
 │   │   └── stats/                # số liệu theo trạng thái, theo loại đơn

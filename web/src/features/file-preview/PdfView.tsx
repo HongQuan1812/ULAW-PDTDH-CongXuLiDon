@@ -193,7 +193,7 @@ export function PdfView({ blob, zoom, onMeta, citeHits, pick }: { blob: Blob; zo
       (box) => setDragging({ page, box }),
       (box) => {
         setDragging(null);
-        if (box) pick.onPick({ place: { kind: 'box', page, box, turn: 0 }, text: '' });
+        if (box) pick.onPick({ kind: 'box', page, box, turn: 0 });
       },
     );
   };

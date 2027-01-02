@@ -70,7 +70,7 @@ const boxPlace = {
   turn: CiteTurnSchema,
 };
 
-/** Chỗ trích kiểu bôi đen chữ. */
+/** Chỗ trích kiểu bôi đen chữ: chỉ còn ở đơn cũ (tệp Word, PDF), đơn mới chỉ kéo khung. */
 const textPlace = {
   kind: z.literal('text'),
   /** Trang của PDF, đếm từ 1; Word không chia trang chắc chắn: 1 */
@@ -84,7 +84,7 @@ const textPlace = {
 /** Đoạn trích kéo khung, trên ảnh, PDF: máy chủ tra chữ trong khung từ kết quả đọc cả trang. */
 export const BoxCiteSchema = z.object({ ...citeBase, ...boxPlace });
 
-/** Đoạn trích bôi đen chữ, trên Word .docx (và PDF của đơn cũ): chữ máy lấy được chính là đoạn bôi đen. */
+/** Đoạn trích bôi đen chữ trên Word, PDF của đơn cũ: chữ máy lấy được chính là đoạn bôi đen. */
 export const TextCiteSchema = z.object({ ...citeBase, ...textPlace });
 
 /** Đoạn trích trên tệp cho một thông tin cần xác minh của câu tải tệp: kéo khung hoặc bôi đen chữ. */

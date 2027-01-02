@@ -3,12 +3,12 @@
    Mục đang mở: dòng Nhập tay là ô điền, sửa được cả câu trả lời (Lưu thì câu trả lời ngoài đơn đổi theo) lẫn chữ máy điền sẵn cho key người soạn thêm; hồ sơ chỉ là chữ.
    Lúc xem đơn: mỗi dòng có nhãn so, chữ người nộp ghi, chữ máy đọc; bấm thì tới chỗ đã trích. */
 import { useEffect, useRef } from 'react';
-import { previewKindOf } from '@ulaw/shared';
+import { isCitableFile, previewKindOf } from '@ulaw/shared';
 import { CiteInput } from './CiteInput';
 import { CiteParts } from './CiteParts';
 import { hueOf, hitStyle } from './citeHits';
 import type { CiteTarget } from './citeTargets';
-import { canCiteFile, type CiteEditor } from './useCiteEditor';
+import type { CiteEditor } from './useCiteEditor';
 import styles from './CitePanel.module.css';
 
 /**
@@ -20,16 +20,13 @@ import styles from './CitePanel.module.css';
  */
 function pickHint(target: CiteTarget, { files }: CiteEditor, fileName: string): string {
   const manyFiles = files.length > 1;
-  if (!canCiteFile(fileName)) {
+  if (!isCitableFile(fileName)) {
     return manyFiles
-      ? 'Tệp này không trích được. Chuyển sang ảnh JPG, PNG, tệp PDF hoặc Word .docx ở dải tệp phía trên.'
-      : 'Tệp này không trích được. Hãy tải lên ảnh JPG, PNG, tệp PDF hoặc Word .docx.';
+      ? 'Tệp này không trích được. Chuyển sang ảnh JPG, PNG hoặc tệp PDF ở dải tệp phía trên.'
+      : 'Tệp này không trích được. Hãy tải lên ảnh JPG, PNG hoặc tệp PDF.';
   }
-  const kind = previewKindOf(fileName);
   const what = target.parts.length > 1 ? 'chứa đủ các thông tin này' : 'có thông tin này';
-  if (kind === 'image') return `Kéo một khung ${what} trên ảnh.`;
-  if (kind === 'pdf') return `Kéo một khung ${what} trên trang.`;
-  return `Bôi đen đoạn chữ ${what}.`;
+  return `Kéo một khung ${what} trên ${previewKindOf(fileName) === 'image' ? 'ảnh' : 'trang'}.`;
 }
 
 /**
@@ -39,6 +36,8 @@ function pickHint(target: CiteTarget, { files }: CiteEditor, fileName: string): 
  */
 export function CitePanel({ editor, currentFile }: { editor: CiteEditor; currentFile: string }) {
   const { targets, activeId, draft, draftParts, draftReading, error, readOnly, citedCount } = editor;
+  // Tệp Word của đơn cũ: xem được đoạn đã trích, không chọn lại được
+  const canPickHere = isCitableFile(currentFile);
 
   // Mục đang chọn nằm khuất dưới bảng (nhiều mục, điện thoại) thì cuộn bảng tới nó
   const listRef = useRef<HTMLUListElement>(null);
@@ -90,7 +89,7 @@ export function CitePanel({ editor, currentFile }: { editor: CiteEditor; current
                       }
                     />
                   </div>
-                  {!draft.picked && <p className={styles.hint}>{pickHint(target, editor, currentFile)}</p>}
+                  {(!draft.picked || !canPickHere) && <p className={styles.hint}>{pickHint(target, editor, currentFile)}</p>}
                   {draft.picked && (
                     <>
                       {/* Đọc xong thì chữ máy đọc hiện ở dòng Máy đọc phía trên */}
@@ -99,7 +98,7 @@ export function CitePanel({ editor, currentFile }: { editor: CiteEditor; current
                           Đang đọc chữ trong khung…
                         </p>
                       )}
-                      <p className={styles.hint}>{target.suggest ? 'Sửa lại nếu máy đọc sai. Chọn lại trên tệp để đổi chỗ trích.' : 'Chọn lại trên tệp để đổi chỗ trích.'}</p>
+                      {canPickHere && <p className={styles.hint}>{target.suggest ? 'Sửa lại nếu máy đọc sai. Chọn lại trên tệp để đổi chỗ trích.' : 'Chọn lại trên tệp để đổi chỗ trích.'}</p>}
                     </>
                   )}
                   {error && (

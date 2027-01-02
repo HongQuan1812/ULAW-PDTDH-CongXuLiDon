@@ -21,6 +21,27 @@ export function fileExtension(fileName: string): string {
   return fileName.includes('.') ? fileName.split('.').pop()!.toLowerCase() : '';
 }
 
+/** Đuôi tệp Word: không nhận từ người nộp nữa (phải lưu thành PDF); đơn cũ đã nộp thì vẫn xem, tải về được. */
+const WORD_EXTENSIONS: readonly string[] = ['doc', 'docx'];
+
+/**
+ * Tệp có phải Word không.
+ * @param fileName  tên tệp
+ * @returns         true: .doc, .docx
+ */
+export function isWordFile(fileName: string): boolean {
+  return WORD_EXTENSIONS.includes(fileExtension(fileName));
+}
+
+/**
+ * Đổi Word thành PDF trong danh sách đuôi tệp của câu hỏi. Loại đơn soạn trước khi bỏ Word còn lưu doc, docx, nên mọi chỗ dùng danh sách này phải qua đây.
+ * @param extensions  đuôi tệp người soạn đã chọn
+ * @returns           danh sách không còn Word, không trùng, vd ['doc', 'docx', 'jpg'] → ['pdf', 'jpg']
+ */
+export function withoutWord(extensions: readonly string[]): string[] {
+  return [...new Set(extensions.map((extension) => (WORD_EXTENSIONS.includes(extension) ? 'pdf' : extension)))];
+}
+
 /**
  * Nhãn đuôi tệp (cạnh tên tệp ở ô trả lời, thanh trên trình xem tệp).
  * @param fileName  tên tệp, vd 'bang-diem.pdf'

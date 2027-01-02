@@ -3,7 +3,7 @@
 import { CITE_EXTENSIONS, type AnswerableQuestion, type Question, type QuestionOf, type TableColumn } from '../aux-schema/form-types--question-types';
 import type { FormSection } from '../aux-schema/form-types--sections';
 import { RichTextDocSchema, isRichTextEmpty, type RichTextDoc } from '../aux-schema/rich-text';
-import { fileExtension } from './files';
+import { fileExtension, isWordFile, withoutWord } from './files';
 import { isAnswerable, type AnswerValue, type EvidenceFile, type FileCite, type FileRef, type FormAnswers, type FormEvidence, type TableCell } from '../aux-schema/forms--answers';
 import { findCites } from '../business-rules/forms--cite-match';
 import { evidenceItems, evidenceKeyFrames, evidenceKeySlots, isBlankAnswer, isCiteOf, needsEvidence, usedChecks, withTypedTexts, type EvidenceApplicant } from '../business-rules/forms--evidence-items';
@@ -34,8 +34,8 @@ export const ANSWER_MESSAGES = {
   citeTextEmpty: (checkLabel: string) => `“${checkLabel}”: ghi chữ của đoạn trích.`,
   /** Một thông tin có hơn một đoạn trích */
   citeDuplicate: (checkLabel: string) => `“${checkLabel}” chỉ được trích một đoạn.`,
-  /** Đoạn trích nằm trên tệp không trích được (vd Word .doc cũ) */
-  citeFileType: (fileName: string) => `${fileName}: chỉ trích được đoạn trên ảnh JPG, PNG, tệp PDF hoặc Word .docx.`,
+  /** Đoạn trích nằm trên tệp không trích được */
+  citeFileType: (fileName: string) => `${fileName}: chỉ trích được đoạn trên ảnh JPG, PNG hoặc tệp PDF.`,
   /** Đoạn trích không thuộc key nào của câu hỏi */
   citeUnknown: 'Có đoạn trích không thuộc thông tin cần xác minh nào.',
   /** Nộp / sửa đơn: câu trả lời có tệp mà máy chủ không nhận được nội dung, vd "bang-diem.pdf: không nhận được tệp. Gỡ tệp này rồi chọn lại." */
@@ -44,6 +44,8 @@ export const ANSWER_MESSAGES = {
   unexpectedFiles: 'Có tệp gửi kèm không thuộc câu hỏi nào.',
   /** Tệp sai định dạng, vd "a.exe: định dạng không hỗ trợ, hãy dùng PDF · JPG · PNG." */
   fileType: (fileName: string, acceptedText: string) => `${fileName}: định dạng không hỗ trợ, hãy dùng ${acceptedText}.`,
+  /** Tệp Word ở câu nhận PDF: chỉ cách đổi */
+  wordFile: (fileName: string) => `${fileName}: không nhận tệp Word. Mở tệp bằng Word, chọn Lưu thành (Save As) dạng PDF rồi tải tệp PDF lên.`,
   /** Tệp quá lớn, vd "a.pdf: 12.4 MB, vượt quá 10 MB." */
   fileTooLarge: (fileName: string, sizeText: string, maxMB: number) => `${fileName}: ${sizeText}, vượt quá ${maxMB} MB.`,
   /** Bảng bắt buộc mà chưa có dòng nào, vd "Thêm ít nhất một môn." */
@@ -106,12 +108,12 @@ export function isValidDate(text: string): boolean {
 export type FileRules = Pick<QuestionOf<'file'>, 'accept' | 'maxMB'>;
 
 /**
- * Các đuôi tệp câu hỏi nhận (nhận jpg thì nhận cả jpeg).
+ * Các đuôi tệp câu hỏi nhận (nhận jpg thì nhận cả jpeg; loại đơn cũ cho nộp Word thì nhận PDF).
  * @param rules  luật nhận tệp
  * @returns      đuôi tệp chữ thường, vd ['pdf', 'jpg', 'png', 'jpeg']
  */
 export function acceptedExtensions(rules: Pick<FileRules, 'accept'>): string[] {
-  const extensions = rules.accept.map((extension) => extension.toLowerCase());
+  const extensions = withoutWord(rules.accept.map((extension) => extension.toLowerCase()));
   if (extensions.includes('jpg') && !extensions.includes('jpeg')) extensions.push('jpeg');
   return extensions;
 }
@@ -122,7 +124,7 @@ export function acceptedExtensions(rules: Pick<FileRules, 'accept'>): string[] {
  * @returns      vd 'PDF · JPG · PNG'
  */
 export function acceptedExtensionsText(rules: Pick<FileRules, 'accept'>): string {
-  return rules.accept.map((extension) => extension.toUpperCase()).join(' · ');
+  return withoutWord(rules.accept).map((extension) => extension.toUpperCase()).join(' · ');
 }
 
 /**
@@ -143,9 +145,22 @@ export function formatFileSize(sizeBytes: number): string {
  * @returns          "" nếu nhận được, ngược lại là câu báo lỗi có tên tệp
  */
 export function validateFile(rules: FileRules, fileName: string, sizeBytes: number): string {
-  if (!acceptedExtensions(rules).includes(fileExtension(fileName))) {
+  const extensions = acceptedExtensions(rules);
+  if (!extensions.includes(fileExtension(fileName))) {
+    if (isWordFile(fileName) && extensions.includes('pdf')) return ANSWER_MESSAGES.wordFile(fileName);
     return ANSWER_MESSAGES.fileType(fileName, acceptedExtensionsText(rules));
   }
+  return validateFileSize(rules, fileName, sizeBytes);
+}
+
+/**
+ * Kiểm tra dung lượng một tệp.
+ * @param rules      luật nhận tệp
+ * @param fileName   tên tệp
+ * @param sizeBytes  dung lượng (byte)
+ * @returns          "" nếu không quá mức, ngược lại là câu báo lỗi có tên tệp
+ */
+function validateFileSize(rules: FileRules, fileName: string, sizeBytes: number): string {
   if (sizeBytes > rules.maxMB * 1024 * 1024) {
     return ANSWER_MESSAGES.fileTooLarge(fileName, formatFileSize(sizeBytes), rules.maxMB);
   }
@@ -189,7 +204,9 @@ export function validateSentFiles(
       if (!fileInfo || idsInQuestion.has(file.id)) return ANSWER_MESSAGES.fileMissing(file.name);
 
       // Đúng định dạng, không quá dung lượng của câu này (tệp đã lưu có thể vừa lấy từ câu khác sang)
-      const message = validateFile(rules, fileInfo.name, fileInfo.sizeBytes);
+      // Tệp Word đơn cũ đã nộp, câu lúc đó cho nộp Word: giữ lại được, chỉ xét dung lượng
+      const isOldWordFile = !sentFiles.has(file.id) && isWordFile(fileInfo.name) && rules.accept.includes(fileExtension(fileInfo.name));
+      const message = (isOldWordFile ? validateFileSize : validateFile)(rules, fileInfo.name, fileInfo.sizeBytes);
       if (message) return message;
       idsInQuestion.add(file.id);
       referencedIds.add(file.id);
@@ -213,7 +230,7 @@ const isFileList = (value: unknown): value is FileRef[] =>
   Array.isArray(value) && value.every((file) => typeof file === 'object' && file !== null && 'id' in file);
 
 /**
- * Tệp có trích được đoạn trích không (ảnh, PDF, Word .docx).
+ * Tệp có trích được đoạn trích không (ảnh, PDF).
  * @param fileName  tên tệp
  * @returns         true: đuôi thuộc CITE_EXTENSIONS
  */
@@ -222,7 +239,7 @@ export function isCitableFile(fileName: string): boolean {
 }
 
 /**
- * Kiểu trích có làm được trên tệp không: kéo khung trên ảnh, PDF; bôi đen trên Word .docx. Đơn cũ bôi đen trên PDF thì vẫn nhận.
+ * Kiểu trích có làm được trên tệp không: kéo khung trên ảnh, PDF. Đơn cũ bôi đen trên Word .docx, PDF thì vẫn nhận.
  * @param fileName  tên tệp
  * @param kind      kiểu đoạn trích
  * @returns         true: làm được

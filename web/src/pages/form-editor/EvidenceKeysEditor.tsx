@@ -10,7 +10,7 @@ import { Modal } from '../../components/Modal';
 import { GrowingTextarea } from '../../features/form-renderer/GrowingTextarea';
 import { useDraftIssues } from './draftIssues';
 import { EvidenceLabelsInput } from './EvidenceLabelsInput';
-import { addEvidenceKey, chooseEvidenceKey, renameEvidenceKey, setEvidenceKey, setKeysTogether, uncitableText } from './formTypeDraft';
+import { addEvidenceKey, chooseEvidenceKey, renameEvidenceKey, setEvidenceKey, setKeysTogether } from './formTypeDraft';
 import styles from './FormTypeEditor.module.css';
 
 /** Tên key để hiện; chưa đặt tên thì tên tạm, vd "Cột 2". */
@@ -110,7 +110,6 @@ export function EvidenceKeysEditor({ question, onChange }: { question: KeyedQues
         {isFile
           ? 'Key bạn thêm: lúc trích máy điền sẵn chữ đọc được, người nộp sửa nếu sai. Không thêm key nào thì tải tệp như thường.'
           : 'Key bạn thêm: lúc trích máy điền sẵn chữ đọc được, người nộp sửa nếu sai. Họ tên, MSSV so với hồ sơ của người nộp đơn; giấy của trường khác thì đừng chọn MSSV.'}
-        {slots.length > 0 && uncitableText(isFile ? question.accept : question.evidence!.accept)}
       </small>
 
       {/* Mỗi khung người nộp phải kéo là một ô viền, nhóm key đã gom đứng ở chỗ key đầu của nhóm; key chưa chọn thì không viền */}

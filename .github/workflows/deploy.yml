@@ -90,6 +90,10 @@ jobs:
           sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
           sudo apt-get install -y --no-install-recommends postgresql-client-18
 
+      # Test xuất đơn ra PDF cần LibreOffice và font như trong image (api/Dockerfile); poppler để đọc lại chữ trong PDF
+      - name: Cài LibreOffice, poppler
+        run: sudo apt-get install -y --no-install-recommends libreoffice-writer-nogui fonts-liberation fonts-dejavu-core poppler-utils
+
       # --- Kiểm tra kiểu ---
       - name: Kiểm tra kiểu
         run: |

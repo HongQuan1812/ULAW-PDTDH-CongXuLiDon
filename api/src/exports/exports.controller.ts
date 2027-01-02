@@ -1,11 +1,12 @@
-/* Nhóm API exports: mẫu xuất file của loại đơn, xuất một lá đơn (Word) và xuất danh sách đơn (Excel).
+/* Nhóm API exports: mẫu xuất file của loại đơn, xuất một lá đơn (PDF) và xuất danh sách đơn (Excel).
    Xem danh sách mẫu, xuất một lá đơn chỉ cần đăng nhập; mọi lệnh quản lí mẫu và xuất danh sách đơn cần quyền manageFormTypes.
-   Các lệnh trả file (mẫu gốc, xuất file) trả nội dung .docx / .xlsx, tên file trong Content-Disposition. */
+   Các lệnh trả file (mẫu gốc, xuất file) trả nội dung .docx / .xlsx / .pdf, tên file trong Content-Disposition. */
 import { Body, Controller, Get, HttpCode, Param, Post, Put, Req, Res, StreamableFile, UploadedFiles, UseInterceptors } from '@nestjs/common';
 import { AnyFilesInterceptor } from '@nestjs/platform-express';
 import { ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import {
   DOCX_CONTENT_TYPE,
+  PDF_CONTENT_TYPE,
   EXPORT_ENDPOINTS,
   EXPORT_MESSAGES,
   EXPORT_TEMPLATE_FIELDS,
@@ -175,13 +176,13 @@ export class ExportsController {
 
   /**
    * Điền dữ liệu của lá đơn vào một mẫu xuất đơn của loại đơn đó (nút Xuất đơn).
-   * @returns  nội dung file .docx đã điền
-   * @throws   404 không có đơn / không được xem, không có mẫu · 422 body sai dạng, mẫu sai cú pháp
+   * @returns  nội dung file PDF của lá đơn
+   * @throws   404 không có đơn / không được xem, không có mẫu · 422 body sai dạng, mẫu sai cú pháp · 503 máy chủ không đổi được sang PDF
    */
   @Post(EXPORT_ENDPOINTS.formExport)
   @HttpCode(200)
   @RequireLogin()
-  @ApiOkResponse(fileResponse('File Word .docx', [DOCX_CONTENT_TYPE]))
+  @ApiOkResponse(fileResponse('File PDF', [PDF_CONTENT_TYPE]))
   async exportForm(
     @CurrentUser() viewer: User,
     @Param('code') code: string,

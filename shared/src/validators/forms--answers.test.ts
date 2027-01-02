@@ -3,7 +3,7 @@ import { QuestionSchema, type AnswerableQuestion } from '../aux-schema/form-type
 import { FormSectionSchema } from '../aux-schema/form-types--sections';
 import { emptyAnswer } from '../aux-schema/forms--answers';
 import { EMPTY_RICH_TEXT_DOC, plainTextToRichText } from '../aux-schema/rich-text';
-import { ANSWER_MESSAGES, formatFileSize, validateAnswer, validateAnswers, validateEvidence, validateFile, validateSentFiles } from './forms--answers';
+import { ANSWER_MESSAGES, acceptedExtensionsText, formatFileSize, validateAnswer, validateAnswers, validateEvidence, validateFile, validateSentFiles } from './forms--answers';
 
 /* Cấu trúc của loại đơn Xét miễn môn. */
 const XMM_SECTIONS = [
@@ -166,9 +166,21 @@ describe('validateFile', () => {
   });
 
   it('báo sai định dạng và quá dung lượng, kèm tên tệp', () => {
-    expect(validateFile(fileQuestion, 'ghi-chu.docx', 1000)).toBe(ANSWER_MESSAGES.fileType('ghi-chu.docx', 'PDF · JPG'));
+    expect(validateFile(fileQuestion, 'ghi-chu.txt', 1000)).toBe(ANSWER_MESSAGES.fileType('ghi-chu.txt', 'PDF · JPG'));
     expect(validateFile(fileQuestion, 'khong-duoi', 1000)).toBe(ANSWER_MESSAGES.fileType('khong-duoi', 'PDF · JPG'));
     expect(validateFile(fileQuestion, 'lon.pdf', 3 * 1024 * 1024)).toBe('lon.pdf: 3.0 MB, vượt quá 2 MB.');
+  });
+
+  it('tệp Word: không nhận, chỉ cách lưu thành PDF; câu chỉ nhận ảnh thì báo định dạng như tệp khác', () => {
+    expect(validateFile(fileQuestion, 'ghi-chu.docx', 1000)).toBe(ANSWER_MESSAGES.wordFile('ghi-chu.docx'));
+    expect(validateFile({ accept: ['jpg'], maxMB: 2 }, 'ghi-chu.doc', 1000)).toBe(ANSWER_MESSAGES.fileType('ghi-chu.doc', 'JPG'));
+  });
+
+  it('loại đơn soạn lúc còn cho nộp Word: nhận PDF thay cho Word', () => {
+    const wordRules = { accept: ['jpg', 'doc', 'docx'], maxMB: 2 };
+    expect(acceptedExtensionsText(wordRules)).toBe('JPG · PDF');
+    expect(validateFile(wordRules, 'don.pdf', 1000)).toBe('');
+    expect(validateFile(wordRules, 'don.docx', 1000)).toBe(ANSWER_MESSAGES.wordFile('don.docx'));
   });
 
   it('ghi dung lượng theo KB / MB', () => {
@@ -216,6 +228,14 @@ describe('validateSentFiles', () => {
     expect(validateSentFiles(XMM_SECTIONS, editedAnswers, newFile, savedFile('file-khac', 'cu.pdf'))).toBe(ANSWER_MESSAGES.fileMissing('cu.pdf'));
     const repeated = { ...editedAnswers, files: [editedAnswers.files[0]!, editedAnswers.files[0]!] };
     expect(validateSentFiles(XMM_SECTIONS, repeated, new Map(), savedFile('file-1', 'cu.pdf'))).toBe(ANSWER_MESSAGES.fileMissing('cu.pdf'));
+  });
+
+  it('sửa đơn cũ: tệp Word đã nộp được giữ lại nếu câu lúc đó cho nộp Word; tệp Word mới thì không nhận', () => {
+    const sections = [FormSectionSchema.parse({ id: 's', title: 'Giấy tờ', questions: [{ id: 'f', type: 'file', label: 'Tệp', accept: ['pdf', 'docx'], maxMB: 10 }] })];
+    const wordAnswer = { f: [{ id: 'w', name: 'don.docx', sizeBytes: 9 }] };
+    expect(validateSentFiles(sections, wordAnswer, new Map(), savedFile('w', 'don.docx'))).toBe('');
+    expect(validateSentFiles(sections, wordAnswer, savedFile('w', 'don.docx'))).toBe(ANSWER_MESSAGES.wordFile('don.docx'));
+    expect(validateSentFiles(sections, wordAnswer, new Map(), savedFile('w', 'don.doc'))).toBe(ANSWER_MESSAGES.wordFile('don.doc'));
   });
 
   it('một tệp dùng ở nhiều câu: được, nhưng câu nào cũng phải đúng định dạng, dung lượng của câu đó', () => {

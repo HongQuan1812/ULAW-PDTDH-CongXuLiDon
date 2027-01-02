@@ -390,6 +390,8 @@ Form nộp đơn
 
 - Tệp lưu ở ổ đĩa máy chủ.
 - Xem được tệp: người nộp đơn có tệp đó, hoặc cán bộ có quyền `viewAll`. Không có tệp hoặc không được xem đều trả 404.
+- **Người nộp chỉ nộp được ảnh (JPG, PNG) và PDF**, không nộp được Word: chọn tệp Word thì báo cách lưu thành PDF. Loại đơn soạn lúc còn cho chọn Word thì Word coi như PDF (`withoutWord`, `shared/src/validators/files.ts`).
+  Đơn cũ đã nộp Word: vẫn xem, tải về được, sửa đơn thì giữ lại được tệp và đoạn trích đã có; muốn trích lại thì phải tải PDF.
 - Xem trước: ảnh (JPG, PNG), PDF, Word (.docx), Excel (.xlsx, hiện chữ từng sheet, tối đa 500 dòng × 40 cột); tệp khác (vd .doc, .xls cũ) thì tải về (`shared/src/validators/files.ts`).
 
 ### Gửi tệp
@@ -460,7 +462,6 @@ Mọi loại câu hỏi dùng chung một bộ tùy chọn (`EvidenceSettings`),
 
   | Chỗ trích | Cách trích | Chữ máy đọc |
   |---|---|---|
-  | Word `.docx` | bôi đen chữ | chính đoạn bôi đen, nếu đoạn đó có thật trong tệp |
   | PDF, trang chữ | kéo khung | chữ của các ô nằm trong khung, lấy từ chữ có sẵn trong PDF |
   | Ảnh JPG, PNG, PDF trang scan | kéo khung (xoay ảnh cho dễ nhìn nếu chữ nằm ngang, ngược; máy tự nhận chiều) | chữ của các ô nằm trong khung, VietOCR đã đọc sẵn lúc tải lên |
 
@@ -471,8 +472,7 @@ Mọi loại câu hỏi dùng chung một bộ tùy chọn (`EvidenceSettings`),
   - lớp chữ có ít hơn 10 chữ cái, chữ số;
   - lớp chữ lỗi: dưới 65% số từ đúng cấu tạo (font cũ TCVN3, VNI).
 
-  Trang chữ không qua VietOCR: máy ghép các từ có sẵn thành ô, tìm đường kẻ trên hình của trang, rồi gắn nhãn như trang scan. Đơn cũ đã trích PDF bằng cách bôi đen thì đoạn trích đó vẫn xem, gửi lại được.
-  Tệp khác (vd Word `.doc` cũ) tải lên được nhưng không trích được.
+  Trang chữ không qua VietOCR: máy ghép các từ có sẵn thành ô, tìm đường kẻ trên hình của trang, rồi gắn nhãn như trang scan. Đơn cũ đã trích PDF, Word bằng cách bôi đen chữ thì đoạn trích đó vẫn xem, gửi lại được (máy chủ kiểm đoạn bôi đen có thật trong tệp).
 - **Ô Nhập tay** trong trình xem: key của câu trả lời thì là ô cùng loại với câu đó (ô ngày, ô chọn…), Lưu thì câu trả lời bên ngoài đổi theo; key tự đặt là ô chữ, máy điền sẵn, sửa được; Họ tên, MSSV lấy từ hồ sơ, không sửa. Đã trích rồi thì sửa chữ và Lưu được luôn, không phải trích lại.
 - **Nút Sửa** ở danh sách: vẽ lại đoạn trích.
 - **Lúc gửi, sửa đơn, máy chủ tự lấy lại chữ máy đọc** từ tệp thật, không tin chữ trình duyệt gửi lên. Sửa đơn mà đoạn trích trên tệp đã lưu không đổi chỗ thì giữ chữ máy cũ. Máy đọc lỗi thì để trống, không chặn gửi đơn.
@@ -516,7 +516,7 @@ Một luật cho mọi key, mọi loại câu (`shared/src/business-rules/forms-
 
 3. **Cùng hàng**: chỉ xét các cột của bảng gom chung một mục; không hàng nào chứa đủ các giá trị thì có thể đã ghép nhầm dòng. Giá trị ghép từ nhiều box thì tính mọi hàng nó trải qua.
 
-Đoạn bôi đen (Word, PDF của đơn cũ) chưa có nhãn: giá trị có trong đoạn thì Cần xem lại, không có thì Chưa thấy trong khung.
+Đoạn bôi đen của đơn cũ (Word, PDF) không có nhãn: giá trị có trong đoạn thì Cần xem lại, không có thì Chưa thấy trong khung.
 
 ### Kết quả
 
@@ -604,18 +604,18 @@ Vì sao thứ tự như vậy:
 ## Xuất file theo mẫu
 
 Mỗi loại đơn có hai nhóm mẫu, lưu ở máy chủ theo loại đơn, dùng chung mọi phiên bản, cùng một bộ mã trường:
-- **Mẫu xuất đơn** (Word `.docx`): điền dữ liệu của một lá đơn.
+- **Mẫu xuất đơn** (Word `.docx`): điền dữ liệu của một lá đơn, xuất ra PDF.
 - **Mẫu xuất danh sách đơn** (Excel `.xlsx`): điền các lá đơn của loại đơn theo phiên bản và ngày nộp, mỗi đơn một hàng.
 
 Thêm, đổi tên, xóa mẫu ở trình soạn loại đơn chỉ là thay đổi chưa lưu. Chọn file mẫu thì file tải lên chỗ tạm ngay như tệp của đơn (mục Gửi tệp). Bấm Lưu, hết 10 giây Hoàn tác thì gửi mọi thay đổi kèm mã tệp tạm trong một lần, máy chủ chép nội dung file vào mẫu rồi xóa tệp tạm. File mẫu tối đa 20 MB.
 Hoàn tác thì giữ file; gỡ mẫu mới hoặc Bỏ thay đổi thì máy chủ xóa ngay tệp tạm. Rời trình soạn thì giữ, vì thay đổi chưa lưu còn giữ file.
 
-### Mẫu xuất đơn (Word)
+### Mẫu xuất đơn (soạn bằng Word, xuất ra PDF)
 
 - Cán bộ soạn mẫu bằng Word, gõ **mã trường** trong ngoặc nhọn vào chỗ cần điền (vd `{ho_ten}`, `{mssv}`), rồi tải file `.docx` lên ở khung "Mẫu xuất đơn" của trình soạn loại đơn.
 - Ở trang chi tiết đơn, **Xuất đơn** mở hộp "Chọn mẫu xuất đơn": mỗi mẫu một dòng, hệ thống tự **đối chiếu mã trong mẫu với các câu hỏi của lá đơn này** (bản chụp lúc nộp). Mã nào đơn không có thì báo đỏ như khi kiểm tra ở trình soạn ("sẽ để trống khi xuất file"); khớp hết thì báo xanh. Người xem đơn bấm **Xuất** ở mẫu muốn dùng, kể cả khi mẫu còn mã không khớp.
-- Xuất đơn điền dữ liệu đơn vào mẫu (máy chủ dùng docxtemplater), xem trước rồi tải file Word. Định dạng của mẫu giữ nguyên.
-  Chỉ ra file Word; muốn ra PDF cần máy chủ chuyển đổi.
+- Xuất đơn điền dữ liệu đơn vào mẫu (máy chủ dùng docxtemplater) rồi đổi sang PDF bằng LibreOffice (`api/src/exports/docx-to-pdf.ts`), xem trước rồi tải file PDF. Khoảng 1 giây một lá, tối đa hai lá đổi cùng lúc.
+  Chỉ ra file PDF, không sửa tay được: cần sửa chữ thì sửa mẫu rồi xuất lại. Máy chủ không có Times New Roman nên dùng Liberation Serif, cùng độ rộng chữ; mẫu dùng font khác thì dàn trang có thể lệch.
 - Các loại mã (`shared/src/business-rules/exports--tags.ts`):
   - **Mã chung**: thông tin người nộp đơn và thông tin đơn; ngày nộp tách thêm `{ngay}` `{thang}` `{nam}`.
     MSSV, lớp, khóa, hình thức lấy theo MSSV ghi trong lá đơn; đơn không kèm MSSV thì để trống.

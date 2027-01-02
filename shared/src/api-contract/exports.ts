@@ -3,14 +3,14 @@
 
    Mỗi loại đơn có hai nhóm mẫu, lưu ở máy chủ theo loại đơn (dùng chung mọi phiên bản), cùng một bộ mã trường trong
    ngoặc nhọn (xem business-rules/exports--tags.ts):
-   - Mẫu xuất đơn (purpose 'form'): file Word .docx, điền dữ liệu của MỘT lá đơn (nút Xuất đơn ở chi tiết đơn).
+   - Mẫu xuất đơn (purpose 'form'): file Word .docx, điền dữ liệu của MỘT lá đơn, xuất ra PDF (nút Xuất đơn ở chi tiết đơn).
    - Mẫu xuất danh sách đơn (purpose 'list'): file Excel .xlsx, điền MỌI lá đơn của loại đơn, mỗi đơn một hàng
      (xem business-rules/exports--xlsx.ts).
    Cán bộ quản lí mẫu ở trình soạn loại đơn:
    thêm, đổi tên, xóa mẫu chỉ ghi nhận trong trình duyệt; file mới tải lên chỗ tạm ngay lúc chọn (POST /uploads); bấm Lưu, hết 10 giây Hoàn tác,
    hết giờ gửi mọi thay đổi kèm mã tệp tạm trong MỘT lần (như nộp đơn kèm tệp). Mẫu chưa lưu vẫn kiểm tra mã được bằng cách gửi kèm file.
-   Máy chủ điền mẫu (Word: docxtemplater · Excel: ExcelJS) và trả file; định dạng của mẫu (font, bảng, căn lề) giữ nguyên.
-   Các lệnh trả file (xem mẫu gốc, xuất file) trả nội dung .docx / .xlsx, không phải JSON;
+   Máy chủ điền mẫu (Word: docxtemplater, rồi LibreOffice đổi sang PDF · Excel: ExcelJS) và trả file; định dạng của mẫu (font, bảng, căn lề) giữ nguyên.
+   Các lệnh trả file (xem mẫu gốc: .docx / .xlsx · xuất đơn: .pdf · xuất danh sách đơn: .xlsx) trả nội dung file, không phải JSON;
    tên file trong Content-Disposition. */
 import { z } from 'zod';
 import type { FormSection } from '../aux-schema/form-types--sections';
@@ -34,7 +34,7 @@ export const EXPORT_ENDPOINTS = {
       EXPORT_TEMPLATE_FIELDS.draft) → ExportTemplateCheck: như templateCheck nhưng với file mẫu chưa lưu (gửi kèm, không lưu lại);
       file .docx kiểm tra như mẫu đơn, .xlsx như mẫu danh sách đơn. Cần quyền manageFormTypes */
   fileCheck: '/export-templates/check',
-  /** POST ExportFormRequest → file .docx: điền dữ liệu của lá đơn vào một mẫu xuất đơn của loại đơn đó (nút Xuất đơn).
+  /** POST ExportFormRequest → file PDF: điền dữ liệu của lá đơn vào một mẫu xuất đơn của loại đơn đó (nút Xuất đơn).
       Xem được đơn thì xuất được (người nộp đơn, hoặc cán bộ có quyền viewAll); không có đơn / không được xem thì 404 */
   formExport: '/forms/:code/export',
   /** POST ExportFormRequest → ExportTemplateCheck: so mã trong một mẫu xuất đơn với các câu hỏi của lá đơn này (bản chụp lúc nộp),
@@ -99,6 +99,9 @@ export const DOCX_CONTENT_TYPE = 'application/vnd.openxmlformats-officedocument.
 /** Kiểu nội dung của file Excel .xlsx. */
 export const XLSX_CONTENT_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
+/** Kiểu nội dung của file PDF. */
+export const PDF_CONTENT_TYPE = 'application/pdf';
+
 /** Mẫu dùng để làm gì: 'form' xuất một lá đơn (Word) · 'list' xuất danh sách mọi lá đơn (Excel). */
 export const ExportTemplatePurposeSchema = z.enum(['form', 'list']);
 export type ExportTemplatePurpose = z.infer<typeof ExportTemplatePurposeSchema>;
@@ -107,6 +110,12 @@ export type ExportTemplatePurpose = z.infer<typeof ExportTemplatePurposeSchema>;
 export const EXPORT_TEMPLATE_FILE: Record<ExportTemplatePurpose, { extension: string; contentType: string; typeLabel: string }> = {
   form: { extension: '.docx', contentType: DOCX_CONTENT_TYPE, typeLabel: 'DOCX' },
   list: { extension: '.xlsx', contentType: XLSX_CONTENT_TYPE, typeLabel: 'XLSX' },
+};
+
+/** Đuôi file, kiểu nội dung của file xuất ra theo mục đích của mẫu: một lá đơn ra PDF, danh sách đơn ra Excel. */
+export const EXPORTED_FILE: Record<ExportTemplatePurpose, { extension: string; contentType: string }> = {
+  form: { extension: '.pdf', contentType: PDF_CONTENT_TYPE },
+  list: { extension: '.xlsx', contentType: XLSX_CONTENT_TYPE },
 };
 
 /**
@@ -228,6 +237,8 @@ export const EXPORT_MESSAGES = {
   invalidRequest: 'Dữ liệu không hợp lệ.',
   /** Điền mẫu lỗi (mẫu sai cú pháp) (422), kèm lí do */
   renderFailed: (reason: string) => `Không tạo được file: ${reason}`,
+  /** Điền mẫu xong nhưng máy chủ không đổi được sang PDF (503) */
+  pdfUnavailable: 'Chưa tạo được file PDF. Thử lại sau ít phút.',
   /** Lưu các mẫu thiếu file của một mẫu mới (422) */
   fileMissing: (name: string) => `Thiếu nội dung file của mẫu “${name}”. Hãy gỡ mẫu đó rồi chọn lại file.`,
   /** File mẫu quá EXPORT_TEMPLATE_MAX_MB (422) */

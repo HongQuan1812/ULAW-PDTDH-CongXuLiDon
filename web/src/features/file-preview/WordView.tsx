@@ -1,10 +1,9 @@
 /* Xem Word (.docx): dựng trang bằng docx-preview (tải khi cần). File .doc cũ không xem được.
    Bản xem là gần đúng: font thay thế nếu máy không có, ngắt trang chỉ theo ngắt trang đặt sẵn trong file.
    Khung hẹp hơn trang (điện thoại): thu nhỏ trang cho vừa bề ngang, như PDF; nhân thêm cỡ xem (biến CSS --zoom của khung, nút − 100% +).
-   Đoạn trích: bôi đen chữ để trích, tô trên chữ; Word không chia trang chắc chắn nên đoạn trích luôn ở trang 1, đếm lần xuất hiện trên cả tệp. */
+   Đoạn trích của đơn cũ (bôi đen chữ trên Word): chỉ tô lại, không trích mới; Word không chia trang chắc chắn nên đoạn trích luôn ở trang 1, đếm lần xuất hiện trên cả tệp. */
 import { useEffect, useRef, useState } from 'react';
 import { drawTextHits, type CiteHits } from './citeHits';
-import { textPickOf, useSelectionPick, type PickProps } from './citePick';
 import { PreviewMessage } from './PreviewMessage';
 import styles from './FilePreview.module.css';
 
@@ -26,14 +25,12 @@ function fitPages(pagesBox: HTMLElement, lastWidth: { current: number }) {
 /**
  * @param blob      nội dung tệp .docx
  * @param citeHits  đoạn trích tô trên chữ; không có: không tô
- * @param pick      chế độ trích: bôi đen để chọn; không có: không chọn
  * @returns         các trang Word; đang mở thì có chữ chờ; hỏng thì có câu báo
  */
-export function WordView({ blob, citeHits, pick }: { blob: Blob; citeHits?: CiteHits; pick?: PickProps }) {
+export function WordView({ blob, citeHits }: { blob: Blob; citeHits?: CiteHits }) {
   const pagesRef = useRef<HTMLDivElement>(null);
   const hitLayerRef = useRef<HTMLDivElement>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
-  useSelectionPick(pagesRef, pick && ((range) => pagesRef.current && textPickOf(range, pagesRef.current)), pick?.onPick);
 
   useEffect(() => {
     let cancelled = false;

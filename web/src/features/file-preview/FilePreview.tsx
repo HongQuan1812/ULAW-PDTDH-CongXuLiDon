@@ -2,10 +2,10 @@
    Thanh trên (một hàng, máy tính và điện thoại như nhau): loại tệp, tên tệp, nút ⋯ (dòng đầu: cỡ tệp, số trang, ghi chú; mục Tải về), nút ×.
    Thanh nổi dưới tệp (như app camera, tự ẩn): − 100% + (đổi cỡ thì giữ chỗ đang xem ở giữa; điện thoại chụm hai ngón), Xoay, Lật (ảnh).
    Nhiều tệp cùng chỗ (tabs, vd các tệp của một câu trả lời): dải tab tệp; chuyển tệp bằng tab, mũi tên ‹ › ở hai cạnh (máy tính), vuốt ngang (điện thoại).
-   Có sẵn nội dung (content) thì xem thẳng, vd file Word vừa xuất từ mẫu; tệp người nộp vừa chọn (id 'local-…') xem từ trình duyệt;
+   Có sẵn nội dung (content) thì xem thẳng, vd file PDF vừa xuất từ mẫu; tệp người nộp vừa chọn (id 'local-…') xem từ trình duyệt;
    còn lại là tệp đã lưu, tải nội dung từ máy chủ. Loại tệp chưa xem trước được (vd .doc cũ) thì chỉ có Tải về. Esc hoặc × để đóng.
    Đoạn trích minh chứng (citing: câu tải tệp có thông tin cần xác minh, minh chứng của câu trả lời): bảng các mục cần trích bên trái tệp (≤ 720px: dưới tệp),
-   chọn một mục thì kéo khung (ảnh, PDF) / bôi đen (Word) trên tệp; đang chọn thì vuốt ngang không chuyển tệp.
+   chọn một mục thì kéo khung trên tệp (ảnh, PDF); đang chọn thì vuốt ngang không chuyển tệp.
    Lúc xem đơn, bảng đó chỉ xem: nhãn kết quả so, chữ máy đọc; bấm một mục thì tới chỗ đã trích.
    Nút Đoạn trích ở thanh trên (như Quản lý công việc) ẩn / hiện cả bảng lẫn khung tô. */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -37,9 +37,9 @@ import styles from './FilePreview.module.css';
 
 /** Tệp cần xem: FileRef của câu trả lời, có thể kèm nội dung sẵn và tên mục tải. */
 export interface PreviewFile extends FileRef {
-  /** Nội dung có sẵn trong trình duyệt (vd file Word vừa xuất); có thì xem thẳng, không gọi máy chủ */
+  /** Nội dung có sẵn trong trình duyệt (vd file PDF vừa xuất); có thì xem thẳng, không gọi máy chủ */
   content?: Blob;
-  /** Chữ trên mục tải về ở menu ⋯; mặc định "Tải về", vd "Tải file Word" */
+  /** Chữ trên mục tải về ở menu ⋯; mặc định "Tải về", vd "Tải file PDF" */
   downloadLabel?: string;
   /** Tiêu đề trên thanh xem; mặc định là tên tệp (tên tệp vẫn dùng khi tải về), vd "XMR-2026-001-00001 · Đơn gửi phòng Đào tạo" */
   title?: string;
@@ -146,7 +146,7 @@ function OpenFilePreview({ file, tabs, onClose, citeEditor }: Omit<FilePreviewPr
   const goToFile = (step: FileStep) => {
     if (stepFile(step)) fileTabs.onSelect(tabIndex + step);
   };
-  // Đoạn trích: tô trên tệp đang mở; có mục đang trích thì trình xem nhận kéo khung / bôi đen
+  // Đoạn trích: tô trên tệp đang mở; có mục đang trích thì trình xem nhận kéo khung
   const citeHits = citeEditor.hitsFor(tabIndex);
   const pick = citeEditor.pickFor({ index: tabIndex, name: file.name });
   useScrollToCite(bodyRef, citeEditor.readOnly && citeEditor.panelOpen ? citeEditor.activeId : null, citeEditor.chooseTurn);
@@ -206,7 +206,7 @@ function OpenFilePreview({ file, tabs, onClose, citeEditor }: Omit<FilePreviewPr
     }
     if (kind === 'image') return <ImageView blob={content} fileName={file.name} turn={turn} citeHits={citeHits} pick={pick} />;
     if (kind === 'pdf') return <PdfView blob={content} zoom={zoom} onMeta={showExtraMeta} citeHits={citeHits} pick={pick} />;
-    if (kind === 'word') return <WordView blob={content} citeHits={citeHits} pick={pick} />;
+    if (kind === 'word') return <WordView blob={content} citeHits={citeHits} />;
     if (kind === 'excel') return <ExcelView blob={content} />;
     return <PreviewMessage title="Chưa xem trước được loại tệp này">Tải tệp về máy để mở (menu ⋯).</PreviewMessage>;
   };
@@ -276,7 +276,7 @@ function OpenFilePreview({ file, tabs, onClose, citeEditor }: Omit<FilePreviewPr
             </div>
           )}
           <div className={styles.bodyWrap} onPointerMove={zoomable ? viewBar.poke : undefined} onPointerDown={zoomable ? viewBar.poke : undefined}>
-            <div ref={bodyRef} className={`${styles.body} ${pick ? styles.picking : ''}`} {...swipe}>
+            <div ref={bodyRef} className={styles.body} {...swipe}>
               {renderBody()}
             </div>
             {([-1, 1] as const).map((step) => {

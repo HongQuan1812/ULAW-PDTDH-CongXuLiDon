@@ -1,13 +1,14 @@
-/* Test nhóm API exports: mẫu xuất file (danh sách, lưu, mẫu gốc, kiểm tra mã), xuất một lá đơn (Word) và xuất danh sách đơn (Excel).
+/* Test nhóm API exports: mẫu xuất file (danh sách, lưu, mẫu gốc, kiểm tra mã), xuất một lá đơn (PDF) và xuất danh sách đơn (Excel).
    Cần database đã migrate và seed (mẫu tpl-demo của loại đơn xmr). Test thêm mẫu tên bắt đầu bằng TEST_NAME rồi xóa sạch khi xong. */
+import { spawnSync } from 'node:child_process';
 import ExcelJS from 'exceljs';
-import PizZip from 'pizzip';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { INestApplication } from '@nestjs/common';
 import request, { type Response } from 'supertest';
 import {
   ApiErrorBodySchema,
   DOCX_CONTENT_TYPE,
+  PDF_CONTENT_TYPE,
   EXPORT_MESSAGES,
   EXPORT_TEMPLATE_FIELDS,
   ExportTemplateCheckSchema,
@@ -26,6 +27,7 @@ import {
   type SaveExportTemplatesRequest,
 } from '@ulaw/shared';
 import { PrismaService } from '../src/common/prisma.service';
+import { pdfPageTexts, withPdfFile } from '../src/ocr/pdf/pdf-pages';
 import { createTestApp } from './create-test-app';
 import { removeTestTempUploads, uploadTempFiles } from './temp-uploads';
 
@@ -37,7 +39,7 @@ const OTHER_FORM_CODE = 'XMR-2026-001-01500';
 const TEST_NAME = 'Mẫu thử e2e';
 
 /**
- * Đọc body nhị phân của response (supertest mặc định không gom body .docx).
+ * Đọc body nhị phân của response (supertest mặc định không gom body nhị phân).
  * @param response  response đang nhận (trong Node là luồng dữ liệu)
  * @param callback  báo xong, kèm nội dung
  */
@@ -48,13 +50,16 @@ function binaryParser(response: Response, callback: (error: Error | null, body: 
   stream.on('end', () => callback(null, Buffer.concat(chunks)));
 }
 
+/** Máy chạy test có LibreOffice (đổi Word sang PDF) không; máy không có thì bỏ qua test xuất đơn. */
+const HAS_LIBREOFFICE = spawnSync('soffice', ['--version']).status === 0;
+
 /**
- * Chữ trơn trong thân file Word.
- * @param bytes  nội dung file .docx
- * @returns      chữ, bỏ thẻ XML
+ * Chữ của mọi trang một file PDF.
+ * @param bytes  nội dung file PDF
+ * @returns      chữ, mọi khoảng trắng, xuống dòng thành một dấu cách
  */
-function documentText(bytes: Buffer): string {
-  return new PizZip(bytes).file('word/document.xml')!.asText().replace(/<[^>]+>/g, '');
+async function pdfText(bytes: Buffer): Promise<string> {
+  return (await withPdfFile(bytes, pdfPageTexts)).join(' ').replace(/\s+/g, ' ');
 }
 
 /**
@@ -268,7 +273,7 @@ describe('exports', () => {
     expect(messageOf(again)).toBe(UPLOAD_MESSAGES.gone);
   });
 
-  it('xuất đơn của mình: điền họ tên, mã đơn, không còn mã trong ngoặc', async () => {
+  it.skipIf(!HAS_LIBREOFFICE)('xuất đơn của mình: điền họ tên, mã đơn, không còn mã trong ngoặc', async () => {
     const cookie = await loginAs('nguoiNopDon');
     const response = await request(server())
       .post(`/api${formExportPath(OWN_FORM_CODE)}`)
@@ -277,20 +282,20 @@ describe('exports', () => {
       .buffer(true)
       .parse(binaryParser)
       .expect(200);
-    expect(response.headers['content-type']).toContain(DOCX_CONTENT_TYPE);
-    expect(response.headers['content-disposition']).toContain(`${OWN_FORM_CODE}_`);
+    expect(response.headers['content-type']).toContain(PDF_CONTENT_TYPE);
+    expect(response.headers['content-disposition']).toMatch(new RegExp(`${OWN_FORM_CODE}_.*\\.pdf`));
 
     const owner = await prisma.user.findUniqueOrThrow({ where: { id: 'sv-1' } });
-    const text = documentText(response.body as Buffer);
+    const text = await pdfText(response.body as Buffer);
     expect(text).toContain(owner.name);
     expect(text).toContain(OWN_FORM_CODE);
     expect(text).not.toMatch(/\{[#/]?[a-z_]+\}/);
   });
 
-  it('xuất đơn: điền MSSV ghi trong lá đơn lúc nộp, đổi MSSV đang dùng sau đó không đổi', async () => {
+  it.skipIf(!HAS_LIBREOFFICE)('xuất đơn: điền MSSV ghi trong lá đơn lúc nộp, đổi MSSV đang dùng sau đó không đổi', async () => {
     const cookie = await loginAs('nguoiNopDon');
     const exportOwnForm = async () =>
-      documentText(
+      pdfText(
         (await request(server()).post(`/api${formExportPath(OWN_FORM_CODE)}`).set('Cookie', cookie).send({ templateId: SEED_EXPORT_TEMPLATE.id }).buffer(true).parse(binaryParser).expect(200))
           .body as Buffer,
       );
@@ -305,7 +310,7 @@ describe('exports', () => {
     expect(text).not.toContain(otherStudentId);
   });
 
-  it('xuất đơn: đơn người khác 404 với người nộp đơn, cán bộ xem mọi đơn thì xuất được', async () => {
+  it.skipIf(!HAS_LIBREOFFICE)('xuất đơn: đơn người khác 404 với người nộp đơn, cán bộ xem mọi đơn thì xuất được', async () => {
     const exportOther = (cookie: string, templateId: string = SEED_EXPORT_TEMPLATE.id) =>
       request(server()).post(`/api${formExportPath(OTHER_FORM_CODE)}`).set('Cookie', cookie).send({ templateId });
 

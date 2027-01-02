@@ -1,7 +1,6 @@
 /* Bản đang soạn của một loại đơn và các phép sửa trên đó. Mọi hàm đều thuần: nhận bản cũ, trả bản mới, không sửa bản cũ. */
 import {
   TITLE_LABEL,
-  CITE_EXTENSIONS,
   DEFAULT_IDENTITY_LABELS,
   EMPTY_RICH_TEXT_DOC,
   FORM_TYPE_PREFIX_MAX,
@@ -44,7 +43,6 @@ export const CHOICE_QUESTION_TYPES: readonly QuestionType[] = ['radio', 'check',
 /** Các nhóm định dạng tệp người soạn chọn được: [các đuôi tệp, tên hiện]. */
 export const FILE_FORMAT_GROUPS: readonly [readonly string[], string][] = [
   [['jpg', 'png'], 'Ảnh JPG, PNG'],
-  [['doc', 'docx'], 'Word'],
   [['pdf'], 'PDF'],
 ];
 
@@ -184,16 +182,6 @@ function withQuestionType(question: Question, type: QuestionType): Question {
 }
 
 /* ---------- Minh chứng đi theo câu trả lời ---------- */
-
-/**
- * Câu báo cho người soạn: định dạng đã chọn nhưng không trích được (vd Word .doc cũ).
- * @param accept  các đuôi tệp đã chọn
- * @returns       câu báo, có khoảng trắng đầu để ghép sau chú thích; đuôi nào cũng trích được: ""
- */
-export function uncitableText(accept: readonly string[]): string {
-  const uncitable = accept.filter((extension) => !(CITE_EXTENSIONS as readonly string[]).includes(extension));
-  return uncitable.length ? ` Tệp .${uncitable.join(', .')} vẫn tải lên được nhưng không trích được.` : '';
-}
 
 /**
  * Bật / tắt "Cần minh chứng". Mới bật: chỉ tải tệp (chưa cần khớp với câu trả lời).

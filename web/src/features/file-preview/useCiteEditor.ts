@@ -3,11 +3,11 @@
    Mỗi mục đúng một đoạn trích, ở tệp nào cũng được (trừ mục chỉ thuộc một tệp): lưu ở tệp này thì bỏ đoạn cũ ở tệp khác.
    Trạng thái nằm ngoài phần xem một tệp (chuyển tab tệp thì phần đó dựng lại), nên chọn mục rồi sang tệp khác vẫn còn. */
 import { useRef, useState } from 'react';
-import { CITE_EXTENSIONS, fileExtension, previewKindOf, type AnswerValue, type EvidenceReading } from '@ulaw/shared';
+import { isCitableFile, type AnswerValue, type EvidenceReading } from '@ulaw/shared';
 import { ApiError } from '../../api/client';
 import { readFileRegion } from '../form-renderer/regionReading';
 import { hueOf, type CiteHits } from './citeHits';
-import type { CitePick, PickProps } from './citePick';
+import type { BoxPlace, PickProps } from './citePick';
 import type { CiteEditing, CiteEdits, CiteTarget, PlacedCite } from './citeTargets';
 
 /** Mục đang trích, chưa lưu; chữ của key phải nhập được điền sẵn bằng chữ máy. */
@@ -49,15 +49,6 @@ function savePanelHidden(hidden: boolean): void {
 export interface OpenCiteFile {
   index: number;
   name: string;
-}
-
-/**
- * Tệp có trích được không: ảnh JPG / PNG, PDF, Word .docx (.doc cũ không xem được).
- * @param fileName  tên tệp
- * @returns         true: trích được
- */
-export function canCiteFile(fileName: string): boolean {
-  return (CITE_EXTENSIONS as readonly string[]).includes(fileExtension(fileName)) && previewKindOf(fileName) !== 'none';
 }
 
 /**
@@ -124,28 +115,27 @@ export function useCiteEditor(editing: CiteEditing | undefined, startId: string 
   };
 
   /**
-   * Nhận chỗ vừa chọn trên tệp đang mở: bôi đen thì chữ máy là đoạn đó; khung thì nhờ máy chủ đọc.
-   * @param pick  chỗ chọn
+   * Nhận khung vừa kéo trên tệp đang mở, nhờ máy chủ đọc chữ trong khung.
+   * @param place  khung
    * @param file  tệp đang mở
    */
-  const pick = (pick: CitePick, file: OpenCiteFile) => {
+  const pick = (place: BoxPlace, file: OpenCiteFile) => {
     setError('');
     const token = ++readTokenRef.current;
     const openFile = files[file.index];
     const target = targetOf(activeId);
-    const needsReading = pick.place.kind === 'box' && !!openFile;
-    const suggestedNow = target?.suggest?.({ machineText: pick.text }) ?? [];
+    const suggestedNow = target?.suggest?.({ machineText: '' }) ?? [];
     // Chỉ chỗ lần đầu thì giữ chữ người nộp đã gõ trước đó; trích lại thì điền theo chỗ mới. Câu trả lời đang sửa luôn giữ
     setDraft((current) => ({
       ...current,
-      picked: { fileIndex: file.index, place: pick.place, machineText: pick.text },
+      picked: { fileIndex: file.index, place, machineText: '' },
       typedTexts: suggestedNow.map((text, index) => (current.picked ? text : current.typedTexts[index] || text)),
-      reading: needsReading,
+      reading: !!openFile,
     }));
-    if (pick.place.kind !== 'box' || !openFile) return;
+    if (!openFile) return;
 
     // Đọc chữ trong khung; người nộp đã gõ trong lúc chờ thì giữ chữ họ gõ
-    const { page, box, turn } = pick.place;
+    const { page, box, turn } = place;
     readFileRegion(openFile, { page, box, turn }, files)
       .then(({ text, cells }) => {
         if (token !== readTokenRef.current) return;
@@ -218,7 +208,7 @@ export function useCiteEditor(editing: CiteEditing | undefined, startId: string 
   };
 
   /**
-   * Khung tô trên tệp đang mở: đoạn đã lưu của các mục khác; đoạn đang trích (bôi đen) tô đậm. Chỉ xem: mọi đoạn đã lưu, đoạn đang chọn tô đậm.
+   * Khung tô trên tệp đang mở: đoạn đã lưu của các mục khác; đoạn đang sửa của đơn cũ (bôi đen chữ) tô đậm, khung đang kéo thì trình xem tự vẽ. Chỉ xem: mọi đoạn đã lưu, đoạn đang chọn tô đậm.
    * @param fileIndex  tệp đang mở
    * @returns          khung tô (đang ẩn phần Đoạn trích: không có khung nào); không trích: undefined
    */
@@ -242,8 +232,8 @@ export function useCiteEditor(editing: CiteEditing | undefined, startId: string 
    */
   const pickFor = (file: OpenCiteFile): PickProps | undefined => {
     const target = targetOf(activeId);
-    if (readOnly || !panelOpen || !target || !canCiteFile(file.name)) return undefined;
-    return { picked: draft.picked?.fileIndex === file.index ? draft.picked.place : null, onPick: (picked) => pick(picked, file) };
+    if (readOnly || !panelOpen || !target || !isCitableFile(file.name)) return undefined;
+    return { picked: draft.picked?.fileIndex === file.index ? draft.picked.place : null, onPick: (place) => pick(place, file) };
   };
 
   return {

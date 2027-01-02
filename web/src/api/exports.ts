@@ -1,5 +1,5 @@
 /* Hook gọi API xuất file theo mẫu: mẫu của loại đơn (danh sách, lưu các thay đổi, xem mẫu gốc,
-   kiểm tra mã kể cả với file chưa lưu), xuất một lá đơn (Word) và xuất danh sách đơn (Excel). */
+   kiểm tra mã kể cả với file chưa lưu), xuất một lá đơn (PDF) và xuất danh sách đơn (Excel). */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   EXPORT_MESSAGES,
@@ -107,7 +107,7 @@ export function checkFormExport(code: string, request: ExportFormRequest): Promi
  * Xuất một lá đơn theo một mẫu.
  * @param code     mã đơn
  * @param request  mẫu dùng để điền
- * @returns        file Word đã điền; lỗi thì ném ApiError (câu báo theo EXPORT_MESSAGES)
+ * @returns        file PDF của lá đơn; lỗi thì ném ApiError (câu báo theo EXPORT_MESSAGES)
  */
 export function exportForm(code: string, request: ExportFormRequest): Promise<DownloadedFile> {
   return fetchFile(formExportPath(code), { method: 'POST', body: JSON.stringify(request) }).catch(toExportError);

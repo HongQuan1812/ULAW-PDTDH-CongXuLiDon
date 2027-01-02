@@ -21,7 +21,7 @@ import styles from './FilePreview.module.css';
  */
 export function ImageView({ blob, fileName, turn, citeHits, pick }: { blob: Blob; fileName: string; turn: PictureTurn; citeHits?: CiteHits; pick?: PickProps }) {
   const imageUrl = useObjectUrl(blob);
-  const { draggingBox, startBox } = useBoxDrag((box) => box && pick?.onPick({ place: { kind: 'box', page: 1, box, turn: turn.rotation }, text: '' }));
+  const { draggingBox, startBox } = useBoxDrag((box) => box && pick?.onPick({ kind: 'box', page: 1, box, turn: turn.rotation }));
   // Cỡ thật của ảnh (tải xong mới biết), để tính cỡ vừa khung
   const [natural, setNatural] = useState<{ width: number; height: number } | null>(null);
 

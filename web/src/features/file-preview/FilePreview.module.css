@@ -130,7 +130,6 @@
 /* chế độ trích: kéo khung trên ảnh, trang PDF (ngón tay kéo khung, không cuộn trang); lớp chữ nhường chỗ cho khung */
 .boxPicking,.pdfPicking .pdfPage{cursor:crosshair;touch-action:none;user-select:none;-webkit-user-select:none}
 .pdfPicking .textLayer{pointer-events:none}
-.picking .textLayer :global(::selection){background:rgba(26,115,232,.3)}
 @media (max-width:720px){
   .main{flex-direction:column}
 }

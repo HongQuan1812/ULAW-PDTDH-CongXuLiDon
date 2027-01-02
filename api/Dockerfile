@@ -28,6 +28,12 @@ RUN sed -i 's#http://deb.debian.org#https://deb.debian.org#g' /etc/apt/sources.l
   && apt-get update \
   && apt-get install -y --no-install-recommends poppler-utils \
   && rm -rf /var/lib/apt/lists/*
+
+# Xuất đơn ra PDF (api/src/exports/docx-to-pdf.ts): LibreOffice chỉ phần Writer, không giao diện. Font (số đo: experiments/form-pdf):
+# fonts-liberation2 cùng độ rộng chữ với Times New Roman, Arial và đủ chữ tiếng Việt (bản fonts-liberation thiếu chữ có dấu); fonts-dejavu-core có ô vuông ☐
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends libreoffice-writer-nogui fonts-liberation2 fonts-dejavu-core \
+  && rm -rf /var/lib/apt/lists/*
 ENV CI=true
 WORKDIR /app
 

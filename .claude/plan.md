@@ -397,7 +397,6 @@ Mọi trang đều đạt mà có trang mờ, tối thì cảnh báo, liệt kê
 
 ### Để sau
 
-- Nhãn minh chứng cho Word: người nộp bôi đen, không kéo khung, nên chưa có nhãn (PDF chữ đã có, 02/01/2027). Chưa làm thì các đoạn trích này ra Cần xem lại.
 - Xuất Excel để lọc (chưa bàn): có kết quả của từng câu hỏi. Xuất Word: không làm.
 - Gợi ý nhãn câu hỏi lúc soạn đơn mới: tra từ một kho từ, không dùng danh sách cứng. Chưa chốt cách làm; đang nghiêng về hai hướng: Elasticsearch, hoặc `pg_trgm` trong Postgres đang có (nhẹ hơn). Cả hai chỉ tìm theo mặt chữ nên kho phải lưu thêm nhóm từ cùng nghĩa (`Điểm`, `ĐTK`, `Thang 10`). Nguồn từ: tên cột trên giấy thật, nhãn người soạn đã chọn; tên cột phải gặp ở nhiều hồ sơ mới gợi ý, để không lọt dữ liệu cá nhân.
 - Bản thật ở `psc05`: chạy thêm `ai-vietocr` (khoảng 900 MB RAM), thêm `VIETOCR_URL` vào `.env.prod`; bỏ Tesseract rồi thì chưa có nó là không nhận được tệp cần trích.
@@ -446,7 +445,7 @@ Máy chủ trường `192.168.67.18` (tên `psc05`): Ubuntu 24.04, 8 nhân, RAM 
   - Đã đặt theo địa chỉ mới: `WEB_BASE_URL_PRODUCTION` trong `.env.prod` (bản trước lưu ở `.env.prod.bak-truoc-doi-domain`) · redirect URI Google (đăng nhập `/api/auth/google/callback`, Google Drive `/api/backups/google-drive/callback`). Quick tunnel `cloudflared-quick` đã xóa.
 - Đã thử 03/12/2026: deploy bằng Run workflow `prod-machine` · migration, `seed:production` · trang chủ, F5 trang con, `/api/health` qua tunnel · container api tới được database trường · đăng nhập Google bằng Admin đầu tiên.
 - Đã thử 18/12/2026 qua `congpdtdh.medomedone.com`: trang chủ, `/api/health`, đăng nhập Google.
-- Còn lại: xin phép trường trước khi mở cho sinh viên dùng qua Internet · thử nộp, xử lí đơn, xuất Word, gửi thư trên máy chủ.
+- Còn lại: xin phép trường trước khi mở cho sinh viên dùng qua Internet · thử nộp, xử lí đơn, xuất đơn ra PDF, gửi thư trên máy chủ.
 
 ### Việc còn lại: máy trên trường (dev-machine-1)
 

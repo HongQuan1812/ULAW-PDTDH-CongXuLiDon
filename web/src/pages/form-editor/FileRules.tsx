@@ -1,5 +1,5 @@
 /* Định dạng cho phép và dung lượng tối đa của tệp: dùng chung cho câu Tải tệp và minh chứng của mọi loại câu. */
-import { FORM_TYPE_ISSUE_TARGET } from '@ulaw/shared';
+import { FORM_TYPE_ISSUE_TARGET, withoutWord } from '@ulaw/shared';
 import { RequiredMark } from '../../components/Field';
 import { useDraftIssues } from './draftIssues';
 import { DEFAULT_MAX_MB, FILE_FORMAT_GROUPS, MAX_MB_LIMIT } from './formTypeDraft';
@@ -7,7 +7,7 @@ import styles from './FormTypeEditor.module.css';
 
 interface FileRulesProps {
   questionId: string;
-  /** Đuôi tệp đang cho phép */
+  /** Đuôi tệp đang cho phép, như đã lưu */
   accept: readonly string[];
   /** Dung lượng tối đa mỗi tệp (MB) */
   maxMB: number;
@@ -20,7 +20,9 @@ interface FileRulesProps {
  * @param props  xem FileRulesProps
  * @returns      hai cột: Định dạng cho phép | Tối đa mỗi tệp (MB)
  */
-export function FileRules({ questionId, accept, maxMB, onChange }: FileRulesProps) {
+export function FileRules({ questionId, accept: savedAccept, maxMB, onChange }: FileRulesProps) {
+  // Loại đơn soạn trước khi bỏ Word: Word coi như PDF
+  const accept = withoutWord(savedAccept);
   const formatsInvalid = useDraftIssues().has(FORM_TYPE_ISSUE_TARGET.fileFormats(questionId));
 
   /** Đánh dấu / bỏ một nhóm định dạng; giữ thứ tự đuôi tệp theo thứ tự các nhóm. */

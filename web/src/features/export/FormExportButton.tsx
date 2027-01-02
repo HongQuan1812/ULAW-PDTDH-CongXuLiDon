@@ -1,8 +1,8 @@
 /* Nút "Xuất đơn" ở trang chi tiết đơn:
-   hiện khi loại đơn có mẫu xuất đơn (Word; mẫu danh sách đơn không dùng ở đây). Bấm nút thì mở hộp "Chọn mẫu xuất đơn":
+   hiện khi loại đơn có mẫu xuất đơn (soạn bằng Word; mẫu danh sách đơn không dùng ở đây). Bấm nút thì mở hộp "Chọn mẫu xuất đơn":
    mỗi mẫu một dòng, tự so mã trong mẫu với các câu hỏi của lá đơn này (bản chụp lúc nộp), mã nào đơn không có thì báo đỏ như khi kiểm tra
    ở trình soạn loại đơn; người dùng thấy hệ thống đang đối chiếu mã giữa đơn và mẫu rồi bấm "Xuất" ở mẫu muốn dùng.
-   Máy chủ điền dữ liệu của đơn vào mẫu; file Word nhận về mở trong trình xem, có nút "Tải file Word" trên thanh xem. */
+   Máy chủ điền dữ liệu của đơn vào mẫu rồi đổi sang PDF; file nhận về mở trong trình xem, có mục "Tải file PDF" ở menu ⋯. */
 import { useState } from 'react';
 import { useQueries } from '@tanstack/react-query';
 import type { ExportTemplate, FormDetail } from '@ulaw/shared';
@@ -13,9 +13,6 @@ import { useToast } from '../../components/Toast';
 import { FilePreview, type PreviewFile } from '../file-preview/FilePreview';
 import { checkFailureOf, checkResultOf, type TemplateResult } from './checkResult';
 import styles from './ExportButton.module.css';
-
-/** Ghi chú trên thanh xem: bản xem trong trình duyệt chỉ gần đúng với Word (font thay thế, ngắt trang). */
-export const DOCX_PREVIEW_NOTE = 'Xem trước gần đúng';
 
 /**
  * Nút Xuất đơn của một lá đơn.
@@ -56,16 +53,15 @@ export function FormExportButton({ form, className }: { form: FormDetail; classN
   const exportWith = async (template: ExportTemplate) => {
     setExportingId(template.id);
     try {
-      const docx = await exportForm(form.code, { templateId: template.id });
+      const pdf = await exportForm(form.code, { templateId: template.id });
       setDialogOpen(false);
       setExportedFile({
         id: `export-${form.code}-${template.id}-${Date.now()}`,
-        name: docx.fileName,
-        sizeBytes: docx.content.size,
-        content: docx.content,
+        name: pdf.fileName,
+        sizeBytes: pdf.content.size,
+        content: pdf.content,
         title: `${form.code} · ${template.name}`,
-        note: DOCX_PREVIEW_NOTE,
-        downloadLabel: 'Tải file Word',
+        downloadLabel: 'Tải file PDF',
       });
     } catch (error) {
       toast(error instanceof Error ? error.message : String(error), 'error');

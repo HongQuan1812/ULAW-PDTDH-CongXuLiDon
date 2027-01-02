@@ -1,10 +1,10 @@
-/* Mẫu xuất file của loại đơn (danh sách, lưu các thay đổi, mẫu gốc, kiểm tra mã), xuất một lá đơn (mẫu Word)
+/* Mẫu xuất file của loại đơn (danh sách, lưu các thay đổi, mẫu gốc, kiểm tra mã), xuất một lá đơn (điền mẫu Word, trả PDF)
    và xuất danh sách mọi lá đơn của loại đơn (mẫu Excel).
-   Đọc, kiểm tra, điền mẫu bằng các hàm của shared/ (exports--docx.ts, exports--xlsx.ts). */
+   Đọc, kiểm tra, điền mẫu bằng các hàm của shared/ (exports--docx.ts, exports--xlsx.ts); đổi Word sang PDF ở docx-to-pdf.ts. */
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import {
-  DOCX_CONTENT_TYPE,
+  EXPORTED_FILE,
   EXPORT_MESSAGES,
   EXPORT_TEMPLATE_FILE,
   EXPORT_TEMPLATE_MAX_MB,
@@ -37,6 +37,7 @@ import {
 } from '@ulaw/shared';
 import { ApiException } from '../common/api-exception';
 import { PrismaService } from '../common/prisma.service';
+import { docxToPdf } from './docx-to-pdf';
 import { FileStorageService } from '../files/file-storage.service';
 import { TempUploadsService, claimTempUpload } from '../files/temp-uploads.service';
 import { FormService } from '../form/form.service';
@@ -72,10 +73,10 @@ const WITH_PEOPLE = { owner: true, receiver: true, handler: true } as const;
  * @param prefix        phần đầu, vd mã đơn, mã loại đơn
  * @param templateName  tên mẫu
  * @param purpose       quyết định đuôi file
- * @returns             vd 'XMR-2026-001-00001_don-gui-phong-dao-tao.docx'
+ * @returns             vd 'XMR-2026-001-00001_don-gui-phong-dao-tao.pdf'
  */
 function exportFileName(prefix: string, templateName: string, purpose: ExportTemplatePurpose): string {
-  return `${prefix}_${textToTag(templateName).replace(/_/g, '-')}${EXPORT_TEMPLATE_FILE[purpose].extension}`;
+  return `${prefix}_${textToTag(templateName).replace(/_/g, '-')}${EXPORTED_FILE[purpose].extension}`;
 }
 
 /**
@@ -279,8 +280,8 @@ export class ExportsService {
    * @param code        mã đơn
    * @param templateId  id mẫu
    * @param viewer      người đang đăng nhập
-   * @returns           file Word đã điền
-   * @throws            404 không có đơn / không được xem, mẫu không phải mẫu đơn của loại đơn này · 422 mẫu sai cú pháp
+   * @returns           file PDF của lá đơn
+   * @throws            404 không có đơn / không được xem, mẫu không phải mẫu đơn của loại đơn này · 422 mẫu sai cú pháp · 503 máy chủ không đổi được sang PDF
    */
   async exportForm(code: string, templateId: string, viewer: User): Promise<DownloadFile> {
     // Xem được đơn thì xuất được; không thì 404 (FORM_MESSAGES.notFound, cùng câu với EXPORT_MESSAGES.formNotFound)
@@ -291,13 +292,14 @@ export class ExportsService {
 
     // Điền mẫu; mẫu sai cú pháp thì báo lí do
     const exportedOn = toVietnamTime(new Date()).slice(0, 10);
+    const source = await this.exportSourceOf(form);
+    let filledDocx: ArrayBuffer;
     try {
-      const source = await this.exportSourceOf(form);
-      const filled = renderDocxTemplate(template.content, buildExportData(source, exportedOn), source.sections);
-      return { fileName: exportFileName(form.code, template.name, 'form'), contentType: DOCX_CONTENT_TYPE, content: Buffer.from(filled) };
+      filledDocx = renderDocxTemplate(template.content, buildExportData(source, exportedOn), source.sections);
     } catch (docxError) {
       throw new ApiException(422, EXPORT_MESSAGES.renderFailed(explainDocxError(docxError)));
     }
+    return { fileName: exportFileName(form.code, template.name, 'form'), contentType: EXPORTED_FILE.form.contentType, content: await docxToPdf(new Uint8Array(filledDocx)) };
   }
 
   /**
@@ -358,7 +360,7 @@ export class ExportsService {
       const filled = await renderXlsxByVersion(template.content, groups);
       return {
         fileName: exportFileName(formType?.prefix ?? formTypeId, template.name, 'list'),
-        contentType: EXPORT_TEMPLATE_FILE.list.contentType,
+        contentType: EXPORTED_FILE.list.contentType,
         content: Buffer.from(filled),
       };
     } catch (xlsxError) {
