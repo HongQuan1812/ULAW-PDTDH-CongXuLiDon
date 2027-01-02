@@ -449,6 +449,10 @@ Mọi loại câu hỏi dùng chung một bộ tùy chọn (`EvidenceSettings`),
 | Key tự đặt, vd `Số quyết định` | chữ người nộp nhập lúc trích, máy điền sẵn |
 
 - **Nhãn câu hỏi**: mỗi key một list tên có thể gặp trên giấy, vd `Điểm`, `Điểm thi`. App điền sẵn, người soạn thêm, xóa được.
+- **Gợi ý nhãn** (`api/src/label-suggestions/`): con trỏ ở ô nhãn thì hiện các nhãn đã dùng ở loại đơn đã lưu, mọi loại câu có key dùng chung một kho. Mỗi nhãn một ô tick, mỗi nhóm có nút **Chọn cả nhóm**, **Bỏ chọn**: tick là thêm vào key, bỏ tick là gỡ ra; app không tự thêm.
+  - Các nhãn của một key là một nhóm cùng nghĩa; hai key chung ít nhất một nhãn (không xét hoa thường, dấu) thì gom làm một nhóm. Chỉ gần giống thì không gom. `#tiêu đề` không tính.
+  - Nhóm tính lại từ phiên bản mới nhất của mỗi loại đơn mỗi lần tìm, không lưu riêng: lưu loại đơn là nhớ, sửa nhãn nhập nhầm rồi lưu là hết.
+  - Đang gõ: tìm nhãn gần giống chữ đang gõ bằng `pg_trgm`, sai chính tả nhẹ vẫn ra. Chưa gõ: tìm theo các nhãn key đang có. Trúng một nhãn thì đưa ra cả nhóm của nó, nhóm giống nhất trước; đủ 30 nhãn thì không lấy thêm nhóm. Nhóm key đã có đủ nhãn thì không hiện.
 - **Nhãn có sẵn `#tiêu đề`**: chọn khi cần so chính tiêu đề của giấy (vd `Bảng điểm`), vì tiêu đề không có nhãn nào đứng cạnh. Máy tự nhận ô nào là tiêu đề (mục Nhãn minh chứng). Các loại ô khác không cho chọn: tên cột, nhãn thì người soạn gõ thẳng chữ của nó.
 - **Gom key**: các key gom chung là một mục trích, một khung phải chứa đủ, vd `Môn học + Điểm`, để không trích tên môn này với điểm môn khác. Key không gom thì mỗi key một mục.
 - **Số lần trích**: mục có key của câu trả lời thì trích ở mỗi dòng của bảng, mỗi lựa chọn đã tick; mục chỉ có key thêm (Họ tên, MSSV, key tự đặt) thì trích một lần cho cả câu.

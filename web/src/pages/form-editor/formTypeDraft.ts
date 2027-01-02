@@ -345,6 +345,27 @@ export function addEvidenceLabels(labels: readonly string[], typed: string): str
 }
 
 /**
+ * Key đã có nhãn này chưa, so như lúc thêm nhãn (addEvidenceLabels).
+ * @param labels  các nhãn đang có
+ * @param label   nhãn cần xem
+ * @returns       true: đã có
+ */
+export function hasEvidenceLabel(labels: readonly string[], label: string): boolean {
+  return addEvidenceLabels(labels, label).length === labels.length;
+}
+
+/**
+ * Tick hoặc bỏ tick các nhãn gợi ý.
+ * @param labels  các nhãn đang có
+ * @param ticked  các nhãn vừa tick / bỏ tick
+ * @param isOn    true: thêm nhãn chưa có · false: bỏ các nhãn đó
+ * @returns       các nhãn mới
+ */
+export function tickEvidenceLabels(labels: readonly string[], ticked: readonly string[], isOn: boolean): string[] {
+  return isOn ? addEvidenceLabels(labels, ticked.join('\n')) : labels.filter((existing) => !ticked.some((label) => hasEvidenceLabel([existing], label)));
+}
+
+/**
  * Nhãn câu hỏi sau khi đổi tên câu hỏi / cột: nhãn điền sẵn theo tên cũ đổi theo tên mới, nhãn người soạn tự thêm giữ nguyên.
  * @param labels   các nhãn đang có
  * @param oldName  tên cũ

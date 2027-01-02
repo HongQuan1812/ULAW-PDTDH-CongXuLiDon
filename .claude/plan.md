@@ -148,7 +148,7 @@ Khớp chỉ nói câu trả lời giống giấy đã nộp, không nói giấy
   | Key có sẵn | key của câu trả lời, Họ tên, MSSV | không gợi ý gì, danh sách trống |
   | Lúc trích | người nộp chỉ kéo khung; riêng key tự đặt thì như câu Tải tệp | máy điền sẵn giá trị, người nộp sửa nếu sai |
 
-  Key tự đặt là **một loại duy nhất** cho mọi câu, chung code và chữ hiện (`addedKeySlot`, `EvidenceKeysEditor`). Gợi ý nhãn câu hỏi (mục Để sau) gắn vào ô nhãn dùng chung `EvidenceLabelsInput`, có ở mọi câu cùng lúc.
+  Key tự đặt là **một loại duy nhất** cho mọi câu, chung code và chữ hiện (`addedKeySlot`, `EvidenceKeysEditor`). Gợi ý nhãn câu hỏi gắn vào ô nhãn dùng chung `EvidenceLabelsInput`, có ở mọi câu cùng lúc.
 
 ### Nhãn minh chứng
 
@@ -398,7 +398,7 @@ Mọi trang đều đạt mà có trang mờ, tối thì cảnh báo, liệt kê
 ### Để sau
 
 - [x] Xuất Excel để lọc: mục **Bảng để lọc** trong hộp Xuất danh sách đơn (`docs/business-rules.md`, mục Bảng để lọc). Xuất Word: không làm.
-- Gợi ý nhãn câu hỏi lúc soạn đơn mới: tra từ một kho từ, không dùng danh sách cứng. Chưa chốt cách làm; đang nghiêng về hai hướng: Elasticsearch, hoặc `pg_trgm` trong Postgres đang có (nhẹ hơn). Cả hai chỉ tìm theo mặt chữ nên kho phải lưu thêm nhóm từ cùng nghĩa (`Điểm`, `ĐTK`, `Thang 10`). Nguồn từ: tên cột trên giấy thật, nhãn người soạn đã chọn; tên cột phải gặp ở nhiều hồ sơ mới gợi ý, để không lọt dữ liệu cá nhân.
+- [x] Gợi ý nhãn câu hỏi lúc soạn loại đơn (02/01/2027): gom nhóm từ nhãn các loại đơn đã lưu, tìm gần giống bằng `pg_trgm`, không dùng Elasticsearch. Luật: `docs/business-rules.md`, mục Key. Không lấy tên cột từ giấy sinh viên nộp, để không lọt dữ liệu cá nhân.
 - Bản thật ở `psc05`: chạy thêm `ai-vietocr` (khoảng 900 MB RAM), thêm `VIETOCR_URL` vào `.env.prod`; bỏ Tesseract rồi thì chưa có nó là không nhận được tệp cần trích.
 
 ## Giai đoạn 3: Container hóa, triển khai (đang làm)

@@ -14,6 +14,7 @@ import { FORM_ENDPOINTS } from './form';
 import { FORMS_ENDPOINTS } from './forms';
 import { HEALTH_ENDPOINTS } from './health';
 import { HOLIDAY_ENDPOINTS } from './holidays';
+import { LABEL_SUGGESTION_ENDPOINTS } from './label-suggestions';
 import { OCR_ENDPOINTS } from './ocr';
 import { PROFILE_ENDPOINTS } from './profile';
 import { SCHEDULE_ENDPOINTS } from './schedule';
@@ -38,6 +39,7 @@ export * from './form';
 export * from './forms';
 export * from './health';
 export * from './holidays';
+export * from './label-suggestions';
 export * from './ocr';
 export * from './profile';
 export * from './schedule';
@@ -63,6 +65,7 @@ export const ENDPOINTS = {
   formTypes: FORM_TYPE_ENDPOINTS,
   health: HEALTH_ENDPOINTS,
   holidays: HOLIDAY_ENDPOINTS,
+  labelSuggestions: LABEL_SUGGESTION_ENDPOINTS,
   ocr: OCR_ENDPOINTS,
   profile: PROFILE_ENDPOINTS,
   schedule: SCHEDULE_ENDPOINTS,

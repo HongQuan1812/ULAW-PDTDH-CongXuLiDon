@@ -18,6 +18,7 @@ import {
   optionLimitsOf,
   parseOptionLimit,
   pasteOptions,
+  tickEvidenceLabels,
   removeTableColumn,
   renameColumn,
   renameEvidenceKey,
@@ -260,6 +261,12 @@ describe('minh chứng đi theo câu trả lời', () => {
     expect(addEvidenceLabels([], '#tieude\n#Tiêu đề\n#tieu de')).toEqual(['#tiêu đề']);
     expect(addEvidenceLabels(['Tiêu đề'], '#tiêu đề')).toEqual(['Tiêu đề', '#tiêu đề']);
     expect(addEvidenceLabels(['#tiêu đề'], 'Tiêu đề')).toEqual(['#tiêu đề', 'Tiêu đề']);
+  });
+
+  it('tick nhãn gợi ý: thêm nhãn chưa có; bỏ tick thì gỡ, không xét hoa thường, không đụng #tiêu đề', () => {
+    expect(tickEvidenceLabels(['ĐIỂM'], ['Điểm', 'Mark'], true)).toEqual(['ĐIỂM', 'Mark']);
+    expect(tickEvidenceLabels(['ĐIỂM', 'GPA', 'Mark'], ['Điểm', 'Mark'], false)).toEqual(['GPA']);
+    expect(tickEvidenceLabels(['#tiêu đề', 'Tiêu đề'], ['Tiêu đề'], false)).toEqual(['#tiêu đề']);
   });
 
   it('gom key: chung một nhóm mới; gom thêm vào nhóm cũ; tách ra thì mỗi key một khung', () => {

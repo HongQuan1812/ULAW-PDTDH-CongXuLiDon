@@ -23,6 +23,7 @@ import {
   type SetFormTypeVersionStatusRequest,
 } from '@ulaw/shared';
 import { apiFetch } from './client';
+import { LABEL_SUGGESTIONS_KEY } from './label-suggestions';
 import { ALL_FORMS_KEY, FORM_STATS_KEY, HANDLED_FORMS_KEY, MY_FORMS_KEY } from './forms';
 
 /** Khóa lưu tạm mọi loại đơn (trang Quản lí loại đơn). */
@@ -97,7 +98,7 @@ export function useManagedFormType(formTypeId: string) {
 
 /**
  * Sau một lệnh sửa loại đơn: trình soạn dùng ngay loại đơn máy chủ trả về; bảng Quản lí loại đơn, hộp chọn loại đơn khi nộp đơn,
- * trang nộp đơn và thống kê theo loại đơn tải lại.
+ * trang nộp đơn, thống kê theo loại đơn và gợi ý nhãn tải lại.
  * @param queryClient  TanStack Query client
  * @param formTypeId   mã loại đơn vừa sửa
  * @param formType     loại đơn sau khi sửa; đã xóa loại đơn thì null
@@ -110,6 +111,7 @@ function afterFormTypeChange(queryClient: QueryClient, formTypeId: string, formT
   void queryClient.invalidateQueries({ queryKey: formTypeDetailKey(formTypeId) });
   void queryClient.invalidateQueries({ queryKey: FORM_STATS_KEY });
   void queryClient.invalidateQueries({ queryKey: formTypeAnswerStatsKey(formTypeId) });
+  void queryClient.invalidateQueries({ queryKey: LABEL_SUGGESTIONS_KEY });
 }
 
 /** Lưu bản soạn: tạo loại đơn mới, thêm phiên bản mới, hoặc lưu đè phiên bản Nháp. */

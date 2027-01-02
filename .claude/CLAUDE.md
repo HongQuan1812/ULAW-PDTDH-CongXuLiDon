@@ -116,6 +116,7 @@ Cổng xử lí đơn/
 │   │   ├── exports/              # mẫu Word, docxtemplater, đổi sang PDF
 │   │   ├── email/                # cấu hình email, thư tự động, thư nhắc hạn (kiểm mỗi 10 phút)
 │   │   ├── holidays/             # ngày nghỉ, để tính hạn xử lí
+│   │   ├── label-suggestions/    # gợi ý nhãn câu hỏi lúc soạn loại đơn (gom nhóm nhãn đã lưu, tìm gần giống bằng pg_trgm)
 │   │   └── stats/                # số liệu theo trạng thái, theo loại đơn
 │   └── test/                     # e2e (Supertest)
 │
