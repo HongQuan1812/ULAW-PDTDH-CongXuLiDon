@@ -45,7 +45,7 @@ describe('evidenceItems', () => {
     const items = evidenceItems(table, ROWS);
     expect(items.map((item) => item.label)).toEqual(['Họ tên trên giấy', 'Môn 1 · Mã', 'Môn 1 · Môn học + Điểm', 'Môn 2 · Mã', 'Môn 2 · Môn học + Điểm']);
     expect(items[2]!.parts).toEqual([
-      { key: 'hp_mon_hoc_1', label: 'Môn học', value: 'Triết học', labels: ['Môn học'], isCell: true },
+      { key: 'hp_mon_hoc_1', label: 'Môn học', value: 'Triết học', labels: ['Môn học'], isCell: true, isMain: true },
       { key: 'hp_diem_1', label: 'Điểm', value: '8.4', labels: ['Điểm', 'Mark'], isCell: true },
     ]);
   });

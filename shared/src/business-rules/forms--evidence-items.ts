@@ -33,6 +33,8 @@ export interface EvidencePart {
   labels: readonly string[];
   /** Ô của một dòng trong bảng: các ô chung khung phải nằm cùng một hàng trên giấy */
   isCell?: true;
+  /** Key chính của dòng (mainKeyOf): cho biết dòng nào trên giấy, các ô còn lại xét theo nó */
+  isMain?: true;
   /** Key người soạn tự thêm: giá trị là chữ người nộp nhập lúc trích, lưu trong đoạn trích */
   isTyped?: true;
 }
@@ -172,6 +174,17 @@ export function evidenceKeyFrames(slots: readonly EvidenceKeySlot[]): EvidenceKe
 }
 
 /**
+ * Key chính của một khung: cột cho biết dòng nào trên giấy, vd tên môn. Người soạn chọn; chưa chọn thì cột đầu tiên.
+ * @param frame  các key trong khung (evidenceKeyFrames)
+ * @returns      key chính; khung có dưới hai cột của bảng thì không cần: null
+ */
+export function mainKeyOf(frame: readonly EvidenceKeySlot[]): EvidenceKeySlot | null {
+  const columns = frame.filter(({ columnIndex }) => columnIndex !== null);
+  if (columns.length < 2) return null;
+  return columns.find(({ key }) => key?.isMain) ?? columns[0]!;
+}
+
+/**
  * Các khung phải trích của câu Tải tệp.
  * @param question  câu Tải tệp
  * @returns         mỗi khung là các key đang dùng gom chung; câu không có key: []
@@ -261,7 +274,11 @@ export function evidenceItems(question: Question, answer: AnswerValue | undefine
   if (isBlankAnswer(question, answer)) return onceItems;
   const answerFrames = frames.filter((slots) => !isOnce(slots));
   const answerItems = answerRounds(question, answer).flatMap(({ rowLabel, labelOf, partOf }) =>
-    answerFrames.map((slots) => ({ label: labelOf(slots), ...(rowLabel && { rowLabel }), parts: slots.map((slot) => (slot.extraKind ? extraPart(slot, applicant) : partOf(slot))) })),
+    answerFrames.map((slots) => {
+      const mainKey = mainKeyOf(slots);
+      const parts = slots.map((slot) => (slot.extraKind ? extraPart(slot, applicant) : { ...partOf(slot), ...(slot === mainKey && { isMain: true as const }) }));
+      return { label: labelOf(slots), ...(rowLabel && { rowLabel }), parts };
+    }),
   );
   return [...onceItems, ...answerItems];
 }

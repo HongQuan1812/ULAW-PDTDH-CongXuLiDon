@@ -318,9 +318,26 @@ export function renameEvidenceKey<Keyed extends KeyedQuestion>(question: Keyed, 
 export function setKeysTogether<Keyed extends KeyedQuestion>(question: Keyed, slots: readonly EvidenceKeySlot[], isTogether: boolean): Keyed {
   // Số nhóm chưa key nào dùng
   const newGroup = Math.max(0, ...evidenceKeySlots(question).map(({ key }) => key?.group ?? 0)) + 1;
+  // Gom thêm thì giữ key chính đã chọn; hai khung đều có thì lấy khung đầu
+  const mainSlot = slots.find(({ key }) => key?.isMain);
   return slots.reduce((changed, slot) => {
     const { labels } = slot.key!;
-    return setEvidenceKey(changed, slot, isTogether ? { labels, group: newGroup } : { labels });
+    return setEvidenceKey(changed, slot, isTogether ? { labels, group: newGroup, ...(slot === mainSlot && { isMain: true }) } : { labels });
+  }, question);
+}
+
+/**
+ * Chọn key chính của một khung.
+ * @param question  câu Bảng
+ * @param frame     các key trong khung
+ * @param mainSlot  cột làm key chính
+ * @returns         câu hỏi, trong khung chỉ cột này là key chính
+ */
+export function setMainKey<Keyed extends KeyedQuestion>(question: Keyed, frame: readonly EvidenceKeySlot[], mainSlot: EvidenceKeySlot): Keyed {
+  return frame.reduce((changed, slot) => {
+    if (slot.columnIndex === null) return changed;
+    const { isMain: _, ...key } = slot.key!;
+    return setEvidenceKey(changed, slot, slot.id === mainSlot.id ? { ...key, isMain: true } : key);
   }, question);
 }
 

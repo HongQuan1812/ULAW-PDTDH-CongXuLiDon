@@ -53,6 +53,8 @@ export const EvidenceKeySchema = z.object({
   labels: z.array(z.string()),
   /** Các key cùng số thì phải trích chung một khung; bỏ trống = trích riêng */
   group: z.number().int().positive().optional(),
+  /** Key chính của dòng, chỉ dùng ở cột của câu Bảng, trong một khung gom từ hai cột (mainKeyOf); khung không có key nào đánh dấu = cột đầu tiên */
+  isMain: z.literal(true).optional(),
 });
 export type EvidenceKey = z.infer<typeof EvidenceKeySchema>;
 

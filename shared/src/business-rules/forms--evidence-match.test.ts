@@ -99,7 +99,7 @@ describe('bước 2: so giá trị', () => {
 });
 
 describe('không thấy nhãn', () => {
-  const rowOf = (subject: string, score: string) => [part(subject, 'Môn học'), part(score, 'Điểm')].map((cellPart) => ({ ...cellPart, isCell: true as const }));
+  const rowOf = (subject: string, score: string): EvidencePart[] => [{ ...part(subject, 'Môn học'), isCell: true, isMain: true }, { ...part(score, 'Điểm'), isCell: true }];
 
   it('khoanh thiếu cột gom chung: Chưa thấy trong khung; giá trị có ở box khác: Cần xem lại', () => {
     expect(matchEvidenceItem(rowOf('Tin học', '7'), read(cell(0, 'Tin học', 'Môn học')))).toEqual(['match', 'absent']);
@@ -117,7 +117,7 @@ describe('không thấy nhãn', () => {
 
 describe('chữ xuống dòng thành nhiều box', () => {
   const inBlock = (at: number, box: MachineCell, id = 0): MachineCell => ({ ...box, block: { id, at } });
-  const rowOf = (subject: string, score: string) => [part(subject, 'Môn học'), part(score, 'Điểm')].map((cellPart) => ({ ...cellPart, isCell: true as const }));
+  const rowOf = (subject: string, score: string): EvidencePart[] => [{ ...part(subject, 'Môn học'), isCell: true, isMain: true }, { ...part(score, 'Điểm'), isCell: true }];
   /** Hai môn sát nhau, không có đường kẻ nên chung một cụm; môn đầu hai dòng, điểm ở giữa. */
   const wrapped = read(
     inBlock(0, cell(0, 'Marketing', 'Môn học')), cell(1, '8.4', 'Điểm'), inBlock(1, cell(2, 'căn bản', 'Môn học')),
@@ -126,7 +126,7 @@ describe('chữ xuống dòng thành nhiều box', () => {
 
   it('ghép ra đúng nguyên tên: Khớp, điểm ngang dòng nào của tên cũng là cùng hàng; điểm của môn khác: Cần xem lại', () => {
     expect(readEvidenceItem(rowOf('Marketing căn bản', '8.4'), wrapped)).toEqual({ parts: [{ match: 'match', machineText: 'Marketing căn bản' }, { match: 'match', machineText: '8.4' }], unassigned: [] });
-    expect(matchEvidenceItem(rowOf('Marketing căn bản', '7'), wrapped)).toEqual(['review', 'review']);
+    expect(matchEvidenceItem(rowOf('Marketing căn bản', '7'), wrapped)).toEqual(['match', 'review']);
     expect(matchEvidenceItem(rowOf('Kinh tế vi mô', '7'), wrapped)).toEqual(['match', 'match']);
   });
 
@@ -170,25 +170,38 @@ describe("nhãn có sẵn '#tiêu đề'", () => {
   });
 });
 
-describe('bước 3: cùng hàng (nhóm cột đi đôi)', () => {
+describe('bước 3: key chính của dòng (nhóm cột đi đôi)', () => {
   /** Khung trùm hai dòng của bảng điểm. */
   const twoRows = read(
     cell(0, 'Triết học', 'Môn học'), cell(0, '3', 'Tín chỉ'), cell(0, '8.4', 'Điểm'),
     cell(1, 'Tin học', 'Môn học'), cell(1, '2', 'Tín chỉ'), cell(1, '7.0', 'Điểm'),
   );
-  const rowOf = (subject: string, score: string) => [part(subject, 'Môn học'), part(score, 'Điểm')].map((cellPart) => ({ ...cellPart, isCell: true as const }));
+  const rowOf = (subject: string, score: string): EvidencePart[] => [{ ...part(subject, 'Môn học'), isCell: true, isMain: true }, { ...part(score, 'Điểm'), isCell: true }];
 
   it('đúng dòng: Khớp · sai điểm: Lệch ở Điểm · điểm của dòng khác: Cần xem lại', () => {
     expect(matchEvidenceItem(rowOf('Tin học', '7'), twoRows)).toEqual(['match', 'match']);
     expect(matchEvidenceItem(rowOf('Tin học', '9.5'), twoRows)).toEqual(['match', 'mismatch']);
-    expect(matchEvidenceItem(rowOf('Tin học', '8.4'), twoRows)).toEqual(['review', 'review']);
+    expect(matchEvidenceItem(rowOf('Tin học', '8.4'), twoRows)).toEqual(['match', 'review']);
   });
 
-  it('key thêm gom chung khung: họ tên ở hàng khác vẫn Khớp; nhầm dòng thì chỉ các ô của bảng Cần xem lại', () => {
+  it('key chính chưa Khớp thì cả dòng Cần xem lại, dù ô khác giống hay khác', () => {
+    const noSubjectName = read(...twoRows.cells.map((box) => (box.labels[0] === 'Môn học' ? { ...box, labels: [] } : box)));
+    for (const score of ['8.4', '7', '9.5']) expect(matchEvidenceItem(rowOf('Tin học', score), noSubjectName)).toEqual(['review', 'review']);
+    expect(matchEvidenceItem(rowOf('Hóa học', '7'), twoRows)).toEqual(['mismatch', 'review']);
+  });
+
+  it('key chính Khớp thì ô khác xét riêng; cột nào là key chính do người soạn chọn', () => {
+    const noScoreName = read(...twoRows.cells.map((box) => (box.labels[0] === 'Điểm' ? { ...box, labels: [] } : box)));
+    expect(matchEvidenceItem(rowOf('Tin học', '7'), noScoreName)).toEqual(['match', 'review']);
+    const scoreIsMain = rowOf('Tin học', '7').map(({ isMain: _, ...cellPart }, index) => (index === 1 ? { ...cellPart, isMain: true as const } : cellPart));
+    expect(matchEvidenceItem(scoreIsMain, noScoreName)).toEqual(['review', 'review']);
+  });
+
+  it('key thêm gom chung khung: họ tên ở hàng khác vẫn Khớp; nhầm dòng thì chỉ ô nhầm Cần xem lại', () => {
     const frame = read({ ...cell(9, 'Nguyễn Văn An', 'Họ tên'), inTable: false }, ...twoRows.cells);
     const name = part('Nguyễn Văn An', 'Họ tên');
     expect(matchEvidenceItem([...rowOf('Tin học', '7'), name], frame)).toEqual(['match', 'match', 'match']);
-    expect(matchEvidenceItem([...rowOf('Tin học', '8.4'), name], frame)).toEqual(['review', 'review', 'match']);
+    expect(matchEvidenceItem([...rowOf('Tin học', '8.4'), name], frame)).toEqual(['match', 'review', 'match']);
   });
 });
 

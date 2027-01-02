@@ -2,7 +2,7 @@
    Enter hoặc rời ô thì thêm nhãn; dán nhiều dòng thì mỗi dòng một nhãn; Backspace ở ô trống bỏ nhãn cuối.
    Con trỏ ở ô gõ thì dưới khung hiện các nhãn gợi ý để tick (LabelSuggestionList).
    Nhãn có sẵn '#tiêu đề' (so chính tiêu đề của giấy) bấm nút ở cuối để thêm. */
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { TITLE_LABEL, type LabelSuggestionsRequest } from '@ulaw/shared';
 import { useLabelSuggestions } from '../../api/label-suggestions';
 import { CloseIcon } from '../../components/CloseIcon';
@@ -77,18 +77,30 @@ export function EvidenceLabelsInput({ labels, name, invalid, onChange }: Evidenc
     setActiveIndex((start + step + rows.length) % rows.length);
   };
 
+  // Vừa thêm nhãn: cuộn tới nhãn cuối để thấy nhãn mới
+  const listRef = useRef<HTMLDivElement>(null);
+  const labelCountRef = useRef(labels.length);
+  useLayoutEffect(() => {
+    if (labels.length > labelCountRef.current) listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
+    labelCountRef.current = labels.length;
+  }, [labels.length]);
+
   return (
     <div className={styles.labelsField}>
       {/* Bấm vào khoảng trống của khung thì con trỏ vào ô gõ */}
-      <div className={`${styles.labels} ${invalid ? styles.labelsInvalid : ''}`} onClick={(event) => event.target === event.currentTarget && inputRef.current?.focus()}>
-        {labels.map((label, i) => (
-          <span key={label} className={styles.label}>
-            <span>{label}</span>
-            <button type="button" aria-label={`Bỏ nhãn ${label}`} title="Bỏ nhãn" onClick={() => onChange(removeAt(labels, i))}>
-              <CloseIcon size={12} />
-            </button>
-          </span>
-        ))}
+      <div className={`${styles.labels} ${invalid ? styles.labelsInvalid : ''}`} onClick={(event) => (event.target === event.currentTarget || event.target === listRef.current) && inputRef.current?.focus()}>
+        {labels.length > 0 && (
+          <div ref={listRef} className={styles.labelList}>
+            {labels.map((label, i) => (
+              <span key={label} className={styles.label}>
+                <span>{label}</span>
+                <button type="button" aria-label={`Bỏ nhãn ${label}`} title="Bỏ nhãn" onClick={() => onChange(removeAt(labels, i))}>
+                  <CloseIcon size={12} />
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
         <input
           ref={inputRef}
           value={typed}

@@ -90,6 +90,7 @@
 .tagInput{display:inline-flex;align-items:center;gap:2px;font-family:ui-monospace,Menlo,Consolas,monospace;color:var(--faint)}
 .tagInput input{width:220px;max-width:100%;min-height:32px;padding:4px 10px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px}
 .tagField small{font-size:12px;color:var(--muted)}
+.tagText{display:inline-block;max-width:calc(100% - 1ch);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
 
 /* cài đặt riêng theo loại câu hỏi: khối nền nhạt viền đứt */
 .settings{display:grid;gap:10px;padding:14px;border-radius:var(--r);background:color-mix(in srgb,var(--surface-2) 70%,transparent);border:1px dashed var(--line-2);min-width:0}
@@ -153,12 +154,13 @@
 .evidenceBlock>.formats{min-height:0}
 /* mỗi key: ô đánh dấu, ô tên (tên có sẵn: ô xám có khóa, theo textarea[readonly] ở global.css), nút xóa; dưới là các nhãn thẳng hàng với ô tên */
 .evidenceRow{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;min-width:0}
-.evidenceRow>.labels{margin-left:24px}
+.evidenceRow>.labelsField{margin-left:25px}
 /* key chưa chọn không có viền khung: thụt vào bằng khung để ô tick, ô tên thẳng cột với các key đã chọn */
 .evidenceBlock>.evidenceRow{padding-inline:13px}
 .keyHead{display:flex;align-items:center;gap:8px}
 .keyHead>input{flex:none;width:16px;height:16px;margin:0}
 .keyHead>textarea{flex:1;min-width:0}
+.keyHead>.check{flex:none}
 /* mỗi khung người nộp phải kéo là một ô viền; các key đã gom nằm chung một ô */
 .frame{display:grid;gap:8px;min-width:0;padding:6px 12px 12px;border:1px solid var(--accent);border-radius:var(--r)}
 .frameHead{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:28px;font-size:12.5px;font-weight:500;color:var(--muted)}
@@ -166,8 +168,10 @@
 /* hộp thoại Gom key: mỗi khung một ô đánh dấu */
 .mergeKeys{display:grid;gap:4px;justify-items:start}
 .mergeKeys>.check{min-height:36px;overflow-wrap:anywhere}
-/* list nhãn câu hỏi: mỗi nhãn một thẻ có nút bỏ, ô thêm nhãn nằm tiếp sau, chung một khung như ô nhập */
+/* list nhãn câu hỏi: mỗi nhãn một thẻ có nút bỏ, ô thêm nhãn nằm tiếp sau, chung một khung như ô nhập.
+   Quá 5 hàng thì các thẻ cuộn bên trong (hở nửa hàng cho biết còn nữa), ô thêm nhãn luôn thấy */
 .labels{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-width:0;min-height:42px;padding:5px 6px;border:1px solid var(--line-2);border-radius:var(--r);background:var(--surface);cursor:text}
+.labelList{display:flex;flex-wrap:wrap;gap:6px;flex:0 1 auto;min-width:0;max-width:100%;max-height:196px;overflow-y:auto}
 .labels:focus-within{border-color:var(--accent)}
 .labelsInvalid{border-color:var(--danger);box-shadow:0 0 0 4px color-mix(in srgb,var(--danger) 12%,transparent)}
 .label{display:inline-flex;align-items:center;max-width:100%;min-height:30px;padding-left:10px;border-radius:999px;background:var(--accent-soft);color:var(--accent-ink);font-size:13px}
@@ -226,6 +230,9 @@
   .card{padding:20px}
 }
 @media (max-width:560px){
+  /* nút Key chính xuống hàng dưới, ô tên key lấy hết bề ngang */
+  .keyHead{flex-wrap:wrap}
+  .keyHead>.check{flex:1 0 100%;order:1;padding-left:25px;min-height:36px}
   .fileSettings{grid-template-columns:minmax(0,1fr)}
   .fileSettings .fileColumn:last-child{max-width:160px}
   /* lựa chọn trên điện thoại: hai hàng, ô chữ rộng hết hàng trên; ô Tối đa và nút xóa xuống hàng dưới, dồn sang phải */

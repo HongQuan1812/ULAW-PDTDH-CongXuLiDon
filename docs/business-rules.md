@@ -457,6 +457,7 @@ Mọi loại câu hỏi dùng chung một bộ tùy chọn (`EvidenceSettings`),
   - Đang gõ: tìm nhãn gần giống chữ đang gõ bằng `pg_trgm`, sai chính tả nhẹ vẫn ra. Chưa gõ: tìm theo các nhãn key đang có. Trúng một nhãn thì đưa ra cả nhóm của nó, nhóm giống nhất trước; đủ 100 nhãn (`LABEL_SUGGESTIONS_MAX`) thì không lấy thêm nhóm. Nhóm key đã có đủ nhãn thì không hiện.
 - **Nhãn có sẵn `#tiêu đề`**: chọn khi cần so chính tiêu đề của giấy (vd `Bảng điểm`), vì tiêu đề không có nhãn nào đứng cạnh. Máy tự nhận ô nào là tiêu đề (mục Nhãn minh chứng). Các loại ô khác không cho chọn: tên cột, nhãn thì người soạn gõ thẳng chữ của nó.
 - **Gom key**: các key gom chung là một mục trích, một khung phải chứa đủ, vd `Môn học + Điểm`, để không trích tên môn này với điểm môn khác. Key không gom thì mỗi key một mục.
+- **Key chính**: khung gom từ hai cột của bảng trở lên thì một cột là key chính, người soạn chọn ngay trong khung (`isMain`, `mainKeyOf`); chưa chọn thì là cột đầu tiên. Loại đơn lưu từ trước cũng theo cột đầu tiên.
 - **Số lần trích**: mục có key của câu trả lời thì trích ở mỗi dòng của bảng, mỗi lựa chọn đã tick; mục chỉ có key thêm (Họ tên, MSSV, key tự đặt) thì trích một lần cho cả câu. Mục trích của bảng gọi theo **tên dòng** người soạn đặt, vd "Học phần 1", "Chứng chỉ 2".
 - **Câu Tải tệp** dùng chung danh sách key, cách gom, cách so; khác ở chỗ không có key sẵn, chỉ có key tự đặt. Không có key nào thì tải tệp tự do: không đo, không trích.
 - **Xóa dòng, bỏ tick lựa chọn** thì mất đoạn trích của nó, các dòng khác giữ nguyên. **Sửa câu trả lời** thì đoạn trích giữ nguyên, chỉ so lại.
@@ -499,7 +500,8 @@ Một luật cho mọi key, mọi loại câu (`shared/src/business-rules/forms-
 | Thấy nhãn, giá trị khác | Lệch |
 | Nhãn chỉ trúng một phần (thừa mảnh), giá trị khác | Cần xem lại |
 | Key có nhãn `#tiêu đề`: tiêu đề khác nhưng giá trị có trong khung (`BẢNG ĐIỂM HỌC TẬP` với `Bảng điểm`, hoặc máy không biết đó là tiêu đề) | Cần xem lại |
-| Các cột gom chung đều đúng nhưng khác hàng | Cần xem lại |
+| Cột gom chung, key chính chưa Khớp | các cột khác của dòng đều Cần xem lại |
+| Cột gom chung, key chính Khớp, cột khác giống giá trị ở dòng khác | cột đó Cần xem lại, key chính vẫn Khớp |
 | Chưa nộp tệp, chưa trích | Không có minh chứng |
 
 1. **Ghép nhãn**: nhãn trên giấy (mục Nhãn minh chứng) trùng một nhãn trong list của key. Trùng là giống cả nhãn, không xét hoa thường, dấu tiếng Việt, dấu câu, khoảng trắng thừa; không tính chứa một phần (`Điểm rèn luyện` không trùng `Điểm`).
@@ -520,7 +522,7 @@ Một luật cho mọi key, mọi loại câu (`shared/src/business-rules/forms-
 
    **Chữ xuống dòng**: một ô trên giấy xuống dòng thì máy đọc thành nhiều box. Không box nào đủ giá trị thì ghép các box liền nhau (tối đa 6) rồi so lại. Chỉ ghép khi: cùng bảng, cùng tên cột, nằm kề nhau, không có đường kẻ ở giữa, và ghép lại ra **đúng nguyên** giá trị cần so. Số, ngày thì không ghép.
 
-3. **Cùng hàng**: chỉ xét các cột của bảng gom chung một mục; không hàng nào chứa đủ các giá trị thì có thể đã ghép nhầm dòng. Giá trị ghép từ nhiều box thì tính mọi hàng nó trải qua.
+3. **Key chính của dòng**: chỉ xét các cột của bảng gom chung một mục. Key chính (người soạn chọn, vd tên môn) cho biết dòng nào trên giấy: chưa Khớp thì cả dòng Cần xem lại; Khớp thì từng cột khác xét riêng, giá trị phải nằm cùng hàng với key chính mới Khớp. Giá trị ghép từ nhiều box thì tính mọi hàng nó trải qua.
 
 Đoạn bôi đen của đơn cũ (Word, PDF) không có nhãn: giá trị có trong đoạn thì Cần xem lại, không có thì Chưa thấy trong khung.
 

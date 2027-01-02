@@ -1,4 +1,4 @@
-/* So câu trả lời với minh chứng, ba bước: ghép nhãn → so giá trị → cùng hàng (các ô của bảng gom chung một khung).
+/* So câu trả lời với minh chứng, ba bước: ghép nhãn → so giá trị → xét theo key chính của dòng (các ô của bảng gom chung một khung).
    Một luật cho mọi key; chỉ khác chỗ lấy giá trị để so: câu trả lời, hồ sơ, hoặc chữ người nộp nhập lúc trích.
    Nhãn minh chứng: chữ in trên giấy, máy tìm (MachineCell.labels). Nhãn câu hỏi: list người soạn đặt (EvidencePart.labels).
    Không chắc thì không báo Khớp, vì chỗ Khớp thì cán bộ không xem lại.
@@ -195,15 +195,19 @@ export function readEvidenceItem(parts: readonly EvidencePart[], cite: ReadCite)
     return { match, rows: joined.length ? rowsBetween(rows) : rows, isCell, shown: matched.length ? matched : picked, isJoined: joined.length > 0 };
   });
 
-  // Bước 3: mọi ô của dòng đều đúng mà không có hàng nào chứa đủ thì có thể ghép nhầm dòng. Key thêm (vd họ tên) không nằm trong bảng nên không xét
-  const rowCells = compared.filter(({ isCell }) => isCell);
-  const isSameRow = rowCells[0]?.rows.some((row) => rowCells.every(({ rows }) => rows.includes(row))) ?? true;
-  const isWrongRow = !isSameRow && rowCells.every(({ match }) => match === 'match');
+  // Bước 3: key chính cho biết dòng nào trên giấy. Nó chưa Khớp thì chưa biết dòng nào, các ô khác đều Cần xem lại;
+  // nó Khớp thì ô khác xét riêng, nhưng giống giá trị ở dòng khác thì cũng chưa chắc. Key thêm (vd họ tên) không nằm trong bảng nên không xét
+  const main = compared[parts.findIndex(({ isMain }) => isMain)];
+  const settledMatch = (part: (typeof compared)[number]): EvidenceMatch => {
+    if (!main || part === main || !part.isCell) return part.match;
+    if (main.match !== 'match') return 'review';
+    return part.match === 'match' && !part.rows.some((row) => main.rows.includes(row)) ? 'review' : part.match;
+  };
 
   const isAllFound = compared.every(({ shown }) => shown.length > 0);
   const assigned = new Set(compared.flatMap(({ shown }) => shown));
   return {
-    parts: compared.map(({ match, isCell, shown, isJoined }) => ({ match: isCell && isWrongRow ? 'review' : match, machineText: shown.map(cellText).join(isJoined ? ' ' : ', ') })),
+    parts: compared.map((part) => ({ match: settledMatch(part), machineText: part.shown.map(cellText).join(part.isJoined ? ' ' : ', ') })),
     // Bôi đen chữ thì không có box: cả đoạn là chưa xác định
     unassigned: isAllFound ? [] : cells.length ? cells.filter((cell) => !assigned.has(cell)).map(cellText) : [cite.machineText.trim()],
   };

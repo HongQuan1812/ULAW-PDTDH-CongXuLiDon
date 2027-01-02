@@ -2,7 +2,7 @@
    Câu Tải tệp: không có key nào sẵn, người soạn tự thêm; mỗi key có tên, list nhãn.
    Mỗi ô viền là một khung người nộp phải kéo; gom key thì chung một ô viền: một khung phải chứa đủ các key đó. */
 import { useLayoutEffect, useRef, useState } from 'react';
-import { FORM_TYPE_ISSUE_TARGET, evidenceKeyFrames, evidenceKeySlots, type EvidenceKeySlot, type KeyedQuestion, type Question } from '@ulaw/shared';
+import { FORM_TYPE_ISSUE_TARGET, evidenceKeyFrames, evidenceKeySlots, mainKeyOf, type EvidenceKeySlot, type KeyedQuestion, type Question } from '@ulaw/shared';
 import { Button } from '../../components/Button';
 import { RequiredMark } from '../../components/Field';
 import { IconButton } from '../../components/IconButton';
@@ -10,7 +10,7 @@ import { Modal } from '../../components/Modal';
 import { GrowingTextarea } from '../../features/form-renderer/GrowingTextarea';
 import { useDraftIssues } from './draftIssues';
 import { EvidenceLabelsInput } from './EvidenceLabelsInput';
-import { addEvidenceKey, chooseEvidenceKey, renameEvidenceKey, setEvidenceKey, setKeysTogether } from './formTypeDraft';
+import { addEvidenceKey, chooseEvidenceKey, renameEvidenceKey, setEvidenceKey, setKeysTogether, setMainKey } from './formTypeDraft';
 import styles from './FormTypeEditor.module.css';
 
 /** Tên key để hiện; chưa đặt tên thì tên tạm, vd "Cột 2". */
@@ -61,10 +61,11 @@ export function EvidenceKeysEditor({ question, onChange }: { question: KeyedQues
     onChange(added.question);
   };
 
-  /** Một key: ô đánh dấu, ô tên (tên có sẵn thì khóa), nút xóa nếu là key người soạn thêm; đang chọn thì dưới là list nhãn. */
-  const renderKey = (slot: EvidenceKeySlot) => {
-    const { id, label, key, extraKind } = slot;
+  /** Một key: ô đánh dấu, ô tên (tên có sẵn thì khóa), nút chọn Key chính nếu khung gom từ hai cột, nút xóa nếu là key người soạn thêm; đang chọn thì dưới là list nhãn. */
+  const renderKey = (slot: EvidenceKeySlot, frame: readonly EvidenceKeySlot[] = []) => {
+    const { id, label, key, extraKind, columnIndex } = slot;
     const isAdded = extraKind === 'custom';
+    const mainKey = mainKeyOf(frame);
     return (
       <div key={id} className={styles.evidenceRow} data-key-id={id}>
         <div className={styles.keyHead}>
@@ -85,6 +86,12 @@ export function EvidenceKeysEditor({ question, onChange }: { question: KeyedQues
             aria-invalid={invalidTargets.has(FORM_TYPE_ISSUE_TARGET.evidenceKeyName(question.id, id)) || undefined}
             onValueChange={(nextLabel) => onChange(renameEvidenceKey(question, slot, nextLabel))}
           />
+          {mainKey && columnIndex !== null && (
+            <label className={styles.check}>
+              <input type="radio" name={`main-key:${question.id}:${frame[0]!.id}`} checked={slot === mainKey} aria-label={`Key chính: ${keyName(slot)}`} onChange={() => onChange(setMainKey(question, frame, slot))} />
+              Key chính
+            </label>
+          )}
           {isAdded && <IconButton icon="remove" label={`Xóa key ${label.trim()}`.trim()} onClick={() => onChange(setEvidenceKey(question, slot, null))} />}
         </div>
         {key && (
@@ -129,7 +136,8 @@ export function EvidenceKeysEditor({ question, onChange }: { question: KeyedQues
                 </button>
               )}
             </div>
-            {frame.map(renderKey)}
+            {mainKeyOf(frame) && <small className={styles.checksHint}>Key chính cho biết dòng nào trên giấy, vd tên môn. Key chính chưa khớp thì các cột khác trong khung này đều Cần xem lại.</small>}
+            {frame.map((frameSlot) => renderKey(frameSlot, frame))}
           </div>
         );
       })}

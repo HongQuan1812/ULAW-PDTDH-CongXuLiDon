@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EMPTY_RICH_TEXT_DOC, QuestionSchema, evidenceKeyFrames, evidenceKeySlots, type EvidenceQuestion, type EvidenceSettings, type Question, type QuestionOf } from '@ulaw/shared';
+import { EMPTY_RICH_TEXT_DOC, QuestionSchema, evidenceKeyFrames, evidenceKeySlots, mainKeyOf, type EvidenceQuestion, type EvidenceSettings, type Question, type QuestionOf } from '@ulaw/shared';
 import {
   addEvidenceKey,
   addEvidenceLabels,
@@ -26,6 +26,7 @@ import {
   setEvidenceHasKeys,
   setEvidenceKey,
   setKeysTogether,
+  setMainKey,
   setNeedsEvidence,
 } from './formTypeDraft';
 
@@ -278,6 +279,23 @@ describe('minh chứng đi theo câu trả lời', () => {
     const all = together(pair, 'column-0', 'column-2', 'name');
     expect(framesOf(all)).toEqual([['column-0', 'column-2', 'name']]);
     expect(setKeysTogether(all, evidenceKeySlots(all).filter(({ key }) => key), false)).toEqual(question);
+  });
+
+  it('key chính: mặc định cột đầu; chọn cột khác thì chỉ cột đó; gom thêm vẫn giữ, tách ra thì bỏ; khung một cột thì không có', () => {
+    const base = setNeedsEvidence({ ...newQuestion('table'), columns: ['Môn', 'Điểm'].map((label) => ({ label, type: 'text' })) } as QuestionOf<'table'>, true);
+    const pick = (changed: EvidenceQuestion, ...ids: string[]) => ids.map((id) => slotOf(changed, id));
+    const mainOf = (changed: EvidenceQuestion) => evidenceKeyFrames(evidenceKeySlots(changed)).map((frame) => mainKeyOf(frame)?.id ?? null);
+    const question = choose(base, 'column-0', 'column-1', 'name');
+    expect(mainOf(question)).toEqual([null, null, null]);
+    const pair = setKeysTogether(question, pick(question, 'column-0', 'column-1'), true);
+    expect(mainOf(pair)).toEqual(['column-0', null]);
+    const scoreIsMain = setMainKey(pair, pick(pair, 'column-0', 'column-1'), slotOf(pair, 'column-1'));
+    expect(mainOf(scoreIsMain)).toEqual(['column-1', null]);
+    expect(QuestionSchema.parse(scoreIsMain)).toMatchObject({ columns: [{ evidence: { group: 1 } }, { evidence: { group: 1, isMain: true } }] });
+    expect(mainOf(setMainKey(scoreIsMain, pick(scoreIsMain, 'column-0', 'column-1'), slotOf(scoreIsMain, 'column-0')))).toEqual(['column-0', null]);
+    const all = setKeysTogether(scoreIsMain, pick(scoreIsMain, 'column-0', 'column-1', 'name'), true);
+    expect(mainOf(all)).toEqual(['column-1']);
+    expect(setKeysTogether(all, pick(all, 'column-0', 'column-1', 'name'), false)).toEqual(question);
   });
 
   it('key thêm: định danh có nhãn sẵn; key tự đặt thêm, đổi tên, xóa; bỏ hết thì không còn extraKeys', () => {
