@@ -10,10 +10,11 @@ export function Highlight({ text, query }: { text: string; query: string }) {
   const found = findMatch(text, query);
   if (!found) return <>{text}</>;
   return (
-    <>
+    // Bọc một khối: nhãn xếp con bằng flex, grid không tách các mảnh chữ ra
+    <span>
       {found.before}
       <mark>{found.match}</mark>
       {found.after}
-    </>
+    </span>
   );
 }
