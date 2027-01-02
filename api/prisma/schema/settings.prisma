@@ -1,0 +1,22 @@
+// Cài đặt chung của Admin: cấu hình email, ngày nghỉ.
+
+// Cấu hình email (một dòng duy nhất, id = 1)
+model EmailSettings {
+  id          Int      @id @default(1)
+  settings    Json
+  updatedAt   DateTime @db.Timestamptz(3)
+  updatedById String
+  updatedBy   User     @relation(fields: [updatedById], references: [id])
+}
+
+// Ngày nghỉ ngoài Thứ Bảy, Chủ nhật (lễ, Tết, nghỉ bù): hạn xử lí đơn không tính những ngày này.
+// Một ngày hoặc một khoảng ngày liền nhau, tính cả hai đầu; các ngày nghỉ không trùng nhau (kiểm ở API)
+model Holiday {
+  id        String   @id
+  name      String
+  startDate DateTime @db.Date
+  endDate   DateTime @db.Date
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([startDate])
+}

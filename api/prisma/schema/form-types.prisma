@@ -1,0 +1,91 @@
+// Loại đơn: phiên bản, link nộp đơn, mẫu xuất file, kho nhãn gợi ý.
+
+enum FormTypeStatus {
+  draft
+  open
+  closed
+}
+
+model FormType {
+  id     String @id
+  // Tiền tố mã đơn, vd XMR
+  prefix String @unique
+
+  // Cấu hình thời gian (áp dụng cho mọi phiên bản, sửa không tạo phiên bản mới)
+  // Thời gian xử lí tối đa, ngày làm việc; null = không có hạn. Đơn chụp giá trị này lúc nộp
+  maxProcessingDays Int?
+  // Giờ tự mở và phiên bản sẽ mở; null = không hẹn. Done = đã tới giờ và đã chạy
+  autoOpenAt        DateTime? @db.Timestamptz(3)
+  autoOpenVersion   Int?
+  autoOpenDone      Boolean   @default(false)
+  // Giờ tự đóng (đóng phiên bản đang mở); null = không hẹn
+  autoCloseAt       DateTime? @db.Timestamptz(3)
+  autoCloseDone     Boolean   @default(false)
+
+  versions        FormTypeVersion[]
+  forms           Form[]
+  exportTemplates ExportTemplate[]
+  submitLink      FormTypeSubmitLink?
+}
+
+model FormTypeVersion {
+  formTypeId  String
+  formType    FormType       @relation(fields: [formTypeId], references: [id], onDelete: Cascade)
+  version     Int
+  status      FormTypeStatus
+  name        String
+  description String?
+  // Các phần và câu hỏi (FormSection[])
+  sections    Json
+  updatedAt   DateTime       @db.Timestamptz(3)
+  updatedById String
+  updatedBy   User           @relation(fields: [updatedById], references: [id])
+
+  @@id([formTypeId, version])
+}
+
+// Link nộp đơn của loại đơn (hộp Link nộp đơn ở trình soạn): mỗi loại đơn nhiều nhất một link; tạo link mới thì thay mã, tắt link thì xóa dòng
+model FormTypeSubmitLink {
+  formTypeId String    @id
+  formType   FormType  @relation(fields: [formTypeId], references: [id], onDelete: Cascade)
+  // Mã ngẫu nhiên trong link (không đoán được)
+  code       String    @unique
+  // Hết hạn; Không hết hạn: null
+  expiresAt  DateTime? @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+}
+
+// Mẫu xuất file của một lá đơn (Word) hoặc danh sách mọi lá đơn (Excel)
+enum ExportTemplatePurpose {
+  form
+  list
+}
+
+// Mẫu xuất file theo loại đơn
+model ExportTemplate {
+  id           String                @id
+  formTypeId   String
+  formType     FormType              @relation(fields: [formTypeId], references: [id], onDelete: Cascade)
+  purpose      ExportTemplatePurpose @default(form)
+  name         String
+  fileName     String
+  sizeBytes    Int
+  content      Bytes
+  uploadedAt   DateTime              @db.Timestamptz(3)
+  uploadedById String
+  uploadedBy   User                  @relation(fields: [uploadedById], references: [id])
+
+  @@index([formTypeId])
+}
+
+// Kho nhãn câu hỏi để gợi ý lúc soạn loại đơn: mỗi dòng là các nhãn của một key từng lưu. Xóa loại đơn thì nhãn vẫn ở đây,
+// quá LABEL_KEEP_DAYS (api/src/label-suggestions/) không dùng thì bỏ
+model SavedKeyLabels {
+  // Mã băm của list nhãn: cùng list nhãn thì chung một dòng
+  id         String   @id
+  labels     String[]
+  // Lần cuối có loại đơn dùng, ghi lúc lưu / xóa loại đơn
+  lastUsedAt DateTime @db.Timestamptz(3)
+
+  @@index([lastUsedAt])
+}

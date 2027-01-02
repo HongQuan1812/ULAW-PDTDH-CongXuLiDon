@@ -102,7 +102,7 @@ Cổng xử lí đơn/
 │       └── styles/               # tokens.css (biến màu, cỡ chữ), global.css
 │
 ├── api/                          # ===== BACKEND (NestJS) =====
-│   ├── prisma/                   # schema.prisma · migrations/ · seed.ts
+│   ├── prisma/                   # schema/ (mỗi tệp một phần) · migrations/ · seed.ts
 │   │                             #   bảng: User, StudentInfo, FormType, Form, FileObject, ExportTemplate
 │   ├── src/
 │   │   ├── main.ts · app.module.ts

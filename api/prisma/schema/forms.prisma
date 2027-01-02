@@ -1,0 +1,111 @@
+// Đơn đã nộp: số thứ tự, lịch sử, ghi chú nội bộ.
+
+// Vòng đời đơn: nop Đã nộp · xet Đang xét · bs Cần bổ sung · bsg Đã bổ sung · duyet Đã duyệt · tc Từ chối
+enum FormStatus {
+  nop
+  xet
+  bs
+  bsg
+  duyet
+  tc
+}
+
+// Việc ghi vào lịch sử đơn (FORM_EVENT_ACTIONS của shared)
+enum FormEventAction {
+  submit
+  edit
+  supplement
+  receive
+  requestSupplement
+  approve
+  reject
+  transfer
+}
+
+model Form {
+  // Mã đơn <TIỀN TỐ>-<NĂM>-<PHIÊN BẢN>-<STT>, sinh ở máy chủ
+  code             String     @id
+  ownerId          String
+  owner            User       @relation("FormOwner", fields: [ownerId], references: [id])
+  // MSSV đang dùng của người nộp lúc nộp (mỗi MSSV như một hồ sơ riêng); null = người nộp không có MSSV
+  studentId        String?
+  formTypeId       String
+  formType         FormType   @relation(fields: [formTypeId], references: [id])
+  formTypeVersion  Int
+  status           FormStatus
+  submittedAt      DateTime   @db.Timestamptz(3)
+  updatedAt        DateTime   @db.Timestamptz(3)
+  // Lúc ra quyết định gần nhất (Yêu cầu bổ sung / Duyệt / Từ chối)
+  decidedAt        DateTime?  @db.Timestamptz(3)
+  // Lí do khi Yêu cầu bổ sung / Từ chối
+  note             String     @default("")
+  receiverId       String?
+  receiver         User?      @relation("FormReceiver", fields: [receiverId], references: [id])
+  receivedAt       DateTime?  @db.Timestamptz(3)
+  handlerId        String?
+  handler          User?      @relation("FormHandler", fields: [handlerId], references: [id])
+  handlerSince     DateTime?  @db.Timestamptz(3)
+  // Câu trả lời theo id câu hỏi (FormAnswers)
+  answers          Json
+  // Minh chứng theo id câu hỏi: các tệp kèm đoạn trích (FormEvidence)
+  evidence         Json       @default("{}")
+  // Bản chụp cấu trúc loại đơn lúc nộp, để sửa loại đơn sau này không làm hỏng đơn cũ
+  formTypeSnapshot Json
+  // Hạn xử lí đã gửi thư nhắc Sắp tới hạn / Quá hạn (null: chưa nhắc). Hạn lùi vì bổ sung thì khác giá trị này, nhắc lại theo hạn mới
+  dueSoonRemindedFor DateTime? @db.Timestamptz(3)
+  overdueRemindedFor DateTime? @db.Timestamptz(3)
+
+  files  FileObject[]
+  notes  FormNote[]
+  events FormEvent[]
+
+  @@index([ownerId, submittedAt])
+  @@index([status])
+  @@index([handlerId])
+}
+
+// Số thứ tự đơn đã cấp, tăng dần theo từng tiền tố, năm, phiên bản (cập nhật trong transaction)
+model FormCodeCounter {
+  prefix  String
+  year    Int
+  version Int
+  last    Int    @default(0)
+
+  @@id([prefix, year, version])
+}
+
+// Lịch sử đơn: mỗi lần nộp, sửa, tiếp nhận, ra quyết định, chuyển giao một dòng (ai làm, lúc nào, đơn sang trạng thái nào, lí do)
+model FormEvent {
+  id        Int             @id @default(autoincrement())
+  formCode  String
+  form      Form            @relation(fields: [formCode], references: [code], onDelete: Cascade)
+  action    FormEventAction
+  // Trạng thái đơn ngay sau việc này
+  status    FormStatus
+  actorId   String
+  actor     User            @relation("FormEventActor", fields: [actorId], references: [id])
+  // Lí do khi Yêu cầu bổ sung / Từ chối; "" = không có
+  note      String          @default("")
+  // Cán bộ nhận đơn khi Chuyển giao
+  toStaffId String?
+  toStaff   User?           @relation("FormEventToStaff", fields: [toStaffId], references: [id])
+  at        DateTime        @db.Timestamptz(3)
+
+  @@index([formCode, at])
+}
+
+// Ghi chú nội bộ của cán bộ trên lá đơn (người nộp đơn không thấy), nối thành chuỗi theo lúc viết
+model FormNote {
+  id        String    @id
+  formCode  String
+  form      Form      @relation(fields: [formCode], references: [code], onDelete: Cascade)
+  authorId  String
+  author    User      @relation(fields: [authorId], references: [id])
+  // Văn bản có định dạng (RichTextDoc: danh sách khối của BlockNote)
+  content   Json
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+  // Lần sửa gần nhất; null = chưa sửa lần nào
+  editedAt  DateTime? @db.Timestamptz(3)
+
+  @@index([formCode, createdAt])
+}

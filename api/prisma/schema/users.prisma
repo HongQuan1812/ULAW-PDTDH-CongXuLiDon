@@ -1,0 +1,71 @@
+// Tài khoản, phiên đăng nhập, thông tin sinh viên.
+
+enum Role {
+  nguoiNopDon
+  nguoiXuLiDon
+  nguoiQuanLi
+  admin
+}
+
+model User {
+  id            String   @id
+  email         String   @unique
+  role          Role
+  name          String
+  // Ngày sinh (bắt buộc khi người dùng tự bổ sung thông tin; Admin tạo tài khoản thì có thể trống)
+  birthDate     DateTime? @db.Date
+  phone         String?
+  // CCCD là dữ liệu nhạy cảm: mỗi số chỉ thuộc một tài khoản
+  cccd          String?  @unique
+  // Đã bổ sung thông tin lần đầu đăng nhập chưa
+  completed     Boolean  @default(true)
+  // MSSV chính người dùng chọn; null = dùng MSSV đầu tiên
+  mainStudentId String?
+  // Đang dùng hồ sơ chung (chọn "Không dùng thông tin sinh viên"): Đơn đã nộp hiện đơn không kèm MSSV, đơn mới nộp không kèm MSSV
+  usesCommonProfile Boolean @default(false)
+  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+  // Lúc Admin xóa tài khoản; null = chưa xóa. Xóa thì giữ dòng (đơn, lịch sử đơn còn trỏ tới), tên thêm " (đã xóa)", email đổi để email cũ tạo lại được
+  deletedAt     DateTime? @db.Timestamptz(3)
+
+  students          StudentInfo[]
+  forms             Form[]            @relation("FormOwner")
+  receivedForms     Form[]            @relation("FormReceiver")
+  handledForms      Form[]            @relation("FormHandler")
+  formTypeVersions  FormTypeVersion[]
+  exportTemplates   ExportTemplate[]
+  emailSettings     EmailSettings[]
+  authSessions      AuthSession[]
+  formNotes         FormNote[]
+  formEvents        FormEvent[]       @relation("FormEventActor")
+  receivedTransfers FormEvent[]       @relation("FormEventToStaff")
+  backupRuns        BackupRun[]
+  tempUploads       TempUpload[]
+}
+
+// Phiên đăng nhập: trình duyệt giữ cookie chứa mã ngẫu nhiên, ở đây chỉ lưu bản băm SHA-256 của mã đó
+model AuthSession {
+  tokenHash String   @id
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  expiresAt DateTime @db.Timestamptz(3)
+
+  @@index([userId])
+}
+
+// Thông tin sinh viên đọc từ database trường (bản giả: bảng này do seed điền)
+model StudentInfo {
+  id             Int     @id @default(autoincrement())
+  userId         String
+  user           User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  studentId      String  @unique
+  className      String?
+  trainingMode   String?
+  major          String
+  currentCohort  String?
+  originalCohort String?
+  // Thứ tự trong danh sách của người dùng (MSSV trùng email đứng đầu)
+  position       Int     @default(0)
+
+  @@index([userId])
+}

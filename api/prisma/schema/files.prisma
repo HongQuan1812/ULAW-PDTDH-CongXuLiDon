@@ -1,0 +1,31 @@
+// Tệp minh chứng của đơn, tệp tạm.
+
+// Tệp minh chứng đính kèm đơn
+model FileObject {
+  id          String   @id
+  formCode    String?
+  form        Form?    @relation(fields: [formCode], references: [code], onDelete: SetNull)
+  name        String
+  sizeBytes   Int
+  // Đường dẫn trên ổ đĩa máy chủ; null với tệp mẫu của seed (không có nội dung thật)
+  storagePath String?
+  uploadedAt  DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([formCode])
+}
+
+// Tệp tạm: tải lên ngay lúc bấm gửi (song song 10 giây Hoàn tác), chưa gắn vào đơn / mẫu xuất. Chỉ người tải gắn, xóa được; quá 10 phút không dùng tới thì máy chủ xóa
+model TempUpload {
+  id          String   @id
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String
+  sizeBytes   Int
+  // Đường dẫn trên ổ đĩa máy chủ (cùng thư mục với tệp thật); gắn vào đơn thì tệp thật dùng lại đường dẫn này, không chép tệp
+  storagePath String
+  // Lần dùng cuối (tải lên, đo, đọc khung, gửi form), để tính hạn xóa
+  lastUsedAt  DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([userId])
+  @@index([lastUsedAt])
+}

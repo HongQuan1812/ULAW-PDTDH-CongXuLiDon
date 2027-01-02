@@ -1,0 +1,13 @@
+// Cấu trúc database, chia theo module: mỗi tệp trong thư mục này một phần. Prisma đọc cả thư mục như một tệp
+// nên bảng ở tệp này dùng được bảng, enum ở tệp khác. Tệp này chỉ có cấu hình chung.
+// Thời điểm lưu dạng timestamptz (UTC); API đổi sang giờ Việt Nam 'YYYY-MM-DDTHH:mm' khi trả về.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}

@@ -36,7 +36,7 @@ Thumbs.db
 # Claude Code local settings
 .claude/settings.local.json
 
-# Prisma Client sinh từ api/prisma/schema.prisma (chạy prisma generate)
+# Prisma Client sinh từ api/prisma/schema/ (chạy prisma generate)
 api/src/generated/
 
 # Thực nghiệm: mẫu thử và kết quả chạy có thông tin sinh viên, chỉ README lên git (experiments/README.md)
