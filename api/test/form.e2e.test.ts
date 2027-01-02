@@ -121,11 +121,12 @@ describe('form (nộp, chi tiết, sửa)', () => {
   it('nộp đơn: sinh mã tăng dần, lưu bản chụp, tệp (tên có dấu); chi tiết và bảng thấy đơn mới', async () => {
     const cookie = await loginAs('nguoiNopDon');
     const before = await prisma.form.count({ where: { code: { startsWith: 'XMR-' } } });
-    const highest = (await prisma.formCodeCounter.aggregate({ where: { prefix: 'XMR' }, _max: { last: true } }))._max.last ?? 0;
+    // Số thứ tự đếm lại từ 1 mỗi năm
+    const year = new Date(Date.now() + 7 * 3_600_000).getUTCFullYear();
+    const highest = (await prisma.formCodeCounter.aggregate({ where: { prefix: 'XMR', year }, _max: { last: true } }))._max.last ?? 0;
 
     const summary = FormSummarySchema.parse((await expectStatus(submitXmr(cookie, { fileNames: { 'local-1': 'Bảng điểm.pdf' } }), 201)).body);
     createdCodes.push(summary.code);
-    const year = new Date(Date.now() + 7 * 3_600_000).getUTCFullYear();
     expect(summary).toMatchObject({ formTypeId: 'xmr', formTypeName: 'Xét miễn học phần, chuyển đổi tín chỉ (đã học ở cơ sở đào tạo khác)', status: 'nop' });
     expect(summary.code).toBe(`XMR-${year}-001-${String(highest + 1).padStart(5, '0')}`);
     expect(await prisma.form.count({ where: { code: { startsWith: 'XMR-' } } })).toBe(before + 1);
