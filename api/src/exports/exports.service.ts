@@ -40,6 +40,7 @@ import {
 } from '@ulaw/shared';
 import { ApiException } from '../common/api-exception';
 import { PrismaService } from '../common/prisma.service';
+import { attachFiles, type AttachedFile } from './attach-files';
 import { docxToPdf } from './docx-to-pdf';
 import { FileStorageService } from '../files/file-storage.service';
 import { TempUploadsService, claimTempUpload } from '../files/temp-uploads.service';
@@ -275,11 +276,32 @@ export class ExportsService {
       mainStudent: students.find((student) => student.studentId === form.studentId) ?? null,
       sections: snapshot.sections,
       answers: form.answers as unknown as FormAnswers,
+      evidence: form.evidence as unknown as FormEvidence,
     };
   }
 
   /**
-   * Điền dữ liệu của một lá đơn vào một mẫu xuất đơn của loại đơn đó.
+   * Các tệp đã nộp của một lá đơn, theo thứ tự câu hỏi trên đơn: tệp của câu Tải tệp, tệp minh chứng kèm câu trả lời.
+   * @param source  thông tin lá đơn
+   * @returns       các tệp để nối sau tờ đơn
+   */
+  private async attachedFilesOf(source: ExportSource): Promise<AttachedFile[]> {
+    const files = source.sections
+      .flatMap((section) => section.questions)
+      .flatMap((question) => (question.type === 'file' ? ((source.answers[question.id] ?? []) as { id: string; name: string }[]) : (source.evidence[question.id] ?? [])));
+    const rows = await this.prisma.fileObject.findMany({ where: { id: { in: files.map(({ id }) => id) }, formCode: source.code }, select: { id: true, storagePath: true } });
+    const pathById = new Map(rows.map(({ id, storagePath }) => [id, storagePath]));
+    return files.map(({ id, name }) => ({
+      name,
+      read: async () => {
+        const storagePath = pathById.get(id);
+        return storagePath ? this.storage.read(storagePath) : null;
+      },
+    }));
+  }
+
+  /**
+   * Điền dữ liệu của một lá đơn vào một mẫu xuất đơn của loại đơn đó, các tệp đã nộp nối sau tờ đơn.
    * @param code        mã đơn
    * @param templateId  id mẫu
    * @param viewer      người đang đăng nhập
@@ -298,11 +320,12 @@ export class ExportsService {
     const source = await this.exportSourceOf(form);
     let filledDocx: ArrayBuffer;
     try {
-      filledDocx = renderDocxTemplate(template.content, buildExportData(source, exportedOn), source.sections);
+      filledDocx = renderDocxTemplate(template.content, buildExportData(source, exportedOn, true), source.sections);
     } catch (docxError) {
       throw new ApiException(422, EXPORT_MESSAGES.renderFailed(explainDocxError(docxError)));
     }
-    return { fileName: exportFileName(form.code, template.name, 'form'), contentType: EXPORTED_FILE.form.contentType, content: await docxToPdf(new Uint8Array(filledDocx)) };
+    const content = await attachFiles(await docxToPdf(new Uint8Array(filledDocx)), await this.attachedFilesOf(source));
+    return { fileName: exportFileName(form.code, template.name, 'form'), contentType: EXPORTED_FILE.form.contentType, content };
   }
 
   /**
@@ -396,7 +419,7 @@ export class ExportsService {
       groups.map(({ sheetName, sections, forms }) => ({
         sheetName,
         sections,
-        forms: forms.map(({ form, source }) => ({ ...source, studentId: form.studentId, evidence: form.evidence as unknown as FormEvidence })),
+        forms: forms.map(({ form, source }) => ({ ...source, studentId: form.studentId })),
       })),
     );
     return { fileName: exportFileName(prefix, FILTER_TABLE_NAME, 'list'), contentType: EXPORTED_FILE.list.contentType, content: Buffer.from(content) };

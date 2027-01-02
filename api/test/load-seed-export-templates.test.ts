@@ -1,8 +1,8 @@
 /* Test mẫu xuất đơn theo mẫu Word (shared/src/seed/export-templates): đủ mỗi loại đơn một mẫu, mã {...} khớp câu hỏi của loại đơn.
    Không cần database. */
 import { describe, expect, it } from 'vitest';
-import { checkDocxTemplate, PRODUCTION_FORM_TYPES_SEED } from '@ulaw/shared';
-import { loadSeedExportTemplates } from '../prisma/load-seed-export-templates';
+import { checkDocxTemplate, PRODUCTION_FORM_TYPES_SEED, seedFormTypes } from '@ulaw/shared';
+import { loadDevExportTemplates, loadSeedExportTemplates } from '../prisma/load-seed-export-templates';
 
 describe('loadSeedExportTemplates', () => {
   const templates = loadSeedExportTemplates();
@@ -21,7 +21,6 @@ describe('loadSeedExportTemplates', () => {
 
   it.each(templates.map((template) => [template.formTypeId, template] as const))('mẫu %s: mọi mã đều có trong loại đơn, không lỗi cú pháp', (formTypeId, template) => {
     // Arrange
-    // So với loại đơn của bản thật: mẫu Word dùng ở đó; seed dev đổi vài câu Tải tệp thành minh chứng của câu khác
     const formType = PRODUCTION_FORM_TYPES_SEED.find((candidate) => candidate.id === formTypeId);
 
     // Act
@@ -31,5 +30,13 @@ describe('loadSeedExportTemplates', () => {
     expect(check.found.length).toBeGreaterThan(0);
     expect(check.unknown).toEqual([]);
     expect(check.error).toBe('');
+  });
+
+  it('seed dev: mã trong mọi mẫu khớp loại đơn dev, kể cả loại đơn đổi câu Tải tệp thành minh chứng', () => {
+    const formTypes = seedFormTypes();
+    for (const template of loadDevExportTemplates()) {
+      const formType = formTypes.find((candidate) => candidate.id === template.formTypeId)!;
+      expect(checkDocxTemplate(template.content, formType.versions.at(-1)!.sections), template.formTypeId).toMatchObject({ unknown: [], error: '' });
+    }
   });
 });

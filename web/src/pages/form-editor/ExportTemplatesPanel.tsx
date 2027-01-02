@@ -44,7 +44,7 @@ const CHECK_REFRESH_DELAY_MS = 800;
 export const PANEL_TEXT: Record<ExportTemplatePurpose, { title: string; intro: string; dropHint: string }> = {
   form: {
     title: 'Mẫu xuất đơn',
-    intro: 'File Word có chèn mã. Khi bấm “Xuất đơn” ở chi tiết đơn, các mã được thay bằng dữ liệu của đơn rồi xuất ra PDF.',
+    intro: 'File Word có chèn mã. Khi bấm “Xuất đơn” ở chi tiết đơn, các mã được thay bằng dữ liệu của đơn rồi xuất ra PDF, các tệp đã nộp nằm ở trang riêng sau tờ đơn.',
     dropHint: 'Chỉ nhận file Word .docx — bấm Lưu để lưu mẫu',
   },
   list: {

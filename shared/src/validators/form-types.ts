@@ -6,7 +6,7 @@ import { normalizeCiteText } from '../business-rules/forms--cite-match';
 import { evidenceKeySlots, needsEvidence } from '../business-rules/forms--evidence-items';
 import { MaxProcessingDaysSchema } from '../aux-schema/forms--deadlines';
 import type { FormTypeStatus } from '../aux-schema/form-types--statuses';
-import { COMMON_EXPORT_TAGS, EXPORT_TAG_PATTERN, FORM_COUNT_TAG, FORM_NUMBER_TAG, columnTag, questionTag, rowNumberTag } from '../business-rules/exports--tags';
+import { COMMON_EXPORT_TAGS, EXPORT_TAG_PATTERN, FORM_COUNT_TAG, FORM_NUMBER_TAG, columnTag, questionTag, evidenceTag, rowNumberTag } from '../business-rules/exports--tags';
 
 /** Số chữ ít nhất, nhiều nhất của mã đơn (tiền tố). */
 export const FORM_TYPE_PREFIX_MIN = 2;
@@ -180,11 +180,13 @@ export function validateFormTypeDraft(draft: FormTypeDraftInput, otherPrefixes: 
         else if (usedAt) add(target, FORM_TYPE_DRAFT_MESSAGES.tagTaken(sectionNumber, questionNumber, tag, usedAt, i > 0));
         else tagUsedAt.set(tag, `phần ${sectionNumber}, câu ${questionNumber}`);
       });
-      // Mã số thứ tự dòng của bảng cũng là mã đã dùng: câu hỏi khác không đặt trùng được
-      if (ownRowNumberTag) {
-        const usedAt = tagUsedAt.get(ownRowNumberTag);
-        if (usedAt) add(target, FORM_TYPE_DRAFT_MESSAGES.tagTaken(sectionNumber, questionNumber, ownRowNumberTag, usedAt, false));
-        else tagUsedAt.set(ownRowNumberTag, `phần ${sectionNumber}, câu ${questionNumber}`);
+      // Mã số thứ tự dòng của bảng, mã tệp minh chứng cũng là mã đã dùng: câu hỏi khác không đặt trùng được
+      const ownEvidenceTag = question.type !== 'file' && question.evidence && hasOwnTag ? evidenceTag(ownTag) : null;
+      for (const addedTag of [ownRowNumberTag, ownEvidenceTag]) {
+        if (!addedTag) continue;
+        const usedAt = tagUsedAt.get(addedTag);
+        if (usedAt) add(target, FORM_TYPE_DRAFT_MESSAGES.tagTaken(sectionNumber, questionNumber, addedTag, usedAt, false));
+        else tagUsedAt.set(addedTag, `phần ${sectionNumber}, câu ${questionNumber}`);
       }
     });
   });

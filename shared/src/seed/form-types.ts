@@ -1,6 +1,7 @@
 /* Loại đơn mẫu và các phiên bản của chúng. */
 import type { FormType } from '../api-contract';
 import { DEFAULT_IDENTITY_LABELS, type EvidenceSettings, type FormSection, type FormTypeStatus, type Question } from '../aux-schema';
+import { evidenceTag } from '../business-rules/exports--tags';
 import { BUILT_IN_LABELS } from '../business-rules/form-types--built-in-labels';
 import { FormTypeSchema } from '../api-contract';
 import { cloneSeedValue } from './clone';
@@ -58,6 +59,12 @@ const DEV_EVIDENCE: Readonly<Record<string, DevEvidence>> = {
     replacesFileQuestion: true,
     questions: { 'hoc-phan': { columnLabels: { 'Môn học, học phần': ['Môn học, học phần', ...labelsLike('Môn học')], 'Số tín chỉ': labelsLike('Số tín chỉ'), 'Điểm học phần': labelsLike('Điểm') } } },
   },
+};
+
+/** Mã phải đổi trong mẫu xuất đơn của dev, theo mã loại đơn: câu Tải tệp đã thành minh chứng của câu khác (DEV_EVIDENCE).
+    Mẫu của XMT, XMR, CDCT không nhắc tới tệp nên không phải đổi. */
+export const DEV_EXPORT_TAG_CHANGES: Readonly<Record<string, { from: string; to: string }>> = {
+  dtm: { from: 'bien_lai_minh_chung_dong_hoc_phi', to: evidenceTag('ngay_dong_hoc_phi') },
 };
 
 /**

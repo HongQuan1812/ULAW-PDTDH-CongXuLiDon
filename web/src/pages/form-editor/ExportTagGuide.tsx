@@ -7,6 +7,7 @@
    câu hỏi dạng bảng đặt mỗi cột một ô (đơn chiếm số hàng bằng số dòng) hoặc cả bảng một ô; mã tiêu đề file chỉ điền một lần. */
 import { Fragment, useState, type ReactNode } from 'react';
 import {
+  ATTACHED_FILES_TEXT,
   COMMON_EXPORT_TAG_GROUPS,
   FORM_NUMBER_TAG,
   FORM_LIST_SUMMARY_TAGS,
@@ -28,7 +29,7 @@ import styles from './ExportTemplatesPanel.module.css';
 /** Giá trị điền theo loại câu hỏi, ghi thêm sau "Câu trả lời". */
 const ANSWER_KIND: Partial<Record<QuestionExportTag['type'], string>> = {
   check: 'các lựa chọn nối bằng dấu phẩy',
-  file: 'tên các tệp đã tải lên',
+  file: 'tên các tệp đã nộp',
   date: 'dạng dd/mm/yyyy',
 };
 
@@ -213,7 +214,10 @@ function QuestionTagRows({ question }: { question: QuestionExportTag }) {
         <tr className={styles.questionGroup}>
           <td colSpan={2}>{question.label}</td>
         </tr>
-        <TagRow tag={question.tag} meaning={`Câu trả lời${kind ? ` (${kind})` : ''}`} />
+        <TagRow
+          tag={question.tag}
+          meaning={question.type === 'file' ? `Ghi “${ATTACHED_FILES_TEXT}”. Các tệp đã nộp tự thành trang riêng sau tờ đơn, không cần đặt mã` : `Câu trả lời${kind ? ` (${kind})` : ''}`}
+        />
       </>
     );
   }

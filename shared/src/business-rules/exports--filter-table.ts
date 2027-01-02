@@ -6,17 +6,16 @@
    Xuất theo mẫu (gộp ô, để in) ở exports--xlsx.ts. Backend (api/src/exports) dùng. */
 import type { Question, QuestionOf } from '../aux-schema/form-types--question-types';
 import type { FormSection } from '../aux-schema/form-types--sections';
-import type { AnswerValue, FormEvidence, TableCell } from '../aux-schema/forms--answers';
+import type { AnswerValue, TableCell } from '../aux-schema/forms--answers';
 import { FORM_STATUS_LABEL } from '../aux-schema/forms--statuses';
 import { answerText, tableCellText, type ExportSource } from './exports--tags';
 import { loadExcelJs, writeWorkbook } from './exports--xlsx';
 import { answerPlaceOf, evidenceKeySlots, extraKeyOf, needsEvidence, usedChecks, type EvidenceApplicant, type EvidenceKeySlot } from './forms--evidence-items';
 import { EVIDENCE_MATCH_LABEL, fileCheckResults, questionEvidenceResult, type EvidenceKeyResult, type EvidenceMatch } from './forms--evidence-match';
 
-/** Một lá đơn để dựng bảng: thông tin như lúc điền mẫu, thêm MSSV ghi trong đơn và minh chứng. */
+/** Một lá đơn để dựng bảng: thông tin như lúc điền mẫu, thêm MSSV ghi trong đơn. */
 export interface FilterTableForm extends ExportSource {
   studentId: string | null;
-  evidence: FormEvidence;
 }
 
 /** Các đơn của một phiên bản, thành một sheet. */

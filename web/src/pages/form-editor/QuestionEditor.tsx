@@ -4,6 +4,7 @@
    Khối thông báo chỉ có nội dung (soạn như Notion) và màu nền. */
 import { useRef } from 'react';
 import {
+  ATTACHED_FILES_TEXT,
   FORM_TYPE_ISSUE_TARGET,
   INFO_BLOCK_COLORS,
   INFO_BLOCK_COLOR_LABEL,
@@ -195,7 +196,7 @@ function tagHelp(type: AnswerableQuestion['type'], tag: string): string {
     return `Mã của cả bảng, đứng đầu mã mọi cột (hiện dưới tên cột) và số thứ tự dòng {${rowNumberTag(tag)}}. Trong file Word, dòng nào có mã cột thì khi xuất tự nhân lên: đơn có bao nhiêu dòng thì bảng có bấy nhiêu dòng.`;
   }
   if (type === 'check') return `Chỗ nào trong file Word có {${tag}} sẽ được điền các lựa chọn, nối bằng dấu phẩy.`;
-  if (type === 'file') return `Chỗ nào trong file Word có {${tag}} sẽ được điền tên các tệp đã tải lên.`;
+  if (type === 'file') return `Chỗ nào trong file Word có {${tag}} sẽ ghi “${ATTACHED_FILES_TEXT}”. Các tệp đã nộp tự thành trang riêng sau tờ đơn.`;
   return `Chỗ nào trong file Word có {${tag}} sẽ được điền câu trả lời của câu này.`;
 }
 

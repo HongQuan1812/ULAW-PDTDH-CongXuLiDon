@@ -621,12 +621,14 @@ Hoàn tác thì giữ file; gỡ mẫu mới hoặc Bỏ thay đổi thì máy c
 - Cán bộ soạn mẫu bằng Word, gõ **mã trường** trong ngoặc nhọn vào chỗ cần điền (vd `{ho_ten}`, `{mssv}`), rồi tải file `.docx` lên ở khung "Mẫu xuất đơn" của trình soạn loại đơn.
 - Ở trang chi tiết đơn, **Xuất đơn** mở hộp "Chọn mẫu xuất đơn": mỗi mẫu một dòng, hệ thống tự **đối chiếu mã trong mẫu với các câu hỏi của lá đơn này** (bản chụp lúc nộp). Mã nào đơn không có thì báo đỏ như khi kiểm tra ở trình soạn ("sẽ để trống khi xuất file"); khớp hết thì báo xanh. Người xem đơn bấm **Xuất** ở mẫu muốn dùng, kể cả khi mẫu còn mã không khớp.
 - Xuất đơn điền dữ liệu đơn vào mẫu (máy chủ dùng docxtemplater) rồi đổi sang PDF bằng LibreOffice (`api/src/exports/docx-to-pdf.ts`), xem trước rồi tải file PDF. Khoảng 1 giây một lá, tối đa hai lá đổi cùng lúc.
+  **Tệp đã nộp** (câu Tải tệp và minh chứng kèm câu trả lời) tự nối sau tờ đơn, theo thứ tự câu hỏi, mỗi tệp bắt đầu ở trang riêng: ảnh mỗi ảnh một trang A4 (ảnh ngang thì trang ngang), PDF giữ nguyên các trang (`api/src/exports/attach-files.ts`). Người soạn không phải đặt mã. Tệp không mở được thì chỗ đó là một trang báo.
   Chỉ ra file PDF, không sửa tay được: cần sửa chữ thì sửa mẫu rồi xuất lại. Máy chủ không có Times New Roman nên dùng Liberation Serif, cùng độ rộng chữ; mẫu dùng font khác thì dàn trang có thể lệch.
 - Các loại mã (`shared/src/business-rules/exports--tags.ts`):
   - **Mã chung**: thông tin người nộp đơn và thông tin đơn; ngày nộp tách thêm `{ngay}` `{thang}` `{nam}`.
     MSSV, lớp, khóa, hình thức lấy theo MSSV ghi trong lá đơn; đơn không kèm MSSV thì để trống.
   - **Mã câu hỏi**: ô "Mã dùng trong file Word" của câu hỏi; bỏ trống thì lấy theo nội dung câu hỏi bỏ dấu (`Tệp bảng điểm` → `tep_bang_diem`).
     Mã sai dạng, trùng nhau hoặc trùng mã chung thì không lưu được loại đơn. Đổi tên câu hỏi khi chưa đặt mã riêng thì mã đổi theo.
+  - **Mã của tệp**: mã câu Tải tệp; câu có bật minh chứng thì có thêm `{<mã câu hỏi>_minh_chung}` (vd `{ngay_dong_hoc_phi_minh_chung}`). Xuất đơn ra PDF thì ghi **"Xem trang sau"**, mẫu danh sách đơn (Excel) thì ghi tên tệp; không có tệp thì để trống.
   - **Câu hỏi dạng bảng**: mã từng cột là mã bảng + tên cột, số thứ tự dòng là `{<mã bảng>_stt}` (vd bảng `ielts` có `{ielts_stt}`, `{ielts_so_hieu}`),
     nên hai bảng có cột cùng tên không trùng mã. Cột tên "STT" trùng `{<mã bảng>_stt}` nên báo trùng mã.
     **Không cần vòng lặp** `{#…}` `{/…}`: hàng bảng Word hay đoạn văn nào có mã cột thì khi xuất tự nhân lên, mỗi dòng của bảng một hàng / một đoạn

@@ -73,6 +73,7 @@ describe('buildExportData', () => {
         ['Kinh tế', null],
       ],
     },
+    evidence: {},
   };
 
   test('điền mã chung từ người nộp đơn, MSSV chính và thông tin đơn', () => {
@@ -106,6 +107,18 @@ describe('buildExportData', () => {
     ]);
     expect(exportData.so_mon).toBe(2);
     expect(exportData.tong_mon_so_tin_chi).toBe(3);
+  });
+
+  test('câu có minh chứng: thêm mã của các tệp; xuất PDF ghi xem trang sau, Excel ghi tên tệp, không có tệp thì để trống', () => {
+    const dated = [FormSectionSchema.parse({ id: 's', title: 'A', questions: [
+      { id: 'd', type: 'date', label: 'Ngày đóng', evidence: { hasKeys: false, accept: ['pdf'], maxMB: 5 } },
+      { id: 'f', type: 'file', label: 'Giấy tờ', accept: ['pdf'], maxMB: 5 },
+    ] })];
+    const filed: ExportSource = { ...source, sections: dated, answers: { d: '2026-10-12', f: [{ id: 'f1', name: 'a.pdf', sizeBytes: 1 }] }, evidence: { d: [{ id: 'f2', name: 'b.pdf', sizeBytes: 1 }] } };
+    expect(knownExportTags(dated)).toContain('ngay_dong_minh_chung');
+    expect(buildExportData(filed, '2026-11-11', true)).toMatchObject({ ngay_dong: '12/10/2026', ngay_dong_minh_chung: 'Xem trang sau', giay_to: 'Xem trang sau' });
+    expect(buildExportData(filed, '2026-11-11')).toMatchObject({ ngay_dong_minh_chung: 'b.pdf', giay_to: 'a.pdf' });
+    expect(buildExportData({ ...filed, answers: {}, evidence: {} }, '2026-11-11', true)).toMatchObject({ ngay_dong_minh_chung: '', giay_to: '' });
   });
 
   test('đoạn văn → chữ thường (đoạn nối bằng xuống dòng), câu trả lời cũ dạng chuỗi vẫn điền được', () => {

@@ -5,8 +5,10 @@
    - Câu hỏi dạng bảng: mã từng cột (mã bảng + tên cột, vd {ielts_so_hieu}) và số thứ tự dòng {<mã bảng>_stt}, vd {ielts_stt}.
      Không cần vòng lặp: dòng nào (hàng bảng Word, đoạn văn, hàng Excel) có mã cột thì tự nhân lên theo số dòng của bảng.
      Thêm {so_<mã bảng>} (số dòng) và {tong_<mã cột>} (tổng cột có tính tổng).
+   - Câu có minh chứng: thêm mã {<mã câu hỏi>_minh_chung}, chỗ nhắc tới các tệp minh chứng của câu đó.
+   - Tệp đã nộp: xuất đơn ra PDF thì mỗi tệp thành trang riêng sau tờ đơn, mã của tệp ghi ATTACHED_FILES_TEXT; danh sách đơn (Excel) thì ghi tên tệp.
    Trình soạn (bảng mã, kiểm tra trùng mã) và backend (điền mẫu, kiểm tra mẫu) cùng dùng file này. */
-import type { AnswerValue, FormAnswers, TableCell } from '../aux-schema/forms--answers';
+import type { AnswerValue, FormAnswers, FormEvidence, TableCell } from '../aux-schema/forms--answers';
 import type { AnswerableQuestion, Question, TableColumn } from '../aux-schema/form-types--question-types';
 import { richTextToPlainText, type RichTextDoc } from '../aux-schema/rich-text';
 import type { FormSection } from '../aux-schema/form-types--sections';
@@ -25,6 +27,18 @@ export const EXPORT_TAG_PATTERN = /^[a-z_][a-z0-9_]*$/;
 export function rowNumberTag(tableTag: string): string {
   return `${tableTag}_stt`;
 }
+
+/**
+ * Mã của các tệp minh chứng kèm một câu trả lời, vd 'ngay_dong_hoc_phi_minh_chung'.
+ * @param tag  mã của câu hỏi có bật minh chứng
+ * @returns    '<mã câu hỏi>_minh_chung'
+ */
+export function evidenceTag(tag: string): string {
+  return `${tag}_minh_chung`;
+}
+
+/** Chữ thay cho mã của tệp khi xuất đơn ra PDF: các tệp nằm ở trang riêng sau tờ đơn. */
+export const ATTACHED_FILES_TEXT = 'Xem trang sau';
 
 /**
  * Đổi một đoạn chữ thành mã: bỏ dấu, chữ thường, ký tự khác chữ số thành "_", vd "Tệp bảng điểm" → "tep_bang_diem".
@@ -146,7 +160,7 @@ export interface QuestionExportTag {
 }
 
 /**
- * Mã của mọi câu hỏi cần trả lời trong loại đơn, theo thứ tự trên đơn (bỏ khối thông báo).
+ * Mã của mọi câu hỏi cần trả lời trong loại đơn, theo thứ tự trên đơn (bỏ khối thông báo). Câu có bật minh chứng thì ngay sau nó thêm mã của các tệp minh chứng.
  * @param sections  các phần của loại đơn
  * @returns         mã từng câu hỏi
  */
@@ -155,13 +169,15 @@ export function questionExportTags(sections: readonly FormSection[]): QuestionEx
     section.questions.flatMap((question): QuestionExportTag[] => {
       if (question.type === 'info') return [];
       const base = { tag: questionTag(question), label: question.label || '(chưa có tên)', type: question.type };
-      if (question.type !== 'table') return [base];
+      const evidenceTags: QuestionExportTag[] = question.type !== 'file' && question.evidence ? [{ tag: evidenceTag(base.tag), label: `${base.label}: minh chứng`, type: 'file' }] : [];
+      if (question.type !== 'table') return [base, ...evidenceTags];
       return [
         {
           ...base,
           rowName: question.rowName,
           columns: question.columns.map((column) => ({ tag: columnTag(question, column), label: column.label, sum: Boolean(column.sum) })),
         },
+        ...evidenceTags,
       ];
     }),
   );
@@ -234,6 +250,8 @@ export interface ExportSource {
   /** Các phần của loại đơn lúc nộp (bản chụp) */
   sections: readonly FormSection[];
   answers: FormAnswers;
+  /** Các tệp minh chứng kèm câu trả lời */
+  evidence: FormEvidence;
 }
 
 /**
@@ -296,9 +314,10 @@ function addLegacyTags(exportData: ExportData): void {
  * Dựng dữ liệu điền vào mẫu từ một lá đơn.
  * @param source      thông tin lá đơn
  * @param exportedOn  ngày xuất file, 'YYYY-MM-DD'
+ * @param filesAttached  true: các tệp đã nộp nối sau tờ đơn (xuất PDF), mã của tệp ghi ATTACHED_FILES_TEXT · false: ghi tên tệp
  * @returns           giá trị theo mã
  */
-export function buildExportData(source: ExportSource, exportedOn: string): ExportData {
+export function buildExportData(source: ExportSource, exportedOn: string, filesAttached = false): ExportData {
   const { submittedAt, mainStudent, applicant } = source;
 
   // Mã chung: người nộp đơn (MSSV chính) và thông tin đơn
@@ -329,12 +348,20 @@ export function buildExportData(source: ExportSource, exportedOn: string): Expor
   };
   addLegacyTags(exportData);
 
+  // Mã của tệp: nhắc xem trang sau, hoặc tên các tệp; không có tệp thì để trống
+  const filesText = (files: readonly { name: string }[]) => (filesAttached && files.length ? ATTACHED_FILES_TEXT : files.map(({ name }) => name).join(', '));
+
   // Mã câu hỏi: bảng thành các dòng (mỗi dòng có số thứ tự và mã cột; kèm số dòng, tổng cột), câu khác thành chữ
   for (const section of source.sections) {
     for (const question of section.questions) {
       if (question.type === 'info') continue;
       const tag = questionTag(question);
       const value = source.answers[question.id];
+      if (question.type === 'file') {
+        exportData[tag] = filesText((value ?? []) as { name: string }[]);
+        continue;
+      }
+      if (question.evidence) exportData[evidenceTag(tag)] = filesText(source.evidence[question.id] ?? []);
       if (question.type !== 'table') {
         exportData[tag] = answerText(question, value);
         continue;
