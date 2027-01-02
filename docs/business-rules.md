@@ -571,8 +571,8 @@ Lúc vừa chọn ảnh, PDF ở chỗ phải trích (câu Tải tệp có key, 
 
 - **Trong bảng**: nhãn là tên cột ở header, mỗi mảnh chữ trên cột là một nhãn, xếp theo thứ tự đọc, không nối sẵn. Có hai loại bảng:
   - bảng có kẻ: cụm đường kẻ chạm nhau, từ 2 hàng × 2 cột;
-  - bảng không kẻ dọc: dựng cột từ các dòng chữ thẳng hàng nhau; dữ liệu nằm dưới dòng tên cột, vài dòng có số ở trên nó (`Ngành … 2003 2006`) là thông tin chung của tờ giấy.
-- **Header** là phần nằm trên nhóm hàng dữ liệu (các hàng chia cột giống nhau). Hàng đầu đã là dữ liệu thì bảng không có header, không lấy dữ liệu làm tên cột.
+  - bảng không kẻ dọc: dựng cột từ các dòng chữ thẳng hàng nhau; bảng bắt đầu từ dòng đầu tiên cùng bố cục với dữ liệu (cột số thì cũng là số), ngay trên đó là tên cột; dòng có số mà khác bố cục ở phía trên (`Ngành … 2003 2006`) là thông tin chung của tờ giấy.
+- **Header** là phần nằm trên nhóm hàng dữ liệu (các hàng chia cột giống nhau). Hàng đầu đã là dữ liệu thì bảng không có header, không lấy dữ liệu làm tên cột. Ô là dữ liệu khi trông như số, mã, điểm chữ, hoặc (chỉ bảng có kẻ) chữ của nó lặp lại ở hàng khác trong cùng cột (`Miễn`, `Đạt`), vì tên cột chỉ in một lần; hàng không có số nào, hoặc hai hàng giống nhau gần hết, là tên cột in lại giữa bảng. Không dùng danh sách từ nào.
 - **Bảng bị cắt** (sang trang, sang ảnh khác, nửa phải cùng ảnh) không in lại header thì mượn tên cột của phần có header: cùng số cột, bề ngang các cột gần bằng nhau, chữ từng cột cùng kiểu. Chỉ tìm trong các trang và các tệp nộp cùng câu hỏi, đã đọc. Hai chỗ giống như nhau mà tên cột khác nhau thì để trống.
 - **Ngoài bảng**: ô có `:` và chữ hai bên thì trước là nhãn, sau là giá trị; còn lại nhãn là ô gần nhất bên trái và ô gần nhất bên trên.
 - **Ô không phải giá trị** thì không mang nhãn nào, nên không được chọn để so (`cell-kinds.ts`):

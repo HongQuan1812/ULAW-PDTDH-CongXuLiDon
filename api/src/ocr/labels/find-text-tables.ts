@@ -1,7 +1,7 @@
 /* Dựng bảng từ chữ thẳng hàng, cho bảng không có kẻ dọc nên findTables không thấy. Chỉ xét chữ nằm ngoài các bảng có kẻ.
    Dòng: chữ cạnh nhau, ngang tầm. Cột: dải dọc có chữ, hai bên là khe trống suốt các dòng. Kết quả cùng kiểu với bảng có kẻ nên tìm header, nối bảng dùng chung cách. */
 import type { CellBox } from '../frame/cells-in-frame';
-import { COLUMN_NAME, looksLikeValue, plainOf } from './cell-text';
+import { looksLikeValue } from './cell-text';
 import { middle, type Range, type Table } from './find-tables';
 
 /** Một ô chữ của trang. */
@@ -11,7 +11,7 @@ interface Word {
 }
 
 /** Một ô chữ theo toạ độ đã xoay. */
-interface Piece extends Range { text: string; mid: number }
+interface Piece extends Range { text: string; mid: number; isValue: boolean }
 /** Một dòng chữ, trái sang phải. */
 type Line = Piece[];
 /** Một cột: phần có chữ [from, to], ranh giới hai bên [left, right]. */
@@ -23,9 +23,8 @@ const MIN_CELLS = 3;
 const MIN_LINES = 4;
 /** Từ chừng này phần ô là số, mã, điểm thì là cột giá trị; bảng phải có từ 2 cột như vậy. */
 const VALUE_COLUMN = 0.6;
-/** Dòng tên cột có từ chừng này ô là tên cột thường gặp, và chiếm từ chừng này phần số ô. */
-const MIN_NAMES = 3;
-const NAMES_FILLED = 0.6;
+/** Dòng cùng bố cục với dữ liệu: từ chừng này phần cột số (chỗ dòng có chữ) cũng là số. */
+const SAME_KINDS = 0.5;
 /** Khe giữa hai cột: dưới chừng này phần dòng có chữ lấn qua. */
 const MAX_CROSSING = 0.12;
 /** Cột phải có chữ ở từ chừng này phần dòng. */
@@ -146,29 +145,31 @@ function trimEdges(columns: Column[], lines: readonly Line[]): Column[] {
   return columns.slice(Math.max(0, columns.findIndex(isFull)), columns.findLastIndex(isFull) + 1);
 }
 
-/** Dòng tên cột: "STT | Mã MH | Tên môn học | Tín chỉ | Điểm". */
-const isNameLine = (line: Line) => {
-  const names = line.filter(({ text }) => COLUMN_NAME.test(plainOf(text)) && !looksLikeValue(text)).length;
-  return names >= MIN_NAMES && names >= NAMES_FILLED * line.length;
-};
+/** Các ô chữ của dòng nằm trong cột. */
+const piecesAt = (line: Line, { left, right }: Column) => line.filter(({ u0, u1 }) => middle(u0, u1) >= left && middle(u0, u1) < right);
+
+/** Các cột số: đa số dòng có chữ ở cột đó, và chữ đó là số, mã, điểm. */
+const valueColumns = (lines: readonly Line[], columns: readonly Column[]) => columns.filter((column) => {
+  const pieces = lines.flatMap((line) => piecesAt(line, column));
+  return pieces.length >= 0.5 * lines.length && pieces.filter(({ isValue }) => isValue).length >= VALUE_COLUMN * pieces.length;
+});
 
 /**
- * Dòng tên cột mở đầu bảng. Dữ liệu nằm dưới tên cột: vài dòng có số ở trên nó (vd "Ngành … | Niên khóa | 2003 | 2006") là thông tin chung của tờ giấy.
- * Trên nó đã đủ dòng thành bảng thì nó là tên cột in lại giữa bảng (bảng chia theo học kỳ), không tính.
- * @param lines  mọi dòng chữ, trên xuống dưới
- * @param group  các dòng dữ liệu của bảng
- * @returns      dòng tên cột; không có dòng dữ liệu nào nằm trên tên cột: undefined
+ * Cách xét một dòng có cùng bố cục với các dòng dữ liệu không: ở các cột số, dòng đó cũng là số.
+ * Dòng thông tin chung ("Ngành … | Niên khóa | 2003 | 2006") có thể nằm đúng cột mà vẫn có chữ ở cột số.
+ * @param group       các dòng dữ liệu, trên xuống dưới
+ * @param letterSize  cỡ chữ (px)
+ * @returns           hàm: dòng → cùng bố cục hay không
  */
-function openingNames(lines: readonly Line[], group: readonly Line[]): Line | undefined {
-  const [top, bottom] = [midOf(group[0]!), midOf(group.at(-1)!)];
-  const names = lines.find((line) => midOf(line) > top && midOf(line) < bottom && isNameLine(line));
-  return names && group.filter((line) => midOf(line) < midOf(names)).length < MIN_LINES ? names : undefined;
+function layoutOf(group: readonly Line[], letterSize: number): (line: Line) => boolean {
+  // Lấy mẫu ở nửa dưới: dòng lẫn vào từ phần đầu tờ giấy nằm ở trên
+  const sample = group.slice(-Math.max(MIN_LINES, Math.ceil(group.length / 2)));
+  const numeric = valueColumns(sample, columnsOf(sample, [], letterSize));
+  return (line) => {
+    const filled = numeric.map((column) => piecesAt(line, column)).filter((pieces) => pieces.length);
+    return filled.filter((pieces) => pieces.some(({ isValue }) => isValue)).length >= SAME_KINDS * filled.length;
+  };
 }
-
-const valueColumns = (lines: readonly Line[], columns: readonly Column[]) => columns.filter(({ left, right }) => {
-  const texts = lines.flat().filter(({ u0, u1 }) => middle(u0, u1) >= left && middle(u0, u1) < right).map(({ text }) => text);
-  return texts.length >= 0.5 * lines.length && texts.filter(looksLikeValue).length >= VALUE_COLUMN * texts.length;
-}).length;
 
 /**
  * Tìm các bảng không có kẻ dọc.
@@ -183,10 +184,10 @@ export function findTextTables(words: readonly Word[], letterSize: number): Tabl
   const pieces = shown.map(({ text, box: [x0, y0, x1, y1] }): Piece => {
     const [x, y, halfWidth, halfHeight] = [middle(x0, x1), middle(y0, y1), (x1 - x0) / 2, (y1 - y0) / 2];
     const [u, v] = [x + slope * y, y - slope * x];
-    return { text, mid: v, u0: u - halfWidth, u1: u + halfWidth, v0: v - halfHeight, v1: v + halfHeight };
+    return { text, mid: v, isValue: looksLikeValue(text), u0: u - halfWidth, u1: u + halfWidth, v0: v - halfHeight, v1: v + halfHeight };
   });
   const lines = linesOf(pieces);
-  const data = lines.filter((line) => line.length >= MIN_CELLS && line.filter(({ text }) => looksLikeValue(text)).length >= 2 && !line.some(({ text }) => /:/.test(text) && !looksLikeValue(text)));
+  const data = lines.filter((line) => line.length >= MIN_CELLS && line.filter(({ isValue }) => isValue).length >= 2 && !line.some(({ text, isValue }) => /:/.test(text) && !isValue));
   if (data.length < MIN_LINES) return [];
   const pitch = Math.max(letterSize, median(data.slice(1).map((line, index) => midOf(line) - midOf(data[index]!))));
 
@@ -206,14 +207,18 @@ export function findTextTables(words: readonly Word[], letterSize: number): Tabl
   }
 
   return merged.flatMap((found): Table[] => {
-    const names = openingNames(lines, found);
-    const start = names ? midOf(names) : -Infinity;
-    let group = keepFitting(found.filter((line) => midOf(line) > start), letterSize);
+    let group = keepFitting(found, letterSize);
+    if (group.length < MIN_LINES) return [];
+    // Mép trên của bảng: dòng đầu tiên cùng bố cục với dữ liệu; các dòng khác bố cục ở trên nó là thông tin chung của tờ giấy
+    const isSameLayout = layoutOf(group, letterSize);
+    const first = group.findIndex(isSameLayout);
+    const start = first > 0 ? midOf(group[first - 1]!) : -Infinity;
+    group = keepFitting(group.slice(Math.max(0, first)), letterSize);
     if (group.length < MIN_LINES) return [];
     // Dòng đọc sai điểm nên chưa được tính là dữ liệu: lấp đủ cột và có ít nhất một giá trị thì nhận vào
     const core = columnsOf(group, [], letterSize);
     const [above, below] = [Math.max(start, midOf(group[0]!) - MAX_GAP * pitch), midOf(group.at(-1)!) + MAX_GAP * pitch];
-    group = lines.filter((line) => group.includes(line) || (midOf(line) > above && midOf(line) < below && line.some(({ text }) => looksLikeValue(text)) && filledBy(line, core) >= Math.max(MIN_CELLS, LINE_FILLED * core.length)));
+    group = lines.filter((line) => group.includes(line) || (midOf(line) > above && midOf(line) < below && line.some(({ isValue }) => isValue) && isSameLayout(line) && filledBy(line, core) >= Math.max(MIN_CELLS, LINE_FILLED * core.length)));
     const [top, bottom] = [lines.indexOf(group[0]!), lines.indexOf(group.at(-1)!)];
     if (group.length < MIN_DATA_LINES * (bottom - top + 1)) return [];
     const body = trimEdges(columnsOf(group, [], letterSize), group);
@@ -225,13 +230,13 @@ export function findTextTables(words: readonly Word[], letterSize: number): Tabl
       if (!line.length) continue;
       const gap = midOf(header[0] ?? group[0]!) - midOf(line);
       const isNamed = header.length > 0 && body.every((column) => header.some((other) => filledBy(other, [column])));
-      if (gap > 2.5 * pitch || (isNamed && gap > SAME_HEADER * letterSize) || (line.length > 1 && line.some(({ text }) => looksLikeValue(text) || /:/.test(text)))) break;
+      if (gap > 2.5 * pitch || (isNamed && gap > SAME_HEADER * letterSize) || (line.length > 1 && line.some(({ text, isValue }) => isValue || /:/.test(text)))) break;
       // Dòng một ô thì bước qua: hàng chia "2009", "Học kỳ 1", hay chữ header rớt dòng
       header.unshift(line);
     }
     while (header.length && header[0]!.length < 2) header.shift();
     const columns = trimEdges(columnsOf(group, header, letterSize), group);
-    if (columns.length < MIN_CELLS || valueColumns(group, columns) < 2) return [];
+    if (columns.length < MIN_CELLS || valueColumns(group, columns).length < 2) return [];
     const [left, right] = [columns[0]!.left, columns.at(-1)!.right];
     const rows = [...header, ...lines.slice(top, bottom + 1)].map((line) => line.filter(({ u0, u1 }) => middle(u0, u1) > left && middle(u0, u1) < right)).filter((line) => line.length);
 

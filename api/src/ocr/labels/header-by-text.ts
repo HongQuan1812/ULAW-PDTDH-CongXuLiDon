@@ -1,8 +1,8 @@
 /* Tìm header theo chữ, dùng khi bảng không có hai hàng nào cùng bố cục (header-by-layout.ts): bảng một dòng, bảng sót kẻ.
-   Hàng dữ liệu đầu tiên của từng cột (số, mã, điểm chữ, hàng "Học kỳ 1") là chỗ header dừng. Mỗi cột một mốc nên trang cong, ô header bị dính ô dưới vẫn đúng.
+   Hàng dữ liệu đầu tiên của từng cột (số, mã, điểm chữ) là chỗ header dừng. Mỗi cột một mốc nên trang cong, ô header bị dính ô dưới vẫn đúng.
    Không thấy hàng dữ liệu nào thì giữ cách của find-tables.ts. */
 import { middle, type PlacedCell, type Range, type Table } from './find-tables';
-import { looksLikeValue, plainOf, SCALE, COLUMN_NAME } from './cell-text';
+import { looksLikeValue, plainOf, SCALE } from './cell-text';
 
 /** Một ô chữ trong bảng, toạ độ đã xoay theo độ nghiêng phần đầu bảng. */
 interface Piece {
@@ -18,13 +18,8 @@ interface Piece {
   text: string;
   /** Chữ đã bỏ dấu (plainOf) */
   plain: string;
-  isName: boolean;
-  isTitle: boolean;
   isValue: boolean;
 }
-
-/** Hàng chia bảng: "Học kỳ 1", "Năm học 2020-2021", "TBC: 2.59". */
-const TITLE = /^(hoc ky|hoc ki|nam thu|nam hoc|nien hoc|hk ?\d|semester|nam 20\d\d|tbc|trung binh hoc)\W*\w/;
 
 const overlapAcross = (a: Piece, b: Piece) => Math.min(a.right, b.right) - Math.max(a.left, b.left);
 
@@ -44,12 +39,12 @@ function piecesOf(table: Table, placed: readonly PlacedCell[], letterSize: numbe
     return {
       left: x0 + slope * y, right: x1 + slope * y, top: row - (y1 - y0) / 2, bottom: row + (y1 - y0) / 2, center: x + slope * y, middleRow: row, v, text, plain,
       cell: table.cells.find((cell) => u > cell.u0 && u < cell.u1 && v > cell.v0 && v < cell.v1),
-      isName: COLUMN_NAME.test(plain), isTitle: TITLE.test(plain), isValue: false,
+      isValue: false,
     };
   });
   for (const piece of pieces) {
     // "HP" trên "1", "Điểm hệ" trên "4": số nằm chung ô với chữ khác thì là tên cột xuống dòng
-    const isWrapped = piece.cell && pieces.some((other) => other !== piece && other.cell === piece.cell && Math.abs(other.middleRow - piece.middleRow) < 1.9 * letterSize && overlapAcross(other, piece) > 0 && (other.isName || other.plain.length > 3));
+    const isWrapped = piece.cell && pieces.some((other) => other !== piece && other.cell === piece.cell && Math.abs(other.middleRow - piece.middleRow) < 1.9 * letterSize && overlapAcross(other, piece) > 0 && /[a-z]{2}/.test(other.plain) && !looksLikeValue(other.text));
     piece.isValue = looksLikeValue(piece.text) && !isWrapped;
   }
   return pieces.sort((a, b) => a.left - b.left);
@@ -79,23 +74,19 @@ function rowsOf(pieces: readonly Piece[], letterSize: number): Piece[][] {
 }
 
 /**
- * Các ô chữ thuộc hàng dữ liệu, hàng chia bảng.
+ * Các ô chữ thuộc hàng dữ liệu.
  * @param rows   các hàng chữ
  * @param width  bề ngang bảng (px)
  * @returns      ô chữ không thuộc header
  */
 function bodyPieces(rows: readonly Piece[][], width: number): Piece[] {
   return rows.flatMap((row) => {
-    const names = row.filter((piece) => piece.isName);
-    const titles = row.filter((piece) => piece.isTitle);
-    if (titles.length) return titles;
     const values = row.filter((piece) => piece.isValue);
-    if (values.length < (names.length ? 3 : 2) || values.length < row.length / 3) return [];
-    if (names.length >= 2 && names.length >= values.length / 2) return [];
-    const hasLongText = row.some((piece) => piece.plain.length > 5 && !piece.isName && !piece.isValue);
+    if (values.length < 2 || values.length < row.length / 3) return [];
+    const hasLongText = row.some((piece) => piece.plain.length > 5 && !piece.isValue);
     if (values.every((piece) => SCALE.test(piece.text.trim())) && !hasLongText) return [];
     if (Math.max(...row.map((piece) => piece.right)) - Math.min(...row.map((piece) => piece.left)) < 0.12 * width) return [];
-    return row.filter((piece) => !/^(stt|ma |ten)/.test(piece.plain));
+    return row;
   });
 }
 
@@ -107,7 +98,8 @@ function bodyPieces(rows: readonly Piece[][], width: number): Piece[] {
  * @returns           hàm: chỗ ngang → đáy header (theo headSlope); không thấy hàng dữ liệu: null
  */
 function headerLine(table: Table, placed: readonly PlacedCell[], letterSize: number): ((u: number) => number) | null {
-  const body = bodyPieces(rowsOf(piecesOf(table, placed, letterSize), letterSize), table.u1 - table.u0);
+  const rows = rowsOf(piecesOf(table, placed, letterSize), letterSize);
+  const body = bodyPieces(rows, table.u1 - table.u0);
   // Ô trên cùng của từng cột
   const tops = body.filter((piece) => !body.some((other) => other !== piece && other.middleRow < piece.middleRow - 1 && overlapAcross(other, piece) > 0)).sort((a, b) => a.center - b.center || a.top - b.top);
   if (!tops.length) return null;

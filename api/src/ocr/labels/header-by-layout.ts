@@ -1,7 +1,7 @@
 /* Tìm header theo bố cục hàng: trong một bảng, các hàng có vạch dọc trùng nhau là hàng dữ liệu, phần nằm trên hàng dữ liệu đầu tiên là header.
    Header một tầng có bố cục giống hệt hàng dữ liệu nên phải nhìn thêm chữ: cột nào bên dưới toàn số mà hàng đầu là chữ thì hàng đầu là header; hàng đầu cũng là số thì bảng không có header.
    Không có hai hàng nào cùng bố cục (bảng một dòng, sót kẻ) thì dùng cách tìm theo chữ (header-by-text.ts). */
-import { COLUMN_NAME, SCALE, looksLikeValue, plainOf } from './cell-text';
+import { SCALE, looksLikeValue, repeatedInColumn } from './cell-text';
 import { middle, type PlacedCell, type Range, type Table } from './find-tables';
 import { markHeaders } from './header-by-text';
 
@@ -113,11 +113,15 @@ function headerLine(table: Table, placed: readonly PlacedCell[], letterSize: num
   const rows = rowsOf(table, letterSize);
   const inside = placed.filter((item) => item.table === table && item.text.trim());
   const textsIn = new Map(table.cells.map((cell) => [cell, inside.filter(({ u, v }) => u > cell.u0 && u < cell.u1 && v > cell.v0 && v < cell.v1).map(({ text }) => text)]));
-  const kindOf = (texts: readonly string[]): Kind => (!texts.length ? 'empty' : texts.filter(looksLikeValue).length > texts.length / 2 ? 'value' : 'text');
+  const repeated = repeatedInColumn(rows, (cell) => ({ text: textsIn.get(cell)!.join(' '), from: cell.u0, to: cell.u1 }));
+  const kindOf = (cell: Range): Kind => {
+    const texts = textsIn.get(cell)!;
+    return !texts.length ? 'empty' : repeated.has(cell) || texts.filter(looksLikeValue).length > texts.length / 2 ? 'value' : 'text';
+  };
   const kindAt = (row: Row, column: Range): Kind => {
     const center = middle(column.u0, column.u1);
     const cell = row.find(({ u0, u1 }) => center > u0 && center < u1);
-    return cell ? kindOf(textsIn.get(cell)!) : 'empty';
+    return cell ? kindOf(cell) : 'empty';
   };
   const marks = dataGroups(rows, letterSize).flatMap((group): Mark[] => {
     // Cột lấy theo hàng nhiều ô nhất trong nhóm
@@ -128,11 +132,7 @@ function headerLine(table: Table, placed: readonly PlacedCell[], letterSize: num
     });
     const [from, to] = [leftOf(model), rightOf(model)];
     const top = group[0]!;
-    if (!columns.length) {
-      const texts = top.map((cell) => textsIn.get(cell)!.join(' ')).filter(Boolean);
-      const names = texts.filter((text) => COLUMN_NAME.test(plainOf(text))).length;
-      return names >= Math.max(1, texts.length / 3) ? [{ from, to, first: group[1]!, others: [] }] : [];
-    }
+    if (!columns.length) return [];
 
     // Hàng đứt khúc, sót vạch nên lạc khỏi nhóm: vạch dọc của nó khớp hàng gần nhất trong nhóm thì vẫn tính
     const fitting = rows.filter((row) => {
@@ -147,10 +147,12 @@ function headerLine(table: Table, placed: readonly PlacedCell[], letterSize: num
         const kinds = picked.map((column) => kindAt(row, column)).filter((kind) => kind !== 'empty');
         const values = kinds.filter((kind) => kind === 'value').length;
         if (!values || values < HEADER_VALUES * kinds.length) return false;
-        // Tầng "10 | 4 | Chữ" dưới "Điểm"
         const texts = row.flatMap((cell) => textsIn.get(cell)!);
         const isPiece = !group.includes(row) && row.length < WHOLE_ROW * model.length;
-        if (isPiece && (values < 2 || texts.some((text) => COLUMN_NAME.test(plainOf(text)) && !looksLikeValue(text)))) return false;
+        // Khúc hàng phải cùng kiểu với dữ liệu: ô ở cột số đa số là số. Ô gộp nhiều cột ("Học kỳ 1") chỉ đếm một lần
+        const cellKinds = row.filter(({ u0, u1 }) => picked.some((column) => { const center = middle(column.u0, column.u1); return center > u0 && center < u1; })).map(kindOf).filter((kind) => kind !== 'empty');
+        if (isPiece && (values < 2 || cellKinds.filter((kind) => kind === 'value').length < SAME_LAYOUT * cellKinds.length)) return false;
+        // Hàng không có số nào thì không tính, dù chữ lặp lại: thường là tên cột in lại ở mỗi học kỳ
         return !texts.every((text) => SCALE.test(text.trim()) || !looksLikeValue(text));
       });
       const [first, ...others] = data;

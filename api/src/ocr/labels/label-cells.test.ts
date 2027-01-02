@@ -99,6 +99,15 @@ describe('labelCells: trong bảng', () => {
     expect(cells.slice(info.length + header.length).map(({ labels }) => labels)).toEqual([0, 1, 2, 3, 4].flatMap(() => [['STT'], ['Mã MH'], ['Tên môn học'], ['Tín chỉ'], ['Điểm']]));
   });
 
+  it('tên cột là từ nào cũng được: bảng không phải bảng điểm, có dòng thông tin chung nằm trên', () => {
+    const info = [at('Kho', 50, 70), at('Quận 4', 300, 70, 80), at('Năm', 450, 70), at('2003', 600, 70), at('2006', 690, 70)];
+    const header = [at('Vị trí', 50, 140), at('Ký hiệu', 150, 140), at('Hàng hóa', 300, 140), at('Đơn giá', 450, 140), at('Thành tiền', 600, 140)];
+    const rows = [0, 1, 2, 3, 4].flatMap((row) => [at(`${row + 1}`, 50, 180 + row * 40), at(`AN00${row}`, 150, 180 + row * 40), at(`Ghế gỗ ${row}`, 300, 180 + row * 40), at('6.0', 450, 180 + row * 40), at(`${row + 4}.5`, 600, 180 + row * 40)]);
+    const { cells } = labelCells([...info, ...header, ...rows], pageWith([]), LETTER_SIZE);
+    expect(cells.slice(0, info.length).every(({ inTable }) => !inTable)).toBe(true);
+    expect(cells.slice(info.length + header.length).map(({ labels }) => labels)).toEqual([0, 1, 2, 3, 4].flatMap(() => [['Vị trí'], ['Ký hiệu'], ['Hàng hóa'], ['Đơn giá'], ['Thành tiền']]));
+  });
+
   it('khung viền một ô không phải bảng', () => {
     const cells = [at('Họ tên', 200, 130), at('An', 400, 130)];
     expect(labelsOf('An', cells, pageWith(gridRules([50, 750], [50, 500])))).toEqual(['Họ tên']);
