@@ -39,9 +39,9 @@ export interface EvidencePart {
 
 /** Một mục trích: một khung chứa đủ các giá trị này. */
 export interface EvidenceItem {
-  /** vd 'Dòng 2 · Môn học + Điểm' */
+  /** vd 'Học phần 2 · Môn học + Điểm' */
   label: string;
-  /** Dòng của bảng, vd 'Dòng 2'; không phải bảng thì không có */
+  /** Dòng của bảng, theo tên dòng người soạn đặt, vd 'Học phần 2'; không phải bảng thì không có */
   rowLabel?: string;
   /** Một giá trị, hoặc các giá trị của những key gom chung một khung */
   parts: EvidencePart[];
@@ -210,7 +210,7 @@ function extraPart(slot: EvidenceKeySlot, applicant: EvidenceApplicant | undefin
 
 /** Một lượt trích các key của câu trả lời: mỗi dòng của bảng, mỗi lựa chọn đã tick một lượt; câu khác một lượt. */
 interface AnswerRound {
-  /** Dòng của bảng, vd 'Dòng 2' */
+  /** Dòng của bảng, theo tên dòng người soạn đặt, vd 'Học phần 2' */
   rowLabel?: string;
   /** Tên mục trích từ tên các key trong khung */
   labelOf: (slots: readonly EvidenceKeySlot[]) => string;
@@ -224,9 +224,10 @@ function answerRounds(question: EvidenceQuestion, answer: AnswerValue | undefine
   const joinNames = (slots: readonly EvidenceKeySlot[]) => slots.map(({ label }) => label).join(' + ');
 
   if (question.type === 'table') {
+    const rowLabelAt = (rowIndex: number) => `${question.rowName.charAt(0).toLocaleUpperCase('vi')}${question.rowName.slice(1)} ${rowIndex + 1}`;
     return (answer as TableCell[][]).map((row, rowIndex) => ({
-      rowLabel: `Dòng ${rowIndex + 1}`,
-      labelOf: (slots) => `Dòng ${rowIndex + 1} · ${joinNames(slots)}`,
+      rowLabel: rowLabelAt(rowIndex),
+      labelOf: (slots) => `${rowLabelAt(rowIndex)} · ${joinNames(slots)}`,
       partOf: ({ label, columnIndex, key }) => {
         const column = question.columns[columnIndex!]!;
         return { key: `${columnTag(question, column)}_${rowIndex + 1}`, label, value: plainAnswer(row[columnIndex!], column.type), labels: key!.labels, isCell: true };

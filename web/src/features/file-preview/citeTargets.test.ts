@@ -40,7 +40,7 @@ describe('evidenceCiting', () => {
 
   it('định danh một lần dù nhiều tệp, rồi từng dòng; ghi rõ khung phải chứa gì', () => {
     const targets = targetsOf(FILES);
-    expect(targets.map(({ label }) => label)).toEqual(['Họ tên trên giấy', 'Dòng 1 · Môn học + Điểm']);
+    expect(targets.map(({ label }) => label)).toEqual(['Họ tên trên giấy', 'Môn 1 · Môn học + Điểm']);
     expect(targets[1]!.parts).toMatchObject([{ name: 'Môn học', source: 'Nhập tay', text: 'Tin học', isTyped: false }, { name: 'Điểm', source: 'Nhập tay', text: '7', isTyped: false }]);
   });
 

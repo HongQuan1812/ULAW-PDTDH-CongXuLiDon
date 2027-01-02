@@ -183,7 +183,7 @@ describe('minh chứng đi theo câu trả lời', () => {
       await send(wrongRow, form.evidence['hoc-phan']!, { code: form.code }),
     ]) {
       expect(response.status, JSON.stringify(response.body)).toBe(422);
-      expect(response.body.message).toContain('Lệch: Dòng 1 · Điểm học phần.');
+      expect(response.body.message).toContain('Lệch: Học phần 1 · Điểm học phần.');
     }
     expect([await prisma.form.count(), await prisma.fileObject.count()]).toEqual(before);
     expect((await detailOf(form.code)).answers).toEqual(form.answers);
@@ -211,8 +211,8 @@ describe('minh chứng đi theo câu trả lời', () => {
       expect(status, JSON.stringify(body)).toBe(422);
       return body.message as string;
     };
-    expect(await messageOf(['Môn học: Triết học', ''])).toContain('Chưa thấy trong khung: Dòng 1 · Điểm học phần.');
-    expect(await messageOf(['', ''])).toMatch(/Không đọc được: Dòng 1 · .+, Dòng 1 · Điểm học phần\./);
+    expect(await messageOf(['Môn học: Triết học', ''])).toContain('Chưa thấy trong khung: Học phần 1 · Điểm học phần.');
+    expect(await messageOf(['', ''])).toMatch(/Không đọc được: Học phần 1 · .+, Học phần 1 · Điểm học phần\./);
   });
 
   it('sửa câu trả lời: đoạn trích giữ nguyên thì không đọc lại, chỉ so lại', async () => {

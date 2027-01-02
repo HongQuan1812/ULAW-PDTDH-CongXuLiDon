@@ -204,7 +204,7 @@ Các học phần xin miễn *
  │   Hồ sơ      Nguyễn Văn An                      │
  │   Máy đọc    Nguyễn Văn An  (Khớp)              │
  │ ─────────────────────────────────────────────── │
- │ ✔ Dòng 1                                  [Sửa] │
+ │ ✔ Học phần 1                              [Sửa] │
  │   Môn học                                       │
  │   Nhập tay   Triết học                          │
  │   Máy đọc    Triết học  (Khớp)                  │
@@ -213,7 +213,7 @@ Các học phần xin miễn *
  │   Máy đọc    (Cần xem lại)                      │
  │   Chưa xác định   3 · 8.4                       │
  │ ─────────────────────────────────────────────── │
- │ ✗ Dòng 2                                 [Trích]│
+ │ ✗ Học phần 2                             [Trích]│
  └─────────────────────────────────────────────────┘
 ```
 

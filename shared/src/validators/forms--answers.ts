@@ -27,7 +27,7 @@ export const ANSWER_MESSAGES = {
   evidenceRequired: 'Tải lên ít nhất một tệp minh chứng.',
   /** Câu tải tệp còn key chưa trích, vd "Chưa trích đoạn cho: Họ tên, Số CCCD." */
   citeMissing: (checkLabels: readonly string[]) => `Chưa trích đoạn cho: ${checkLabels.join(', ')}.`,
-  /** Minh chứng chưa đạt, phải làm lại mới gửi được, vd "Lệch: Dòng 1 · Môn học. Chưa thấy trong khung: Dòng 1 · Điểm. Sửa lại nếu nhập sai, …" */
+  /** Minh chứng chưa đạt, phải làm lại mới gửi được, vd "Lệch: Học phần 1 · Môn học. Chưa thấy trong khung: Học phần 1 · Điểm. Sửa lại nếu nhập sai, …" */
   citeRedo: (toRedo: readonly { match: EvidenceMatch; keyNames: readonly string[] }[]) =>
     `${toRedo.map(({ match, keyNames }) => `${EVIDENCE_MATCH_LABEL[match]}: ${keyNames.join(', ')}.`).join(' ')} Sửa lại nếu nhập sai, hoặc trích lại cho đủ; vẫn không được thì tải tệp rõ hơn rồi trích lại.`,
   /** Đoạn trích chưa ghi chữ */

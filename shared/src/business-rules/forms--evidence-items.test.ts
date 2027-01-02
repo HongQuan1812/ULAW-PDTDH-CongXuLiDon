@@ -43,7 +43,7 @@ const citesOf = (files: EvidenceFile[]) => files.flatMap((file) => (file.cites ?
 describe('evidenceItems', () => {
   it('bảng: mỗi dòng một bộ mục, chỉ cột có key, cột cùng nhóm chung một mục', () => {
     const items = evidenceItems(table, ROWS);
-    expect(items.map((item) => item.label)).toEqual(['Họ tên trên giấy', 'Dòng 1 · Mã', 'Dòng 1 · Môn học + Điểm', 'Dòng 2 · Mã', 'Dòng 2 · Môn học + Điểm']);
+    expect(items.map((item) => item.label)).toEqual(['Họ tên trên giấy', 'Môn 1 · Mã', 'Môn 1 · Môn học + Điểm', 'Môn 2 · Mã', 'Môn 2 · Môn học + Điểm']);
     expect(items[2]!.parts).toEqual([
       { key: 'hp_mon_hoc_1', label: 'Môn học', value: 'Triết học', labels: ['Môn học'], isCell: true },
       { key: 'hp_diem_1', label: 'Điểm', value: '8.4', labels: ['Điểm', 'Mark'], isCell: true },
@@ -74,7 +74,7 @@ describe('evidenceItems', () => {
   it('gom key: Họ tên chung khung với key tự đặt; gom với cột thì dòng nào cũng phải có', () => {
     const paper = { kind: 'custom', id: 'c-1', label: 'Số quyết định', labels: ['Số quyết định', 'Số QĐ'], group: 2 };
     const withExtra = (nameGroup: number) => QuestionSchema.parse({ ...table, evidence: { ...evidence, extraKeys: [{ kind: 'name', labels: ['Họ tên'], group: nameGroup }, paper] } });
-    expect(evidenceItems(withExtra(2), [ROWS[0]!]).map((item) => item.label)).toEqual(['Họ tên + Số quyết định trên giấy', 'Dòng 1 · Mã', 'Dòng 1 · Môn học + Điểm']);
+    expect(evidenceItems(withExtra(2), [ROWS[0]!]).map((item) => item.label)).toEqual(['Họ tên + Số quyết định trên giấy', 'Môn 1 · Mã', 'Môn 1 · Môn học + Điểm']);
     expect(evidenceItems(withExtra(2), [])[0]!.parts[1]).toEqual({ key: 'them-c-1', label: 'Số quyết định', value: '', labels: paper.labels, isTyped: true });
     expect(keysOf(withExtra(1), ROWS)).toEqual([['them-c-1'], ['hp_ma_1'], ['hp_mon_hoc_1', 'hp_diem_1', 'ho_ten'], ['hp_ma_2'], ['hp_mon_hoc_2', 'hp_diem_2', 'ho_ten']]);
     const choices = questionOf({ type: 'check', options: ['A', 'B'], evidence: { ...evidence, answerKey: { labels: ['Nhãn'], group: 1 }, extraKeys: [{ kind: 'name', labels: ['Họ tên'], group: 1 }] } });

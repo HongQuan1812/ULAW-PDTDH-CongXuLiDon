@@ -457,7 +457,7 @@ Mọi loại câu hỏi dùng chung một bộ tùy chọn (`EvidenceSettings`),
   - Đang gõ: tìm nhãn gần giống chữ đang gõ bằng `pg_trgm`, sai chính tả nhẹ vẫn ra. Chưa gõ: tìm theo các nhãn key đang có. Trúng một nhãn thì đưa ra cả nhóm của nó, nhóm giống nhất trước; đủ 100 nhãn (`LABEL_SUGGESTIONS_MAX`) thì không lấy thêm nhóm. Nhóm key đã có đủ nhãn thì không hiện.
 - **Nhãn có sẵn `#tiêu đề`**: chọn khi cần so chính tiêu đề của giấy (vd `Bảng điểm`), vì tiêu đề không có nhãn nào đứng cạnh. Máy tự nhận ô nào là tiêu đề (mục Nhãn minh chứng). Các loại ô khác không cho chọn: tên cột, nhãn thì người soạn gõ thẳng chữ của nó.
 - **Gom key**: các key gom chung là một mục trích, một khung phải chứa đủ, vd `Môn học + Điểm`, để không trích tên môn này với điểm môn khác. Key không gom thì mỗi key một mục.
-- **Số lần trích**: mục có key của câu trả lời thì trích ở mỗi dòng của bảng, mỗi lựa chọn đã tick; mục chỉ có key thêm (Họ tên, MSSV, key tự đặt) thì trích một lần cho cả câu.
+- **Số lần trích**: mục có key của câu trả lời thì trích ở mỗi dòng của bảng, mỗi lựa chọn đã tick; mục chỉ có key thêm (Họ tên, MSSV, key tự đặt) thì trích một lần cho cả câu. Mục trích của bảng gọi theo **tên dòng** người soạn đặt, vd "Học phần 1", "Chứng chỉ 2".
 - **Câu Tải tệp** dùng chung danh sách key, cách gom, cách so; khác ở chỗ không có key sẵn, chỉ có key tự đặt. Không có key nào thì tải tệp tự do: không đo, không trích.
 - **Xóa dòng, bỏ tick lựa chọn** thì mất đoạn trích của nó, các dòng khác giữ nguyên. **Sửa câu trả lời** thì đoạn trích giữ nguyên, chỉ so lại.
 

@@ -224,9 +224,9 @@ export function matchEvidenceItem(parts: readonly EvidencePart[], cite: ReadCite
 /** Kết quả của một key, kèm chỗ đã trích để mở đúng tệp. */
 export interface EvidenceKeyResult {
   key: string;
-  /** Tên mục trích chứa key, vd 'Dòng 2 · Môn học + Điểm' */
+  /** Tên mục trích chứa key, vd 'Học phần 2 · Môn học + Điểm' */
   itemLabel: string;
-  /** Dòng của bảng chứa key, vd 'Dòng 2'; không phải bảng thì không có */
+  /** Dòng của bảng chứa key, vd 'Học phần 2'; không phải bảng thì không có */
   rowLabel?: string;
   /** Tên câu hỏi, cột hoặc key thêm */
   label: string;
@@ -363,7 +363,7 @@ export const REDO_MATCHES = ['mismatch', 'absent', 'unread'] as const satisfies 
  * @param answer     câu trả lời (câu Tải tệp: các tệp)
  * @param evidence   các tệp minh chứng của câu này; câu Tải tệp: []
  * @param applicant  hồ sơ của đơn, để so định danh
- * @returns          mỗi kết quả kèm tên các key, vd [{ match: 'absent', keyNames: ['Dòng 2 · Điểm'] }]; không có: []
+ * @returns          mỗi kết quả kèm tên các key, vd [{ match: 'absent', keyNames: ['Học phần 2 · Điểm'] }]; không có: []
  */
 export function evidenceToRedo(question: Question, answer: AnswerValue | undefined, evidence: readonly EvidenceFile[], applicant: EvidenceApplicant): { match: EvidenceMatch; keyNames: string[] }[] {
   const keys = questionMatches(question, answer, evidence, applicant);

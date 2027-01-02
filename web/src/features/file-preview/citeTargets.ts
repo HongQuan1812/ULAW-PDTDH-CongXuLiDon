@@ -87,9 +87,9 @@ export interface CitePart {
 /** Một mục phải trích. */
 export interface CiteTarget {
   id: string;
-  /** vd 'Số CCCD', 'Dòng 2 · Môn học + Điểm' */
+  /** vd 'Số CCCD', 'Học phần 2 · Môn học + Điểm' */
   label: string;
-  /** Dòng đầu của mục trong danh sách: 'Dòng 2', không phải bảng thì tên các key */
+  /** Dòng đầu của mục trong danh sách: 'Học phần 2', không phải bảng thì tên các key */
   heading: string;
   /** Các giá trị phải có trong khung, để người nộp biết cần chỉ chỗ nào; key người nộp nhập lúc trích: chữ ở đoạn đã lưu */
   parts: CitePart[];
