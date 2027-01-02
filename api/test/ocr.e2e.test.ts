@@ -12,6 +12,7 @@ import { PrismaService } from '../src/common/prisma.service';
 import { PAGE_READS_FOLDER } from '../src/files/page-reads.service';
 import { TempUploadsService } from '../src/files/temp-uploads.service';
 import { createTestApp } from './create-test-app';
+import { usePlainMainFormType } from './plain-main-form-type';
 import { removeTestTempUploads, uploadTempFiles } from './temp-uploads';
 
 /** Tách ô, ai-vietocr giả: trang có hai ô 'trường' (phủ đúng mấy ô đen của ảnh mẫu), 'luật'; độ tự tin, lỗi, việc chen vào lúc đang đọc đặt được. */
@@ -102,6 +103,7 @@ const REGION = { page: 1, box: [10, 10, 50, 50], turn: 0 };
 describe('ocr theo mã tệp', () => {
   let app: INestApplication;
   let prisma: PrismaService;
+  let restoreMainFormType: () => Promise<void>;
   let uploadDir: string;
   let picture: Buffer;
   let applicantCookie: string;
@@ -145,6 +147,7 @@ describe('ocr theo mã tệp', () => {
     app = await createTestApp();
     prisma = app.get(PrismaService);
     counterBackup = await prisma.formCodeCounter.findMany();
+    restoreMainFormType = await usePlainMainFormType(prisma);
     applicantCookie = await loginAs('nguoiNopDon');
     staffCookie = await loginAs('nguoiXuLiDon');
 
@@ -167,6 +170,7 @@ describe('ocr theo mã tệp', () => {
     await prisma.form.deleteMany({ where: { code: { in: createdCodes } } });
     await prisma.formCodeCounter.deleteMany();
     await prisma.formCodeCounter.createMany({ data: counterBackup });
+    await restoreMainFormType();
     await app.close();
     await rm(uploadDir, { recursive: true, force: true });
     delete process.env['UPLOAD_DIR'];

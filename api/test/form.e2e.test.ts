@@ -25,6 +25,7 @@ import { PrismaService } from '../src/common/prisma.service';
 import { StudentDirectoryService } from '../src/student-directory/student-directory.service';
 import { fromDbDate } from '../src/common/db-dates';
 import { createTestApp } from './create-test-app';
+import { usePlainMainFormType } from './plain-main-form-type';
 import { removeTestTempUploads, uploadTempFiles } from './temp-uploads';
 
 const SUBJECT_ROW = ['Luật Hiến pháp', 3, 'Hiến pháp học', '3 TC', 8];
@@ -32,6 +33,7 @@ const SUBJECT_ROW = ['Luật Hiến pháp', 3, 'Hiến pháp học', '3 TC', 8];
 describe('form (nộp, chi tiết, sửa)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
+  let restoreMainFormType: () => Promise<void>;
   let uploadDir: string;
   let counterBackup: { prefix: string; year: number; version: number; last: number }[];
   const createdCodes: string[] = [];
@@ -92,6 +94,7 @@ describe('form (nộp, chi tiết, sửa)', () => {
     app = await createTestApp();
     prisma = app.get(PrismaService);
     counterBackup = await prisma.formCodeCounter.findMany();
+    restoreMainFormType = await usePlainMainFormType(prisma);
   });
 
   afterAll(async () => {
@@ -99,6 +102,7 @@ describe('form (nộp, chi tiết, sửa)', () => {
     await prisma.form.deleteMany({ where: { code: { in: createdCodes } } });
     await prisma.formCodeCounter.deleteMany();
     await prisma.formCodeCounter.createMany({ data: counterBackup });
+    await restoreMainFormType();
     await app.close();
     await rm(uploadDir, { recursive: true, force: true });
     delete process.env['UPLOAD_DIR'];

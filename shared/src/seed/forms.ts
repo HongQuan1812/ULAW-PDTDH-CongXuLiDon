@@ -65,19 +65,15 @@ const SAMPLE_NOTES: Partial<Record<FormStatus, string>> = {
 type SampleSubject = (typeof SAMPLE_SUBJECTS)[number];
 
 /**
- * Câu trả lời mẫu của một đơn thuộc loại đơn chính (XMR): bảng học phần, cơ sở đào tạo, một tệp bảng điểm (tệp mẫu không có nội dung thật).
- * @param code      mã đơn, để đặt id tệp
+ * Câu trả lời mẫu của một đơn thuộc loại đơn chính (XMR): bảng học phần, cơ sở đào tạo. Bảng điểm nằm ở minh chứng của bảng học phần (sampleEvidenceFor).
  * @param subjects  các học phần xin miễn
- * @param fileName  tên tệp bảng điểm
  * @returns         câu trả lời theo id câu hỏi của loại đơn xmr
  */
-function sampleAnswers(code: string, subjects: SampleSubject[], fileName: string): FormAnswers {
-  const sizeBytes = 150_000 + (Number(code.slice(-5)) * 7_919) % 900_000;
+function sampleAnswers(subjects: SampleSubject[]): FormAnswers {
   return {
     'hoc-phan': subjects.map(([name, credits, equivalent], row) => [name, credits, equivalent, `${credits} TC`, 7 + (row % 3) * 0.5]),
     'co-so-dao-tao': subjects[0]![3],
     'hinh-thuc-dao-tao': 'Chính quy',
-    'minh-chung': [{ id: `${SEED_FILE_ID_PREFIX}${code}`, name: fileName, sizeBytes }],
   };
 }
 
@@ -120,9 +116,8 @@ function seedStudentForms(): UnassignedForm[] {
     const submittedAt = `${date}T${twoDigits(7 + (i % 4))}:${twoDigits((i * 17) % 60)}`;
     const updatedAt = i % 4 === 1 ? `${date}T${twoDigits(13 + (i % 5))}:${twoDigits((i * 29) % 60)}` : submittedAt;
 
-    // 1–3 học phần, một tệp bảng điểm
+    // 1–3 học phần
     const subjects = Array.from({ length: 1 + ((i * 7) % 3) }, (_, k) => SAMPLE_SUBJECTS[(i * 3 + k * 5) % SAMPLE_SUBJECTS.length]!);
-    const fileName = `Bang_diem_${i % 2 ? 'hoc_ky' : 'toan_khoa'}_${i + 1}.pdf`;
 
     day = new Date(day.getTime() - (9 + ((i * 13) % 17)) * 86_400_000);
     return {
@@ -135,7 +130,7 @@ function seedStudentForms(): UnassignedForm[] {
       status,
       note: SAMPLE_NOTES[status] ?? '',
       receivedAt: status === 'nop' ? null : addHours(submittedAt, 3 + (i % 3) * 18),
-      answers: sampleAnswers(code, subjects, fileName),
+      answers: sampleAnswers(subjects),
       formTypeSnapshot: mainSnapshot(),
     };
   });
@@ -171,7 +166,7 @@ function seedOtherStudentForms(): UnassignedForm[] {
         status,
         note: SAMPLE_NOTES[status] ?? '',
         receivedAt: status === 'nop' ? null : addHours(submittedAt, 3 + (formIndex % 3) * 18),
-        answers: sampleAnswers(code, [subjects[formIndex % subjects.length]!], `Bang_diem_${formIndex + 1}.pdf`),
+        answers: sampleAnswers([subjects[formIndex % subjects.length]!]),
         formTypeSnapshot: mainSnapshot(),
       });
     }

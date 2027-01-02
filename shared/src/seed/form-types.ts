@@ -1,6 +1,7 @@
 /* Loại đơn mẫu và các phiên bản của chúng. */
 import type { FormType } from '../api-contract';
-import { DEFAULT_IDENTITY_LABELS, type EvidenceKey, type EvidenceSettings, type FormSection, type FormTypeStatus } from '../aux-schema';
+import { DEFAULT_IDENTITY_LABELS, type EvidenceSettings, type FormSection, type FormTypeStatus, type Question } from '../aux-schema';
+import { BUILT_IN_LABELS } from '../business-rules/form-types--built-in-labels';
 import { FormTypeSchema } from '../api-contract';
 import { cloneSeedValue } from './clone';
 import { SCHOOL_FORM_TYPES_SEED } from './school-form-types';
@@ -11,48 +12,90 @@ import { addHours } from './time';
 const DEV_MAX_PROCESSING_DAYS: Readonly<Record<string, number | null>> = { xmr: 10, dn: null };
 const DEV_DEFAULT_MAX_PROCESSING_DAYS = 5;
 
-/** Loại đơn có sẵn minh chứng đi theo câu trả lời ở dev, để thử trích và so khớp ngay. Bản thật để trống, người soạn loại đơn tự bật. */
-const DEV_EVIDENCE_FORM_TYPE_ID = 'xmt';
+/**
+ * Cả nhóm nhãn có sẵn (BUILT_IN_LABELS) chứa một nhãn.
+ * @param label  một nhãn trong nhóm
+ * @returns      các nhãn của nhóm
+ * @throws       lỗi nếu không nhóm nào có nhãn này
+ */
+function labelsLike(label: string): string[] {
+  const group = BUILT_IN_LABELS.find((labels) => labels.includes(label));
+  if (!group) throw new Error(`Không có nhóm nhãn nào chứa "${label}"`);
+  return [...group];
+}
 
-/** Minh chứng của bảng học phần: bảng điểm, trích Họ tên và từng học phần (tên + điểm chung một khung).
-    Không bật MSSV: sinh viên đã tốt nghiệp nên bảng điểm ghi MSSV khóa trước. */
-const DEV_TABLE_EVIDENCE: EvidenceSettings = {
-  hasKeys: true,
-  extraKeys: [{ kind: 'name', labels: [...DEFAULT_IDENTITY_LABELS.name] }],
-  accept: ['pdf', 'jpg', 'png'],
-  maxMB: 5,
-};
+/** Cài đặt minh chứng của một loại đơn ở dev. */
+interface DevEvidence {
+  /** Câu bật minh chứng, theo id: key thêm, và key của câu trả lời (câu thường) hoặc của từng cột theo tên cột (câu Bảng; cùng một khung) */
+  questions: Record<string, { extraKeys?: EvidenceSettings['extraKeys']; answerLabels?: string[]; columnLabels?: Record<string, string[]> }>;
+  /** true: bỏ câu Tải tệp riêng, vì tệp đã nộp ở minh chứng của câu trên */
+  replacesFileQuestion?: true;
+}
 
-/** Cột có key của bảng học phần, theo tên cột. */
-const DEV_COLUMN_EVIDENCE: Readonly<Record<string, EvidenceKey>> = {
-  'Môn học, học phần': { labels: ['Môn học, học phần', 'Môn học', 'Học phần', 'Tên học phần', 'Tên môn học'], group: 1 },
-  'Điểm học phần': { labels: ['Điểm học phần', 'Điểm', 'Điểm thi', 'Điểm hệ 10'], group: 1 },
+/** Chỉ bật trích ở câu mà giấy tờ nộp kèm cũng ghi đúng thứ người nộp trả lời, để có cái mà so. Đơn khác chỉ tải tệp lên, cán bộ tự xem.
+    Dev bật sẵn để thử trích và so khớp ngay. Bản thật để trống, người soạn loại đơn tự bật. */
+const DEV_EVIDENCE: Readonly<Record<string, DevEvidence>> = {
+  // Quyết định cho nghỉ học: so số quyết định
+  tth: { questions: { 'so-quyet-dinh': { answerLabels: ['Số', 'Số quyết định', 'Quyết định số'] } } },
+  // Biên lai: so ngày đóng. Không lấy nhãn Thời gian, Ngày giao dịch: chỗ đó ghi kèm giờ nên so sẽ ra Lệch, chặn oan
+  dtm: { replacesFileQuestion: true, questions: { 'ngay-dong': { answerLabels: ['Ngày đóng học phí', 'Ngày đóng', 'Ngày nộp', 'Ngày thu', 'Ngày'] } } },
+  // Bảng điểm: trích Họ tên và từng học phần (tên + điểm). Không bật MSSV: sinh viên đã tốt nghiệp nên bảng điểm ghi MSSV khóa trước
+  xmt: {
+    replacesFileQuestion: true,
+    questions: {
+      'hoc-phan': {
+        extraKeys: [{ kind: 'name', labels: [...DEFAULT_IDENTITY_LABELS.name] }],
+        columnLabels: { 'Môn học, học phần': ['Môn học, học phần', ...labelsLike('Môn học')], 'Điểm học phần': labelsLike('Điểm') },
+      },
+    },
+  },
+  // Hai đơn này không so họ tên với hồ sơ, để thử được bằng bảng điểm của bất kì ai
+  xmr: {
+    replacesFileQuestion: true,
+    questions: { 'hoc-phan': { columnLabels: { 'Học phần đã hoàn thành': labelsLike('Môn học'), 'Điểm học phần': labelsLike('Điểm') } } },
+  },
+  cdct: {
+    replacesFileQuestion: true,
+    questions: { 'hoc-phan': { columnLabels: { 'Môn học, học phần': ['Môn học, học phần', ...labelsLike('Môn học')], 'Số tín chỉ': labelsLike('Số tín chỉ'), 'Điểm học phần': labelsLike('Điểm') } } },
+  },
 };
 
 /**
- * Bật minh chứng ở bảng học phần của loại đơn DEV_EVIDENCE_FORM_TYPE_ID, thay cho câu Tải tệp bảng điểm.
+ * Bật minh chứng cho một loại đơn theo DEV_EVIDENCE.
  * @param formTypeId  mã loại đơn
  * @param sections    các phần của loại đơn
- * @returns           các phần đã đổi, bỏ phần không còn câu hỏi; loại đơn khác: giữ nguyên
+ * @returns           các phần đã đổi, bỏ phần không còn câu hỏi; loại đơn không có trong DEV_EVIDENCE: giữ nguyên
  */
 function withDevEvidence(formTypeId: string, sections: readonly FormSection[]): FormSection[] {
-  if (formTypeId !== DEV_EVIDENCE_FORM_TYPE_ID) return [...sections];
+  const setup = DEV_EVIDENCE[formTypeId];
+  if (!setup) return [...sections];
+
+  const withEvidence = (question: Question): Question => {
+    if (question.type === 'info' || question.type === 'file') return question;
+    const keys = setup.questions[question.id];
+    if (!keys) return question;
+    const evidence: EvidenceSettings = {
+      hasKeys: true,
+      ...(keys.answerLabels && { answerKey: { labels: keys.answerLabels } }),
+      ...(keys.extraKeys && { extraKeys: keys.extraKeys }),
+      accept: ['pdf', 'jpg', 'png'],
+      maxMB: 5,
+    };
+    if (question.type !== 'table') return { ...question, evidence };
+    const columns = question.columns.map((column) => {
+      const labels = keys.columnLabels?.[column.label];
+      return labels ? { ...column, evidence: { labels, group: 1 } } : column;
+    });
+    return { ...question, evidence, columns };
+  };
+
   return sections
-    .map((section) => ({
-      ...section,
-      questions: section.questions
-        .filter((question) => question.type !== 'file')
-        .map((question) =>
-          question.type === 'table'
-            ? { ...question, evidence: DEV_TABLE_EVIDENCE, columns: question.columns.map((column) => (DEV_COLUMN_EVIDENCE[column.label] ? { ...column, evidence: DEV_COLUMN_EVIDENCE[column.label] } : column)) }
-            : question,
-        ),
-    }))
+    .map((section) => ({ ...section, questions: section.questions.filter((question) => !(setup.replacesFileQuestion && question.type === 'file')).map(withEvidence) }))
     .filter((section) => section.questions.length);
 }
 
 /* Loại đơn ban đầu: các loại đơn thật theo mẫu Word (SCHOOL_FORM_TYPES_SEED), seed bản thật cũng dùng (trừ vài mã, xem production-form-types.ts).
-   Ở dev mọi loại đơn đều Đang mở (bản thật để Nháp), để nộp thử được ngay, có hạn xử lí (bản thật để trống), một loại đơn có sẵn minh chứng đi theo câu trả lời. */
+   Ở dev mọi loại đơn đều Đang mở (bản thật để Nháp), để nộp thử được ngay, có hạn xử lí (bản thật để trống), vài loại đơn bật sẵn trích minh chứng (DEV_EVIDENCE). */
 export const FORM_TYPE_SEED: readonly FormType[] = SCHOOL_FORM_TYPES_SEED.map((formType) =>
   FormTypeSchema.parse({ ...formType, sections: withDevEvidence(formType.id, formType.sections), status: 'open', maxProcessingDays: formType.id in DEV_MAX_PROCESSING_DAYS ? DEV_MAX_PROCESSING_DAYS[formType.id] : DEV_DEFAULT_MAX_PROCESSING_DAYS }),
 );

@@ -19,6 +19,7 @@ import {
 import type { Prisma } from '../src/generated/prisma/client';
 import { PrismaService } from '../src/common/prisma.service';
 import { createTestApp } from './create-test-app';
+import { usePlainMainFormType } from './plain-main-form-type';
 import { removeTestTempUploads, uploadTempFiles } from './temp-uploads';
 
 const QUESTION_ID = 'hinh-thuc-dao-tao';
@@ -29,6 +30,7 @@ const OTHER = 'Vừa làm vừa học';
 describe('số lượng tối đa của lựa chọn', () => {
   let app: INestApplication;
   let prisma: PrismaService;
+  let restoreMainFormType: () => Promise<void>;
   let uploadDir: string;
   let counterBackup: { prefix: string; year: number; version: number; last: number }[];
   let versionId: { formTypeId: string; version: number };
@@ -99,6 +101,7 @@ describe('số lượng tối đa của lựa chọn', () => {
     app = await createTestApp();
     prisma = app.get(PrismaService);
     counterBackup = await prisma.formCodeCounter.findMany();
+    restoreMainFormType = await usePlainMainFormType(prisma);
     const opened = await prisma.formTypeVersion.findFirstOrThrow({ where: { formTypeId: 'xmr', status: 'open' } });
     versionId = { formTypeId: opened.formTypeId, version: opened.version };
     sectionsBackup = opened.sections as Prisma.InputJsonValue;
@@ -110,6 +113,7 @@ describe('số lượng tối đa của lựa chọn', () => {
     await prisma.form.deleteMany({ where: { code: { in: createdCodes } } });
     await prisma.formCodeCounter.deleteMany();
     await prisma.formCodeCounter.createMany({ data: counterBackup });
+    await restoreMainFormType();
     await app.close();
     await rm(uploadDir, { recursive: true, force: true });
     delete process.env['UPLOAD_DIR'];

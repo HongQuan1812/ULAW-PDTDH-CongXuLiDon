@@ -17,11 +17,13 @@ import {
 import { PrismaService } from '../src/common/prisma.service';
 import { FormEmailService } from '../src/email/form-email.service';
 import { createTestApp } from './create-test-app';
+import { usePlainMainFormType } from './plain-main-form-type';
 import { removeTestTempUploads, uploadTempFiles } from './temp-uploads';
 
 describe('workflow (tiếp nhận, quyết định, chuyển giao)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
+  let restoreMainFormType: () => Promise<void>;
   let uploadDir: string;
   let counterBackup: { prefix: string; year: number; version: number; last: number }[];
   const createdCodes: string[] = [];
@@ -93,6 +95,7 @@ describe('workflow (tiếp nhận, quyết định, chuyển giao)', () => {
     app = await createTestApp();
     prisma = app.get(PrismaService);
     counterBackup = await prisma.formCodeCounter.findMany();
+    restoreMainFormType = await usePlainMainFormType(prisma);
   });
 
   afterAll(async () => {
@@ -100,6 +103,7 @@ describe('workflow (tiếp nhận, quyết định, chuyển giao)', () => {
     await prisma.form.deleteMany({ where: { code: { in: createdCodes } } });
     await prisma.formCodeCounter.deleteMany();
     await prisma.formCodeCounter.createMany({ data: counterBackup });
+    await restoreMainFormType();
     await app.close();
     await rm(uploadDir, { recursive: true, force: true });
     delete process.env['UPLOAD_DIR'];
