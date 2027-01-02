@@ -1,4 +1,4 @@
-/* HỢP ĐỒNG nhóm API Gợi ý nhãn câu hỏi: lúc soạn loại đơn, gõ nhãn cho một key thì gợi ý các nhãn đã dùng ở loại đơn đã lưu.
+/* HỢP ĐỒNG nhóm API Gợi ý nhãn câu hỏi: lúc soạn loại đơn, gõ nhãn cho một key thì gợi ý các nhãn có sẵn và nhãn đã dùng ở loại đơn đã lưu.
    Không cần biết key thuộc loại câu hỏi nào: mọi key dùng chung một kho. Cần quyền manageFormTypes.
    Frontend và backend cùng theo file này. */
 import { z } from 'zod';
@@ -22,7 +22,7 @@ export const LABEL_SUGGESTION_MESSAGES = {
 /* ---------- Dữ liệu gửi / nhận ---------- */
 
 /** Đủ chừng này nhãn thì không lấy thêm nhóm nữa; nhóm đã lấy thì luôn trả đủ nhãn. */
-export const LABEL_SUGGESTIONS_MAX = 30;
+export const LABEL_SUGGESTIONS_MAX = 100;
 
 /** Body của POST /label-suggestions. */
 export const LabelSuggestionsRequestSchema = z.object({

@@ -9,6 +9,7 @@ export * from './exports--tags';
 export * from './exports--xlsx';
 export * from './exports--filter-table';
 export * from './form-types--answer-stats';
+export * from './form-types--built-in-labels';
 export * from './form-types--revert-draft';
 export * from './form-types--schedule';
 export * from './form-types--stats';

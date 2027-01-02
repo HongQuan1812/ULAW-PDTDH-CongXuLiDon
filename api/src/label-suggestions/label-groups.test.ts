@@ -1,10 +1,18 @@
 /* Test gom nhóm nhãn và xếp nhóm gợi ý. */
 import { describe, expect, it } from 'vitest';
-import { TITLE_LABEL } from '@ulaw/shared';
+import { BUILT_IN_LABELS, TITLE_LABEL } from '@ulaw/shared';
 import { groupLabels, rankGroups } from './label-groups';
 
 /** Các nhóm, chỉ lấy chữ hiện ra, xếp theo bảng chữ cái cho dễ so. */
 const namesOf = (keyLabels: string[][]) => groupLabels(keyLabels).map((group) => group.map(({ label }) => label).sort());
+
+describe('BUILT_IN_LABELS', () => {
+  it('không nhãn nào nằm ở hai nhóm (sẽ gom nhầm hai nghĩa), không nhãn nào ghi hai lần', () => {
+    const groups = groupLabels(BUILT_IN_LABELS);
+    expect(groups).toHaveLength(BUILT_IN_LABELS.length);
+    expect(groups.flat()).toHaveLength(BUILT_IN_LABELS.flat().length);
+  });
+});
 
 describe('groupLabels', () => {
   it('mỗi key một nhóm; chung một nhãn (không xét hoa thường, dấu) thì gom', () => {
