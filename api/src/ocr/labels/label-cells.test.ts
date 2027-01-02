@@ -90,6 +90,15 @@ describe('labelCells: trong bảng', () => {
     expect(labelled.slice(3).map(({ labels }) => labels[0])).toEqual([0, 1, 2, 3, 4].flatMap(() => ['Môn học', 'TC', 'Điểm']));
   });
 
+  it('bảng không có đường kẻ: dòng thông tin có hai con số nằm trên tên cột không phải dữ liệu, cột nào cũng chỉ nhận tên của mình', () => {
+    const info = [at('Ngành', 50, 70), at('Tin học', 300, 70, 80), at('Niên khóa', 450, 70), at('2003', 600, 70), at('2006', 690, 70), at('Hiện diện', 50, 100), at('Sinh viên đã ra trường', 350, 100, 200)];
+    const header = [at('STT', 50, 140), at('Mã MH', 150, 140), at('Tên môn học', 300, 140), at('Tín chỉ', 450, 140), at('Điểm', 600, 140)];
+    const rows = [0, 1, 2, 3, 4].flatMap((row) => [at(`${row + 1}`, 50, 180 + row * 40), at(`AN00${row}`, 150, 180 + row * 40), at(`Anh văn ${row}`, 300, 180 + row * 40), at('6.0', 450, 180 + row * 40), at(`${row + 4}.5`, 600, 180 + row * 40)]);
+    const { cells } = labelCells([...info, ...header, ...rows], pageWith([]), LETTER_SIZE);
+    expect(cells.slice(0, info.length).every(({ inTable }) => !inTable)).toBe(true);
+    expect(cells.slice(info.length + header.length).map(({ labels }) => labels)).toEqual([0, 1, 2, 3, 4].flatMap(() => [['STT'], ['Mã MH'], ['Tên môn học'], ['Tín chỉ'], ['Điểm']]));
+  });
+
   it('khung viền một ô không phải bảng', () => {
     const cells = [at('Họ tên', 200, 130), at('An', 400, 130)];
     expect(labelsOf('An', cells, pageWith(gridRules([50, 750], [50, 500])))).toEqual(['Họ tên']);
