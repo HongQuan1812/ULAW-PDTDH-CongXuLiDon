@@ -1,6 +1,6 @@
 /* Menu ⋯ ở đầu trình soạn loại đơn, gom các việc phụ cho đầu trang gọn:
    - Phiên bản N: hiện khung Phiên bản (chỉ có khi khung đang ẩn, hoặc màn hình hẹp)
-   - Xuất danh sách đơn: mở hộp xuất; khóa khi chưa có mẫu danh sách đơn hoặc chưa có phiên bản nào được mở
+   - Xuất danh sách đơn: mở hộp xuất; khóa khi chưa có phiên bản nào được mở
    - Link nộp đơn: mở hộp có link nộp đơn và nút Sao chép
    - Tạo bản sao: tạo loại đơn mới từ nội dung phiên bản đang xem (mở trình soạn loại đơn mới, chưa lưu)
    - Chuyển sang <trạng thái>: chọn trạng thái của phiên bản đang xem (Nháp → Đang mở, Đang mở ↔ Đã đóng), bấm Lưu mới áp dụng;

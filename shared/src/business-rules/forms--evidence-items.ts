@@ -190,12 +190,22 @@ export interface EvidenceApplicant {
   studentId: string | null;
 }
 
+/**
+ * Mã key của một key thêm trong đoạn trích, kết quả so.
+ * @param slot  key thêm (định danh hoặc key người soạn tự thêm)
+ * @returns     vd 'ho_ten', 'them-qd'
+ */
+export function extraKeyOf({ id, extraKind }: Pick<EvidenceKeySlot, 'id' | 'extraKind'>): string {
+  return extraKind === 'custom' ? `them-${id}` : EVIDENCE_IDENTITY_KEY[extraKind as EvidenceIdentityKind];
+}
+
 /** Giá trị phải có trong khung của một key thêm: định danh lấy ở hồ sơ; key người soạn thêm thì để trống, chờ chữ người nộp nhập lúc trích (withTypedTexts). */
-function extraPart({ id, label, extraKind, key }: EvidenceKeySlot, applicant: EvidenceApplicant | undefined): EvidencePart {
-  const labels = key!.labels;
-  if (extraKind === 'custom') return { key: `them-${id}`, label, value: '', labels, isTyped: true };
-  const kind = extraKind as EvidenceIdentityKind;
-  return { key: EVIDENCE_IDENTITY_KEY[kind], label, value: applicant?.[kind] ?? '', labels };
+function extraPart(slot: EvidenceKeySlot, applicant: EvidenceApplicant | undefined): EvidencePart {
+  const { label, extraKind } = slot;
+  const key = extraKeyOf(slot);
+  const labels = slot.key!.labels;
+  if (extraKind === 'custom') return { key, label, value: '', labels, isTyped: true };
+  return { key, label, value: applicant?.[extraKind as EvidenceIdentityKind] ?? '', labels };
 }
 
 /** Một lượt trích các key của câu trả lời: mỗi dòng của bảng, mỗi lựa chọn đã tick một lượt; câu khác một lượt. */

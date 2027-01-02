@@ -1,13 +1,14 @@
 /* Hộp "Xuất danh sách đơn" của trình soạn loại đơn, mở từ menu ⋯ ở đầu trình soạn. Hộp để chọn điều kiện:
    - Phiên bản: một phiên bản (mặc định là phiên bản đang xem) hoặc Tất cả (mỗi phiên bản một sheet, đều là bản sao cấu trúc của mẫu)
    - Ngày nộp: từ ngày nào đến ngày nào (bỏ trống = không giới hạn)
-   Dưới đó là các mẫu danh sách đơn ĐÃ LƯU, mỗi mẫu một dòng tự so mã trong mẫu với câu hỏi của phiên bản được chọn (đỏ khi có mã không khớp,
+   Dưới đó là mục Bảng để lọc (không cần mẫu: app tự dựng cột, có kết quả khớp từng câu), rồi các mẫu danh sách đơn ĐÃ LƯU, mỗi mẫu một dòng tự so mã trong mẫu với câu hỏi của phiên bản được chọn (đỏ khi có mã không khớp,
    xanh khi khớp hết), rồi bấm "Xuất" ở mẫu muốn dùng. Mã nào phiên bản đó không có thì ô để trống.
    File Excel nhận về mở trong trình xem, có nút "Tải file Excel" trên thanh xem. */
 import { useState } from 'react';
 import { useQueries } from '@tanstack/react-query';
-import type { ExportTemplate, FormTypeVersion } from '@ulaw/shared';
-import { checkExportTemplate, exportFormList, useExportTemplates } from '../../api/exports';
+import { FILTER_TABLE_NAME, type ExportFormListRequest, type FormTypeVersion } from '@ulaw/shared';
+import { checkExportTemplate, exportFilterTable, exportFormList, useExportTemplates } from '../../api/exports';
+import type { DownloadedFile } from '../../api/client';
 import { Button } from '../../components/Button';
 import { DateInput } from '../../components/DateInput';
 import { Modal } from '../../components/Modal';
@@ -22,6 +23,9 @@ export const XLSX_PREVIEW_NOTE = 'Xem trước gần đúng · chỉ hiện ch�
 
 /** Giá trị ô chọn phiên bản khi xuất mọi phiên bản. */
 const ALL_VERSIONS = 'all';
+
+/** Mục đang xuất khi bấm Xuất ở Bảng để lọc (mẫu thì dùng id mẫu). */
+const FILTER_TABLE_ID = 'filter-table';
 
 /**
  * Ngày người dùng gõ có dùng được làm điều kiện không.
@@ -45,14 +49,14 @@ export const FORM_LIST_EXPORT_ICON = (
 );
 
 /** Giải thích khi rê chuột vào mục mở hộp (lúc xuất được). */
-export const FORM_LIST_EXPORT_HINT = 'Chọn phiên bản, ngày nộp và mẫu để xem, tải file Excel danh sách đơn';
+export const FORM_LIST_EXPORT_HINT = 'Chọn phiên bản, ngày nộp và cách xuất để xem, tải file Excel danh sách đơn';
 
 /**
  * Mẫu danh sách đơn đã lưu và các phiên bản xuất được của một loại đơn (hộp xuất và mục mở hộp cùng dùng).
  * @param formTypeId  mã loại đơn; loại đơn mới chưa lưu thì null (không tải mẫu)
  * @param versions    các phiên bản đã lưu của loại đơn
  * @returns           templates: mẫu danh sách đơn · exportableVersions: phiên bản không phải Nháp, cũ trước ·
- *                    unavailableReason: lí do chưa xuất được (chưa có mẫu, hoặc chỉ có bản Nháp), xuất được thì undefined
+ *                    unavailableReason: lí do chưa xuất được (chỉ có bản Nháp), xuất được thì undefined
  */
 export function useFormListExport(formTypeId: string | null, versions: readonly FormTypeVersion[]) {
   const templatesQuery = useExportTemplates(formTypeId ?? '', formTypeId !== null);
@@ -61,9 +65,7 @@ export function useFormListExport(formTypeId: string | null, versions: readonly 
   // Bản nháp chưa có đơn nào nên không xuất được; các phiên bản còn lại, cũ trước
   const exportableVersions = versions.filter((version) => version.status !== 'draft').sort((first, second) => first.version - second.version);
 
-  let unavailableReason: string | undefined;
-  if (!templates.length) unavailableReason = 'Chưa có mẫu danh sách đơn. Mở nút menu ở góc phải dưới, chọn ô Danh sách, thêm file Excel rồi bấm Lưu.';
-  else if (!exportableVersions.length) unavailableReason = 'Chưa có phiên bản nào được mở nên chưa có đơn để xuất.';
+  const unavailableReason = exportableVersions.length ? undefined : 'Chưa có phiên bản nào được mở nên chưa có đơn để xuất.';
   return { templates, exportableVersions, unavailableReason };
 }
 
@@ -139,25 +141,27 @@ export function FormListExportDialog({
   });
 
   /**
-   * Xuất theo một mẫu danh sách đơn: xong thì đóng hộp, mở trình xem file Excel đã điền; lỗi thì báo câu máy chủ gửi.
-   * @param template  mẫu đã chọn
+   * Xuất theo cách đã chọn: xong thì đóng hộp, mở trình xem file Excel; lỗi thì báo câu máy chủ gửi.
+   * @param exportId    mục đang xuất: id mẫu hoặc FILTER_TABLE_ID
+   * @param exportName  tên mẫu / tên mục, hiện ở đầu trình xem
+   * @param requestFile gọi máy chủ với điều kiện đã chọn
    */
-  const exportWith = async (template: ExportTemplate) => {
+  const exportWith = async (exportId: string, exportName: string, requestFile: (request: ExportFormListRequest) => Promise<DownloadedFile>) => {
     if (submittedFrom === undefined || submittedTo === undefined) return;
-    setExportingId(template.id);
+    setExportingId(exportId);
     try {
-      const exported = await exportFormList(formTypeId, template.id, {
+      const exported = await requestFile({
         version: versionChoice === ALL_VERSIONS ? ALL_VERSIONS : Number(versionChoice),
         submittedFrom,
         submittedTo,
       });
       onClose();
       setExportedFile({
-        id: `export-form-list-${formTypeId}-${template.id}-${Date.now()}`,
+        id: `export-form-list-${formTypeId}-${exportId}-${Date.now()}`,
         name: exported.fileName,
         sizeBytes: exported.content.size,
         content: exported.content,
-        title: `Danh sách đơn · ${template.name}`,
+        title: `Danh sách đơn · ${exportName}`,
         note: XLSX_PREVIEW_NOTE,
         downloadLabel: 'Tải file Excel',
       });
@@ -198,8 +202,20 @@ export function FormListExportDialog({
           </p>
         )}
 
+        <div className={styles.templateRow}>
+          <div className={styles.templateInfo}>
+            <b>{FILTER_TABLE_NAME}</b>
+            <span>Để lọc trong Excel: mỗi câu có Nhập tay, Máy đọc, Kết quả; đơn có bảng nhiều dòng thì lặp lại mã đơn ở mỗi dòng. Không cần mẫu.</span>
+          </div>
+          <Button disabled={exportingId !== null || Boolean(dayProblem)} onClick={() => void exportWith(FILTER_TABLE_ID, FILTER_TABLE_NAME, (request) => exportFilterTable(formTypeId, request))}>
+            {exportingId === FILTER_TABLE_ID ? 'Đang tạo…' : 'Xuất'}
+          </Button>
+        </div>
+
+        <h3 className={styles.listTitle}>Theo mẫu</h3>
         <p className={styles.dialogHint}>
-          Hệ thống đối chiếu mã trong mỗi mẫu với câu hỏi của {versionChoice === ALL_VERSIONS ? 'từng phiên bản' : `phiên bản ${versionChoice}`}. Mã nào phiên bản đó không có sẽ để trống.
+          {templates.length ? `Hệ thống đối chiếu mã trong mỗi mẫu với câu hỏi của ${versionChoice === ALL_VERSIONS ? 'từng phiên bản' : `phiên bản ${versionChoice}`}. Mã nào phiên bản đó không có sẽ để trống.`
+            : 'Chưa có mẫu danh sách đơn. Mở nút menu ở góc phải dưới, chọn ô Danh sách, thêm file Excel rồi bấm Lưu.'}
         </p>
         <ul className={styles.templateList}>
           {templates.map((template) => (
@@ -219,7 +235,7 @@ export function FormListExportDialog({
                   );
                 })}
               </div>
-              <Button disabled={exportingId !== null || Boolean(dayProblem)} onClick={() => void exportWith(template)}>
+              <Button disabled={exportingId !== null || Boolean(dayProblem)} onClick={() => void exportWith(template.id, template.name, (request) => exportFormList(formTypeId, template.id, request))}>
                 {exportingId === template.id ? 'Đang tạo…' : 'Xuất'}
               </Button>
             </li>

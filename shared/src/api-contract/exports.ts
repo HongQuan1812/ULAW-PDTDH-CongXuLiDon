@@ -6,6 +6,7 @@
    - Mẫu xuất đơn (purpose 'form'): file Word .docx, điền dữ liệu của MỘT lá đơn, xuất ra PDF (nút Xuất đơn ở chi tiết đơn).
    - Mẫu xuất danh sách đơn (purpose 'list'): file Excel .xlsx, điền MỌI lá đơn của loại đơn, mỗi đơn một hàng
      (xem business-rules/exports--xlsx.ts).
+   Danh sách đơn còn một cách xuất không cần mẫu: Bảng để lọc (business-rules/exports--filter-table.ts).
    Cán bộ quản lí mẫu ở trình soạn loại đơn:
    thêm, đổi tên, xóa mẫu chỉ ghi nhận trong trình duyệt; file mới tải lên chỗ tạm ngay lúc chọn (POST /uploads); bấm Lưu, hết 10 giây Hoàn tác,
    hết giờ gửi mọi thay đổi kèm mã tệp tạm trong MỘT lần (như nộp đơn kèm tệp). Mẫu chưa lưu vẫn kiểm tra mã được bằng cách gửi kèm file.
@@ -45,6 +46,10 @@ export const EXPORT_ENDPOINTS = {
       mỗi phiên bản một sheet, đều là bản sao cấu trúc của mẫu. Có thể giới hạn theo ngày nộp.
       Cần quyền manageFormTypes; mẫu không phải mẫu danh sách đơn thì 404; phiên bản không có thì 404 */
   formListExport: '/form-types/:formTypeId/export-templates/:templateId/export',
+  /** POST ExportFormListRequest → file .xlsx: Bảng để lọc của các lá đơn (mục Bảng để lọc trong hộp Xuất danh sách đơn), không cần mẫu.
+      Mỗi phiên bản một sheet; cột, kết quả khớp do máy chủ dựng (business-rules/exports--filter-table.ts).
+      Cần quyền manageFormTypes; loại đơn, phiên bản không có thì 404 */
+  filterTableExport: '/form-types/:formTypeId/filter-table-export',
 } as const;
 
 /**
@@ -65,6 +70,15 @@ export function exportTemplatesPath(formTypeId: string): string {
  */
 export function exportTemplatePath(formTypeId: string, templateId: string, action: 'file' | 'check' | 'export'): string {
   return `${exportTemplatesPath(formTypeId)}/${encodeURIComponent(templateId)}/${action}`;
+}
+
+/**
+ * Đường dẫn API xuất Bảng để lọc của một loại đơn.
+ * @param formTypeId  mã loại đơn
+ * @returns           vd '/form-types/xmr/filter-table-export'
+ */
+export function filterTableExportPath(formTypeId: string): string {
+  return EXPORT_ENDPOINTS.filterTableExport.replace(':formTypeId', encodeURIComponent(formTypeId));
 }
 
 /**
@@ -192,7 +206,10 @@ export type ExportFormRequest = z.infer<typeof ExportFormRequestSchema>;
 /** Ngày dạng 'YYYY-MM-DD'. */
 const DaySchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Ngày phải có dạng YYYY-MM-DD.');
 
-/** Body của POST /form-types/:formTypeId/export-templates/:templateId/export: điều kiện chọn đơn của popup Xuất danh sách đơn. */
+/** Tên mục, tên file của Bảng để lọc. */
+export const FILTER_TABLE_NAME = 'Bảng để lọc';
+
+/** Body của hai lệnh xuất danh sách đơn (theo mẫu, Bảng để lọc): điều kiện chọn đơn của popup Xuất danh sách đơn. */
 export const ExportFormListRequestSchema = z
   .object({
     /** Số phiên bản, hoặc 'all' = mọi phiên bản (mỗi phiên bản một sheet) */

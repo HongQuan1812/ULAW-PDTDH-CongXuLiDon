@@ -632,7 +632,7 @@ Hoàn tác thì giữ file; gỡ mẫu mới hoặc Bỏ thay đổi thì máy c
 
 - Cán bộ soạn mẫu bằng Excel, dùng cùng các mã như mẫu Word, rồi tải file `.xlsx` lên ở khung "Mẫu xuất danh sách đơn" của trình soạn loại đơn.
   Mục **Xuất danh sách đơn** trong menu ⋯ ở đầu trình soạn mở hộp "Xuất danh sách đơn" (máy chủ dùng ExcelJS, `shared/src/business-rules/exports--xlsx.ts`). Cần quyền `manageFormTypes`.
-- Hộp có hai điều kiện, rồi các mẫu danh sách đơn đã lưu:
+- Hộp có hai điều kiện, rồi hai cách xuất: **Bảng để lọc** (mục dưới) và **Theo mẫu** (các mẫu danh sách đơn đã lưu):
   - **Phiên bản**: một phiên bản (mặc định là phiên bản đang xem ở trình soạn) hoặc **Tất cả**. Bản nháp chưa có đơn nên không có trong danh sách.
   - **Ngày nộp**: từ ngày nào đến ngày nào, tính cả hai đầu, theo giờ Việt Nam; bỏ trống = không giới hạn.
   Mỗi mẫu tự **đối chiếu mã với câu hỏi của phiên bản được chọn** (chọn Tất cả thì báo theo từng phiên bản): mã nào phiên bản đó không có thì báo đỏ "sẽ để trống", khớp hết thì báo xanh. Bấm **Xuất** ở mẫu muốn dùng để mở trình xem file Excel đã điền, rồi **Tải file Excel**.
@@ -653,6 +653,24 @@ Hoàn tác thì giữ file; gỡ mẫu mới hoặc Bỏ thay đổi thì máy c
   Cột tổng (`{tong_<mã cột>}`) đứng sau bảng, thuộc cả đơn nên cũng gộp dọc.
 - Ô chỉ có một mã mà giá trị là số (vd `{stt}`, `{tong_cac_mon_xin_mien_so_tin_chi}`) được điền thành số, để Excel tính toán được.
 - Công thức trong mẫu không tự giãn theo số hàng chèn thêm; nên đặt dòng tổng bằng mã `{so_don}` hoặc tự viết công thức sau khi xuất.
+
+### Bảng để lọc (Excel, không cần mẫu)
+
+Để cán bộ lọc trong Excel chỗ nào phải xem lại; cột do máy chủ dựng, giống file mẫu danh sách đơn dựng sẵn, chỉ thêm tầng so khớp (`shared/src/business-rules/exports--filter-table.ts`). Cùng điều kiện phiên bản, ngày nộp, cùng quyền với xuất theo mẫu; mỗi phiên bản một sheet.
+
+```
+tầng 1 │        │        │                      Các môn xin miễn
+tầng 2 │        │        │ Môn học                         │ Điểm
+tầng 3 │ Mã đơn │ Họ tên │ Nhập tay  │ Máy đọc   │ Kết quả │ Nhập tay │ Máy đọc │ Kết quả
+       │ …00001 │ An     │ Triết học │ Triết học │ Khớp    │ 8.4      │ 8.4     │ Khớp
+       │ …00001 │ An     │ Tin học   │ Tin học   │ Khớp    │ 7        │ 7.5     │ Cần xem lại
+```
+
+- Đầu cột ba tầng: tên bảng (câu hỏi) → chỗ phải so → tên cột; nút lọc ở tầng dưới cùng. Tên cột của cùng một bảng đứng thẳng một hàng; cột không so gộp dọc xuống tầng dưới cùng. Loại đơn không có chỗ phải so thì chỉ còn hai tầng như xuất theo mẫu. Chỗ phải so với minh chứng (câu trả lời, cột của bảng, Họ tên, MSSV, key tự đặt, key của câu Tải tệp) có 3 cột **Nhập tay** (Họ tên, MSSV lấy từ hệ thống nên ghi **Hồ sơ**), **Máy đọc**, **Kết quả**; chỗ không so chỉ có 1 cột. Kết quả là nhãn người nộp, cán bộ thấy ở đơn.
+- **Câu dạng bảng**: mỗi dòng của bảng một hàng, thông tin đơn và câu khác **lặp lại** ở mọi hàng, không gộp ô. Đơn có nhiều bảng thì các bảng đặt cạnh nhau, bảng ngắn để trống phần thiếu; bảng trống thì đơn vẫn có một hàng. Vì vậy số hàng không phải số đơn.
+- Câu Chọn nhiều: các lựa chọn chung một ô, Kết quả lấy chỗ xấu nhất. Câu để trống thì không có kết quả.
+- Máy chưa biết chữ nào trong khung là của chỗ phải so thì ô Máy đọc ghi **Chưa xác định:** kèm các chữ còn lại trong khung, như ở trình xem. Ô trống là chưa trích, hoặc không đọc được.
+- Số, ngày điền thành số, ngày để lọc theo khoảng. Không có CCCD trong các cột chung.
 
 ## Thống kê ở trang Quản lí đơn
 

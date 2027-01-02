@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { QuestionSchema } from '../aux-schema/form-types--question-types';
+import { QuestionSchema, type FileCheck } from '../aux-schema/form-types--question-types';
 import { FormSectionSchema } from '../aux-schema/form-types--sections';
 import type { AnswerValue, EvidenceCite, EvidenceFile, MachineCell } from '../aux-schema/forms--answers';
 import type { EvidencePart } from './forms--evidence-items';
-import { countSparePieces, fileCheckPart, formMatchOf, matchEvidenceItem, matchFileCheck, questionEvidenceResult, readEvidenceItem, suggestTypedTexts } from './forms--evidence-match';
+import { countSparePieces, fileCheckPart, formMatchOf, matchEvidenceItem, questionEvidenceResult, readEvidenceItem, suggestTypedTexts } from './forms--evidence-match';
 
 /** Box chữ mẫu, trong bảng. */
 const cell = (row: number, value: string, ...labels: string[]): MachineCell => ({ row, value, labels, inTable: true });
@@ -273,6 +273,9 @@ describe('formMatchOf: kết quả cả đơn lấy chỗ xấu nhất', () => {
     expect(formMatchOf(sections, { answers: {}, evidence: {} }, applicant)).toBeNull();
   });
 });
+
+/** So một key câu Tải tệp với chữ người nộp ghi. */
+const matchFileCheck = (check: FileCheck, cite: Parameters<typeof matchEvidenceItem>[1] & { typedText: string }) => matchEvidenceItem([fileCheckPart(check, cite.typedText)], cite)[0];
 
 it('câu Tải tệp so chữ người nộp ghi cùng luật, chưa có list nhãn thì lấy tên key', () => {
   const idNumber = { id: 'so', label: 'Số CCCD' };

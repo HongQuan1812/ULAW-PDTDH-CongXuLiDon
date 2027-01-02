@@ -1,4 +1,5 @@
 /* Đọc file Excel (.xlsx) thành các sheet dạng bảng chữ để xem trước. Thư viện exceljs tải khi cần. */
+import type { Cell } from 'exceljs';
 
 /** Số dòng, số cột tối đa mỗi sheet được dựng để xem trước (file lớn hơn thì cắt bớt, tải về để xem đủ). */
 export const MAX_PREVIEW_ROWS = 500;
@@ -58,6 +59,15 @@ function visibleMerges(mergeRanges: readonly string[], rowCount: number, columnC
 }
 
 /**
+ * Chữ hiện của một ô. Ô ngày thì dd/mm/yyyy (Excel lưu ngày không kèm múi giờ nên đọc theo UTC).
+ * @param cell  ô trong file
+ * @returns     chữ để xem trước
+ */
+function cellText(cell: Cell): string {
+  return cell.value instanceof Date ? cell.value.toISOString().slice(0, 10).split('-').reverse().join('/') : cell.text;
+}
+
+/**
  * Đọc toàn bộ sheet của một file .xlsx.
  * @param fileBuffer  nội dung file .xlsx
  * @returns           các sheet theo thứ tự trong file; sheet trống có rows rỗng
@@ -78,7 +88,7 @@ export async function readWorkbookSheets(fileBuffer: ArrayBuffer): Promise<Previ
     const rows: string[][] = [];
     for (let rowNumber = 1; rowNumber <= rowCount; rowNumber++) {
       const row = worksheet.getRow(rowNumber);
-      rows.push(Array.from({ length: columnCount }, (_, columnIndex) => row.getCell(columnIndex + 1).text));
+      rows.push(Array.from({ length: columnCount }, (_, columnIndex) => cellText(row.getCell(columnIndex + 1))));
     }
 
     const isTruncated = worksheet.rowCount > MAX_PREVIEW_ROWS || worksheet.columnCount > MAX_PREVIEW_COLUMNS;

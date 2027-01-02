@@ -1,5 +1,5 @@
 /* Mẫu xuất file của loại đơn (danh sách, lưu các thay đổi, mẫu gốc, kiểm tra mã), xuất một lá đơn (điền mẫu Word, trả PDF)
-   và xuất danh sách mọi lá đơn của loại đơn (mẫu Excel).
+   và xuất danh sách mọi lá đơn của loại đơn (mẫu Excel, hoặc Bảng để lọc không cần mẫu).
    Đọc, kiểm tra, điền mẫu bằng các hàm của shared/ (exports--docx.ts, exports--xlsx.ts); đổi Word sang PDF ở docx-to-pdf.ts. */
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
@@ -8,10 +8,12 @@ import {
   EXPORT_MESSAGES,
   EXPORT_TEMPLATE_FILE,
   EXPORT_TEMPLATE_MAX_MB,
+  FILTER_TABLE_NAME,
   FORM_COUNT_TAG,
   buildExportData,
   checkDocxTemplate,
   checkXlsxTemplate,
+  createFilterTableXlsx,
   explainDocxError,
   TEMPLATE_FILE_MESSAGES,
   hasTemplateExtension,
@@ -30,6 +32,7 @@ import {
   type ExportTemplatePurpose,
   type ExportTemplatesResponse,
   type FormAnswers,
+  type FormEvidence,
   type FormSection,
   type FormType,
   type SaveExportTemplatesRequest,
@@ -317,21 +320,18 @@ export class ExportsService {
   }
 
   /**
-   * Điền các lá đơn của loại đơn vào một mẫu xuất danh sách đơn: mỗi phiên bản một sheet (bản sao cấu trúc của mẫu).
+   * Các đơn để xuất danh sách đơn, chia theo phiên bản.
    * @param formTypeId  mã loại đơn (đã biết là có)
-   * @param templateId  id mẫu
    * @param filter      phiên bản (số hoặc 'all') và khoảng ngày nộp
-   * @returns           file Excel đã điền
-   * @throws            404 mẫu không phải mẫu danh sách đơn của loại đơn này, phiên bản không có · 422 không đọc được mẫu
+   * @returns           tiền tố mã đơn (để đặt tên file) và từng phiên bản kèm đơn của nó, cũ trước
+   * @throws            404 phiên bản không có
    */
-  async exportFormList(formTypeId: string, templateId: string, filter: ExportFormListRequest): Promise<DownloadFile> {
-    const template = await this.loadTemplate(formTypeId, templateId, 'list');
-
+  private async loadFormList(formTypeId: string, filter: ExportFormListRequest) {
     // Các phiên bản đã từng mở (bản nháp chưa có đơn nào); chọn một phiên bản thì phải có
     const versions = await this.prisma.formTypeVersion.findMany({
       where: { formTypeId, status: { not: 'draft' } },
       orderBy: { version: 'asc' },
-      select: { version: true, name: true },
+      select: { version: true, name: true, sections: true },
     });
     const chosenVersions = filter.version === 'all' ? versions : versions.filter(({ version }) => version === filter.version);
     if (!chosenVersions.length) throw new ApiException(404, EXPORT_MESSAGES.versionNotFound);
@@ -344,27 +344,61 @@ export class ExportsService {
     );
     const formType = await this.prisma.formType.findUnique({ where: { id: formTypeId }, select: { prefix: true } });
 
-    // Mỗi phiên bản một nhóm: dữ liệu từng đơn và mã chung (tên loại đơn là tên của phiên bản đó)
-    const exportedOn = toVietnamTime(new Date()).slice(0, 10);
+    // Mỗi phiên bản một nhóm đơn, kèm thông tin để điền của từng đơn
     const groups = [];
-    for (const { version, name } of chosenVersions) {
-      const versionForms = selectedForms.filter((selected) => selected.version === version);
-      const formsData = [];
-      for (const { form } of versionForms) formsData.push(buildExportData(await this.exportSourceOf(form), exportedOn));
-      const summaryData = { [FORM_COUNT_TAG]: versionForms.length, loai_don: name, ngay_xuat: exportedOn.split('-').reverse().join('/') };
-      groups.push({ sheetName: formListSheetName(version), formsData, summaryData });
+    for (const { version, name, sections } of chosenVersions) {
+      const forms = [];
+      for (const { form } of selectedForms.filter((selected) => selected.version === version)) forms.push({ form, source: await this.exportSourceOf(form) });
+      groups.push({ name, sheetName: formListSheetName(version), sections: sections as unknown as FormSection[], forms });
     }
+    return { prefix: formType?.prefix ?? formTypeId, groups };
+  }
+
+  /**
+   * Điền các lá đơn của loại đơn vào một mẫu xuất danh sách đơn: mỗi phiên bản một sheet (bản sao cấu trúc của mẫu).
+   * @param formTypeId  mã loại đơn (đã biết là có)
+   * @param templateId  id mẫu
+   * @param filter      phiên bản (số hoặc 'all') và khoảng ngày nộp
+   * @returns           file Excel đã điền
+   * @throws            404 mẫu không phải mẫu danh sách đơn của loại đơn này, phiên bản không có · 422 không đọc được mẫu
+   */
+  async exportFormList(formTypeId: string, templateId: string, filter: ExportFormListRequest): Promise<DownloadFile> {
+    const template = await this.loadTemplate(formTypeId, templateId, 'list');
+    const { prefix, groups } = await this.loadFormList(formTypeId, filter);
+
+    // Mỗi phiên bản: dữ liệu từng đơn và mã chung (tên loại đơn là tên của phiên bản đó)
+    const exportedOn = toVietnamTime(new Date()).slice(0, 10);
+    const sheetGroups = groups.map(({ name, sheetName, forms }) => ({
+      sheetName,
+      formsData: forms.map(({ source }) => buildExportData(source, exportedOn)),
+      summaryData: { [FORM_COUNT_TAG]: forms.length, loai_don: name, ngay_xuat: exportedOn.split('-').reverse().join('/') },
+    }));
 
     // Điền mẫu; không đọc được thì báo lí do
     try {
-      const filled = await renderXlsxByVersion(template.content, groups);
-      return {
-        fileName: exportFileName(formType?.prefix ?? formTypeId, template.name, 'list'),
-        contentType: EXPORTED_FILE.list.contentType,
-        content: Buffer.from(filled),
-      };
+      const filled = await renderXlsxByVersion(template.content, sheetGroups);
+      return { fileName: exportFileName(prefix, template.name, 'list'), contentType: EXPORTED_FILE.list.contentType, content: Buffer.from(filled) };
     } catch (xlsxError) {
       throw new ApiException(422, EXPORT_MESSAGES.renderFailed(xlsxError instanceof Error ? xlsxError.message : String(xlsxError)));
     }
+  }
+
+  /**
+   * Xuất Bảng để lọc của các lá đơn: mỗi phiên bản một sheet, có kết quả khớp từng câu, không cần mẫu.
+   * @param formTypeId  mã loại đơn (đã biết là có)
+   * @param filter      phiên bản (số hoặc 'all') và khoảng ngày nộp
+   * @returns           file Excel
+   * @throws            404 phiên bản không có
+   */
+  async exportFilterTable(formTypeId: string, filter: ExportFormListRequest): Promise<DownloadFile> {
+    const { prefix, groups } = await this.loadFormList(formTypeId, filter);
+    const content = await createFilterTableXlsx(
+      groups.map(({ sheetName, sections, forms }) => ({
+        sheetName,
+        sections,
+        forms: forms.map(({ form, source }) => ({ ...source, studentId: form.studentId, evidence: form.evidence as unknown as FormEvidence })),
+      })),
+    );
+    return { fileName: exportFileName(prefix, FILTER_TABLE_NAME, 'list'), contentType: EXPORTED_FILE.list.contentType, content: Buffer.from(content) };
   }
 }

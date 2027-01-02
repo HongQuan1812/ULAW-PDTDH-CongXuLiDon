@@ -261,7 +261,7 @@ function spacedPhone(phone: string | null): string {
  * @param value     câu trả lời
  * @returns         chữ hoặc số để điền
  */
-function answerText(question: Question, value: AnswerValue | undefined): string | number {
+export function answerText(question: Question, value: AnswerValue | undefined): string | number {
   if (value === undefined || value === null) return '';
   // Đoạn văn: văn bản có định dạng (danh sách khối); đơn cũ có thể còn là chuỗi
   if (question.type === 'para') return typeof value === 'string' ? value : richTextToPlainText(value as RichTextDoc);
@@ -278,7 +278,7 @@ function answerText(question: Question, value: AnswerValue | undefined): string 
  * @param cell    giá trị ô
  * @returns       chữ hoặc số để điền
  */
-function cellText(column: TableColumn, cell: TableCell | undefined): string | number {
+export function tableCellText(column: TableColumn, cell: TableCell | undefined): string | number {
   if (cell === undefined || cell === null) return '';
   if (column.type === 'date' && typeof cell === 'string') return toDayMonthYear(cell);
   return cell;
@@ -341,7 +341,7 @@ export function buildExportData(source: ExportSource, exportedOn: string): Expor
       }
       const rows = (Array.isArray(value) ? value : []) as TableCell[][];
       exportData[tag] = rows.map((row, rowIndex) =>
-        Object.fromEntries([[rowNumberTag(tag), rowIndex + 1], ...question.columns.map((column, i) => [columnTag(question, column), cellText(column, row[i])])]),
+        Object.fromEntries([[rowNumberTag(tag), rowIndex + 1], ...question.columns.map((column, i) => [columnTag(question, column), tableCellText(column, row[i])])]),
       );
       exportData[`so_${tag}`] = rows.length;
       question.columns.forEach((column, i) => {

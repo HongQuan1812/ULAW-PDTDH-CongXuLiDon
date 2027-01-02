@@ -32,7 +32,7 @@ const SUMMARY_TAG_SET: ReadonlySet<string> = new Set(FORM_LIST_SUMMARY_TAGS.map(
  * Tải ExcelJS (lần đầu mới tải). Node trả module CommonJS trong `default`, trình duyệt (Vite) trả thẳng.
  * @returns  thư viện ExcelJS
  */
-async function loadExcelJs(): Promise<Pick<typeof import('exceljs'), 'Workbook'>> {
+export async function loadExcelJs(): Promise<Pick<typeof import('exceljs'), 'Workbook'>> {
   const excelModule = (await import('exceljs')) as unknown as { default?: Pick<typeof import('exceljs'), 'Workbook'>; Workbook?: unknown };
   return excelModule.default ?? (excelModule as Pick<typeof import('exceljs'), 'Workbook'>);
 }
@@ -309,7 +309,7 @@ function formFillsOf(formsData: readonly ExportData[]): FormFill[] {
  * @param workbook  sổ tính đã điền
  * @returns         nội dung file .xlsx
  */
-async function writeWorkbook(workbook: Workbook): Promise<ArrayBuffer> {
+export async function writeWorkbook(workbook: Workbook): Promise<ArrayBuffer> {
   const written = await workbook.xlsx.writeBuffer();
   return new Uint8Array(written as ArrayBuffer).slice().buffer;
 }

@@ -19,6 +19,7 @@ import {
   UPLOAD_MESSAGES,
   XLSX_CONTENT_TYPE,
   exportTemplatePath,
+  filterTableExportPath,
   exportTemplatesPath,
   formExportCheckPath,
   formExportPath,
@@ -412,5 +413,35 @@ describe('exports', () => {
     // Mẫu danh sách đơn không dùng để xuất một lá đơn, và ngược lại
     await request(server()).post(`/api${formExportPath(OTHER_FORM_CODE)}`).set('Cookie', cookie).send({ templateId: formListTemplate.id }).expect(404);
     await request(server()).post(`/api${exportTemplatePath('xmr', SEED_EXPORT_TEMPLATE.id, 'export')}`).set('Cookie', cookie).send({ version: 'all', submittedFrom: null, submittedTo: null }).expect(404);
+  });
+
+  it('Bảng để lọc: không cần mẫu, mỗi phiên bản một sheet, đơn nào cũng có; sai điều kiện, thiếu quyền thì báo lỗi', async () => {
+    const cookie = await loginAs('nguoiXuLiDon');
+    const exportTable = (body: object, formTypeId = 'xmr') => request(server()).post(`/api${filterTableExportPath(formTypeId)}`).set('Cookie', cookie).send(body);
+    const everyForm = { version: 'all', submittedFrom: null, submittedTo: null };
+
+    // Mọi phiên bản: tên sheet, mã các đơn (một đơn có thể nhiều hàng) theo thứ tự nộp
+    const response = await exportTable(everyForm).buffer(true).parse(binaryParser).expect(200);
+    expect(response.headers['content-type']).toContain(XLSX_CONTENT_TYPE);
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(new Uint8Array(response.body as Buffer).buffer);
+    const versions = await prisma.formTypeVersion.findMany({ where: { formTypeId: 'xmr', status: { not: 'draft' } }, orderBy: { version: 'asc' } });
+    expect(workbook.worksheets.map((sheet) => sheet.name)).toEqual(versions.map(({ version }) => `Phiên bản ${version}`));
+    for (const [index, { version }] of versions.entries()) {
+      const sheet = workbook.worksheets[index]!;
+      const forms = await prisma.form.findMany({ where: { formTypeId: 'xmr', formTypeVersion: version }, orderBy: [{ submittedAt: 'asc' }, { code: 'asc' }], select: { code: true } });
+      // Đầu cột có thể hai hoặc ba tầng: lấy từ dưới ô Mã đơn
+      const codeColumn = sheet.getColumn(2).values as unknown[];
+      expect(codeColumn).toContain('Mã đơn');
+      const codes = codeColumn.slice(codeColumn.lastIndexOf('Mã đơn') + 1);
+      expect([...new Set(codes)]).toEqual(forms.map(({ code }) => code));
+    }
+
+    // Sai điều kiện, không có loại đơn, chưa đăng nhập, không có quyền
+    expect(messageOf(await exportTable({ ...everyForm, version: 999 }).expect(404))).toBe(EXPORT_MESSAGES.versionNotFound);
+    await exportTable({}).expect(422);
+    await exportTable(everyForm, 'khong-co').expect(404);
+    await request(server()).post(`/api${filterTableExportPath('xmr')}`).send(everyForm).expect(401);
+    await request(server()).post(`/api${filterTableExportPath('xmr')}`).set('Cookie', await loginAs('nguoiNopDon')).send(everyForm).expect(403);
   });
 });

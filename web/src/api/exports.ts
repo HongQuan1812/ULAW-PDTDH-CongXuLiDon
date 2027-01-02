@@ -7,6 +7,7 @@ import {
   ENDPOINTS,
   exportTemplatePath,
   exportTemplatesPath,
+  filterTableExportPath,
   formExportCheckPath,
   formExportPath,
   type ExportDraftRequest,
@@ -122,6 +123,16 @@ export function exportForm(code: string, request: ExportFormRequest): Promise<Do
  */
 export function exportFormList(formTypeId: string, templateId: string, request: ExportFormListRequest): Promise<DownloadedFile> {
   return fetchFile(exportTemplatePath(formTypeId, templateId, 'export'), { method: 'POST', body: JSON.stringify(request) }).catch(toExportError);
+}
+
+/**
+ * Xuất Bảng để lọc của các lá đơn (không cần mẫu).
+ * @param formTypeId  mã loại đơn
+ * @param request     phiên bản (số hoặc 'all': mỗi phiên bản một sheet) và khoảng ngày nộp
+ * @returns           file Excel; lỗi thì ném ApiError (câu báo theo EXPORT_MESSAGES)
+ */
+export function exportFilterTable(formTypeId: string, request: ExportFormListRequest): Promise<DownloadedFile> {
+  return fetchFile(filterTableExportPath(formTypeId), { method: 'POST', body: JSON.stringify(request) }).catch(toExportError);
 }
 
 /**

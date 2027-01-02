@@ -226,4 +226,19 @@ export class ExportsController {
     const filter = parseOrReject(requestBody, ExportFormListRequestSchema);
     return sendFile(await this.exportsService.exportFormList(formTypeId, templateId, filter), response);
   }
+
+  /**
+   * Xuất Bảng để lọc của các lá đơn, theo phiên bản và ngày nộp (mục Bảng để lọc trong hộp Xuất danh sách đơn).
+   * @returns  nội dung file .xlsx
+   * @throws   404 không có loại đơn, phiên bản · 422 body sai dạng
+   */
+  @Post(EXPORT_ENDPOINTS.filterTableExport)
+  @HttpCode(200)
+  @RequirePermission('manageFormTypes', EXPORT_MESSAGES[403])
+  @ApiOkResponse(fileResponse('File Excel .xlsx', [XLSX_CONTENT_TYPE]))
+  async exportFilterTable(@Param('formTypeId') formTypeId: string, @Body() requestBody: unknown, @Res({ passthrough: true }) response: Response): Promise<StreamableFile> {
+    await this.exportsService.assertFormTypeExists(formTypeId);
+    const filter = parseOrReject(requestBody, ExportFormListRequestSchema);
+    return sendFile(await this.exportsService.exportFilterTable(formTypeId, filter), response);
+  }
 }

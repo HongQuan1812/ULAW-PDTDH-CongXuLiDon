@@ -3,7 +3,7 @@
    Nhãn minh chứng: chữ in trên giấy, máy tìm (MachineCell.labels). Nhãn câu hỏi: list người soạn đặt (EvidencePart.labels).
    Không chắc thì không báo Khớp, vì chỗ Khớp thì cán bộ không xem lại.
    Còn chỗ Lệch, Chưa thấy trong khung, Không đọc được thì không gửi được đơn (REDO_MATCHES, validators/forms--answers.ts); Cần xem lại thì vẫn gửi được. */
-import type { FileCheck, Question } from '../aux-schema/form-types--question-types';
+import type { FileCheck, Question, QuestionOf } from '../aux-schema/form-types--question-types';
 import type { FormSection } from '../aux-schema/form-types--sections';
 import type { AnswerValue, EvidenceCite, EvidenceFile, FileRef, FormAnswers, FormEvidence, MachineCell } from '../aux-schema/forms--answers';
 import { CITE_MATCH_LABEL, findCites, normalizeCiteText, parseCiteDate, type CiteMatch } from './forms--cite-match';
@@ -230,6 +230,12 @@ export interface EvidenceKeyResult {
   rowLabel?: string;
   /** Tên câu hỏi, cột hoặc key thêm */
   label: string;
+  /** Chữ đem so: câu trả lời, hồ sơ, hoặc chữ người nộp nhập lúc trích */
+  value: string;
+  /** Chữ máy đọc của riêng key này; chưa trích, máy chưa tìm ra: '' */
+  machineText: string;
+  /** Các chữ còn lại trong khung khi có key máy chưa tìm ra (EvidenceReading.unassigned) */
+  unassigned: string[];
   match: EvidenceMatch;
   /** Tệp chứa đoạn trích (thứ tự trong các tệp của câu hỏi); chưa trích, chưa nộp: null */
   fileIndex: number | null;
@@ -263,13 +269,17 @@ export function questionEvidenceResult(
   /** Kết quả một mục, đoạn trích ở tệp nào cũng được. */
   const itemResults = (item: EvidenceItem): EvidenceKeyResult[] => {
     const found = files.flatMap((file, fileIndex) => (file.cites ?? []).filter((cite) => isCiteOf(cite, item)).map((cite) => ({ fileIndex, cite })))[0];
-    const matches = found && matchEvidenceItem(withTypedTexts(item, found.cite.typedTexts), found.cite);
-    return item.parts.map((part, index) => ({
+    const parts = withTypedTexts(item, found?.cite.typedTexts);
+    const reading = found && readEvidenceItem(parts, found.cite);
+    return parts.map((part, index) => ({
       key: part.key,
       itemLabel: item.label,
       ...(item.rowLabel && { rowLabel: item.rowLabel }),
       label: part.label,
-      match: matches?.[index] ?? 'missing',
+      value: part.value,
+      machineText: reading?.parts[index]?.machineText ?? '',
+      unassigned: reading?.unassigned ?? [],
+      match: reading?.parts[index]?.match ?? 'missing',
       fileIndex: found?.fileIndex ?? null,
       cite: found?.cite ?? null,
     }));
@@ -302,30 +312,46 @@ export function fileCheckPart(check: FileCheck, typedText: string): EvidencePart
   return { key: check.id, label: check.label, value: typedText, labels: fileCheckLabels(check), isTyped: true };
 }
 
-/**
- * So một key của câu Tải tệp với chữ người nộp ghi.
- * @param check  key
- * @param cite   đoạn trích, chữ người nộp ghi
- * @returns      kết quả
- */
-export function matchFileCheck(check: FileCheck, cite: ReadCite & { typedText: string }): EvidenceMatch {
-  return matchEvidenceItem([fileCheckPart(check, cite.typedText)], cite)[0]!;
-}
-
 /* ---------- Cả lá đơn ---------- */
 
 /** Kết quả khớp của cả lá đơn, xấu nhất trước: để cán bộ biết nên xem đơn nào trước, không dùng để tự duyệt. */
 export const FORM_MATCHES = ['mismatch', 'review', 'match'] as const satisfies readonly EvidenceMatch[];
 export type FormMatch = (typeof FORM_MATCHES)[number];
 
-/** Kết quả từng key của một câu hỏi, câu Tải tệp hay câu có minh chứng, kèm tên key; câu để trống, không có key: []. */
-function questionMatches(question: Question, answer: AnswerValue | undefined, evidence: readonly EvidenceFile[], applicant: EvidenceApplicant): { label: string; rowLabel?: string; match: EvidenceMatch }[] {
-  if (question.type !== 'file') return questionEvidenceResult(question, answer, evidence, applicant)?.keys ?? [];
+/** Kết quả của một key câu Tải tệp. */
+export interface FileCheckResult {
+  checkId: string;
+  label: string;
+  /** Chữ người nộp ghi; chưa trích: '' */
+  value: string;
+  /** Chữ máy đọc; chưa trích, máy chưa tìm ra: '' */
+  machineText: string;
+  /** Các chữ còn lại trong khung khi có key máy chưa tìm ra (EvidenceReading.unassigned) */
+  unassigned: string[];
+  match: EvidenceMatch;
+}
+
+/**
+ * Kết quả từng key của câu Tải tệp.
+ * @param question  câu Tải tệp
+ * @param answer    các tệp đã nộp
+ * @returns         kết quả các key đang dùng; chưa nộp tệp, không có key: []
+ */
+export function fileCheckResults(question: QuestionOf<'file'>, answer: AnswerValue | undefined): FileCheckResult[] {
   if (isBlankAnswer(question, answer)) return [];
   return fileCheckFrames(question).flatMap((checks) => {
     const cites = findCites(answer as FileRef[], checks.map(({ id }) => id))?.cites;
-    return checks.map((check, index) => ({ label: check.label, match: cites ? matchFileCheck(check, cites[index]!) : ('missing' as const) }));
+    return checks.map((check, index): FileCheckResult => {
+      const cite = cites?.[index];
+      const reading = cite && readEvidenceItem([fileCheckPart(check, cite.typedText)], cite);
+      return { checkId: check.id, label: check.label, value: cite?.typedText ?? '', machineText: reading?.parts[0]?.machineText ?? '', unassigned: reading?.unassigned ?? [], match: reading?.parts[0]?.match ?? 'missing' };
+    });
   });
+}
+
+/** Kết quả từng key của một câu hỏi, câu Tải tệp hay câu có minh chứng, kèm tên key; câu để trống, không có key: []. */
+function questionMatches(question: Question, answer: AnswerValue | undefined, evidence: readonly EvidenceFile[], applicant: EvidenceApplicant): { label: string; rowLabel?: string; match: EvidenceMatch }[] {
+  return question.type === 'file' ? fileCheckResults(question, answer) : (questionEvidenceResult(question, answer, evidence, applicant)?.keys ?? []);
 }
 
 /** Các kết quả phải làm lại mới gửi được đơn, theo thứ tự báo lỗi. */
