@@ -12,6 +12,7 @@ Các thực nghiệm làm thẳng trên app (pipeline, OSD, xoá đường kẻ�
 | [photo-quality](photo-quality/) | Chấm pipeline trên 177 ảnh có đáp án; lọc ảnh lúc tải lên bằng ba số OCR hay thêm các mục đo cách chụp (nghiêng, chữ nhỏ, nét, sáng tối…) | Pipeline đúng cả khung, chữ, nhãn 65,9%, yếu nhất là nhãn; lọc bằng OCR 60 / 65 / 65 + nghiêng + chữ nhỏ: loại oan 2 ảnh thay vì 20, lọt 27 thay vì 19. Mới nhất, 465 ảnh: **bản 12 alpha + tìm header theo bố cục + nối bảng**, đúng cả khung, chữ, nhãn 67,4 lên **72,3** (mục 9). Chưa đưa vào app |
 | [table-grid](table-grid/) | Vì sao grid mask sót kẻ, rớt ở bước nào; bốn cách đo cỡ chữ; bản nháp cách tìm kẻ mới | Chọn bản nháp (bản 10): lưới tốt hơn app ở 30 / 170 ảnh, kém hơn ở 6; đọc chữ giữ nguyên, đúng cả nhãn 65,9 lên 67,5. Mới nhất: **bản 12 alpha** (bản 12, đổi cách xoay trang ngược đầu), đã vào app. Đếm cả kẻ ngắn để cứu bảng 1 tới 2 hàng: lưới tốt hơn nhưng nhãn không hơn, chưa dùng |
 | [pdf-text](pdf-text/) | PDF có sẵn lớp chữ: lấy chữ có sẵn thay VietOCR; ba cách dựng ô; phân loại trang chữ / scan | Chọn ghép ô từ vị trí chữ và tìm kẻ theo mép màu: bảng đủ vạch cột đúng 100% trên bộ mẫu tự tạo để riêng, khoảng 1 giây một trang; bảng không vạch cột, header hai tầng còn yếu. Chưa có bảng điểm PDF thật. Đã vào app |
+| [form-pdf](form-pdf/) | Xuất đơn ra PDF: điền mẫu Word rồi đổi bằng LibreOffice; ba font thay Times New Roman | Dùng LibreOffice + `fonts-liberation2`: 32 mẫu đều đổi được, dàn trang như Times New Roman thật, 0,9 giây một lá. Đã vào app |
 
 | Bộ mẫu | Có gì |
 |---|---|
