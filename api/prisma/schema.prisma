@@ -141,6 +141,18 @@ model FormTypeSubmitLink {
   createdAt  DateTime  @default(now()) @db.Timestamptz(3)
 }
 
+// Kho nhãn câu hỏi để gợi ý lúc soạn loại đơn: mỗi dòng là các nhãn của một key từng lưu. Xóa loại đơn thì nhãn vẫn ở đây,
+// quá LABEL_KEEP_DAYS (api/src/label-suggestions/) không dùng thì bỏ
+model SavedKeyLabels {
+  // Mã băm của list nhãn: cùng list nhãn thì chung một dòng
+  id         String   @id
+  labels     String[]
+  // Lần cuối có loại đơn dùng, ghi lúc lưu / xóa loại đơn
+  lastUsedAt DateTime @db.Timestamptz(3)
+
+  @@index([lastUsedAt])
+}
+
 model FormTypeVersion {
   formTypeId  String
   formType    FormType       @relation(fields: [formTypeId], references: [id], onDelete: Cascade)

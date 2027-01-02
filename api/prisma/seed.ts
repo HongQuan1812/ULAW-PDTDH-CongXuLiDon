@@ -67,6 +67,7 @@ async function clearAll(prisma: PrismaClient): Promise<void> {
     prisma.exportTemplate.deleteMany(),
     prisma.formTypeVersion.deleteMany(),
     prisma.formType.deleteMany(),
+    prisma.savedKeyLabels.deleteMany(),
     prisma.emailSettings.deleteMany(),
     prisma.studentInfo.deleteMany(),
     prisma.user.deleteMany(),

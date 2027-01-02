@@ -42,6 +42,7 @@ import { isUniqueViolation } from '../common/prisma-errors';
 import { PrismaService } from '../common/prisma.service';
 import { FileStorageService } from '../files/file-storage.service';
 import { deleteFormRows } from '../form/delete-forms';
+import { LabelSuggestionsService } from '../label-suggestions/label-suggestions.service';
 import { countOptionUsage } from './option-usage';
 import type { FormType as FormTypeRow, FormTypeVersion as VersionRow, Prisma, User } from '../generated/prisma/client';
 
@@ -49,6 +50,13 @@ import type { FormType as FormTypeRow, FormTypeVersion as VersionRow, Prisma, Us
 type VersionWithStaff = VersionRow & { updatedBy: User };
 /** Một loại đơn đọc từ database, các phiên bản mới nhất trước. */
 type FormTypeWithVersions = FormTypeRow & { versions: VersionWithStaff[] };
+
+/**
+ * Nội dung phiên bản mới nhất, để ghi nhãn vào kho gợi ý trước khi bị sửa, xóa.
+ * @param formType  loại đơn, các phiên bản mới nhất trước
+ * @returns         các phần của phiên bản mới nhất
+ */
+const latestSectionsOf = (formType: FormTypeWithVersions): FormSection[] => formType.versions[0]!.sections as unknown as FormSection[];
 
 /** Cách đọc một loại đơn: mọi phiên bản (mới nhất trước) kèm cán bộ lưu. */
 const WITH_VERSIONS = { versions: { orderBy: { version: 'desc' }, include: { updatedBy: true } } } as const satisfies Prisma.FormTypeInclude;
@@ -98,10 +106,12 @@ export class FormTypesService {
   /**
    * @param prisma   kết nối database
    * @param storage  xóa tệp của các đơn trên ổ đĩa khi xóa loại đơn
+   * @param labelSuggestions  ghi nhãn câu hỏi vào kho gợi ý khi lưu, xóa loại đơn
    */
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: FileStorageService,
+    private readonly labelSuggestions: LabelSuggestionsService,
   ) {}
 
   /**
@@ -340,22 +350,25 @@ export class FormTypesService {
     for (let n = 2; await this.prisma.formType.findUnique({ where: { id: formTypeId } }); n += 1) formTypeId = `${baseId}-${n}`;
 
     await this.writeOrPrefixTaken(draft.prefix, () =>
-      this.prisma.formType.create({
-        data: {
-          id: formTypeId,
-          prefix: draft.prefix,
-          versions: {
-            create: {
-              version: 1,
-              status: draft.status,
-              name: draft.name,
-              description: draft.description,
-              sections: draft.sections as unknown as Prisma.InputJsonValue,
-              updatedAt: new Date(),
-              updatedById: staffId,
+      this.prisma.$transaction(async (transaction) => {
+        await transaction.formType.create({
+          data: {
+            id: formTypeId,
+            prefix: draft.prefix,
+            versions: {
+              create: {
+                version: 1,
+                status: draft.status,
+                name: draft.name,
+                description: draft.description,
+                sections: draft.sections as unknown as Prisma.InputJsonValue,
+                updatedAt: new Date(),
+                updatedById: staffId,
+              },
             },
           },
-        },
+        });
+        await this.labelSuggestions.remember(transaction, [draft.sections]);
       }),
     );
     return this.findManaged(formTypeId);
@@ -393,6 +406,7 @@ export class FormTypesService {
           },
         });
         await this.applyStatus(transaction, formTypeId, version, draft.status);
+        await this.labelSuggestions.remember(transaction, [latestSectionsOf(formType), draft.sections]);
       }),
     );
     return this.findManaged(formTypeId);
@@ -428,6 +442,7 @@ export class FormTypesService {
           },
         });
         await this.applyStatus(transaction, formTypeId, version, draft.status);
+        await this.labelSuggestions.remember(transaction, [latestSectionsOf(formType), draft.sections]);
       }),
     );
     return this.findManaged(formTypeId);
@@ -473,6 +488,7 @@ export class FormTypesService {
     const deletedWholeFormType = await this.prisma.$transaction(async (transaction) => {
       const formType = await this.loadFormType(transaction, formTypeId);
       if (this.findVersion(formType, version).status !== 'draft') throw new ApiException(409, FORM_TYPE_MESSAGES.onlyDraftDeletable);
+      await this.labelSuggestions.remember(transaction, [latestSectionsOf(formType)]);
 
       if (formType.versions.length === 1) {
         await transaction.formType.delete({ where: { id: formTypeId } });
@@ -491,10 +507,11 @@ export class FormTypesService {
    */
   async remove(formTypeId: string): Promise<void> {
     const storagePaths = await this.prisma.$transaction(async (transaction) => {
-      await this.loadFormType(transaction, formTypeId);
+      const formType = await this.loadFormType(transaction, formTypeId);
       const unfinished = await transaction.form.count({ where: { formTypeId, status: { notIn: [...FINISHED] } } });
       if (unfinished > 0) throw new ApiException(409, FORM_TYPE_MESSAGES.hasUnfinishedForms);
       const paths = await deleteFormRows(transaction, { formTypeId });
+      await this.labelSuggestions.remember(transaction, [latestSectionsOf(formType)]);
       await transaction.formType.delete({ where: { id: formTypeId } });
       return paths;
     });

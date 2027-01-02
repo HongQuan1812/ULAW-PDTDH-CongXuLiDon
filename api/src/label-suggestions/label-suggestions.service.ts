@@ -1,14 +1,35 @@
-/* Gợi ý nhãn câu hỏi: đọc nhãn mọi key của các loại đơn đã lưu, gom nhóm (label-groups.ts), tìm nhãn gần giống bằng pg_trgm. */
+/* Gợi ý nhãn câu hỏi: nhãn mọi key của các loại đơn đang có và trong kho nhãn (SavedKeyLabels), gom nhóm (label-groups.ts),
+   tìm nhãn gần giống bằng pg_trgm. Ghi kho nhãn lúc lưu, xóa loại đơn. */
+import { createHash } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { LABEL_SUGGESTIONS_MAX, evidenceKeySlots, normalizeCiteText, type FormSection, type LabelSuggestionsRequest } from '@ulaw/shared';
 import { PrismaService } from '../common/prisma.service';
+import type { Prisma } from '../generated/prisma/client';
 import { groupLabels, rankGroups, type GroupedLabel } from './label-groups';
+
+/** Nhãn không còn loại đơn nào dùng thì giữ trong kho bấy nhiêu ngày. */
+export const LABEL_KEEP_DAYS = 30;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Chữ đang gõ: giống từ mức này là gợi ý, đủ để gõ sai một, hai chữ vẫn ra (vd 'diem tih' và 'diem thi': 0,67). */
 const TYPED_CLOSENESS = 0.5;
 
 /** Chưa gõ gì, tìm theo nhãn key đang có: phải gần như nằm trọn trong nhau (vd 'Điểm trung bình' và 'Điểm'), để không hiện nhãn chẳng liên quan. */
 const OWN_LABEL_CLOSENESS = 0.9;
+
+/** @returns  nhãn trong kho dùng lần cuối trước lúc này là quá hạn */
+const keepSince = (): Date => new Date(Date.now() - LABEL_KEEP_DAYS * DAY_MS);
+
+/**
+ * List nhãn của từng key trong một phiên bản loại đơn.
+ * @param sections  các phần của phiên bản
+ * @returns         mỗi key một list nhãn
+ */
+const keyLabelsOf = (sections: readonly FormSection[]): string[][] =>
+  sections
+    .flatMap(({ questions }) => questions)
+    .flatMap((question) => (question.type === 'info' ? [] : evidenceKeySlots(question)))
+    .flatMap(({ key }) => (key ? [key.labels] : []));
 
 @Injectable()
 export class LabelSuggestionsService {
@@ -30,14 +51,28 @@ export class LabelSuggestionsService {
     return rankGroups(groups, closeness, labels, LABEL_SUGGESTIONS_MAX);
   }
 
-  /** @returns  list nhãn của từng key đang dùng, ở phiên bản mới nhất của mỗi loại đơn (nhãn sai đã sửa ở phiên bản mới thì không tính nữa) */
+  /**
+   * Ghi nhãn vào kho, và dọn nhãn quá hạn. Gọi lúc lưu, xóa loại đơn, trong cùng transaction.
+   * @param transaction   transaction đang lưu / xóa loại đơn
+   * @param sectionsList  nội dung các phiên bản có nhãn cần ghi: bản vừa lưu, và bản mới nhất trước đó (nhãn bị gỡ thì bắt đầu tính hạn từ lúc này)
+   */
+  async remember(transaction: Prisma.TransactionClient, sectionsList: readonly FormSection[][]): Promise<void> {
+    const lastUsedAt = new Date();
+    const labelsById = new Map(
+      sectionsList.flatMap(keyLabelsOf).filter((labels) => labels.length).map((labels) => [createHash('sha256').update(JSON.stringify(labels)).digest('hex'), labels]),
+    );
+    // Ghi theo thứ tự mã: hai người lưu cùng lúc không khóa chéo nhau
+    for (const [id, labels] of [...labelsById].sort(([a], [b]) => (a < b ? -1 : 1))) {
+      await transaction.savedKeyLabels.upsert({ where: { id }, create: { id, labels, lastUsedAt }, update: { lastUsedAt } });
+    }
+    await transaction.savedKeyLabels.deleteMany({ where: { lastUsedAt: { lt: keepSince() } } });
+  }
+
+  /** @returns  list nhãn của từng key: key đang dùng ở phiên bản mới nhất của mỗi loại đơn (không bao giờ hết hạn), và trong kho còn hạn */
   private async savedKeyLabels(): Promise<string[][]> {
     const latestVersions = await this.prisma.formTypeVersion.findMany({ distinct: ['formTypeId'], orderBy: [{ formTypeId: 'asc' }, { version: 'desc' }], select: { sections: true } });
-    return latestVersions
-      .flatMap(({ sections }) => sections as unknown as FormSection[])
-      .flatMap(({ questions }) => questions)
-      .flatMap((question) => (question.type === 'info' ? [] : evidenceKeySlots(question)))
-      .flatMap(({ key }) => (key ? [key.labels] : []));
+    const remembered = await this.prisma.savedKeyLabels.findMany({ where: { lastUsedAt: { gte: keepSince() } }, orderBy: { id: 'asc' }, select: { labels: true } });
+    return [...latestVersions.flatMap(({ sections }) => keyLabelsOf(sections as unknown as FormSection[])), ...remembered.map(({ labels }) => labels)];
   }
 
   /**

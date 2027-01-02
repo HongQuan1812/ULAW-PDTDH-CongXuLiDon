@@ -1,5 +1,5 @@
 /* Gom nhãn câu hỏi thành các nhóm cùng nghĩa. Các nhãn của một key là một nhóm; hai key có chung một nhãn thì gom làm một.
-   Nhóm tính lại từ các loại đơn đang lưu mỗi lần hỏi, không lưu riêng: sửa nhãn nhập nhầm rồi lưu thì nhóm tự đúng lại. */
+   Nhóm tính lại từ kho nhãn mỗi lần hỏi, không lưu riêng: nhãn nhập nhầm hết hạn trong kho thì nhóm tự đúng lại. */
 import { TITLE_LABEL, normalizeCiteText } from '@ulaw/shared';
 
 /** Một nhãn trong nhóm. */

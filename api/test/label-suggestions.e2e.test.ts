@@ -4,6 +4,7 @@ import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { LABEL_SUGGESTION_MESSAGES, LabelSuggestionsResponseSchema, type Question, type RoleId } from '@ulaw/shared';
 import { PrismaService } from '../src/common/prisma.service';
+import { LABEL_KEEP_DAYS } from '../src/label-suggestions/label-suggestions.service';
 import { createTestApp } from './create-test-app';
 
 const TEST_PREFIXES = ['ZLA', 'ZLB'];
@@ -47,7 +48,13 @@ describe('label-suggestions', () => {
     return LabelSuggestionsResponseSchema.parse(response.body).groups.flat();
   }
 
-  const cleanUp = () => prisma.formType.deleteMany({ where: { prefix: { in: TEST_PREFIXES } } });
+  /** Các dòng trong kho nhãn do test này tạo. */
+  const TEST_LABELS = { labels: { hasSome: ['Zumbaso', 'ZUMBASO', 'Wolfram', 'Quibbek'] } };
+
+  const cleanUp = async () => {
+    await prisma.formType.deleteMany({ where: { prefix: { in: TEST_PREFIXES } } });
+    await prisma.savedKeyLabels.deleteMany({ where: TEST_LABELS });
+  };
 
   beforeAll(async () => {
     app = await createTestApp();
@@ -90,5 +97,33 @@ describe('label-suggestions', () => {
     expect((await suggest('', ['Wolfram'])).map((label) => label.toLowerCase()).sort()).toEqual(['kyhieuzet', 'wolfram', 'zumbaso']);
     expect(await suggest('', ['Wolfram', 'Zumbaso', 'Kyhieuzet'])).toEqual([]);
     expect(await suggest('')).toEqual([]);
+  });
+
+  /** Lùi lần dùng cuối của các nhãn thử về bấy nhiêu ngày trước. */
+  const ageLabels = (days: number) => prisma.savedKeyLabels.updateMany({ where: TEST_LABELS, data: { lastUsedAt: new Date(Date.now() - days * 24 * 60 * 60 * 1000) } });
+
+  it('loại đơn còn dùng thì nhãn không hết hạn; xóa loại đơn thì nhãn vẫn được gợi ý, hạn tính từ lúc xóa', async () => {
+    await ageLabels(LABEL_KEEP_DAYS + 1);
+    expect(await suggest('wolfram')).toHaveLength(3);
+
+    for (const prefix of TEST_PREFIXES) await request(app.getHttpServer()).delete(`/api/form-types/${prefix.toLowerCase()}`).set('Cookie', cookie).expect(204);
+    expect(await suggest('wolfram')).toHaveLength(3);
+    await ageLabels(LABEL_KEEP_DAYS - 1);
+    expect(await suggest('wolfram')).toHaveLength(3);
+  });
+
+  it('quá hạn thì không gợi ý nữa, lần lưu sau dọn khỏi kho; gỡ nhãn khỏi key thì nhãn còn tới hết hạn', async () => {
+    await ageLabels(LABEL_KEEP_DAYS + 1);
+    expect(await suggest('wolfram')).toEqual([]);
+
+    await saveFormType('ZLA', fileQuestion(['Quibbek', 'Wolfram']));
+    expect(await prisma.savedKeyLabels.count({ where: TEST_LABELS })).toBe(1);
+
+    const body = { prefix: 'ZLA', name: 'Loại đơn thử ZLA', description: null, status: 'draft', sections: [{ id: 's1', title: 'Phần một', main: true, questions: [fileQuestion(['Quibbek'])] }] };
+    await ageLabels(LABEL_KEEP_DAYS + 1);
+    await request(app.getHttpServer()).put('/api/form-types/zla/versions/1').set('Cookie', cookie).send(body).expect(200);
+    expect((await suggest('quibbek')).sort()).toEqual(['Quibbek', 'Wolfram']);
+    await ageLabels(LABEL_KEEP_DAYS + 1);
+    expect(await suggest('quibbek')).toEqual(['Quibbek']);
   });
 });
